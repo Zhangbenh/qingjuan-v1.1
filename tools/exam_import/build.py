@@ -781,6 +781,29 @@ def build(
 
 
 def preview(package, manifest):
+    count, full_score = package["questionCount"], package["fullScore"]
+    selection = manifest.get("selection")
+    preview_title = f"五年级科学 · {count}题导入预览"
+    heading = "五年级科学 · 独立题导入预览" if selection else "五年级科学 · 导入预览"
+    introduction = (
+        f"依据五年级A3双栏图文对齐版整理，{count}道单选题，共{full_score}分。"
+    )
+    selection_note = "<p>请重点核对第1、5题的图示选项，第26、40题补充的前题记录，以及第41—50题共享情境。</p>"
+    if selection:
+        removed = "、".join(
+            str(item["sourceNumber"]) for item in selection["excludedQuestions"]
+        )
+        reasons = "".join(
+            f"<li>原第{item['sourceNumber']}题：{html.escape(item['reason'])}</li>"
+            for item in selection["excludedQuestions"]
+        )
+        adjustments = "".join(
+            f'<li>原第{item["sourceNumber"]}题：<p class="text">原文：{html.escape(item["originalText"])}</p><p class="text">当前：{html.escape(item["text"])}</p></li>'
+            for item in selection["wordingAdjustments"]
+        )
+        introduction = f"从原50题100分版本中保留{count}道独立单选题，每题2分，共{full_score}分。保留原题号，不重新编号，也不补造题目。"
+        selection_note = f'<section class="selection-note"><h2>已移除{len(selection["excludedQuestions"])}道强关联题</h2><p>原题号：{removed}。</p><p>移除共用实验、月球小车任务和校园观察展题组，以及需要前题记录才能作答的题目。原50题版本完整保留。</p><details><summary>逐题移除原因</summary><ul>{reasons}</ul></details><details><summary>两处去衔接词的措辞调整</summary><ul>{adjustments}</ul></details></section>'
+
     def blocks(items, *, show_captions=True):
         result = []
         for block in items:
@@ -822,11 +845,14 @@ def preview(package, manifest):
         cards.append(
             f'<article id="q{number:03}" class="question"><header><h2>第{number}题</h2><span>单选 · 2分 · {html.escape(note["category"])}</span></header><p class="tags">{html.escape(" / ".join(content["knowledgeTags"]))}</p>{blocks(content["stem"])}<ol class="{option_class}">{choices}</ol><section class="reference"><strong>参考答案：{content["referenceAnswer"]}</strong><p class="text">{html.escape(explanation or "原整理资料未提供解析")}</p><p class="muted">出处：{html.escape(str(source_title))}</p></section>{f"<details><summary>本题导入转换说明</summary><p>{html.escape(context_note)}</p></details>" if context_note else ""}</article>'
         )
-    navigation = "".join(f'<a href="#q{n:03}">{n}</a>' for n in range(1, 51))
+    navigation = "".join(
+        f'<a href="#q{question["sourceNumber"]:03}">{question["sourceNumber"]}</a>'
+        for question in package["questions"]
+    )
     return f"""<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>五年级科学 · 50题导入预览</title><style>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{preview_title}</title><style>
 *{{box-sizing:border-box}}body{{margin:0;background:#f3f6f6;color:#243c3c;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;font-size:16px;line-height:1.8}}.layout{{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:180px minmax(0,1fr);gap:24px;padding:24px}}aside{{position:sticky;top:24px;align-self:start;background:white;padding:16px;border-radius:8px}}.numbers{{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}}.numbers a{{text-align:center;color:#0f766e;background:#eff7f5;border-radius:4px;text-decoration:none}}.intro,.question{{background:white;padding:28px;margin-bottom:24px;border:1px solid #dbe6e3;border-radius:8px}}h1{{font-size:26px;margin-top:0}}h2{{font-size:20px;margin:0}}.question header{{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e5eeeb;padding-bottom:12px}}.question header span,.tags,.muted,figcaption{{font-size:13px;color:#667f7b}}.text{{white-space:pre-wrap;overflow-wrap:anywhere}}figure{{margin:16px 0}}figure img{{display:block;max-width:100%;height:auto;max-height:520px;object-fit:contain;object-position:left center}}figcaption{{margin-top:6px}}.options{{padding:0;list-style:none}}.options li{{display:flex;gap:12px;padding:8px 0}}.options li p{{margin:0}}.option-content{{min-width:0}}.image-options{{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}}.image-options li{{flex-direction:column;gap:8px;border:1px solid #dbe6e3;border-radius:8px;padding:12px}}.image-options figure{{margin:0 0 10px}}.image-options figure img{{width:100%;height:180px;object-fit:contain;object-position:center}}.image-options .option-content{{width:100%}}.image-options .text{{text-align:center}}.reference{{margin-top:20px;background:#f0f8f5;border-left:3px solid #0f766e;padding:16px}}.hide-reference .reference{{display:none}}.notice{{padding:12px 16px;background:#fff8e9;border:1px solid #f0dfb9;border-radius:6px}}details{{margin-top:16px;font-size:13px;color:#6f6652}}.question{{scroll-margin-top:20px}}@media(max-width:1050px){{.image-options{{grid-template-columns:repeat(2,minmax(0,1fr))}}}}@media(max-width:820px){{.layout{{grid-template-columns:1fr;padding:16px}}aside{{position:static}}.numbers{{grid-template-columns:repeat(10,1fr)}}.question,.intro{{padding:20px}}}}@media print{{aside,.controls{{display:none}}.layout{{display:block;max-width:none;padding:0}}.question{{break-inside:avoid;border:0}}.intro{{border:0}}}}
-</style></head><body><div class="layout"><aside><strong>题号导航</strong><div class="numbers">{navigation}</div><p class="muted">预览包 · 尚未入库<br>50题 / 每题2分 / 100分</p><label class="controls"><input id="answers" type="checkbox" checked>显示答案与解析</label></aside><main><section class="intro"><h1>五年级科学 · 导入预览</h1><p>依据五年级A3双栏图文对齐版整理，50道单选题，共100分。</p><p class="notice">本包仅供导入前校对，尚未写入题库。题干与选项按Word终稿提取；原图保留用于溯源，表格转换为清晰配图；图示选项已分别整理。解析与出处保留在核对资料中，不写入学生题干或评分说明。</p><p>请重点核对第1、5题的图示选项，第26、40题补充的前题记录，以及第41—50题共享情境。</p></section>{"".join(cards)}</main></div><script>document.getElementById('answers').addEventListener('change',function(){{document.body.classList.toggle('hide-reference',!this.checked)}});</script></body></html>"""
+</style></head><body><div class="layout"><aside><strong>题号导航</strong><div class="numbers">{navigation}</div><p class="muted">预览包 · 尚未入库<br>{count}题 / 每题2分 / {full_score}分</p><label class="controls"><input id="answers" type="checkbox" checked>显示答案与解析</label></aside><main><section class="intro"><h1>{heading}</h1><p>{introduction}</p><p class="notice">本包仅供导入前校对，尚未写入题库。题干与选项按Word终稿提取；原图保留用于溯源，表格转换为清晰配图；图示选项已分别整理。解析与出处保留在核对资料中，不写入学生题干或评分说明。</p>{selection_note}</section>{"".join(cards)}</main></div><script>document.getElementById('answers').addEventListener('change',function(){{document.body.classList.toggle('hide-reference',!this.checked)}});</script></body></html>"""
 
 
 def package_readme():

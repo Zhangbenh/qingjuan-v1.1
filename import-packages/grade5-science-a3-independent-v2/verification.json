@@ -1,0 +1,22 @@
+{
+  "status": "passed",
+  "scope": "offline_preview_only_no_database_or_http",
+  "questionCount": 37,
+  "fullScore": 74,
+  "excludedQuestionCount": 13,
+  "selectionMatchesPreservedSourcePackage": true,
+  "apiSchemaValidated": 37,
+  "assetCount": 42,
+  "originalImages": 21,
+  "renderedTables": 13,
+  "optionImages": 8,
+  "sourceOnlyImages": 2,
+  "referencedImageAssets": 40,
+  "optionPicturesBelongToTheirOptions": true,
+  "printedFigureNumberLabelsRemoved": true,
+  "optionSvgGeometryAndPhotoBytesVerified": true,
+  "maxDifferentImagesPerQuestion": 4,
+  "sourceFilesAnswersTableCellsAndOriginalImageBytesVerified": true,
+  "questionDataSha256": "ea26b5b1208aa52c80dac7901220af0dd4ef9e9626e5b7e41845a06981ff8e48",
+  "manifestSha256": "82bd3ae166da083c91c516bd88bb956e300e02c9a805677c6a5be34ef55f4997"
+}

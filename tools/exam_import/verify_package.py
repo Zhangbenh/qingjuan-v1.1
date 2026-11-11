@@ -59,6 +59,96 @@ def vector_geometry(element):
     )
 
 
+def image_references(questions):
+    return {
+        block["assetPath"]
+        for question in questions
+        for content in [question["request"]["content"]]
+        for group in [content["stem"], *(o["content"] for o in content["options"])]
+        for block in group
+        if block["type"] == "image"
+    }
+
+
+def verify_selection(package_dir, package, manifest, source_root):
+    """Compare the independent selection with the retained full source package."""
+    selection = manifest["selection"]
+    assert manifest["kind"] == "independent-selection"
+    assert selection["sourcePackage"] == "grade5-science-a3-v1"
+    base_dir = package_dir.parent / selection["sourcePackage"]
+    assert not base_dir.is_symlink() and base_dir.resolve() != package_dir.resolve()
+    base = read_json(base_dir / "questions.json")
+    base_manifest = read_json(base_dir / "manifest.json")
+    assert "selection" not in base_manifest
+    verify(base_dir, source_root)
+    assert selection["sourceQuestionDataSha256"] == sha(
+        (base_dir / "questions.json").read_bytes()
+    )
+    assert selection["sourceManifestSha256"] == sha(
+        (base_dir / "manifest.json").read_bytes()
+    )
+    assert selection["sourceQuestionCount"] == base["questionCount"] == 50
+    assert selection["sourceFullScore"] == base["fullScore"] == 100
+    excluded = {25, 26, 40, *range(41, 51)}
+    exclusions = selection["excludedQuestions"]
+    assert len(exclusions) == len(excluded) == 13
+    assert {item["sourceNumber"] for item in exclusions} == excluded
+    assert all(
+        isinstance(item["reason"], str) and item["reason"] for item in exclusions
+    )
+    retained = [number for number in range(1, 51) if number not in excluded]
+    assert selection["retainedSourceNumbers"] == retained
+    assert [q["sourceNumber"] for q in package["questions"]] == retained
+
+    expected = copy.deepcopy(
+        [q for q in base["questions"] if q["sourceNumber"] not in excluded]
+    )
+    changes = []
+    for question in expected:
+        number = question["sourceNumber"]
+        if number not in {34, 38}:
+            continue
+        block = question["request"]["content"]["stem"][0]
+        original = block["text"]
+        if number == 34:
+            assert original.startswith("老师再用")
+            block["text"] = original.replace("老师再用", "老师用", 1)
+        else:
+            assert original.startswith("接着，小组想")
+            block["text"] = original.removeprefix("接着，")
+        changes.append(
+            {
+                "sourceNumber": number,
+                "blockIndex": 0,
+                "originalText": original,
+                "text": block["text"],
+            }
+        )
+    assert selection["wordingAdjustments"] == changes
+    assert package["questions"] == expected, "Unrecorded question content change"
+    assert all(not item["copiedContexts"] for item in manifest["questions"])
+    for field in (
+        "sourceExam",
+        "answerSource",
+        "editorialInputs",
+        "optionSourceInputs",
+    ):
+        assert manifest[field] == base_manifest[field], field
+    source_only = {
+        item["path"]
+        for item in base_manifest["assets"]
+        if item.get("usage") == "source_only"
+    }
+    selected_assets = image_references(expected) | source_only
+    assert manifest["assets"] == [
+        item for item in base_manifest["assets"] if item["path"] in selected_assets
+    ]
+    assert manifest["tables"] == [
+        item for item in base_manifest["tables"] if item["assetPath"] in selected_assets
+    ]
+    return len(excluded)
+
+
 def verify(package_dir, source_root):
     package = read_json(package_dir / "questions.json")
     manifest = read_json(package_dir / "manifest.json")
@@ -66,22 +156,34 @@ def verify(package_dir, source_root):
     assert package["version"] == 1 and package["status"] == "preview_only"
     assert manifest["status"] == "preview_only"
     questions = package["questions"]
-    assert package["questionCount"] == len(questions) == 50
+    is_selection = "selection" in manifest
+    excluded_count = (
+        verify_selection(package_dir, package, manifest, source_root)
+        if is_selection
+        else 0
+    )
+    count = 37 if is_selection else 50
+    assert package["questionCount"] == len(questions) == count
     assert (
         package["fullScore"]
         == sum(q["request"]["defaultScore"] for q in questions)
-        == 100
+        == count * 2
     )
-    assert [q["sourceNumber"] for q in questions] == list(range(1, 51))
-    assert len({q["importKey"] for q in questions}) == 50
+    assert manifest["scope"]["questionCount"] == count
+    assert manifest["scope"]["fullScore"] == package["fullScore"]
+    if not is_selection:
+        assert [q["sourceNumber"] for q in questions] == list(range(1, 51))
+    assert len({q["importKey"] for q in questions}) == count
     assert [q["importKey"] for q in manifest["questions"]] == [
         q["importKey"] for q in questions
     ]
 
     assets = {asset["path"]: asset for asset in manifest["assets"]}
-    assert len(assets) == len(manifest["assets"]) == 54
+    assert len(assets) == len(manifest["assets"])
     kinds = Counter(asset["kind"] for asset in assets.values())
-    assert kinds == {"original_image": 25, "table_render": 21, "option_image": 8}
+    if not is_selection:
+        assert len(assets) == 54
+        assert kinds == {"original_image": 25, "table_render": 21, "option_image": 8}
     for name, record in assets.items():
         path = local_path(package_dir, name)
         data = path.read_bytes()
@@ -151,7 +253,25 @@ def verify(package_dir, source_root):
     assert not set(references) & source_only
 
     preview = (package_dir / "preview.html").read_text(encoding="utf-8")
-    assert len(re.findall(r'<article\b[^>]*\bid="q\d{3}"', preview)) == 50
+    assert len(re.findall(r'<article\b[^>]*\bid="q\d{3}"', preview)) == count
+    assert [
+        int(number) for number in re.findall(r'<article\b[^>]*\bid="q(\d{3})"', preview)
+    ] == [question["sourceNumber"] for question in questions]
+    if is_selection:
+        assert not re.search(
+            r"第\s*\d+(?:\s*[—–\-至]\s*\d+)?\s*题",
+            "\n".join(
+                block["text"]
+                for question in questions
+                for content in [question["request"]["content"]]
+                for group in [
+                    content["stem"],
+                    *(o["content"] for o in content["options"]),
+                ]
+                for block in group
+                if block["type"] == "text"
+            ),
+        ), "A retained question references another source question"
     assert not re.search(
         r'<(?:img|script|link|iframe)\b[^>]*(?:src|href)=["\'](?:https?:)?//', preview
     )
@@ -256,6 +376,8 @@ def verify(package_dir, source_root):
         "scope": "offline_preview_only_no_database_or_http",
         "questionCount": len(questions),
         "fullScore": package["fullScore"],
+        "excludedQuestionCount": excluded_count,
+        "selectionMatchesPreservedSourcePackage": is_selection,
         "apiSchemaValidated": len(questions),
         "assetCount": len(assets),
         "originalImages": kinds["original_image"],

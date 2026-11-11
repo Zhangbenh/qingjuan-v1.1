@@ -1,6 +1,44 @@
-# 五年级试卷导入预览构建器
+# 五年级试卷导入预览工具
 
 这是针对指定五年级A3图文对齐版的离线整理工具，没有数据库或HTTP写入功能。题干、选项、表格和图片以原Word为准，旧JSON只补充出处、标签和解析。
+
+## 当前使用：独立题预览版
+
+当前导入候选为`import-packages/grade5-science-a3-independent-v2/`，保留原第1—24、27—39题，共37题、每题2分、合计74分。原第25—26、41—45、46—50题按原共用情境题组整体排除，第40题因引用第39题实验记录排除。第39题材料完整，继续保留；同知识点不等于题目依赖。
+
+第34题“老师再用”改为“老师用”，第38题去掉开头“接着，”，仅去语言衔接，其他题面、选项、答案、分值和图片不变。原题号和importKey保留，不补新题、不重新折算100分。筛选与改动记录见新包manifest.selection；原50题包保留用于复核和以后恢复。
+
+在项目根目录从完整包生成独立版：
+
+```sh
+python3 tools/exam_import/select_independent.py
+```
+
+重建已有独立版需显式`--overwrite`，只接受可核对来源的同类生成包，不能覆盖原50题包或原资料。重建会重写生成的README/REVIEW，并清除旧的两份验证报告，人工批注请先备份，随后重新验收。首次运行先按下一节生成原50题包。
+
+校验完整包来源及本次筛选、题目内容、资源、A08字段：
+
+```sh
+uv run --project backend python tools/exam_import/verify_package.py import-packages/grade5-science-a3-independent-v2 --source-root '/Users/zhangbenchley/Desktop/工作文档/期末出卷' --report import-packages/grade5-science-a3-independent-v2/verification.json
+```
+
+筛选溯源校验需要同级保留`grade5-science-a3-v1`；独立版HTML预览本身只使用包内资源，可以单独解压查看。
+
+启动当前预览：
+
+```sh
+python3 -m http.server 8766 --bind 127.0.0.1 --directory import-packages/grade5-science-a3-independent-v2
+```
+
+另开终端执行浏览器检查：
+
+```sh
+node tools/exam_import/verify_preview.mjs http://127.0.0.1:8766/preview.html artifacts/exam-import-independent-review
+```
+
+检查按实际导入JSON核对37张卡片、原题号导航、图像、答案开关和三个桌面尺寸，无写请求。逐题截图保存在忽略的`artifacts/`中；不会操作已打开的真实题库页面。
+
+## 原始完整50题版
 
 在项目根目录执行：
 
@@ -26,18 +64,18 @@ uv run --project backend python tools/exam_import/verify_package.py --source-roo
 
 省略`--source-root`时只核对导入包，不声称已经对照源Word。`--report`指定报告输出位置。
 
-## 浏览器预览检查
+### 原50题版浏览器检查
 
 先在一个终端启动仅服务该包的本机网页：
 
 ```sh
-python3 -m http.server 8766 --bind 127.0.0.1 --directory import-packages/grade5-science-a3-v1
+python3 -m http.server 8767 --bind 127.0.0.1 --directory import-packages/grade5-science-a3-v1
 ```
 
 另开终端执行：
 
 ```sh
-node tools/exam_import/verify_preview.mjs
+node tools/exam_import/verify_preview.mjs http://127.0.0.1:8767/preview.html artifacts/exam-import-review-v1
 ```
 
 该检查使用独立无头浏览器，验证50道题、全部图片加载、答案开关、三个桌面尺寸和无写请求，保存逐题截图至忽略的`artifacts/exam-import-review/`。不会使用或切换当前已打开的题库页面。
