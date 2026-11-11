@@ -38,6 +38,36 @@ node tools/exam_import/verify_preview.mjs http://127.0.0.1:8766/preview.html art
 
 检查按实际导入JSON核对37张卡片、原题号导航、图像、答案开关和三个桌面尺寸，无写请求。逐题截图保存在忽略的`artifacts/`中；不会操作已打开的真实题库页面。
 
+## 导入真实本机题库
+
+`import_local.py`是显式的本机维护命令，读取应用账号配置，复用现有题目校验、图片校验、私有存储和引用权限规则。它不新增HTTP接口、表、账号或登录会话，也不创建试卷。目标教师必须正常启用且明确指定。
+
+先进行只读核对，以下账号是当前本机已有教师，其他环境应使用自己的教师登录名：
+
+```sh
+uv run --project backend python tools/exam_import/import_local.py --teacher-login teacher --report .local-imports/grade5-independent-teacher-plan.json
+```
+
+用户确认导入内容后，加`--apply`实际写入：
+
+```sh
+uv run --project backend python tools/exam_import/import_local.py --teacher-login teacher --apply --report .local-imports/grade5-independent-teacher-import.json
+```
+
+默认只接受已校验的37题独立版；可加`--source-root`重新对照原Word资料。只导入40个实际使用的图片，包内两张仅供溯源的组合图不上传。元数据和37题在同一数据库事务保存，已有题目不修改。
+
+同一教师、同一包使用固定编号，重复运行先持批次锁核对：完整一致则返回`already_imported`且新增数为0；部分编号或内容冲突则停止，不能据此覆盖教师后续修改。文件只创建、不覆盖，已有同编号路径必须逐字节一致才能复用。提交结果未知时保留图片和计划，不自动重发；先去掉`--apply`核对已存在结果。
+
+导入前备份数据库及私有图片目录。映射记录保存在忽略的`.local-imports/`下，文件权限600，包含原题号、importKey、正式题目及媒体编号和来源摘要，不包含密码、Cookie或数据库连接串。预览包继续保留为导入前核对快照；正式内容从真实题库查看。
+
+隔离测试命令（创建并清理随机临时数据库，不往主库写测试题）：
+
+```sh
+uv run --project backend pytest tools/exam_import/test_import_local.py -q
+```
+
+本次实际导入结果、备份位置及执行过的校验见[导入验收记录](IMPORT-ACCEPTANCE.md)。
+
 ## 原始完整50题版
 
 在项目根目录执行：
