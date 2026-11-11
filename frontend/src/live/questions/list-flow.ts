@@ -12,8 +12,13 @@ export function useQuestionList() {
   const form = reactive({ keyword: "", questionType: "", subject: "", status: "active", knowledgeTag: "" });
   watch(filters, (f) => Object.assign(form, { keyword: f.keyword, questionType: f.questionType ?? "", subject: f.subject ?? "", status: f.status, knowledgeTag: f.knowledgeTag ?? "" }), { immediate: true });
   const data = shallowRef<QuestionPage | null>(null), preview = shallowRef<QuestionDetail | null>(null);
+  // An unloaded list is not an empty list: retain the last confirmed total while paging.
+  const paginationTotal = ref<number | null>(null);
   const loading = ref(false), previewLoading = ref(false), saving = ref(false), error = ref(""), previewError = ref(""), notice = ref("");
   let sequence = 0, previewSequence = 0, controller: AbortController | undefined, previewController: AbortController | undefined;
+  watch(() => JSON.stringify([session.user?.id, session.scopeEpoch]), () => {
+    sequence++; controller?.abort(); data.value = null; paginationTotal.value = null; loading.value = false;
+  }, { flush: "sync" });
   async function load() {
     if (!session.user || session.checking || session.error) return;
     controller?.abort(); const abort = new AbortController(); controller = abort; const ticket = ++sequence;
@@ -21,8 +26,9 @@ export function useQuestionList() {
     try {
       const result = await api.list(filters.value, abort.signal);
       if (ticket !== sequence) return;
-      data.value = result;
-      if (!result.items.length && result.total > 0 && filters.value.page > Math.ceil(result.total / filters.value.pageSize)) void router.replace({ query: { ...route.query, page: String(Math.ceil(result.total / filters.value.pageSize)) } });
+      data.value = result; paginationTotal.value = result.total;
+      const lastPage = Math.max(1, Math.ceil(result.total / filters.value.pageSize));
+      if (filters.value.page > lastPage) void router.replace({ query: { ...route.query, page: String(lastPage) } });
     } catch (failure) { if (ticket === sequence && !abort.signal.aborted && !(failure instanceof StaleSessionError)) error.value = liveErrorMessage(failure); }
     finally { if (ticket === sequence) loading.value = false; }
   }
@@ -61,5 +67,5 @@ export function useQuestionList() {
     } catch (failure) { if (!(failure instanceof StaleSessionError)) error.value = liveErrorMessage(failure); }
     finally { saving.value = false; }
   }
-  return { route, filters, form, data, preview, loading, previewLoading, saving, error, previewError, notice, load, loadPreview, search, page, openPreview, closePreview, edit, setStatus };
+  return { route, filters, form, data, paginationTotal, preview, loading, previewLoading, saving, error, previewError, notice, load, loadPreview, search, page, openPreview, closePreview, edit, setStatus };
 }
