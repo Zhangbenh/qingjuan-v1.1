@@ -7,6 +7,7 @@
 - [真实服务验收](backend/ACCEPTANCE.md)：真实数据库、接口、权限与浏览器闭环测试结果。
 - [题库与图片说明](docs/question-media.md)：图文编辑、私有文件、权限、保存补偿和只读核对。
 - [试卷与组卷说明](docs/papers.md)：选题、卷内修改、整卷保存、复制及归档边界。
+- [五年级50题导入预览](import-packages/grade5-science-a3-v1/preview.html)：A3图文对齐版的离线核对包，尚未入库；[构建与校验工具](tools/exam_import/README.md)。
 - [数据库启动与管理](database/README.md)：独立 PostgreSQL 17、10 张业务表、迁移及隔离验证。
 - [数据库契约规则](docs/database-contract.md)：字段、关系、状态、权限边界、事务与统计规则。
 - [API 清单与关键规则](docs/api-contract.md)：54 个首轮接口、3 个预留接口，以及审查补充的权限、版本、重试和阅卷队列规则。

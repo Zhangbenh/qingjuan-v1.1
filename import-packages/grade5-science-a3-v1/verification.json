@@ -1,0 +1,14 @@
+{
+  "status": "passed",
+  "scope": "offline_preview_only_no_database_or_http",
+  "questionCount": 50,
+  "fullScore": 100,
+  "apiSchemaValidated": 50,
+  "assetCount": 46,
+  "originalImages": 25,
+  "renderedTables": 21,
+  "maxDifferentImagesPerQuestion": 2,
+  "sourceFilesAnswersTableCellsAndOriginalImageBytesVerified": true,
+  "questionDataSha256": "92f10970a0ad84a74d2a38742a666e7a3ae5b4fbca5fb4a646ea2547c174dae1",
+  "manifestSha256": "d37117bbaf16f8e06919d4d9fe802aaf25a616657dc20e01c0a3519622102aa1"
+}

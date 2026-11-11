@@ -1,0 +1,17 @@
+{
+  "status": "passed",
+  "questions": 50,
+  "imageElements": 50,
+  "optionsPerQuestion": 4,
+  "referenceToggle": "passed",
+  "desktopViewports": [
+    "1280x720",
+    "1440x900",
+    "1920x1080"
+  ],
+  "externalRequests": 0,
+  "writeRequests": 0,
+  "failedResources": 0,
+  "pageErrors": 0,
+  "questionScreenshots": 50
+}

@@ -45,3 +45,6 @@ blob-report/
 *.swp
 *.swo
 *.log
+
+# Download archives are reproducible from the tracked import package folder.
+/import-packages/*.zip

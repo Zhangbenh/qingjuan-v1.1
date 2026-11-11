@@ -1,0 +1,4407 @@
+{
+  "format": "qingjuan-exam-import-manifest",
+  "version": 1,
+  "status": "preview_only",
+  "sourceExam": {
+    "fileName": "2026新编教科版五年级科学上册_期末试卷_A3双栏图文对齐版.docx",
+    "sha256": "9345b3a6394d0efbe3fb10c5c75a3627a6ee5b474889a9a39600a450f0e9e18b",
+    "authority": "all visible stems, options, figures, tables and order"
+  },
+  "answerSource": {
+    "fileName": "2026新编教科版五年级科学上册_期末试卷_参考答案.docx",
+    "sha256": "02175647754eb5d6c87650cabc15cfce9145df81262d635198071e9b38d7142d",
+    "authority": "reference answers 1—50"
+  },
+  "editorialInputs": [
+    {
+      "relativePath": ".work_basic15_images_20261028/all_questions.json",
+      "sha256": "d7bfb3963e596a530e3680fb444349058b9c5ee75fe4d82c398de8d4e5b6d6b1",
+      "authority": "editorial_metadata_only"
+    },
+    {
+      "relativePath": ".work_inquiry25_revision_20261029/all_questions_revised.json",
+      "sha256": "09ffc8e953fed83e9c8f333a227a2798274f54fd74af8a6cf98a42605c1c5452",
+      "authority": "editorial_metadata_only"
+    },
+    {
+      "relativePath": ".work_practice5_20261029/all_questions.json",
+      "sha256": "74b8631c825f7c622eea6565465894a51f6866503d0935955a5ad647799023c3",
+      "authority": "editorial_metadata_only"
+    },
+    {
+      "relativePath": ".work_comprehensive5_connected_20261029/all_questions.json",
+      "sha256": "8d5fd5cbe185428eda04621175957559b81b1891cb1abc10e6e6cafe81dfc521",
+      "authority": "editorial_metadata_only"
+    }
+  ],
+  "scope": {
+    "grade": 5,
+    "volume": "上册",
+    "subject": "科学",
+    "questionCount": 50,
+    "fullScore": 100,
+    "scoreEach": 2
+  },
+  "conversionRules": [
+    "题干、选项、原图、表格顺序以指定A3图文对齐Word为准，不用旧JSON覆盖终稿。",
+    "原图从Word原样提取；表格单元格与列比例保留，转换成PNG兼容现有题库图文块。",
+    "Q1、Q5保留带A—D的整张原图，四个文字选项仅指向图中对应标记。",
+    "25—26、41—45、46—50共同材料复制到各题；26与40补全前题实验记录以支持独立选题。",
+    "解析、出处及原题号保存在清单，不混入学生题干，也不擅自把解析写入评分说明。",
+    "本包仅供校对，不包含数据库编号，不调用接口或写入数据库；图片assetPath须在未来上传后替换为mediaId。"
+  ],
+  "sourceImagePaths": {
+    "word/media/grade5_1.png": "assets/original-325f7ab2d8a403dc35b3.png",
+    "word/media/grade5_2.png": "assets/original-93e4b14468789401a9a7.png",
+    "word/media/grade5_3.png": "assets/original-4ef17dcf89e3e33a1d89.png",
+    "word/media/grade5_4.png": "assets/original-4d71ee0c853236797d56.png",
+    "word/media/grade5_5.png": "assets/original-a35c086dca01b831ae96.png",
+    "word/media/grade5_6.png": "assets/original-40a2712099699be49101.png",
+    "word/media/grade5_7.jpg": "assets/original-a61b24e35e1ddb0b6b0e.jpg",
+    "word/media/grade5_8.png": "assets/original-ac234291b35a2b7b9b2f.png",
+    "word/media/grade5_9.png": "assets/original-bf473fe7c762be389e95.png",
+    "word/media/grade5_10.png": "assets/original-065cd767e0eb1a525074.png",
+    "word/media/grade5_12.png": "assets/original-4ce80c95b76d7fe8b61b.png",
+    "word/media/grade5_13.png": "assets/original-e6714675cc8867633c00.png",
+    "word/media/grade5_14.png": "assets/original-73e32f9293e17ded0936.png",
+    "word/media/grade5_15.png": "assets/original-9d761790ebbf1d275482.png",
+    "word/media/grade5_16.png": "assets/original-ca3fd1f9fd6d84349e55.png",
+    "word/media/grade5_17.png": "assets/original-78cc06ce0476e698f5c5.png",
+    "word/media/grade5_18.png": "assets/original-a94e9c53670f7f07d955.png",
+    "word/media/grade5_19.png": "assets/original-d035034d56816864bcd2.png",
+    "word/media/grade5_20.png": "assets/original-61e25dd3448e311d8f9e.png",
+    "word/media/grade5_21.png": "assets/original-26366c0d8dc40d3ba29d.png",
+    "word/media/grade5_22.png": "assets/original-6355adda2691e74ea81b.png",
+    "word/media/grade5_23.png": "assets/original-66f67d8ea909d3d73d3f.png",
+    "word/media/grade5_24.png": "assets/original-2ec34197f8360bace9b1.png",
+    "word/media/grade5_25.png": "assets/original-554416619fe6e623cf93.png",
+    "word/media/grade5_11.png": "assets/original-d207bbf4c33b3a532bbd.png"
+  },
+  "assets": [
+    {
+      "path": "assets/original-065cd767e0eb1a525074.png",
+      "kind": "original_image",
+      "sha256": "065cd767e0eb1a525074e9a32a08b6525a7d043d638adccc80a840190ae27f96",
+      "bytes": 502071,
+      "sourceArchivePath": "word/media/grade5_10.png",
+      "unchangedBytes": true
+    },
+    {
+      "path": "assets/original-26366c0d8dc40d3ba29d.png",
+      "kind": "original_image",
+      "sha256": "26366c0d8dc40d3ba29dcbb99aaac7bed1adeaa7ff11cdbd2fe893b8173269ad",
+      "bytes": 98656,
+      "sourceArchivePath": "word/media/grade5_21.png",
+      "unchangedBytes": true
+    },
+    {
+      "path": "assets/original-2ec34197f8360bace9b1.png",
+      "kind": "original_image",
+      "sha256": "2ec34197f8360bace9b14db4b43aae837ab12770b7d77a7cc8ad63a7a121f18e",
+      "bytes": 510331,
+      "sourceArchivePath": "word/media/grade5_24.png",
+      "unchangedBytes": true
+    },
+    {
+      "path": "assets/original-325f7ab2d8a403dc35b3.png",
+      "kind": "original_image",
+      "sha256": "325f7ab2d8a403dc35b355bb2609968379a6c7ac2361a7cfc8da2c9a19420d9b",
+      "bytes": 34763,
+      "sourceArchivePath": "word/media/grade5_1.png",
+      "unchangedBytes": true
+    },
+    {
+      "path": "assets/original-40a2712099699be49101.png",
+      "kind": "original_image",
+      "sha256": "40a2712099699be49101393ae98ebebb81dad65556ae06ebdf4eb2c7fc8d5724",
+      "bytes": 16422,
+      "sourceArchivePath": "word/media/grade5_6.png",
+      "unchangedBytes": true
+    },
+    {
+      "path": "assets/original-4ce80c95b76d7fe8b61b.png",
+      "kind": "original_image",
+      "sha256": "4ce80c95b76d7fe8b61b14dfed19cb4b04aef8767a74fbd504c38a23d29ec444",
+      "bytes": 232868,
+      "sourceArchivePath": "word/media/grade5_12.png",
+      "unchangedBytes": true
+    },
+    {
+      "path": "assets/original-4d71ee0c853236797d56.png",
+      "kind": "original_image",
+      "sha256": "4d71ee0c853236797d56db3a08a5d37ede5583fa459e18523559767a9fc3bfb0",
+      "bytes": 28663,
+      "sourceArchivePath": "word/media/grade5_4.png",
+      "unchangedBytes": true
+    },
+    {
+      "path": "assets/original-4ef17dcf89e3e33a1d89.png",
+      "kind": "original_image",
+      "sha256": "4ef17dcf89e3e33a1d89cc8ee3cffc9be4202d9c70a5d7cd50596b315d8530ed",
+      "bytes": 283979,
+      "sourceArchivePath": "word/media/grade5_3.png",
+      "unchangedBytes": true
+    },
+    {
+      "path": "assets/original-554416619fe6e623cf93.png",
+      "kind": "original_image",
+      "sha256": "554416619fe6e623cf93e74e7fc5690e81d39bbeff58b5ca1a02025a2dd5ef5c",
+      "bytes": 253877,
+      "sourceArchivePath": "word/media/grade5_25.png",
+      "unchangedBytes": true
+    },
+    {
+      "path": "assets/original-61e25dd3448e311d8f9e.png",
+      "kind": "original_image",
+      "sha256": "61e25dd3448e311d8f9e4fab1132f154433fee3e12671f77f1f3a53a22fca4b2",
+      "bytes": 241459,
+      "sourceArchivePath": "word/media/grade5_20.png",
+      "unchangedBytes": true
+    },
+    {
+      "path": "assets/original-6355adda2691e74ea81b.png",
+      "kind": "original_image",
+      "sha256": "6355adda2691e74ea81b6913318d9ceeaf6b1d32480c4310d4ff1e053372116b",
+      "bytes": 125193,
+      "sourceArchivePath": "word/media/grade5_22.png",
+      "unchangedBytes": true
+    },
+    {
+      "path": "assets/original-66f67d8ea909d3d73d3f.png",
+      "kind": "original_image",
+      "sha256": "66f67d8ea909d3d73d3f464be6b7446bb4052eb0de45f80ee8189c0e6a97f6b0",
+      "bytes": 168872,
+      "sourceArchivePath": "word/media/grade5_23.png",
+      "unchangedBytes": true
+    },
+    {
+      "path": "assets/original-73e32f9293e17ded0936.png",
+      "kind": "original_image",
+      "sha256": "73e32f9293e17ded093618c8e2e86c4c0e3ac9d42b9e7b5c71d6f84dffaa0644",
+      "bytes": 226044,
+      "sourceArchivePath": "word/media/grade5_14.png",
+      "unchangedBytes": true
+    },
+    {
+      "path": "assets/original-78cc06ce0476e698f5c5.png",
+      "kind": "original_image",
+      "sha256": "78cc06ce0476e698f5c5cba317750c09a6ac670ba11576db8569b3389577f0b8",
+      "bytes": 106455,
+      "sourceArchivePath": "word/media/grade5_17.png",
+      "unchangedBytes": true
+    },
+    {
+      "path": "assets/original-93e4b14468789401a9a7.png",
+      "kind": "original_image",
+      "sha256": "93e4b14468789401a9a73e815fff576f6e0ef6af21a01671e2a475eb3cec64a9",
+      "bytes": 162628,
+      "sourceArchivePath": "word/media/grade5_2.png",
+      "unchangedBytes": true
+    },
+    {
+      "path": "assets/original-9d761790ebbf1d275482.png",
+      "kind": "original_image",
+      "sha256": "9d761790ebbf1d275482c35255e3236606227a786093f460988efea0f92436ee",
+      "bytes": 127263,
+      "sourceArchivePath": "word/media/grade5_15.png",
+      "unchangedBytes": true
+    },
+    {
+      "path": "assets/original-a35c086dca01b831ae96.png",
+      "kind": "original_image",
+      "sha256": "a35c086dca01b831ae96bae9c8f5f3c969d79d5c99e22e6a9b982d91ebb6e317",
+      "bytes": 18016,
+      "sourceArchivePath": "word/media/grade5_5.png",
+      "unchangedBytes": true
+    },
+    {
+      "path": "assets/original-a61b24e35e1ddb0b6b0e.jpg",
+      "kind": "original_image",
+      "sha256": "a61b24e35e1ddb0b6b0eda2d135cb3372acf7d2c20f5bab5252bbfbbe43d7b20",
+      "bytes": 134697,
+      "sourceArchivePath": "word/media/grade5_7.jpg",
+      "unchangedBytes": true
+    },
+    {
+      "path": "assets/original-a94e9c53670f7f07d955.png",
+      "kind": "original_image",
+      "sha256": "a94e9c53670f7f07d9550a4bf2e9f110e1108bbdfbd531a22e6ae31ee21ffec9",
+      "bytes": 101417,
+      "sourceArchivePath": "word/media/grade5_18.png",
+      "unchangedBytes": true
+    },
+    {
+      "path": "assets/original-ac234291b35a2b7b9b2f.png",
+      "kind": "original_image",
+      "sha256": "ac234291b35a2b7b9b2f34984fdb5433cd42e1095e7fd627172685efe7f704a0",
+      "bytes": 78209,
+      "sourceArchivePath": "word/media/grade5_8.png",
+      "unchangedBytes": true
+    },
+    {
+      "path": "assets/original-bf473fe7c762be389e95.png",
+      "kind": "original_image",
+      "sha256": "bf473fe7c762be389e9542b5a6b65c43161a5a65f679a736a0fcc68018a61bbd",
+      "bytes": 63753,
+      "sourceArchivePath": "word/media/grade5_9.png",
+      "unchangedBytes": true
+    },
+    {
+      "path": "assets/original-ca3fd1f9fd6d84349e55.png",
+      "kind": "original_image",
+      "sha256": "ca3fd1f9fd6d84349e55ab7bb7f4d62b4fa9b83a4343b3b6c5b8145299a522f1",
+      "bytes": 92768,
+      "sourceArchivePath": "word/media/grade5_16.png",
+      "unchangedBytes": true
+    },
+    {
+      "path": "assets/original-d035034d56816864bcd2.png",
+      "kind": "original_image",
+      "sha256": "d035034d56816864bcd2e9968faf5aef412eaa89ed219a50a7a15c5070747d9f",
+      "bytes": 382831,
+      "sourceArchivePath": "word/media/grade5_19.png",
+      "unchangedBytes": true
+    },
+    {
+      "path": "assets/original-d207bbf4c33b3a532bbd.png",
+      "kind": "original_image",
+      "sha256": "d207bbf4c33b3a532bbdc19c52157d2c64179f961b579fd49949c9e425c32390",
+      "bytes": 345350,
+      "sourceArchivePath": "word/media/grade5_11.png",
+      "unchangedBytes": true
+    },
+    {
+      "path": "assets/original-e6714675cc8867633c00.png",
+      "kind": "original_image",
+      "sha256": "e6714675cc8867633c0054c0de2b1cd3a8f91569670e7685219cfc611b880505",
+      "bytes": 159724,
+      "sourceArchivePath": "word/media/grade5_13.png",
+      "unchangedBytes": true
+    },
+    {
+      "path": "assets/table-001.png",
+      "kind": "table_render",
+      "sha256": "06e85eac64f9da591c16fde29c6444c1d2f724364bfb4624bc8ff4e6b49857cc",
+      "bytes": 27915,
+      "tableIndex": 1,
+      "unchangedBytes": false
+    },
+    {
+      "path": "assets/table-002.png",
+      "kind": "table_render",
+      "sha256": "0e782c64a6a12378d808428e87433b37a2ba41e656aaa3172891c803027edf84",
+      "bytes": 30495,
+      "tableIndex": 2,
+      "unchangedBytes": false
+    },
+    {
+      "path": "assets/table-003.png",
+      "kind": "table_render",
+      "sha256": "57e182ac763e8c35f78aec8737cf257e59cd41c5c9efcc8574b10d42ffff99ab",
+      "bytes": 12012,
+      "tableIndex": 3,
+      "unchangedBytes": false
+    },
+    {
+      "path": "assets/table-004.png",
+      "kind": "table_render",
+      "sha256": "947a33b3da23afabe91cf8e598baa813175dca375749d740e9c216d500f55139",
+      "bytes": 27989,
+      "tableIndex": 4,
+      "unchangedBytes": false
+    },
+    {
+      "path": "assets/table-005.png",
+      "kind": "table_render",
+      "sha256": "0da455da2199a317e3397455a9230ae30efa1e3f98563621adf3b1d0a3a4874c",
+      "bytes": 28556,
+      "tableIndex": 5,
+      "unchangedBytes": false
+    },
+    {
+      "path": "assets/table-006.png",
+      "kind": "table_render",
+      "sha256": "87561cdb9516ba787f8e9859ff73972675f0b9057e62bfdbcc81fa5b987e1390",
+      "bytes": 29148,
+      "tableIndex": 6,
+      "unchangedBytes": false
+    },
+    {
+      "path": "assets/table-007.png",
+      "kind": "table_render",
+      "sha256": "d33b466837963d93630e808c94526bf528fb5da7b28a53bb4320ca12de04ddb7",
+      "bytes": 27848,
+      "tableIndex": 7,
+      "unchangedBytes": false
+    },
+    {
+      "path": "assets/table-008.png",
+      "kind": "table_render",
+      "sha256": "4bc5393b51686168a7c3704bbefb458f15b2521714977f797233e7d5b510db62",
+      "bytes": 42855,
+      "tableIndex": 8,
+      "unchangedBytes": false
+    },
+    {
+      "path": "assets/table-009.png",
+      "kind": "table_render",
+      "sha256": "48beedc7aff035db605398c19ae5f4e8f6823250f4cf83aae9f984b1b4a123ed",
+      "bytes": 41327,
+      "tableIndex": 9,
+      "unchangedBytes": false
+    },
+    {
+      "path": "assets/table-010.png",
+      "kind": "table_render",
+      "sha256": "118c52f2673a3c26d93cb54ba2b415a1a4366771671c098b2b6392980b4759c1",
+      "bytes": 48891,
+      "tableIndex": 10,
+      "unchangedBytes": false
+    },
+    {
+      "path": "assets/table-011.png",
+      "kind": "table_render",
+      "sha256": "497f4d1a4b0624de6f77fc4214d26c1b8b3a71b9fbf33f75283cd6d8c463c64f",
+      "bytes": 71992,
+      "tableIndex": 11,
+      "unchangedBytes": false
+    },
+    {
+      "path": "assets/table-012.png",
+      "kind": "table_render",
+      "sha256": "45c16b712efcf24a3ebde9e3196dae9ae248af905fc77830f733d3a12fff7231",
+      "bytes": 53216,
+      "tableIndex": 12,
+      "unchangedBytes": false
+    },
+    {
+      "path": "assets/table-013.png",
+      "kind": "table_render",
+      "sha256": "6dab67694db91744a10faed12337b4dd5f509274a878e51036c5db7640f55be0",
+      "bytes": 61016,
+      "tableIndex": 13,
+      "unchangedBytes": false
+    },
+    {
+      "path": "assets/table-014.png",
+      "kind": "table_render",
+      "sha256": "9a8b0a7ca346bc4b996ceae75dc2fb0448badb06835648bb7b32c1323153ff36",
+      "bytes": 62074,
+      "tableIndex": 14,
+      "unchangedBytes": false
+    },
+    {
+      "path": "assets/table-015.png",
+      "kind": "table_render",
+      "sha256": "fffa631a799af7215fe247d43c534bec40a88a6f5cacf87239e0bdc864d1340e",
+      "bytes": 78855,
+      "tableIndex": 15,
+      "unchangedBytes": false
+    },
+    {
+      "path": "assets/table-016.png",
+      "kind": "table_render",
+      "sha256": "ccdcf48ed4b97f1d8340078c80f50a8b5042b5f8b927a10cdc0459f0817bea0e",
+      "bytes": 37188,
+      "tableIndex": 16,
+      "unchangedBytes": false
+    },
+    {
+      "path": "assets/table-017.png",
+      "kind": "table_render",
+      "sha256": "23d56cad4c12130edbe90c069226306a59eccbb33baf14e5e4cc3dddae8d95bc",
+      "bytes": 27512,
+      "tableIndex": 17,
+      "unchangedBytes": false
+    },
+    {
+      "path": "assets/table-018.png",
+      "kind": "table_render",
+      "sha256": "2fec9dc7d0d4b76c176db1657b17332cc9072d6e5ca33b064865690f05305d4f",
+      "bytes": 50229,
+      "tableIndex": 18,
+      "unchangedBytes": false
+    },
+    {
+      "path": "assets/table-019.png",
+      "kind": "table_render",
+      "sha256": "c09f68560983bb177f3a3a6b9882b32d4b6612417bef86286cba97cd1013ab10",
+      "bytes": 59805,
+      "tableIndex": 19,
+      "unchangedBytes": false
+    },
+    {
+      "path": "assets/table-020.png",
+      "kind": "table_render",
+      "sha256": "a7f9b584e7cb83958cdf8e6e6ad8fbf46b1f32e1dcde67dfe54b9f7c9d9978e5",
+      "bytes": 106300,
+      "tableIndex": 20,
+      "unchangedBytes": false
+    },
+    {
+      "path": "assets/table-021.png",
+      "kind": "table_render",
+      "sha256": "1872a15d9173341bea4718b3d2a73e81cbd15ae2dd99c2e644508569feb7a05e",
+      "bytes": 59435,
+      "tableIndex": 21,
+      "unchangedBytes": false
+    }
+  ],
+  "tables": [
+    {
+      "index": 1,
+      "bodyIndex": 107,
+      "rows": [
+        [
+          "重物离车轮轴的距离/厘米",
+          "平稳抬起时的用力/牛"
+        ],
+        [
+          "5",
+          "0.6"
+        ],
+        [
+          "10",
+          "1.0"
+        ],
+        [
+          "15",
+          "1.4"
+        ]
+      ],
+      "columnWidths": [
+        5442,
+        5443
+      ],
+      "htmlPath": "tables/table-001.html",
+      "assetPath": "assets/table-001.png"
+    },
+    {
+      "index": 2,
+      "bodyIndex": 131,
+      "rows": [
+        [
+          "提升方法",
+          "第1次",
+          "第2次",
+          "第3次"
+        ],
+        [
+          "竖直提升",
+          "6.0",
+          "6.1",
+          "6.0"
+        ],
+        [
+          "沿同一斜面提升",
+          "3.0",
+          "3.1",
+          "3.0"
+        ]
+      ],
+      "columnWidths": [
+        2903,
+        2661,
+        2661,
+        2660
+      ],
+      "htmlPath": "tables/table-002.html",
+      "assetPath": "assets/table-002.png"
+    },
+    {
+      "index": 3,
+      "bodyIndex": 145,
+      "rows": [
+        [
+          "装置",
+          "拉力/牛"
+        ],
+        [
+          "甲",
+          "4.1"
+        ],
+        [
+          "乙",
+          "2.2"
+        ]
+      ],
+      "columnWidths": [
+        3458,
+        7427
+      ],
+      "htmlPath": "tables/table-003.html",
+      "assetPath": "assets/table-003.png"
+    },
+    {
+      "index": 4,
+      "bodyIndex": 153,
+      "rows": [
+        [
+          "轮盘半径/厘米",
+          "平稳转动所需的拉力/牛"
+        ],
+        [
+          "2",
+          "1.8"
+        ],
+        [
+          "4",
+          "0.9"
+        ],
+        [
+          "6",
+          "0.6"
+        ]
+      ],
+      "columnWidths": [
+        5442,
+        5443
+      ],
+      "htmlPath": "tables/table-004.html",
+      "assetPath": "assets/table-004.png"
+    },
+    {
+      "index": 5,
+      "bodyIndex": 160,
+      "rows": [
+        [
+          "垫圈数量/个",
+          "3次测试的平均时间/秒"
+        ],
+        [
+          "2",
+          "1.80"
+        ],
+        [
+          "4",
+          "1.35"
+        ],
+        [
+          "6",
+          "1.10"
+        ]
+      ],
+      "columnWidths": [
+        5442,
+        5443
+      ],
+      "htmlPath": "tables/table-005.html",
+      "assetPath": "assets/table-005.png"
+    },
+    {
+      "index": 6,
+      "bodyIndex": 169,
+      "rows": [
+        [
+          "橡皮筋缠绕圈数/圈",
+          "行驶距离/厘米"
+        ],
+        [
+          "10",
+          "60"
+        ],
+        [
+          "20",
+          "115"
+        ],
+        [
+          "30",
+          "162"
+        ]
+      ],
+      "columnWidths": [
+        5442,
+        5443
+      ],
+      "htmlPath": "tables/table-006.html",
+      "assetPath": "assets/table-006.png"
+    },
+    {
+      "index": 7,
+      "bodyIndex": 183,
+      "rows": [
+        [
+          "测试",
+          "路面",
+          "车上钩码数量/个",
+          "测力计示数/牛"
+        ],
+        [
+          "甲",
+          "木板",
+          "1",
+          "0.4"
+        ],
+        [
+          "乙",
+          "砂纸",
+          "2",
+          "0.8"
+        ]
+      ],
+      "columnWidths": [
+        1281,
+        3201,
+        3201,
+        3202
+      ],
+      "htmlPath": "tables/table-007.html",
+      "assetPath": "assets/table-007.png"
+    },
+    {
+      "index": 8,
+      "bodyIndex": 193,
+      "rows": [
+        [
+          "观察时段",
+          "观察记录"
+        ],
+        [
+          "喷发前",
+          "孔口被土豆泥封住，坡面上没有番茄酱。"
+        ],
+        [
+          "喷发后",
+          "番茄酱从孔口涌出，流过坡面，在坡脚堆积。"
+        ]
+      ],
+      "columnWidths": [
+        3458,
+        7427
+      ],
+      "htmlPath": "tables/table-008.html",
+      "assetPath": "assets/table-008.png"
+    },
+    {
+      "index": 9,
+      "bodyIndex": 202,
+      "rows": [
+        [
+          "操作",
+          "现象"
+        ],
+        [
+          "缓慢弯折",
+          "木筷逐渐弯曲，仍未断裂。"
+        ],
+        [
+          "继续用力",
+          "木筷突然断裂，双手感到震动。"
+        ]
+      ],
+      "columnWidths": [
+        3458,
+        7427
+      ],
+      "htmlPath": "tables/table-009.html",
+      "assetPath": "assets/table-009.png"
+    },
+    {
+      "index": 10,
+      "bodyIndex": 213,
+      "rows": [
+        [
+          "标本",
+          "指甲",
+          "铜钥匙",
+          "小刀"
+        ],
+        [
+          "甲",
+          "留下凹痕",
+          "留下凹痕",
+          "留下凹痕"
+        ],
+        [
+          "乙",
+          "没有凹痕",
+          "留下凹痕",
+          "留下凹痕"
+        ],
+        [
+          "丙",
+          "没有凹痕",
+          "出现白色粉末；擦去后无凹痕",
+          "留下凹痕"
+        ]
+      ],
+      "columnWidths": [
+        968,
+        2661,
+        4838,
+        2418
+      ],
+      "htmlPath": "tables/table-010.html",
+      "assetPath": "assets/table-010.png"
+    },
+    {
+      "index": 11,
+      "bodyIndex": 221,
+      "rows": [
+        [
+          "观察时段",
+          "甲 加热后放冷水",
+          "乙 只在常温水中浸泡"
+        ],
+        [
+          "处理前",
+          "完整，未见明显裂纹",
+          "完整，未见明显裂纹"
+        ],
+        [
+          "第1次后",
+          "出现细小裂纹",
+          "无明显变化"
+        ],
+        [
+          "第3次后",
+          "裂纹增多，水底有碎屑",
+          "无明显变化"
+        ]
+      ],
+      "columnWidths": [
+        2562,
+        4162,
+        4161
+      ],
+      "htmlPath": "tables/table-011.html",
+      "assetPath": "assets/table-011.png"
+    },
+    {
+      "index": 12,
+      "bodyIndex": 232,
+      "rows": [
+        [
+          "编号",
+          "观察记录"
+        ],
+        [
+          "①",
+          "坡面部分泥土被冲走，留下沟槽。"
+        ],
+        [
+          "②",
+          "流动的水中夹带泥沙，向坡下移动。"
+        ],
+        [
+          "③",
+          "坡脚低处积起一层新泥沙。"
+        ]
+      ],
+      "columnWidths": [
+        3458,
+        7427
+      ],
+      "htmlPath": "tables/table-012.html",
+      "assetPath": "assets/table-012.png"
+    },
+    {
+      "index": 13,
+      "bodyIndex": 238,
+      "rows": [
+        [
+          "方案",
+          "两盘坡度",
+          "两盘降雨量",
+          "两盘降雨时间"
+        ],
+        [
+          "甲",
+          "10°、30°",
+          "200毫升、200毫升",
+          "30秒、60秒"
+        ],
+        [
+          "乙",
+          "20°、20°",
+          "200毫升、400毫升",
+          "60秒、60秒"
+        ],
+        [
+          "丙",
+          "10°、30°",
+          "200毫升、400毫升",
+          "60秒、60秒"
+        ],
+        [
+          "丁",
+          "10°、30°",
+          "200毫升、200毫升",
+          "60秒、60秒"
+        ]
+      ],
+      "columnWidths": [
+        847,
+        2177,
+        3931,
+        3930
+      ],
+      "htmlPath": "tables/table-013.html",
+      "assetPath": "assets/table-013.png"
+    },
+    {
+      "index": 14,
+      "bodyIndex": 246,
+      "rows": [
+        [
+          "观察位置",
+          "吹风30秒后的记录"
+        ],
+        [
+          "原沙堆迎风一侧",
+          "细沙明显减少，多数小石砾仍留在原处。"
+        ],
+        [
+          "下风向",
+          "出现新的细沙堆积。"
+        ],
+        [
+          "原沙堆外形",
+          "与吹风前相比发生了改变。"
+        ]
+      ],
+      "columnWidths": [
+        3458,
+        7427
+      ],
+      "htmlPath": "tables/table-014.html",
+      "assetPath": "assets/table-014.png"
+    },
+    {
+      "index": 15,
+      "bodyIndex": 268,
+      "rows": [
+        [
+          "方案",
+          "材料虚拟总价/元",
+          "空车质量/克",
+          "装载1块橡皮后的情况"
+        ],
+        [
+          "甲",
+          "80",
+          "90",
+          "车架变形，无法稳定承载"
+        ],
+        [
+          "乙",
+          "105",
+          "90",
+          "车架稳定，可以承载"
+        ],
+        [
+          "丙",
+          "95",
+          "90",
+          "车架稳定，可以承载"
+        ],
+        [
+          "丁",
+          "85",
+          "115",
+          "车架稳定，可以承载"
+        ]
+      ],
+      "columnWidths": [
+        960,
+        2562,
+        2241,
+        5122
+      ],
+      "htmlPath": "tables/table-015.html",
+      "assetPath": "assets/table-015.png"
+    },
+    {
+      "index": 16,
+      "bodyIndex": 291,
+      "rows": [
+        [
+          "方案",
+          "材料虚拟总价/元",
+          "3次通过沙坑的用时/秒"
+        ],
+        [
+          "改进前",
+          "95",
+          "11、12、11"
+        ],
+        [
+          "改进后",
+          "105",
+          "8、9、8"
+        ]
+      ],
+      "columnWidths": [
+        1664,
+        3201,
+        6020
+      ],
+      "htmlPath": "tables/table-016.html",
+      "assetPath": "assets/table-016.png"
+    },
+    {
+      "index": 17,
+      "bodyIndex": 298,
+      "rows": [
+        [
+          "测试次序",
+          "第1次",
+          "第2次",
+          "第3次"
+        ],
+        [
+          "通过沙坑的用时/秒",
+          "8.0",
+          "8.2",
+          "21.0"
+        ]
+      ],
+      "columnWidths": [
+        3145,
+        2581,
+        2580,
+        2579
+      ],
+      "htmlPath": "tables/table-017.html",
+      "assetPath": "assets/table-017.png"
+    },
+    {
+      "index": 18,
+      "bodyIndex": 309,
+      "rows": [
+        [
+          "观察方式",
+          "记录"
+        ],
+        [
+          "肉眼观察",
+          "水样较清澈，没有看见小生物。"
+        ],
+        [
+          "显微镜观察",
+          "看到几种形状不同的微小生物，有些能主动改变运动方向。"
+        ]
+      ],
+      "columnWidths": [
+        2049,
+        8836
+      ],
+      "htmlPath": "tables/table-018.html",
+      "assetPath": "assets/table-018.png"
+    },
+    {
+      "index": 19,
+      "bodyIndex": 325,
+      "rows": [
+        [
+          "搬运方式",
+          "搬运路程/厘米",
+          "坡道水平占地/厘米",
+          "平均拉力/牛"
+        ],
+        [
+          "甲坡道",
+          "50",
+          "46",
+          "6.0"
+        ],
+        [
+          "乙坡道",
+          "80",
+          "77",
+          "4.5"
+        ],
+        [
+          "丙坡道",
+          "100",
+          "98",
+          "4.0"
+        ],
+        [
+          "直接竖直提起",
+          "20",
+          "不搭坡道",
+          "10.0"
+        ]
+      ],
+      "columnWidths": [
+        2540,
+        2661,
+        2903,
+        2781
+      ],
+      "htmlPath": "tables/table-019.html",
+      "assetPath": "assets/table-019.png"
+    },
+    {
+      "index": 20,
+      "bodyIndex": 332,
+      "rows": [
+        [
+          "方案",
+          "运输和记录",
+          "观察方式",
+          "展示方式"
+        ],
+        [
+          "甲",
+          "分瓶标地点，固定运输",
+          "普通放大镜观察、拍照",
+          "投影展示照片"
+        ],
+        [
+          "乙",
+          "两处水样合装一瓶",
+          "显微镜观察、拍照",
+          "投影展示照片"
+        ],
+        [
+          "丙",
+          "分瓶标地点，固定运输",
+          "光学显微镜观察",
+          "同学依次看目镜"
+        ],
+        [
+          "丁",
+          "分瓶标地点，固定运输",
+          "显微镜观察、拍照",
+          "投影展示照片"
+        ]
+      ],
+      "columnWidths": [
+        1028,
+        4112,
+        3145,
+        2600
+      ],
+      "htmlPath": "tables/table-020.html",
+      "assetPath": "assets/table-020.png"
+    },
+    {
+      "index": 21,
+      "bodyIndex": 339,
+      "rows": [
+        [
+          "时间",
+          "观察记录"
+        ],
+        [
+          "降雨前",
+          "土坡表面没有沟槽；坡脚硬地已清扫干净。"
+        ],
+        [
+          "降雨时",
+          "夹带泥沙的水从坡面流到坡脚硬地。"
+        ],
+        [
+          "降雨后",
+          "坡面出现沟槽；坡脚硬地留下一层泥沙。"
+        ]
+      ],
+      "columnWidths": [
+        1921,
+        8964
+      ],
+      "htmlPath": "tables/table-021.html",
+      "assetPath": "assets/table-021.png"
+    }
+  ],
+  "questions": [
+    {
+      "importKey": "g5-a3-q001",
+      "sourceNumber": 1,
+      "category": "基本知识",
+      "sourceBodyIndices": [
+        7,
+        8,
+        9,
+        10
+      ],
+      "copiedContexts": [],
+      "transformations": [
+        "原卷A—D选项在同一张原图中；保留原图，选项文字使用图中A／B／C／D作指引"
+      ],
+      "editorialMetadata": {
+        "number": 1,
+        "unit": "微小世界",
+        "lesson": "第1课 研究放大镜",
+        "difficulty_target": 0.95,
+        "cognitive": "识记理解",
+        "knowledge": "辨认放大镜镜片透明、中央厚、边缘薄的特征，区分凸透镜与平面玻璃。",
+        "stem": "下图是四种透明玻璃片的侧面示意图，适合做普通放大镜镜片的是（    ）。",
+        "options": {
+          "A": "双凹透镜",
+          "B": "平凹透镜",
+          "C": "双凸透镜",
+          "D": "中央薄边缘厚的弯月形凹透镜"
+        },
+        "answer": "C",
+        "explanation": "C镜片中央厚、边缘薄，是凸透镜，可用作普通放大镜镜片；A、B、D均为中央薄、边缘厚的凹透镜。",
+        "treatment": "网络题源改编",
+        "adaptation_note": "采用HHahn的网络矢量原图，选取其中4、5、1、6号镜片轮廓，裁取重排为A—D，未改变镜片几何轮廓。本题为三种凹透镜与一种凸透镜的四图辨认，答案仍为C。",
+        "source": {
+          "title": "2026年秋教科版（2024）小学科学五年级上册第一单元第一课 研究放大镜 同步练习及解析",
+          "platform": "教习网",
+          "url": "https://jx.panqjy.cn/doc-18535949.html",
+          "grade_version_as_displayed": "2026年秋教科版（2024）五年级上册",
+          "question_locator": "二、单选题第6题；一、填空题第1题",
+          "original_question_summary": "原选择题用平面镜、凸透镜、凹透镜三个选项考镜片种类；填空题考镜片名称、中央与边缘厚薄及透明特征。",
+          "original_answer": "原选择题B；原填空为凸透镜、厚、薄、透明。",
+          "visibility": "已打开网页，完整看到题干、三个选项及参考答案解析。",
+          "verified_locations": "网页正文169—185行、217—218行、226—232行"
+        },
+        "source_title": "2026年秋教科版（2024）小学科学五年级上册第一单元第一课 研究放大镜 同步练习及解析",
+        "source_url": "https://jx.panqjy.cn/doc-18535949.html",
+        "source_position": "二、单选题第6题；一、填空题第1题",
+        "source_grade_edition": "2026年秋教科版（2024）五年级上册",
+        "source_seen": "已打开网页，完整看到题干、三个选项及参考答案解析。",
+        "source_answer_status": "原题相关答案可见；改编后的答案已重新核定。",
+        "preset_difficulty": 0.95,
+        "dimension": "结构辨认",
+        "revision_comment": "本轮按批注采用网络镜片原图裁排，替换原自绘图。C仍为唯一凸透镜，答案不变；图源及许可已列入教师说明。",
+        "image_credits": [
+          {
+            "label": "镜片图",
+            "title": "HHahn Lens types 2.svg",
+            "url": "https://commons.wikimedia.org/wiki/File:Lens_types_2.svg"
+          },
+          {
+            "label": "图像许可",
+            "title": "CC BY-SA 3.0",
+            "url": "https://creativecommons.org/licenses/by-sa/3.0/"
+          }
+        ],
+        "image_note": "镜片图裁排版沿用CC BY-SA 3.0许可。仅选取原图轮廓、重排并加A—D号，未修改镜片形状。"
+      }
+    },
+    {
+      "importKey": "g5-a3-q002",
+      "sourceNumber": 2,
+      "category": "基本知识",
+      "sourceBodyIndices": [
+        11,
+        12,
+        13,
+        14
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 2,
+        "unit": "微小世界",
+        "lesson": "第2课 怎样放得更大",
+        "difficulty_target": 0.9,
+        "cognitive": "识记理解",
+        "knowledge": "两个凸透镜适当组合并调节间距，可进一步放大图像；并非紧贴就有效。",
+        "stem": "用两个放大镜组合观察文字，想看到清晰且更大的图像，下列做法正确的是（ ）。",
+        "options": {
+          "A": "必须将两块镜片紧贴，不能留间隙",
+          "B": "让两块镜片平行对正，适当调整它们之间的距离",
+          "C": "只要增加镜片数量，就不需要调节位置",
+          "D": "两块镜片相距越远，看到的图像一定越清晰"
+        },
+        "answer": "B",
+        "explanation": "组合放大镜需要保持镜片合理对应，并调节到合适间距才能找到清晰放大的图像。",
+        "treatment": "网络题源改编",
+        "adaptation_note": "依据题源单选第4题改写为完整问句，将三个选项扩为四个，补上平行对正条件，避免把紧贴绝对化为任何情况下都无效。",
+        "source": {
+          "title": "2026年秋教科版（2024）小学科学五年级上册第一单元第二课 怎样放得更大 同步练习及解析",
+          "platform": "教习网",
+          "url": "https://jx.panqjy.cn/doc-18535950.html",
+          "grade_version_as_displayed": "2026年秋教科版（2024）五年级上册",
+          "question_locator": "一、单选题第4题",
+          "original_question_summary": "原题用随意摆放、调到合适距离、紧贴三种做法，考查两块放大镜的间距调整。",
+          "original_answer": "B",
+          "visibility": "已打开网页，完整看到题干、三个选项及答案解析；简答题解析还明确平行正对和保持合适距离。",
+          "verified_locations": "网页正文173—176行、238行、272—273行"
+        },
+        "source_caution": "该网页其他科学史题存在把列文虎克说成世界最早显微镜发明者等不严谨表述，本题只采用其间距调整试题，不采用该科学史内容。",
+        "source_title": "2026年秋教科版（2024）小学科学五年级上册第一单元第二课 怎样放得更大 同步练习及解析",
+        "source_url": "https://jx.panqjy.cn/doc-18535950.html",
+        "source_position": "一、单选题第4题",
+        "source_grade_edition": "2026年秋教科版（2024）五年级上册",
+        "source_seen": "已打开网页，完整看到题干、三个选项及答案解析；简答题解析还明确平行正对和保持合适距离。",
+        "source_answer_status": "原题相关答案可见；改编后的答案已重新核定。",
+        "preset_difficulty": 0.9,
+        "dimension": "原理理解"
+      }
+    },
+    {
+      "importKey": "g5-a3-q003",
+      "sourceNumber": 3,
+      "category": "基本知识",
+      "sourceBodyIndices": [
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 3,
+        "unit": "微小世界",
+        "lesson": "第5课 观察细胞",
+        "difficulty_target": 0.9,
+        "cognitive": "识记理解",
+        "knowledge": "依据显微镜下的典型形态辨认洋葱鳞片叶内表皮细胞。",
+        "stem": "下图是显微镜下拍摄的细胞照片。这些细胞最可能是（    ）。",
+        "options": {
+          "A": "洋葱鳞片叶内表皮细胞",
+          "B": "人口腔上皮细胞",
+          "C": "神经细胞",
+          "D": "红细胞"
+        },
+        "answer": "A",
+        "explanation": "照片中的细胞具有清楚的细胞壁，形状近似长方形或多边形，排列紧密；在所给四项中，应辨认为洋葱鳞片叶内表皮细胞。",
+        "treatment": "网络题源改编",
+        "adaptation_note": "保留常见细胞四选一辨识，替换为教育科学出版社官网在线电子教材第18页的原始显微照片。仅裁取图片区域，未重绘、生成或修改细胞形态；不把照片称为示意图。",
+        "source": {
+          "title": "1.2 洋葱表皮的秘密 一课一练 含答案解析",
+          "url": "https://zy.21cnjy.com/25723866",
+          "grade_version_as_displayed": "湘科版新教材五年级下册，网页发布时间2026-05-12；按同考点改编。",
+          "question_locator": "一、选择题第4题及第17题第5小题；参考答案第4题",
+          "original_question_summary": "原题从三幅图中辨认显微镜下的洋葱表皮细胞。",
+          "original_answer": "原选择第4题A。",
+          "visibility": "已实际读取湘科版洋葱表皮练习：选择第4题与第17题第5小题均为辨图题，原参考答案可见。"
+        },
+        "source_title": "1.2 洋葱表皮的秘密 一课一练 含答案解析",
+        "source_url": "https://zy.21cnjy.com/25723866",
+        "source_position": "一、选择题第4题及第17题第5小题；参考答案第4题",
+        "source_grade_edition": "湘科版新教材五年级下册，网页发布时间2026-05-12；按同考点改编。",
+        "source_seen": "已实际读取湘科版洋葱表皮练习：选择第4题与第17题第5小题均为辨图题，原参考答案可见。",
+        "source_answer_status": "原题相关答案可见；改编后的答案已重新核定。",
+        "preset_difficulty": 0.9,
+        "dimension": "形态辨认",
+        "extra_sources": [
+          {
+            "title": "同册观察细胞练习的洋葱表皮形态描述",
+            "url": "https://jx.panqjy.cn/doc-18535953.html"
+          }
+        ],
+        "revision_comment": "本轮按批注替换为本册教材第18页原配图，来源由出版社官网电子教材与单元PDF交叉核对。题干“示意图”改为“照片”，答案A不变。",
+        "image_credits": [
+          {
+            "label": "教材原图",
+            "title": "教育科学出版社 官方电子教材 第18页",
+            "url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/26.jpg"
+          },
+          {
+            "label": "官方教材",
+            "title": "五年级上册 微小世界 单元PDF 第18页",
+            "url": "https://www.esph.com.cn/docs/2026-09/982c0960f84a4a04a70596522b8a58e2.pdf"
+          }
+        ],
+        "image_note": "图为教材第18页“光学显微镜下的洋葱表皮细胞”。保留原图圆形照片及右侧原有连接小点，裁去答案性图注。"
+      }
+    },
+    {
+      "importKey": "g5-a3-q004",
+      "sourceNumber": 4,
+      "category": "基本知识",
+      "sourceBodyIndices": [
+        20,
+        21,
+        22,
+        23,
+        24,
+        25
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 4,
+        "unit": "微小世界",
+        "lesson": "第7课 微生物与人类",
+        "difficulty_target": 0.9,
+        "cognitive": "识记理解",
+        "knowledge": "根据常见食品发酵与霉变实例，辨认微生物有益和有害的不同作用，避免把所有微生物都判为有害。",
+        "stem": "关于微生物与食品的关系，下列说法正确的是（ ）。",
+        "options": {
+          "A": "微生物只能使食物腐败，没有利用价值",
+          "B": "制作面包可利用微生物，因此所有微生物都有益",
+          "C": "霉菌会使食物发霉，因此所有微生物都有害",
+          "D": "某些微生物可用于食品发酵，某些微生物会使食品霉变"
+        },
+        "answer": "D",
+        "explanation": "微生物的作用具有多样性，人们可利用一些微生物制作食品，也需防止微生物导致的食品霉变，不能一概而论。",
+        "treatment": "网络题源改编",
+        "adaptation_note": "依据题源课堂练习第5题、课后判断第17—18题及食品研讨，改为食品情境下的正向四选一题，替换并补足干扰项。",
+        "source": {
+          "title": "教科版（2024）六上科学1.7《微生物与健康》课件（56张PPT） 教案 学习任务单 课后练习 素材",
+          "platform": "21世纪教育网 二一教育",
+          "url": "https://zy.21cnjy.com/21243600",
+          "grade_version_as_displayed": "教科版（2024）六年级上册，网页发布时间2024-09-13；作为同考点旧册题源使用",
+          "question_locator": "课件课堂练习第5题；课后练习判断第17—18题；教案微生物与食品研讨",
+          "original_question_summary": "课堂练习第5题要求选出微生物与人类关系的错误描述，以全部有害为错误项；课后判断分别否定百利无害、肯定并非全部有害。",
+          "original_answer": "课堂练习第5题C；判断第17题错，第18题对。",
+          "visibility": "已打开网页，完整看到相关三选一题的题干选项和给出的答案；课后判断及答案均可见。",
+          "verified_locations": "网页正文107—115行、145—146行、400—408行"
+        },
+        "alternate_source": {
+          "title": "第一单元 微小世界 第7课时 微生物与人类 同步练习（含答案）",
+          "url": "https://edu.21cnjy.com/p-26187171.html",
+          "locator": "一、选择题第6题",
+          "note": "搜索索引可见完整三选项及答案C，考点高度匹配；但2026-10-28实际打开返回站点暂停，不推荐用作主链接。"
+        },
+        "source_title": "教科版（2024）六上科学1.7《微生物与健康》课件（56张PPT） 教案 学习任务单 课后练习 素材",
+        "source_url": "https://zy.21cnjy.com/21243600",
+        "source_position": "课件课堂练习第5题；课后练习判断第17—18题；教案微生物与食品研讨",
+        "source_grade_edition": "教科版（2024）六年级上册，网页发布时间2024-09-13；作为同考点旧册题源使用",
+        "source_seen": "已打开网页，完整看到相关三选一题的题干选项和给出的答案；课后判断及答案均可见。",
+        "source_answer_status": "原题相关答案可见；改编后的答案已重新核定。",
+        "preset_difficulty": 0.9,
+        "dimension": "作用辨析"
+      }
+    },
+    {
+      "importKey": "g5-a3-q005",
+      "sourceNumber": 5,
+      "category": "基本知识",
+      "sourceBodyIndices": [
+        26,
+        27,
+        28,
+        29
+      ],
+      "copiedContexts": [],
+      "transformations": [
+        "原卷A—D选项在同一张原图中；保留原图，选项文字使用图中A／B／C／D作指引"
+      ],
+      "editorialMetadata": {
+        "number": 5,
+        "unit": "工具与技术",
+        "lesson": "第1课 各种各样的工具",
+        "cognitive": "分析应用",
+        "preset_difficulty": 0.95,
+        "stem": "要把大量书本从教室前面运到后面，地面平坦、通道足够宽，途中没有台阶。选用下列哪种工具最合适？（    ）",
+        "options": {
+          "A": "背篓",
+          "B": "扁担",
+          "C": "四轮平板手推车",
+          "D": "货车"
+        },
+        "answer": "C",
+        "explanation": "工具要与任务和场地相适应。四轮平板手推车适合在平坦且宽度足够的通道中搬运较多书本，比背负、肩挑更省力；货车不适合进入教室。",
+        "source_title": "第二单元 工具与技术 课时练（无答案）",
+        "source_url": "https://zy.21cnjy.com/26619088",
+        "source_platform": "21世纪教育网 二一教育",
+        "source_grade_edition": "网页标为2026年9月24日发布、教科版新教材五年级上册第二单元",
+        "source_locator": "2.1各种各样的工具 二、任务层 任务二第2题",
+        "source_question_type": "四选一单项选择题",
+        "source_answer_status": "原资源标明无答案；网页已完整呈现题干和A-D四个选项，本题答案由科学原理独立核定。",
+        "evidence_seen": "已打开原页面，正文第82至87行可见从教室前面往后面运书的任务及完整四个选项；页面第57行可见发布时间和教材标识。",
+        "adaptation": "保留原题搬运书本任务和四种备选工具，补充平坦、通道足够宽、无台阶的场地条件，改写题干，避免工具选择因环境不明产生歧义。",
+        "source_use_label": "网络题改编",
+        "figure_needed": false,
+        "source_position": "2.1各种各样的工具 二、任务层 任务二第2题",
+        "source_seen": "已打开原页面，正文第82至87行可见从教室前面往后面运书的任务及完整四个选项；页面第57行可见发布时间和教材标识。",
+        "adaptation_note": "保留原题搬运书本任务和四种备选工具，补充平坦、通道足够宽、无台阶的场地条件，改写题干，避免工具选择因环境不明产生歧义。 本轮将文字选项配上对应实物网图，以原图等比缩放并排排版；扁担图只裁去上下纯空白，所有工具结构均保留。",
+        "treatment": "网络题源改编",
+        "knowledge": "依据搬运任务、环境和使用效果选择合适工具，认识工具与需求的关系。",
+        "dimension": "工具选择",
+        "revision_comment": "本轮按批注补上四种工具的真实网络照片，A背篓、B扁担、C四轮平板手推车、D货车一一对应。题干与答案C保留。",
+        "image_credits": [
+          {
+            "label": "A背篓",
+            "title": "背篓 实物原图",
+            "url": "https://m.media-amazon.com/images/I/41AnENWSZtL._SL500_.jpg"
+          },
+          {
+            "label": "B扁担",
+            "title": "1stDibs 扁担与竹筐 原图",
+            "url": "https://a.1stdibscdn.com/far-eastern-early-20th-century-shoulder-yoke-with-bamboo-and-rattan-baskets-for-sale/1121189/f_194758421594910350239/19475842_master.jpg"
+          },
+          {
+            "label": "C手推车",
+            "title": "四轮平板手推车 实物原图",
+            "url": "https://s.alicdn.com/%40sc04/kf/H99ea9634cf1e4a1e864f778e211509bft/Heavy-Duty-4-Wheel-Plastic-Hand-Truck-Platform-Cart-Trolley-200kg.jpg"
+          },
+          {
+            "label": "D货车",
+            "title": "日野香港 官方货车原图",
+            "url": "https://hino.com.hk/sites/default/files/products/photos/300-g01.jpg"
+          },
+          {
+            "label": "教材参照",
+            "title": "教育科学出版社 工具与技术 第35页搬书活动",
+            "url": "https://www.esph.com.cn/docs/2026-09/43ed2bf8fa99453fa8cd28cef26a3b13.pdf"
+          }
+        ],
+        "image_note": "四项照片分别来自背篓商品图、1stDibs扁担实物图、四轮平板车商品图、日野香港官网货车图。仅等比缩放、居中排版及裁去B图纯空白，不改变工具结构。"
+      }
+    },
+    {
+      "importKey": "g5-a3-q006",
+      "sourceNumber": 6,
+      "category": "基本知识",
+      "sourceBodyIndices": [
+        30,
+        31,
+        32,
+        33,
+        34
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 6,
+        "unit": "工具与技术",
+        "lesson": "第2课 独轮车省力的秘密",
+        "cognitive": "识记理解",
+        "preset_difficulty": 0.9,
+        "stem": "图示为独轮车抬起车架时的杠杆模型。图中甲、乙、丙依次相当于（    ）。",
+        "options": {
+          "A": "支点、用力点、阻力点",
+          "B": "支点、阻力点、用力点",
+          "C": "用力点、支点、阻力点",
+          "D": "阻力点、用力点、支点"
+        },
+        "answer": "B",
+        "explanation": "在抬起独轮车车身的杠杆模型中，车轮轴附近提供转动支撑，货物处是克服阻力的位置，扶手处是人手施力的位置，因此依次是支点、阻力点和用力点。",
+        "source_title": "小学科学新教科版五年级上册2.2 独轮车省力的秘密课堂练习（附参考答案）（2026秋）",
+        "source_url": "https://jx.panqjy.cn/doc-18583633.html",
+        "source_platform": "教习网 鹿哥教育",
+        "source_grade_edition": "网页标为2026秋新教科版五年级上册，2026年7月20日发布",
+        "source_locator": "一、填空题第2题；参考答案一第2题",
+        "source_question_type": "填空题",
+        "source_answer_status": "网页完整呈现三处位置的填空及答案，答案顺序为支点、阻力点、用力点。原页另一处简答把支点概括为车轮着地位置；本题采用教材常用的车架杠杆模型并限定车轮轴处，另用同课教案交叉核对。",
+        "evidence_seen": "已打开原页面，正文第151至156行见题目，第186至192行见填空答案。补充教案正文第287行及第310至317行明确列出轮轴/扶手/车斗对应支点/用力点/阻力点。",
+        "supplementary_sources": [
+          {
+            "title": "2026年教科版五年级科学上册2.2 独轮车省力的秘密教学设计",
+            "url": "https://jx.panqjy.cn/doc-18574104.html",
+            "locator": "疑难解答及杠杆三点对应表"
+          }
+        ],
+        "adaptation": "将原填空题改为四选一，统一使用支点、用力点、阻力点术语；增加自行绘制的模型图，明确甲为车轮轴、乙为货物受力处、丙为手握扶手处。不得把本题标为网络四选一原题。",
+        "source_use_label": "网络填空题改编",
+        "figure_needed": true,
+        "figure_description": "自行绘制简洁侧视杠杆模型：一根车架杆从左下的车轮轴甲延伸到右上的扶手丙，中部货物乙位于甲、丙之间；甲用圆点标在轮心（轮轴），货物用简洁方块表示，乙用引线指货物作用于车架的位置，丙用引线指扶手末端。图下注明独轮车的杠杆模型。三个标签只能标甲乙丙及部位名称，不能直接标支点、阻力点、用力点，以免泄露答案。不使用网页原图。",
+        "source_position": "一、填空题第2题；参考答案一第2题",
+        "source_seen": "已打开原页面，正文第151至156行见题目，第186至192行见填空答案。补充教案正文第287行及第310至317行明确列出轮轴/扶手/车斗对应支点/用力点/阻力点。",
+        "adaptation_note": "将原填空题改为四选一，统一使用支点、用力点、阻力点术语；增加自行绘制的模型图，明确甲为车轮轴、乙为货物受力处、丙为手握扶手处。不得把本题标为网络四选一原题。",
+        "treatment": "网络题源改编",
+        "knowledge": "在独轮车示意图中辨认支点、用力点、阻力点，并对应车轮轴、扶手和货物。",
+        "dimension": "结构辨认"
+      }
+    },
+    {
+      "importKey": "g5-a3-q007",
+      "sourceNumber": 7,
+      "category": "基本知识",
+      "sourceBodyIndices": [
+        35,
+        36,
+        37,
+        38
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 7,
+        "unit": "工具与技术",
+        "lesson": "第5课 妙用滑轮",
+        "cognitive": "识记理解",
+        "preset_difficulty": 0.95,
+        "stem": "使用滑轮提升重物时，区分定滑轮和动滑轮的主要依据是（    ）。",
+        "options": {
+          "A": "滑轮是否转动",
+          "B": "滑轮的直径大小",
+          "C": "绳子的粗细",
+          "D": "滑轮的轴是否随重物一起移动"
+        },
+        "answer": "D",
+        "explanation": "定滑轮的轴位置固定，动滑轮的轴随重物一起移动。两种滑轮在使用过程中都可能转动，因此不能仅凭轮是否转动判断类型。",
+        "source_title": "小学科学新教科版五年级上册2.5 妙用滑轮课堂练习（附参考答案）（2026秋）",
+        "source_url": "https://jx.panqjy.cn/doc-18583634.html",
+        "source_platform": "教习网 鹿哥教育",
+        "source_grade_edition": "网页标为2026秋新教科版五年级上册，2026年7月20日发布",
+        "source_locator": "一、填空题第2题及参考答案一第2题；四、简答题第1题及其答案",
+        "source_question_type": "填空题和简答题",
+        "source_answer_status": "题目及参考答案均完整可见，明确固定位置不随重物移动为定滑轮、随重物移动为动滑轮。",
+        "evidence_seen": "已打开原页面，正文第151至154行见定义填空，第185至193行见对应答案。",
+        "adaptation": "把原来的类型名称填空转换为分类依据四选一，增加轮是否转动这一常见混淆项及两个属性干扰项；不沿用原页关于动滑轮用力方向的绝对化解释。",
+        "source_use_label": "网络填空题改编",
+        "figure_needed": false,
+        "source_position": "一、填空题第2题及参考答案一第2题；四、简答题第1题及其答案",
+        "source_seen": "已打开原页面，正文第151至154行见定义填空，第185至193行见对应答案。",
+        "adaptation_note": "把原来的类型名称填空转换为分类依据四选一，增加轮是否转动这一常见混淆项及两个属性干扰项；不沿用原页关于动滑轮用力方向的绝对化解释。 本稿调整选项顺序。",
+        "treatment": "网络题源改编",
+        "knowledge": "以轴的位置是否随重物移动，区分定滑轮和动滑轮；不能只看轮子是否转动。",
+        "dimension": "概念辨析"
+      }
+    },
+    {
+      "importKey": "g5-a3-q008",
+      "sourceNumber": 8,
+      "category": "基本知识",
+      "sourceBodyIndices": [
+        39,
+        40,
+        41
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 8,
+        "unit": "工具与技术",
+        "lesson": "第6课 给小车安装方向盘",
+        "cognitive": "识记理解",
+        "preset_difficulty": 0.9,
+        "stem": "转动同一个轮轴，在大轮边缘用力比在细轴上用力通常会（    ）。",
+        "options": {
+          "A": "更省力",
+          "B": "更费力",
+          "C": "用力相同",
+          "D": "无法带动细轴转动"
+        },
+        "answer": "A",
+        "explanation": "轮和轴固定并一起转动，在相同阻力条件下，在大轮边缘施力可用较小的力带动轴转动。省力作用与施力位置有关，不能笼统认为任何轮轴用法都省力。",
+        "source_title": "小学科学新教科版五年级上册2.6 给小车安装方向盘课堂练习（附参考答案）（2026秋）",
+        "source_url": "https://jx.panqjy.cn/doc-18583635.html",
+        "source_platform": "教习网 鹿哥教育",
+        "source_grade_edition": "网页标为2026秋新教科版五年级上册，2026年7月20日发布",
+        "source_locator": "一、填空题第3题及答案；五、轮轴省力对比实验记录及答案",
+        "source_question_type": "填空题、实验记录题",
+        "source_answer_status": "题干和答案完整可见，原填空答案为轮、轴；实验记录给出轴上用力、小轮用力、大轮用力的比较。",
+        "evidence_seen": "已打开原页面，正文第151至156行见填空，第185至197行见答案与实验记录结论。",
+        "adaptation": "以原填空和实验结论改为直接比较施力位置的四选一，补足同一轴、同样阻力、轮轴固定同步转动条件；删除原资料其他与本题无关或表述不严谨的内容。",
+        "source_use_label": "网络题改编",
+        "figure_needed": false,
+        "source_position": "一、填空题第3题及答案；五、轮轴省力对比实验记录及答案",
+        "source_seen": "已打开原页面，正文第151至156行见填空，第185至197行见答案与实验记录结论。",
+        "adaptation_note": "比较同一轮轴在克服相同阻力时的用力，缩短题干，直接比较在大轮边缘与在细轴上用力。D项考查轮和轴是否会一起转动。",
+        "treatment": "网络题源改编",
+        "knowledge": "在同一轴、相同阻力条件下，对比在轮缘与直接在轴上施力，解释轮轴的省力作用。",
+        "dimension": "原理理解",
+        "revision_comment": "缩短轮轴比较的题干，直接比较在轮上与在轴上用力，答案仍为A。"
+      }
+    },
+    {
+      "importKey": "g5-a3-q009",
+      "sourceNumber": 9,
+      "category": "基本知识",
+      "sourceBodyIndices": [
+        42,
+        43,
+        44
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 9,
+        "stem": "拆解小车模型后发现，车架连接着车身、车轴等部件。车架的主要作用是（    ）。",
+        "options": {
+          "A": "储存驱动小车的电能",
+          "B": "为小车提供驱动力",
+          "C": "与地面接触并滚动",
+          "D": "支撑并固定相关部件"
+        },
+        "answer": "D",
+        "explanation": "车架用于支撑、连接和固定部件。储存电能、提供驱动力、与地面接触滚动分别属于电池、电动机、车轮等部件的作用。",
+        "source_title": "2026年教科版五年级上册科学3.1 拆解我的小车模型 一课一练",
+        "source_url": "https://jx.panqjy.cn/doc-18871101.html",
+        "source_grade_edition": "网页标注2026年教科版五年级上册，2026年10月12日发布。",
+        "source_position": "一、选择题第3题及参考答案第3条",
+        "source_seen": "网页完整显示车架作用三选题及答案B，内容为支撑、固定部件。",
+        "source_answer_status": "原题有参考答案；改编后的答案重新核定。",
+        "adaptation_note": "按原三选题扩成四选一，题干限定小车模型车架，干扰项分别取其他部件的功能，调整答案位置。",
+        "treatment": "网络题源改编",
+        "unit": "运动和力",
+        "knowledge": "把小车的车身、车轮、车轴、连接部件与承载、滚动、连接等功能对应。",
+        "preset_difficulty": 0.8,
+        "lesson": "第1课 拆解我的小车模型",
+        "dimension": "结构与功能",
+        "cognitive": "识记理解"
+      }
+    },
+    {
+      "importKey": "g5-a3-q010",
+      "sourceNumber": 10,
+      "category": "基本知识",
+      "sourceBodyIndices": [
+        45,
+        46,
+        47,
+        48,
+        49,
+        50
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 10,
+        "stem": "如图，松手后垫圈下落，拉动小车。使小车运动的动力主要来自（    ）。",
+        "options": {
+          "A": "细绳自身受到的重力",
+          "B": "垫圈受到的竖直向下的重力",
+          "C": "小车本身受到的重力",
+          "D": "小车与桌面之间的摩擦力"
+        },
+        "answer": "B",
+        "explanation": "垫圈受重力作用下落，通过细绳的拉力带动小车。这里的重力是地球吸引造成的力，方向竖直向下。",
+        "source_title": "五华区小学2025至2026学年上学期练习卷 四年级三单元科学",
+        "source_url": "https://31824296.s21i.faiusr.com/61/ABUIABA9GAAgyaKjxwYo8IqwogY.pdf",
+        "source_grade_edition": "PDF卷首标注五华区小学2025—2026学年上学期四年级第三单元科学。按同考点迁移使用。",
+        "source_position": "PDF第2页 第26题第1小题",
+        "source_seen": "已读取PDF全文；原小题为三选一，选项是垫圈重力、桌面摩擦力、细线弹力。原PDF无参考答案。",
+        "source_answer_status": "原PDF未附答案；本题答案按重力与细绳传力原理独立核定。",
+        "adaptation_note": "将原实验题的动力来源小题改为四选一；增加自行绘制的装置图，画出绳子经桌边定滑轮转向并悬挂垫圈的路径，缩短文字。配图为实验装置示意图，不是教材原图。",
+        "treatment": "网络题源改编",
+        "unit": "运动和力",
+        "knowledge": "认识重力及其作用方向，理解悬挂重物可通过绳子驱动小车运动。",
+        "preset_difficulty": 0.95,
+        "lesson": "第2课 用重物驱动小车",
+        "dimension": "概念理解",
+        "cognitive": "识记理解",
+        "revision_comment": "补充重力小车实验装置示意图，删去重复的装置长描述，答案仍为B。"
+      }
+    },
+    {
+      "importKey": "g5-a3-q011",
+      "sourceNumber": 11,
+      "category": "基本知识",
+      "sourceBodyIndices": [
+        51,
+        52,
+        53,
+        54
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 11,
+        "stem": "关于橡皮筋产生的弹力，下列说法正确的是（    ）。",
+        "options": {
+          "A": "橡皮筋被拉长时不会产生弹力",
+          "B": "橡皮筋无论拉多长都能恢复原状",
+          "C": "在一定限度内拉长后，会产生使其恢复原状的弹力",
+          "D": "橡皮筋产生的弹力方向总是竖直向下"
+        },
+        "answer": "C",
+        "explanation": "橡皮筋在一定限度内被拉长，会产生使其恢复原状的弹力；超过弹性限度可能不能恢复原长。弹力的方向与形变情况有关，并非总是竖直向下。",
+        "source_title": "五华区小学2025至2026学年上学期练习卷 四年级三单元科学",
+        "source_url": "https://31824296.s21i.faiusr.com/61/ABUIABA9GAAgyaKjxwYo8IqwogY.pdf",
+        "source_grade_edition": "同第10题题源，为四年级第三单元科学练习卷。",
+        "source_position": "PDF第2页 第28题第2至3小题",
+        "source_seen": "原第28题第2小题考驱动车轮的弹力；第3小题考超过弹性限度可能不能恢复原长。均为三选题，原PDF未附答案。",
+        "source_answer_status": "原PDF未附答案；本题答案按弹性形变及弹性限度独立核定。",
+        "adaptation_note": "保留弹力和弹性限度的概念辨析，将原来不自然的D项换为把重力方向误套给弹力的常见错误。改编后重新核定答案C唯一正确。",
+        "treatment": "网络题源改编",
+        "unit": "运动和力",
+        "knowledge": "理解橡皮筋产生弹力的条件，区分弹性形变范围内的恢复与拉断等情形。",
+        "preset_difficulty": 0.8,
+        "lesson": "第3课 用弹力驱动小车",
+        "dimension": "概念辨析",
+        "cognitive": "识记理解",
+        "revision_comment": "用弹力方向与重力方向的常见混淆替换不自然的D项，答案仍为C。"
+      }
+    },
+    {
+      "importKey": "g5-a3-q012",
+      "sourceNumber": 12,
+      "category": "基本知识",
+      "sourceBodyIndices": [
+        55,
+        56,
+        57,
+        58
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 12,
+        "stem": "汽车的驱动轮在泥地里打滑。司机在驱动轮前方铺上沙子，主要是为了（    ）。",
+        "options": {
+          "A": "增大轮胎与地面间的摩擦力",
+          "B": "减小轮胎与地面间的摩擦力",
+          "C": "增大发动机提供的动力",
+          "D": "减小汽车受到的重力"
+        },
+        "answer": "A",
+        "explanation": "铺沙改变轮胎与地面的接触情况，增大摩擦，使驱动轮不易打滑。这个做法没有增加发动机动力，也没有减小汽车受到的重力。",
+        "source_title": "2026年教科版五年级上册科学3.5 摩擦力的比较 一课一练",
+        "source_url": "https://jx.panqjy.cn/doc-18871099.html",
+        "source_grade_edition": "网页为教科版新教材五年级上册第3单元第5课同步练习。",
+        "source_position": "五、综合题第15—16题及其参考答案",
+        "source_seen": "已实际读取原网页：综合题给出汽车泥地打滑、铺沙或石子防滑的情境，第16题答案B解释为增大车轮与地面间的摩擦。",
+        "source_answer_status": "原题有参考答案；本题综合改编后独立核定。",
+        "adaptation_note": "放弃将轮胎与车轴两个部位组合的情境，改用同题源原有的泥地铺沙案例。保留解决打滑问题的因果分析，补足四个选项并将正确项调整为A。",
+        "treatment": "网络题源改编",
+        "unit": "运动和力",
+        "knowledge": "判断生活情境中应增大有益摩擦还是减小有害摩擦，并选择合理方法。",
+        "preset_difficulty": 0.8,
+        "lesson": "第5课 摩擦力的比较",
+        "dimension": "生活应用",
+        "cognitive": "分析应用",
+        "revision_comment": "改为汽车打滑后铺沙的单一情境，并改用同题源综合题15—16，答案仍为A。"
+      }
+    },
+    {
+      "importKey": "g5-a3-q013",
+      "sourceNumber": 13,
+      "category": "基本知识",
+      "sourceBodyIndices": [
+        59,
+        60,
+        61,
+        62,
+        63
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 13,
+        "unit": "地球表面的变化",
+        "lesson": "第1课 地球的表面",
+        "blueprint_point": "根据地形图的图例或特征辨认平原、山地、高原等",
+        "cognitive": "识记理解",
+        "preset_difficulty": 0.8,
+        "stem": "下图是一种地形的示意图，这种地形是（    ）。",
+        "options": {
+          "A": "平原",
+          "B": "高原",
+          "C": "丘陵",
+          "D": "盆地"
+        },
+        "answer": "B",
+        "explanation": "高原总体海拔较高、面积较大，内部通常较开阔，边缘较陡。平原通常海拔较低，丘陵为低矮起伏的地形，盆地则四周较高、中间较低。",
+        "adaptation_status": "网络选择题改编",
+        "adaptation_note": "保留原第17题高原辨认的四选项，将文字特征改为自行绘制的立体地形图，加入海平面和约1500米海拔信息。图中顶部开阔、起伏较小，边缘较陡；不依赖颜色判断地形。",
+        "source_title": "自测卷（期中情境卷）（含答案）2026-2027学年教科版五年级科学上册",
+        "source_url": "https://jx.panqjy.cn/doc-18898656.html",
+        "source_position": "选择题第17题及答案第17条",
+        "source_grade_edition": "网页标注2026—2027学年教科版五年级上册；该卷前段含旧版“光”内容，不能认定整卷完全匹配本次新编四单元，仅使用地形考点题。",
+        "source_seen": "已实际打开网页全文。原第17题以海拔较高、面积大、外围较陡、内部起伏和缓为条件，四个选项依次为平原、丘陵、高原、盆地；答案区明确17.C，并解释为高原特征。",
+        "source_evidence_locations": "网页正文行239—240、答案行342（本次web读取行号，非原试卷页码）",
+        "quality_note": "本题仅使用地形特征，不把分层设色图的某一颜色机械等同于所有实际地形。难度0.80为蓝图预设，非网络来源实测结果。",
+        "source_answer_status": "原题相关答案可见；改编后的答案已重新核定。",
+        "treatment": "网络题源改编",
+        "knowledge": "根据地形图的图例或特征辨认平原、山地、高原等，正确读取图示信息。",
+        "dimension": "图示解读",
+        "extra_sources": [
+          {
+            "title": "中国科学院地理科学与资源研究所 什么是高原",
+            "url": "https://igsnrr.cas.cn/cbkx/kpyd/dlzs/land/202009/t20200910_5692583.html"
+          }
+        ],
+        "revision_comment": "将文字特征辨认改为带海拔信息的地形图辨认，答案仍为B。"
+      }
+    },
+    {
+      "importKey": "g5-a3-q014",
+      "sourceNumber": 14,
+      "category": "基本知识",
+      "sourceBodyIndices": [
+        64,
+        65,
+        66,
+        67
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 14,
+        "unit": "地球表面的变化",
+        "lesson": "第4课 地球表面的岩石",
+        "blueprint_point": "区分岩石与矿物，依据花岗岩的观察资料辨认其由多种矿物组成",
+        "cognitive": "识记理解",
+        "preset_difficulty": 0.8,
+        "stem": "观察记录表明，一块花岗岩中含有石英、长石和云母。关于这块花岗岩，下列说法正确的是（    ）。",
+        "options": {
+          "A": "花岗岩本身就是一种矿物",
+          "B": "石英、长石和云母都属于岩石",
+          "C": "这块花岗岩由多种矿物组成",
+          "D": "所有岩石都只由这三种矿物组成"
+        },
+        "answer": "C",
+        "explanation": "石英、长石和云母是矿物，花岗岩是由这些矿物等组成的岩石。岩石与矿物不是同一概念；其他岩石的矿物组成不一定相同，也有主要由一种矿物组成的岩石。",
+        "adaptation_status": "网络试题综合改编",
+        "adaptation_note": "综合原资料“考点3”选择题第2题（花岗岩的组成矿物辨认）和判断题第1题（岩石可由一种或多种矿物组成）改编。新增观察记录情境，重写全部选项；原选择题为三选项，本题扩为四选项。源题不是本题的逐字原题。",
+        "source_title": "单元考点大通关 四年级科学下册湘科版第四单元岩石与矿物 复习学案（学生版加教师版）",
+        "source_url": "https://zy.21cnjy.com/25866524",
+        "source_position": "第三部分专项训练 考点3 一、选择题第2题及二、判断题第1题",
+        "source_grade_edition": "湘科版四年级下册；网页发布时间2026-06-01，按考点迁移供本次教科版五上使用。",
+        "source_seen": "已实际打开网页全文。原选择第2题要求识别花岗岩不包含的矿物，选项为石墨、石英、云母，答案A；解析提及石英、长石、云母。紧接判断题第1题“所有岩石均为多种矿物组成”的判断为错误，并解释可由一种或多种矿物组成。",
+        "source_evidence_locations": "网页正文行155—172（本次web读取行号）",
+        "quality_note": "改编避免原资料中“不含某物”的绝对概括，限定为题干给定标本的观察记录，不将花岗岩组成外推到所有岩石。难度0.80为蓝图预设。",
+        "source_answer_status": "原题相关答案可见；改编后的答案已重新核定。",
+        "treatment": "网络题源改编",
+        "knowledge": "区分岩石与矿物，依据花岗岩的观察资料辨认其由多种矿物组成。",
+        "dimension": "概念辨析"
+      }
+    },
+    {
+      "importKey": "g5-a3-q015",
+      "sourceNumber": 15,
+      "category": "基本知识",
+      "sourceBodyIndices": [
+        68,
+        69,
+        70,
+        71,
+        72
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 15,
+        "unit": "地球表面的变化",
+        "lesson": "第5课 岩石的类别与变化",
+        "blueprint_point": "结合标本照片及被胶结的磨圆砾石特征，辨认常见沉积岩中的砾岩。",
+        "cognitive": "识记理解",
+        "preset_difficulty": null,
+        "stem": "图中岩石含有许多被胶结在一起的圆形或椭圆形小石块。这块岩石是（    ）。",
+        "options": {
+          "A": "砾岩",
+          "B": "花岗岩",
+          "C": "大理岩",
+          "D": "玄武岩"
+        },
+        "answer": "A",
+        "explanation": "砾岩中能见到被胶结在一起的圆形或椭圆形砾石。照片及所给特征对应砾岩；不能仅依据岩石颜色判断其名称。砾岩属于沉积岩。",
+        "adaptation_status": "根据官方网络照片及同课教学材料新编",
+        "adaptation_note": "按本次批注删除三类岩石形成过程的组合匹配，仅保留一块岩石的照片辨认。照片采用香港土木工程拓展署图16原图，未改变岩石形态，保留原比例尺；四个选项均为具体岩石名称。题目为据网络素材新编，不标作网页原题。认知要求由分析应用调整为识记理解；原细目表预设p=0.70需重新估计。",
+        "source_title": "矿物与岩石 地质的基础材料",
+        "source_url": "https://hkss.cedd.gov.hk/hkss/sc/publications-and-resources/educational-materials/hong-kong-geology/chapter-1/index.html",
+        "source_position": "沉积岩的特征 碎屑沉积岩 图16及图注",
+        "source_grade_edition": "香港土木工程拓展署地质科普材料；按本册常见岩石辨认考点使用。",
+        "source_seen": "已实际读取官方网页及查看原始照片，图16明确标为砾岩并说明含被磨圆的岩石碎屑。",
+        "source_evidence_locations": "官方地质科普网页 沉积岩的特征 图16及图注。",
+        "quality_note": "照片保留比例尺；根据磨圆砾石胶结特征辨认，认知要求为识记理解。改题后的预设难度尚待估计。",
+        "source_answer_status": "依据官方照片与图注重新命制；不是原网页已有的选择题。",
+        "treatment": "根据网络素材新编",
+        "knowledge": "结合标本照片及被胶结的磨圆砾石特征，辨认常见沉积岩中的砾岩。",
+        "dimension": "岩石辨识",
+        "extra_sources": [
+          {
+            "title": "同课范围参照 4.5 岩石的类别与变化 2026—2027学年教科版五上课件",
+            "url": "https://www.renrendoc.com/paper/537231615.html"
+          }
+        ],
+        "difficulty_note": "原细目表预设p=0.70；改题后需重新估计，未实测。",
+        "original_preset_difficulty": 0.7,
+        "original_blueprint_point": "根据形成过程资料区分岩浆岩、沉积岩、变质岩，不以单一外观作判断",
+        "revision_comment": "改为一块砾岩的照片辨识，答案仍为A；认知要求由分析应用调整为识记理解，原预设难度需重新估计。"
+      }
+    },
+    {
+      "importKey": "g5-a3-q016",
+      "sourceNumber": 16,
+      "category": "科学探究",
+      "sourceBodyIndices": [
+        74,
+        75,
+        76,
+        77
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 16,
+        "stem": "小科用手持式简易显微镜观察叶片，物镜已对准叶片，视野明亮，但图像模糊。下一步最合理的是（    ）。",
+        "options": {
+          "A": "只把LED光源调得更亮",
+          "B": "只换一片面积更大的叶片",
+          "C": "保持位置稳定，慢慢转动调焦环",
+          "D": "来回晃动显微镜，快速更换观察位置"
+        },
+        "answer": "C",
+        "explanation": "已看到明亮视野，说明光源已提供照明；图像模糊时应保持仪器和物体稳定，调节调焦环寻找清晰图像。增加亮度或晃动仪器不能代替调焦。",
+        "source_title": "教育科学出版社官网在线电子教材 科学五年级上册",
+        "source_url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/index.html",
+        "source_position": "教材第10页仪器结构图、第11页手持式简易显微镜使用步骤；电子书第18、19页",
+        "adaptation_note": "依据教材仪器结构和使用步骤新编故障排查情境，非网页已有原题。观察现象为命题设置。",
+        "审查备注": "严格区分调焦环与LED光源，已明确物镜对准且视野明亮，避免把无光、未对准等其他故障混入；C唯一。",
+        "extra_sources": [
+          {
+            "title": "官方教材第10页原页图",
+            "url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/18.jpg"
+          },
+          {
+            "title": "官方教材第11页原页图",
+            "url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/19.jpg"
+          }
+        ],
+        "unit": "微小世界",
+        "blueprint_point": "在手持式简易显微镜观察中，区分调焦装置和光源的作用，排查图像不清原因。",
+        "preset_difficulty": 0.9,
+        "question_type": "科学探究",
+        "lesson": "第3课 用简易显微镜观察",
+        "dimension": "仪器操作",
+        "cognitive": "分析应用",
+        "treatment": "依据教材及网络素材新编",
+        "knowledge": "在手持式简易显微镜观察中，区分调焦装置和光源的作用，排查图像不清原因。",
+        "material": ""
+      }
+    },
+    {
+      "importKey": "g5-a3-q017",
+      "sourceNumber": 17,
+      "category": "科学探究",
+      "sourceBodyIndices": [
+        78,
+        79,
+        80,
+        81,
+        82,
+        83
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 17,
+        "stem": "小科正在进行图中的操作。对这一操作及其后续步骤，判断正确的是（    ）。",
+        "options": {
+          "A": "正在对光，完成后直接画出细胞图",
+          "B": "正在对光，完成后把玻片标本放上载物台",
+          "C": "正在装片，完成后重新安放显微镜",
+          "D": "正在调焦，完成后取下标本再对光"
+        },
+        "answer": "B",
+        "explanation": "照片中双手正在调节反光镜，是对光操作。对光后从目镜中看到明亮光圈，接着应放置玻片标本，再调焦观察。未装片就不能记录细胞图。",
+        "source_title": "教育科学出版社官网在线电子教材 科学五年级上册",
+        "source_url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/index.html",
+        "source_position": "教材第15页光学显微镜操作照片及五步使用方法；电子书第23页",
+        "adaptation_note": "依据真实教材操作照片及流程新编。照片从第15页原始JPEG页图按原像素裁切，裁去原有“②对光”步骤标题，只保留双手调节反光镜的动作，不改动仪器或操作。非网络原选择题。",
+        "figure_file": "/Users/zhangbenchley/Desktop/工作文档/期末出卷/.work_inquiry25_20261028/assets/q17_official_microscope_light_alignment_p15.png",
+        "figure_caption": "显微镜操作照片",
+        "figure_alt": "双手调节显微镜下部镜面的操作照片。",
+        "figure_width_cm": 5.0,
+        "审查备注": "配图确为本册教材原照片；不把步骤名放入学生图注。由操作图判定阶段并选择后续步骤，属于分析应用。图中不是手持LED显微镜，不引入打开电源等干扰。B唯一。",
+        "image_source": {
+          "url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/23.jpg",
+          "file": "/Users/zhangbenchley/Desktop/工作文档/期末出卷/.work_inquiry25_20261028/assets/official_ebook_page023.jpg",
+          "crop_xyxy": [
+            829,
+            875,
+            1229,
+            1033
+          ],
+          "original_size": [
+            1357,
+            1920
+          ],
+          "crop_size": [
+            400,
+            158
+          ],
+          "sha256_original": "cf3619c647dbc66562c3140ca806a6409a84c3fe36700f889cdfa3498e82b0f9"
+        },
+        "unit": "微小世界",
+        "blueprint_point": "依据光学显微镜操作图，判断安放、对光、装片和调焦的规范做法。",
+        "preset_difficulty": 0.9,
+        "question_type": "科学探究",
+        "lesson": "第4课 用光学显微镜观察",
+        "dimension": "仪器操作",
+        "cognitive": "分析应用",
+        "treatment": "依据教材及网络素材新编",
+        "knowledge": "依据光学显微镜操作图，判断安放、对光、装片和调焦的规范做法。",
+        "material": ""
+      }
+    },
+    {
+      "importKey": "g5-a3-q018",
+      "sourceNumber": 18,
+      "category": "科学探究",
+      "sourceBodyIndices": [
+        84,
+        85,
+        86
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 18,
+        "stem": "小组用光学显微镜观察细胞，目镜标有“10×”，物镜标有“40×”。记录单上的总放大倍数应填（    ）。",
+        "options": {
+          "A": "50倍",
+          "B": "40倍",
+          "C": "100倍",
+          "D": "400倍"
+        },
+        "answer": "D",
+        "explanation": "通过目镜观察时，总放大倍数等于目镜倍数乘物镜倍数：10×40=400。50倍来自把两者相加，40倍只计物镜，都不正确。",
+        "source_title": "教育科学出版社官网在线电子教材 科学五年级上册；基恩士显微镜光学系统",
+        "source_url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/index.html",
+        "source_position": "教材第14—16页光学显微镜观察活动与图像倍数标注；基恩士官网“关于放大率”段明确总倍率为目镜与物镜倍率的乘积",
+        "adaptation_note": "依显微镜观察记录任务新编。10×、40×为本题设置的仪器配置参数，非宣称来自教材照片上的实际镜头标识；不涉及显示屏尺寸或相机倍率。",
+        "审查备注": "10×40=400，答案D唯一；计算条件指通过目镜观察，不将光源、镜头数或镜片面积计入倍率。学生版保留10×、40×标识及四个数值选项。",
+        "extra_sources": [
+          {
+            "title": "基恩士官方网站 显微镜光学系统 关于放大率",
+            "url": "https://www.keyence.com.cn/ss/products/microscope/microscope_glossary/basic/microscope_optical_systems.jsp",
+            "evidence": "总观察放大率为物镜与目镜放大率的乘积；本次实际打开网页第65—68行。"
+          }
+        ],
+        "unit": "微小世界",
+        "blueprint_point": "依据目镜、物镜的倍数标识，计算总放大倍数，辨别把两者相加的错误。",
+        "preset_difficulty": 0.8,
+        "question_type": "科学探究",
+        "lesson": "第4课 用光学显微镜观察",
+        "dimension": "倍数计算",
+        "cognitive": "分析应用",
+        "treatment": "依据教材及网络素材新编",
+        "knowledge": "依据目镜、物镜的倍数标识，计算总放大倍数，辨别把两者相加的错误。",
+        "material": ""
+      }
+    },
+    {
+      "importKey": "g5-a3-q019",
+      "sourceNumber": 19,
+      "category": "科学探究",
+      "sourceBodyIndices": [
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 19,
+        "stem": "小科观察洋葱表皮时，视野如图，反复调焦仍看不清重叠处的细胞。重做装片时，最应采用的方法是（    ）。",
+        "options": {
+          "A": "选薄表皮并展平，盖玻片一侧先接触水滴，再缓慢放下",
+          "B": "选薄表皮并折叠，盖玻片一侧先接触水滴，再缓慢放下",
+          "C": "选较厚表皮并展平，盖玻片从正上方迅速平放",
+          "D": "选薄表皮并展平，盖玻片从正上方迅速平放"
+        },
+        "answer": "A",
+        "explanation": "图中有重叠细胞，1所指的圆圈为气泡。重叠使多个细胞层遮挡，不能只靠调焦解决；应选择薄表皮并展平。一侧先接触水滴后缓慢盖片，可减少气泡。A同时改进这两类装片问题。",
+        "source_title": "严祯祯 BOPPPS教学模式培养中学生生物学结构与功能观的实践研究",
+        "source_url": "https://lwtj.shzu.edu.cn/openfile?dbid=72&lwsing=c2a4fea0e827b81b414b7189ff7c679f&objid=53_52_54_51_53",
+        "source_position": "石河子大学2025年硕士论文，PDF第72页、论文印刷第64页，附录第6题图3；图像对象IM540",
+        "adaptation_note": "采用公开学位论文附录中已有的装片视野图，不作教材原图或实拍照片标注。将原题的反向说法判断改成正向“重做装片方案”四选一，移除超出本次目标的物像移动方向判断。图像对象无损提取后，仅把透明背景按白色显示，未重绘细胞、重叠处或气泡。题干中的反复调焦为命题设置。",
+        "figure_file": "/Users/zhangbenchley/Desktop/工作文档/期末出卷/.work_inquiry25_20261028/assets/q19_onion_slide_overlap_bubbles.png",
+        "figure_caption": "显微镜中的视野示意图",
+        "figure_alt": "圆形视野中，细胞部分重叠，右上部有标记1指向的空心圆形结构。",
+        "figure_width_cm": 4.0,
+        "审查备注": "真实网络来源题图，非自行仿绘；可见细胞层交叠和两个圆形气泡，原图1标记保留。A唯一；B仍会重叠，C仍可能过厚并有气泡，D仍易产生气泡。图源为中学生论文附录，但仅迁移小学已有的装片现象，不迁入初中术语。",
+        "extra_sources": [
+          {
+            "title": "科学出版社 药用植物学与生药学实验及学习指导",
+            "url": "https://www.ecsponline.com/yz/BABC728E751764FFBB7E068576594C54F000.pdf",
+            "position": "实验一 植物细胞的显微结构，印刷第2页",
+            "evidence": "选取最薄表皮并平展，重叠或折叠需展平。"
+          }
+        ],
+        "image_source": {
+          "pdf_url": "https://lwtj.shzu.edu.cn/openfile?dbid=72&lwsing=c2a4fea0e827b81b414b7189ff7c679f&objid=53_52_54_51_53",
+          "pdf_file": "/Users/zhangbenchley/Desktop/工作文档/期末出卷/.work_inquiry25_20261028/assets/onion_observation_thesis.pdf",
+          "pdf_page_1based": 72,
+          "printed_page": 64,
+          "image_object": "IM540",
+          "original_file": "/Users/zhangbenchley/Desktop/工作文档/期末出卷/.work_inquiry25_20261028/assets/thesis_pdf72_img1_IM540.jp2",
+          "size": [
+            324,
+            224
+          ],
+          "sha256_pdf": "a5498dda2b24988b9e067461d0f64134b2d03bbd6e436155509f8a4da49f4289"
+        },
+        "unit": "微小世界",
+        "blueprint_point": "根据装片图和观察现象，判断材料过厚、重叠或气泡对细胞观察的影响。",
+        "preset_difficulty": 0.8,
+        "question_type": "科学探究",
+        "lesson": "第5课 观察细胞",
+        "dimension": "证据分析",
+        "cognitive": "分析应用",
+        "treatment": "网络题图改编",
+        "knowledge": "根据装片图和观察现象，判断材料过厚、重叠或气泡对细胞观察的影响。",
+        "material": ""
+      }
+    },
+    {
+      "importKey": "g5-a3-q020",
+      "sourceNumber": 20,
+      "category": "科学探究",
+      "sourceBodyIndices": [
+        95,
+        96,
+        97,
+        98
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 20,
+        "stem": "科学小组想判断池塘水中的微小物体是否是生物。他们将一滴池塘水制成玻片标本，用光学显微镜观察甲、乙两个物体，保持玻片不动，记录水流停止前后的变化：\n甲：与周围碎屑一起，随水流向同一方向漂移。\n乙：水流停止后仍能连续游动，遇到碎屑会绕开，形状较稳定。\n对于甲、乙是否是生物，下列哪项判断最有这些记录的支持？（    ）",
+        "options": {
+          "A": "甲一定是生物，因为它随水流发生了移动",
+          "B": "乙更可能是生物，甲还需要更多观察证据",
+          "C": "甲、乙一定都是生物，因为它们都移动过",
+          "D": "甲、乙一定都不是生物，因为没有看到它们长大"
+        },
+        "answer": "B",
+        "explanation": "甲的移动可以由水流推动，仅有位移不能证明是生物；也不能据此判定它一定不是生物。乙在水流停止后仍连续游动，并能对障碍作出反应，结合稳定形态，支持其更可能是生物。短时间没看到长大不能据此否定生命。",
+        "source_title": "教育科学出版社官网在线电子教材 科学五年级上册",
+        "source_url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/index.html",
+        "source_position": "教材第22页引入水中微小生物及不同状态，第23页要求结合观察和查阅资料了解种类、生活与繁殖；电子书第30、31页",
+        "adaptation_note": "依据教材水样观察活动设置甲、乙两个微小物体的跟踪记录，要求比较证据后作出有限判断。记录为命题设置，不要求命名物种。",
+        "审查备注": "符合形态、运动、环境反应综合判断。正确项只说“更可能”，不把有限记录说成确证；不将甲直接判为非生物。题目两条记录保留“命题设置”说明。",
+        "extra_sources": [
+          {
+            "title": "官方教材第22页",
+            "url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/30.jpg"
+          },
+          {
+            "title": "官方教材第23页",
+            "url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/31.jpg"
+          }
+        ],
+        "unit": "微小世界",
+        "blueprint_point": "结合形态、运动及对环境反应等记录判断水中微小生物，避免仅凭移动下结论。",
+        "preset_difficulty": 0.8,
+        "question_type": "科学探究",
+        "lesson": "第6课 观察水中微小生物",
+        "dimension": "证据推理",
+        "cognitive": "分析应用",
+        "treatment": "依据教材及网络素材新编",
+        "knowledge": "结合形态、运动及对环境反应等记录判断水中微小生物，避免仅凭移动下结论。",
+        "material": ""
+      }
+    },
+    {
+      "importKey": "g5-a3-q021",
+      "sourceNumber": 21,
+      "category": "科学探究",
+      "sourceBodyIndices": [
+        99,
+        100,
+        101,
+        102,
+        103,
+        104
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 21,
+        "stem": "小组准备采集池塘水并制作玻片标本。下列方案最合适的是（    ）。",
+        "options": {
+          "A": "老师在安全岸边取样→滴满载玻片→缓慢盖片→清洁器材并洗手",
+          "B": "独自到湿滑岸边取样→少量滴样→缓慢盖片→清洁器材并洗手",
+          "C": "老师在安全岸边取样→少量滴样→迅速平放盖片→清洁器材并洗手",
+          "D": "老师在安全岸边取样→少量滴样→缓慢盖片→清洁器材并洗手"
+        },
+        "answer": "D",
+        "explanation": "采水应由成人在安全位置指导，制片只需少量水样，缓慢盖片可减少气泡。观察后清洁器材并洗手；滴满玻片、独自去湿滑岸边、从正上方迅速平放盖片都不合适。",
+        "source_title": "教育科学出版社官网在线电子教材 科学五年级上册；格拉斯哥科学中心 Pond Dipping",
+        "source_url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/index.html",
+        "source_position": "教材第22—23页采水与水样玻片标本操作；格拉斯哥科学中心活动安全提示及步骤2、7",
+        "adaptation_note": "依据本册制片活动及科学中心面向儿童的池塘观察安全要求综合新编方案题。成人在场、避免湿滑岸边、结束后洗手的要求有外部科教来源，不虚称全部逐字出自教材。",
+        "审查备注": "p=0.95为细目表预设，故采用可直接辨认风险的入门方案。D涵盖安全采水、少量滴样、缓慢盖片、清洁和洗手；其他项至少有一处明确不当，答案唯一。",
+        "extra_sources": [
+          {
+            "title": "格拉斯哥科学中心 Pond Dipping",
+            "url": "https://www.glasgowsciencecentre.org/discover/our-experiences/outer-space/floating-wetlands/pond-dipping",
+            "position": "Before you start；步骤2、7；本次实际打开网页第189—202行。"
+          },
+          {
+            "title": "官方教材第23页制片原图",
+            "url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/31.jpg"
+          }
+        ],
+        "unit": "微小世界",
+        "blueprint_point": "选择安全采水、少量滴样、缓慢盖片、清洁器材和观察后洗手的规范方案。",
+        "preset_difficulty": 0.95,
+        "question_type": "科学探究",
+        "lesson": "第6课 观察水中微小生物",
+        "dimension": "规范与安全",
+        "cognitive": "分析应用",
+        "treatment": "依据教材及网络素材新编",
+        "knowledge": "选择安全采水、少量滴样、缓慢盖片、清洁器材和观察后洗手的规范方案。",
+        "material": ""
+      }
+    },
+    {
+      "importKey": "g5-a3-q022",
+      "sourceNumber": 22,
+      "category": "科学探究",
+      "sourceBodyIndices": [
+        105,
+        106,
+        107,
+        108,
+        109,
+        110
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 22,
+        "stem": "小组用直尺模拟独轮车，车轮轴处为支点，扶手用力点固定在离支点20厘米处。沿同一方向平稳抬起同一个重物，只改变重物的位置，得到下表记录。根据这些记录，下列解释最合理的是（    ）。",
+        "options": {
+          "A": "重物离车轮轴越近，抬起它所需的力越小",
+          "B": "重物离车轮轴越远，抬起它所需的力越小",
+          "C": "重物位置变化，所需的力始终相同",
+          "D": "把重物移近车轮轴后，重物本身变轻了"
+        },
+        "answer": "A",
+        "explanation": "支点、扶手位置、施力方向及重物都不变时，重物离支点的距离由15厘米减小到5厘米，用力也由1.4牛减小到0.6牛。数据支持把货物放得靠近车轮轴较省力；货物的质量并未改变。",
+        "tables": [
+          {
+            "caption": "模拟实验记录（命题设置）",
+            "headers": [
+              "重物离车轮轴的距离/厘米",
+              "平稳抬起时的用力/牛"
+            ],
+            "rows": [
+              [
+                "5",
+                "0.6"
+              ],
+              [
+                "10",
+                "1.0"
+              ],
+              [
+                "15",
+                "1.4"
+              ]
+            ],
+            "title": "模拟实验记录"
+          }
+        ],
+        "source_position": "教材第39—40页，寻找独轮车里的杠杆及模拟实验；PDF第7—8页",
+        "adaptation_note": "依据教材杠杆模拟活动新编。原教材活动包含改变施力点或支点位置的体验；本题依蓝图改为固定支点、扶手与施力方向，只移动同一货物。数值为命题设置的模拟记录，不是教材实测数据。",
+        "审查备注": "这是独轮车杠杆模型，不能称为轮轴模型。各货物位置均在支点与扶手之间。0.6、1.0、1.4牛可由同一重物力矩与恒定模型自重共同产生，物理可行。未要求学生计算力矩。",
+        "source_title": "教科版2026新编科学五年级上册 第二单元 工具与技术 出版社公开教材PDF",
+        "source_url": "https://www.esph.com.cn/docs/2026-09/43ed2bf8fa99453fa8cd28cef26a3b13.pdf",
+        "unit": "工具与技术",
+        "blueprint_point": "在支点、扶手位置及施力方向不变时，根据同一重物的位置与用力记录，解释货物靠近车轮时较省力。",
+        "preset_difficulty": 0.9,
+        "type": "科学探究",
+        "lesson": "第2课 独轮车省力的秘密",
+        "dimension": "模型解释",
+        "cognitive": "分析应用",
+        "knowledge": "在支点、扶手位置及施力方向不变时，根据同一重物的位置与用力记录，解释货物靠近车轮时较省力。",
+        "material": ""
+      }
+    },
+    {
+      "importKey": "g5-a3-q023",
+      "sourceNumber": 23,
+      "category": "科学探究",
+      "sourceBodyIndices": [
+        111,
+        112,
+        113,
+        114,
+        115,
+        116,
+        117,
+        118
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 23,
+        "stem": "任务书要求：用身边的材料制作一辆能装载小物品、车轮能转动的独轮车。小组画了下面的设计图。下列哪份制作说明最便于其他同学按图制作？（    ）",
+        "options": {
+          "A": "把车轮和车架粘死，防止车轮转动后松脱",
+          "B": "只写“使用若干材料”，连接位置由制作者自己猜",
+          "C": "用木棍搭车斗、木板做扶手，多层硬纸板做车轮；标清连接模块位置，留出车轮转动空间",
+          "D": "只说明车身涂什么颜色，不说明各材料用在哪个部位"
+        },
+        "answer": "C",
+        "explanation": "图中车斗标注木棍搭建，扶手指向木板，车轮标注多层硬纸板。C与这三种材料的用途对应，说明连接位置并保留车轮转动空间。A使车轮无法转动；B、D缺少制作所需信息。",
+        "tables": [],
+        "figure_file": "/Users/zhangbenchley/Desktop/工作文档/期末出卷/.work_inquiry25_20261028/assets/q23_book43_design_crop.png",
+        "figure_caption": "教材中的独轮车设计图（局部）",
+        "source_position": "教材第43页，“设计”及“科学号”独轮车设计图；PDF第11页",
+        "adaptation_note": "教材真实设计图裁取并新编读图选择题。保留图中的材料、尺寸和连接位置标注；不重绘图内结构。任务书文字由命题设置，非教材原题逐字摘录。",
+        "审查备注": "C逐一对应图中的车斗木棍、扶手木板、车轮多层硬纸板，不能把扶手写成木棍。车轮的转动空间是制作约束；A违反任务书。图为教材本来的手绘设计图，并非本次自行仿画。建议在Word中显示宽度不少于14厘米以保留标注可读性。",
+        "source_title": "教科版2026新编科学五年级上册 第二单元 工具与技术 出版社公开教材PDF",
+        "source_url": "https://www.esph.com.cn/docs/2026-09/43ed2bf8fa99453fa8cd28cef26a3b13.pdf",
+        "unit": "工具与技术",
+        "blueprint_point": "依据独轮车任务书和设计简图，选择明确标注材料与连接位置、便于按图制作的方案。",
+        "preset_difficulty": 0.9,
+        "type": "科学探究",
+        "lesson": "第3课 制作独轮车",
+        "dimension": "设计读图",
+        "cognitive": "分析应用",
+        "knowledge": "依据独轮车任务书和设计简图，选择明确标注材料与连接位置、便于按图制作的方案。",
+        "material": "",
+        "figure_width_cm": 13.0
+      }
+    },
+    {
+      "importKey": "g5-a3-q024",
+      "sourceNumber": 24,
+      "category": "科学探究",
+      "sourceBodyIndices": [
+        119,
+        120,
+        121,
+        122,
+        123,
+        124
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 24,
+        "stem": "两个小组各做了一辆独轮车，想比较它们完成一次运书任务的表现，记录运送时间和车身是否平稳。下列测试方案最公平的是（    ）。",
+        "options": {
+          "A": "两辆车都装同一摞书，由同一个人在同一条10米路线按相同要求操作",
+          "B": "甲车装5本书，乙车装10本书，都在同一条路线测试",
+          "C": "两辆车装同一摞书，甲车走平整路面，乙车走坑洼路面",
+          "D": "两辆车装同一摞书，甲车运5米，乙车运10米，再比较用时"
+        },
+        "answer": "A",
+        "explanation": "要比较两辆独轮车完成同一任务的表现，应尽量保持载重、路面、路程、操作者和操作要求相同。B、C、D分别改变了载重、路面或路程，不能把结果差别只归于车的表现。",
+        "tables": [],
+        "source_position": "教材第44—45页，“测试”“交流与评价”及独轮车模型评价表；PDF第12—13页",
+        "adaptation_note": "根据教材独轮车测试与评价活动新编，运书任务、路线及方案为命题设置。重点评价比较测试是否公平，不把它标为教材已有选择题。",
+        "审查备注": "评价目标同时涉及运送时间和稳定性，所以载重、路线与路程均影响结果。A保留同一操作者、相同操作要求，未用强制相同速度来预先固定运送时间。",
+        "source_title": "教科版2026新编科学五年级上册 第二单元 工具与技术 出版社公开教材PDF",
+        "source_url": "https://www.esph.com.cn/docs/2026-09/43ed2bf8fa99453fa8cd28cef26a3b13.pdf",
+        "unit": "工具与技术",
+        "blueprint_point": "评价独轮车比较测试是否采用相同载重、路面等条件，选择公平的测试方案。",
+        "preset_difficulty": 0.8,
+        "type": "科学探究",
+        "lesson": "第3课 制作独轮车",
+        "dimension": "实验评价",
+        "cognitive": "探究评价",
+        "knowledge": "评价独轮车比较测试是否采用相同载重、路面等条件，选择公平的测试方案。",
+        "material": ""
+      }
+    },
+    {
+      "importKey": "g5-a3-q025",
+      "sourceNumber": 25,
+      "category": "科学探究",
+      "sourceBodyIndices": [
+        129,
+        130,
+        131,
+        132,
+        133,
+        134
+      ],
+      "copiedContexts": [
+        "原卷第25—26题共同材料"
+      ],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 25,
+        "stem": "小组分别竖直向上、沿同一斜面的板面向上平稳拉动木盒，各做3次，得到下表记录。数据支持的判断是（    ）。",
+        "options": {
+          "A": "沿斜面提升时，重物的质量减小了",
+          "B": "两种提升方法所需的拉力一样大",
+          "C": "橡皮筋伸长越多，表示提升时的拉力越小",
+          "D": "本次实验中，沿斜面提升比竖直提升所需的拉力小"
+        },
+        "answer": "D",
+        "explanation": "未受拉时的长度是测量基准，受拉长度减去基准长度就是伸长量；读数在木盒平稳移动时进行。同一根橡皮筋在弹性限度内，伸长量较大表示受到的拉力较大。竖直提升时约伸长6厘米，沿斜面提升时约伸长3厘米，因此本次沿斜面提升所需拉力较小，重物质量没有改变。",
+        "tables": [
+          {
+            "caption": "橡皮筋伸长量记录（命题设置，单位：厘米）",
+            "headers": [
+              "提升方法",
+              "第1次",
+              "第2次",
+              "第3次"
+            ],
+            "rows": [
+              [
+                "竖直提升",
+                "6.0",
+                "6.1",
+                "6.0"
+              ],
+              [
+                "沿同一斜面提升",
+                "3.0",
+                "3.1",
+                "3.0"
+              ]
+            ],
+            "title": "橡皮筋伸长量记录（单位：厘米）"
+          }
+        ],
+        "source_position": "教材第46—48页，比较竖直提升与沿斜面提升重物、比较橡皮筋长度活动；PDF第14—16页",
+        "adaptation_note": "第25、26题共用教材斜面实验情景。明确先测未受拉长度，再在平稳拉动时测受拉长度并求伸长量。教材配图仅说明两种提升方法，表中数据为命题设置。",
+        "审查备注": "不是用不同橡皮筋互比，也没有把伸长量与总长度混用。数据只支持本次相同重物、同一橡皮筋和所用斜面条件下的比较，没有宣称任何斜面都必定省力。",
+        "source_title": "教科版2026新编科学五年级上册 第二单元 工具与技术 出版社公开教材PDF",
+        "source_url": "https://www.esph.com.cn/docs/2026-09/43ed2bf8fa99453fa8cd28cef26a3b13.pdf",
+        "unit": "工具与技术",
+        "blueprint_point": "在同一根橡皮筋的适用范围内、初始状态相同，依据平稳提升同一重物的伸长记录，比较竖直提升与沿斜面提升的拉力。",
+        "preset_difficulty": 0.8,
+        "type": "科学探究",
+        "lesson": "第4课 巧用斜面",
+        "dimension": "数据分析",
+        "cognitive": "分析应用",
+        "knowledge": "在同一根橡皮筋的适用范围内、初始状态相同，依据平稳提升同一重物的伸长记录，比较竖直提升与沿斜面提升的拉力。",
+        "material": ""
+      }
+    },
+    {
+      "importKey": "g5-a3-q026",
+      "sourceNumber": 26,
+      "category": "科学探究",
+      "sourceBodyIndices": [
+        135,
+        136,
+        137,
+        138,
+        139,
+        140
+      ],
+      "copiedContexts": [
+        "原卷第25—26题共同材料",
+        "复制原卷第25题题干、配图及数据，不复制选项或答案"
+      ],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 26,
+        "stem": "完成第25题的比较后，小组接着研究“斜面的坡度是否影响拉力大小”，仍用橡皮筋的伸长量作比较。下列设计最合理的是（    ）。",
+        "options": {
+          "A": "保持木板高度不变，只改变木盒的质量",
+          "B": "用同一块木板和同一个木盒，只改变木板一端的支撑高度",
+          "C": "保持斜面坡度不变，只给木板表面贴不同材料",
+          "D": "改变木板的支撑高度，同时换上更重的木盒"
+        },
+        "answer": "B",
+        "explanation": "使用同一块木板，改变一端的支撑高度，可以改变坡度；保持木盒、板面等条件相同，才能较好比较坡度对用力的影响。A、C没有把坡度作为改变条件，D同时改变了坡度和重物质量。",
+        "tables": [],
+        "source_position": "教材第47—48页，“比较不同坡度的斜面”及实验记录单；PDF第15—16页",
+        "adaptation_note": "承接第25题的器材与测量方法，评价比较斜面坡度时的控制变量设计。选项为依据教材活动新编。",
+        "审查备注": "题干已明确用同一根橡皮筋、每次相同初始状态、在适用范围内、沿板面平稳拉动。B中的同一木板保证长度、材质及表面不变。",
+        "source_title": "教科版2026新编科学五年级上册 第二单元 工具与技术 出版社公开教材PDF",
+        "source_url": "https://www.esph.com.cn/docs/2026-09/43ed2bf8fa99453fa8cd28cef26a3b13.pdf",
+        "unit": "工具与技术",
+        "blueprint_point": "设计探究斜面坡度与省力程度的对比实验，确定改变条件和应控制的条件。",
+        "preset_difficulty": 0.8,
+        "type": "科学探究",
+        "lesson": "第4课 巧用斜面",
+        "dimension": "控制变量",
+        "cognitive": "探究评价",
+        "knowledge": "设计探究斜面坡度与省力程度的对比实验，确定改变条件和应控制的条件。",
+        "material": ""
+      }
+    },
+    {
+      "importKey": "g5-a3-q027",
+      "sourceNumber": 27,
+      "category": "科学探究",
+      "sourceBodyIndices": [
+        141,
+        142,
+        143,
+        144,
+        145,
+        146,
+        147,
+        148,
+        149,
+        150
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 27,
+        "stem": "直接平稳提升一个重物需要4.0牛的拉力。按图中两种接法进行试验，测得下表记录。若要求“向上拉绳子的自由端，并且比直接提升更省力”，应选择哪种装置？（    ）",
+        "options": {
+          "A": "选甲，甲向下拉绳就能提升重物，而且比直接提升省力",
+          "B": "选乙，乙向下拉绳就能提升重物，而且拉力小于4.0牛",
+          "C": "选乙，乙需要向上拉绳，测得的拉力也小于4.0牛",
+          "D": "甲、乙都符合要求，因为它们都使用了能转动的滑轮"
+        },
+        "answer": "C",
+        "explanation": "甲是固定在支架上的滑轮，按图的接法要向下拉绳，4.1牛也不小于直接提升的4.0牛。乙的滑轮随重物上升，要向上拉绳，2.2牛小于4.0牛，同时满足两个要求。",
+        "tables": [
+          {
+            "caption": "平稳提升同一重物时的拉力（命题设置）",
+            "headers": [
+              "装置",
+              "拉力/牛"
+            ],
+            "rows": [
+              [
+                "甲",
+                "4.1"
+              ],
+              [
+                "乙",
+                "2.2"
+              ]
+            ],
+            "title": "平稳提升同一重物时的拉力"
+          }
+        ],
+        "figure_file": "/Users/zhangbenchley/Desktop/工作文档/期末出卷/.work_inquiry25_20261028/assets/q27_book_pulleys_comparison.png",
+        "figure_caption": "甲、乙两种滑轮装置（教材配图局部）",
+        "source_position": "教材第51页定滑轮模拟实验图、第52页动滑轮实验图；PDF第19—20页",
+        "adaptation_note": "甲改用网络转载的苏科版九上物理教材第10页图11-17，画有手向下拉测力计提升左侧钩码，确有可操作的绳端；乙保留教科教材第52页动滑轮实验图。仅裁图、等比排列和增加甲乙标签，不重绘装置，不保留直接给出省力结论的对话。测力数值为命题设置的模拟记录，不是图内仪表实测读数。",
+        "figure_sources": [
+          {
+            "label": "甲",
+            "title": "网络转载苏科版九年级上册物理教材第10页图11-17",
+            "url": "https://www.sohu.com/a/575949318_120904083",
+            "image_url": "https://p7.itc.cn/q_70/images01/20220818/f5635104fcb54cd8b07a141283dc457e.jpeg"
+          },
+          {
+            "label": "乙",
+            "title": "教科版2026新编五年级科学上册第52页动滑轮实验图",
+            "url": "https://www.esph.com.cn/docs/2026-09/43ed2bf8fa99453fa8cd28cef26a3b13.pdf",
+            "position": "PDF第20页"
+          }
+        ],
+        "审查备注": "已弃用原来两端都挂钩码、没有自由端的甲照片。新甲图手在测力计下端，向下拉右侧绳端以提升左侧钩码；乙一端固定，另一端在手中向上拉。2.2牛允许包含动滑轮自重与摩擦，未写成必定恰好省一半。甲4.1牛略大于4.0牛可由摩擦造成。不可把方向要求改为向下拉，否则乙不满足要求。",
+        "source_title": "教科版2026新编科学五年级上册 第二单元 工具与技术 出版社公开教材PDF",
+        "source_url": "https://www.esph.com.cn/docs/2026-09/43ed2bf8fa99453fa8cd28cef26a3b13.pdf",
+        "unit": "工具与技术",
+        "blueprint_point": "综合滑轮装置图和测力数据，选择满足省力、用力方向要求的方案并说明证据。",
+        "preset_difficulty": 0.7,
+        "type": "科学探究",
+        "lesson": "第5课 妙用滑轮",
+        "dimension": "装置与证据",
+        "cognitive": "分析应用",
+        "knowledge": "综合滑轮装置图和测力数据，选择满足省力、用力方向要求的方案并说明证据。",
+        "material": "",
+        "figure_width_cm": 10.0
+      }
+    },
+    {
+      "importKey": "g5-a3-q028",
+      "sourceNumber": 28,
+      "category": "科学探究",
+      "sourceBodyIndices": [
+        151,
+        152,
+        153,
+        154,
+        155,
+        156
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 28,
+        "stem": "在同一根轴上分别装上大小不同的轮盘。轴的粗细、悬挂的负载和其他操作条件都相同，用测力计沿轮缘的转动方向拉，使轴平稳转动，得到下表。数据支持的结论是（    ）。",
+        "options": {
+          "A": "在本次模型中，轮盘半径越大，所需的拉力越小",
+          "B": "轮盘半径越大，所需的拉力越大",
+          "C": "轮盘半径改变，所需的拉力始终不变",
+          "D": "换大轮盘后，悬挂负载受到的重力减小了"
+        },
+        "answer": "A",
+        "explanation": "轴、负载和操作条件相同，轮盘半径从2厘米增大到6厘米，拉力由1.8牛减小到0.6牛。记录支持在这个轮轴模型中，轮盘越大，在轮缘使其转动越省力；负载受到的重力不因换轮盘而减小。",
+        "tables": [
+          {
+            "caption": "轮盘半径与拉力记录（命题设置）",
+            "headers": [
+              "轮盘半径/厘米",
+              "平稳转动所需的拉力/牛"
+            ],
+            "rows": [
+              [
+                "2",
+                "1.8"
+              ],
+              [
+                "4",
+                "0.9"
+              ],
+              [
+                "6",
+                "0.6"
+              ]
+            ],
+            "title": "轮盘半径与拉力记录"
+          }
+        ],
+        "source_position": "教材第54页轮轴资料、第57页用不同长度车轴组装转向装置的比较活动；PDF第22、25页",
+        "adaptation_note": "依据教材方向盘轮轴结构和改变转向装置大小的活动新编定量记录题。轴、负载等控制条件及各数值均为命题设置，不作为教材实测结果。",
+        "审查备注": "三行的“拉力×轮盘半径”相同，符合固定负载下轮轴转矩关系。未让学生计算乘积，目标是依据记录解释方向盘半径与用力的关系。为免轮盘小于轴，模型轴半径可设为1厘米（不要求学生计算）。",
+        "source_title": "教科版2026新编科学五年级上册 第二单元 工具与技术 出版社公开教材PDF",
+        "source_url": "https://www.esph.com.cn/docs/2026-09/43ed2bf8fa99453fa8cd28cef26a3b13.pdf",
+        "unit": "工具与技术",
+        "blueprint_point": "在轴径、负载和操作条件相同的模型中，依据不同方向盘半径的测量记录，判断用力大小的变化。",
+        "preset_difficulty": 0.8,
+        "type": "科学探究",
+        "lesson": "第6课 给小车安装方向盘",
+        "dimension": "数据解释",
+        "cognitive": "分析应用",
+        "knowledge": "在轴径、负载和操作条件相同的模型中，依据不同方向盘半径的测量记录，判断用力大小的变化。",
+        "material": ""
+      }
+    },
+    {
+      "importKey": "g5-a3-q029",
+      "sourceNumber": 29,
+      "category": "科学探究",
+      "sourceBodyIndices": [
+        157,
+        158,
+        159,
+        160,
+        161,
+        162,
+        163,
+        164,
+        165
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 29,
+        "stem": "如图，小车通过桌边的细绳与悬挂的垫圈相连。小组用同一辆小车，在同一水平桌面行驶相同路程，每次都从静止释放，只改变悬挂的相同垫圈数量，测量行驶时间。计时期间垫圈都未落地，记录如下。数据支持哪项判断？",
+        "tables": [
+          {
+            "headers": [
+              "垫圈数量/个",
+              "3次测试的平均时间/秒"
+            ],
+            "rows": [
+              [
+                2,
+                "1.80"
+              ],
+              [
+                4,
+                "1.35"
+              ],
+              [
+                6,
+                "1.10"
+              ]
+            ],
+            "title": ""
+          }
+        ],
+        "options": {
+          "A": "垫圈越多，小车通过相同路程用时越长",
+          "B": "垫圈数量改变，小车通过相同路程用时不变",
+          "C": "在本次条件下，增加垫圈后小车通过相同路程用时变短",
+          "D": "在本次条件下，6个垫圈比2个垫圈产生的驱动力更小"
+        },
+        "answer": "C",
+        "explanation": "其他条件相同时，垫圈从2个增加到6个，平均时间从1.80秒缩短到1.10秒，说明本次条件下小车行驶更快。增加悬挂垫圈会增大拉小车的驱动力。",
+        "source_title": "教育科学出版社 科学五年级上册 第2课 用重物驱动小车",
+        "source_url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/80.jpg",
+        "source_position": "教材第71—72页 垫圈数量与小车运动变化的关系",
+        "adaptation_note": "补入教材重物驱动小车装置图，图中垫圈数量只作装置示意，各次数量以表格为准。只改变悬挂垫圈数量，比较相同路程的用时；表中数据为命题设置。",
+        "unit": "运动和力",
+        "knowledge": "在同一小车、相同路面和路程条件下，仅改变悬挂垫圈数量，依据运动时间记录判断驱动力变化的影响。",
+        "preset_difficulty": 0.9,
+        "lesson": "第2课 用重物驱动小车",
+        "dimension": "数据分析",
+        "cognitive": "分析应用",
+        "material": "",
+        "figure_file": "/Users/zhangbenchley/Desktop/工作文档/期末出卷/.work_inquiry25_revision_20261029/assets/q29_textbook71_operation_final.png",
+        "figure_caption": "重物驱动小车装置（教材配图，垫圈数量按表设置）",
+        "figure_width_cm": 12.5
+      }
+    },
+    {
+      "importKey": "g5-a3-q030",
+      "sourceNumber": 30,
+      "category": "科学探究",
+      "sourceBodyIndices": [
+        166,
+        167,
+        168,
+        169,
+        170,
+        171,
+        172,
+        173,
+        174
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 30,
+        "stem": "如图，小组转动车轴，把橡皮筋缠绕在车轴上，松手后小车向前行驶。他们用同一辆小车、同一根橡皮筋在同一条水平路面测试，只改变缠绕圈数；橡皮筋均未超过弹性限度，记录如下。哪项结论有这些数据支持？",
+        "tables": [
+          {
+            "headers": [
+              "橡皮筋缠绕圈数/圈",
+              "行驶距离/厘米"
+            ],
+            "rows": [
+              [
+                10,
+                60
+              ],
+              [
+                20,
+                115
+              ],
+              [
+                30,
+                162
+              ]
+            ],
+            "title": ""
+          }
+        ],
+        "options": {
+          "A": "在本次10—30圈范围内，圈数增加，小车行驶得更远",
+          "B": "缠绕50圈时，小车一定比30圈时行驶得更远",
+          "C": "缠绕圈数加倍，行驶距离就恰好加倍",
+          "D": "在本次10—30圈范围内，圈数增加，小车行驶得更近"
+        },
+        "answer": "A",
+        "explanation": "表中10、20、30圈分别对应60、115、162厘米，只支持已测试范围内圈数增加、行驶距离增大的趋势。未测试50圈，不能断定其结果，距离也不是圈数的精确倍数。",
+        "source_title": "教育科学出版社 科学五年级上册 第3课 用弹力驱动小车",
+        "source_url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/84.jpg",
+        "source_position": "教材第75—76页 小车行驶距离与橡皮筋缠绕圈数的关系",
+        "adaptation_note": "补入教材橡皮筋小车操作图，并交代缠绕、释放和比较条件。依据教材记录任务新编数据题，数据为命题设置，结论限于所测10—30圈范围。",
+        "unit": "运动和力",
+        "knowledge": "读取橡皮筋缠绕圈数与小车行驶距离记录，判断数据支持的结论及其适用范围。",
+        "preset_difficulty": 0.8,
+        "lesson": "第3课 用弹力驱动小车",
+        "dimension": "数据解释",
+        "cognitive": "分析应用",
+        "material": "",
+        "figure_file": "/Users/zhangbenchley/Desktop/工作文档/期末出卷/.work_inquiry25_revision_20261029/assets/q30_textbook75_elastic_cart_final.png",
+        "figure_caption": "橡皮筋驱动小车装置（教材配图）",
+        "figure_width_cm": 7.8
+      }
+    },
+    {
+      "importKey": "g5-a3-q031",
+      "sourceNumber": 31,
+      "category": "科学探究",
+      "sourceBodyIndices": [
+        175,
+        176,
+        177,
+        178,
+        179
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 31,
+        "stem": "图中是弹簧测力计的刻度和局部放大图。指针的示数应记录为（    ）。",
+        "options": {
+          "A": "0.2牛",
+          "B": "2.8牛",
+          "C": "5.0牛",
+          "D": "2.6牛"
+        },
+        "answer": "D",
+        "explanation": "量程为0—5牛。放大图中2牛与3牛之间分为5个小格，每格0.2牛，指针在2牛之后第3格，示数为2.6牛。0.2牛是每小格的值，5牛是量程上限。",
+        "source_title": "弹簧测力计的使用及读数 配图",
+        "source_url": "https://www.bilibili.com/opus/860912600930582599",
+        "source_position": "“观察量程和分度值”段的测力计及局部放大图",
+        "figure_file": "/Users/zhangbenchley/Desktop/工作文档/期末出卷/.work_inquiry25_20261028/assets/q31_spring_scale_crop.png",
+        "figure_caption": "测力计刻度及局部放大图",
+        "figure_width_cm": 7.0,
+        "adaptation_note": "采用网络测力计原配图，裁去外围大块空白、吊环及下方重物，刻度和指针未经改动。独立读图核定为2.6牛；只采用该图及静态读数方法，不采用原文章的其他力学推论。与本册第78—79页测力计学习目标对应。",
+        "extra_sources": [
+          {
+            "title": "教材第78—79页 测量力的大小",
+            "url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/86.jpg"
+          }
+        ],
+        "image_source_url": "https://i0.hdslb.com/bfs/article/774437a4097aa4f67e6fd65cab6939f7260610376.jpg",
+        "image_crop_xyxy": [
+          1045,
+          230,
+          1875,
+          1000
+        ],
+        "unit": "运动和力",
+        "knowledge": "依据弹簧测力计的量程、刻度和指针图，正确读取力的大小及单位。",
+        "preset_difficulty": 0.8,
+        "lesson": "第4课 测量力的大小",
+        "dimension": "测量与读数",
+        "cognitive": "分析应用",
+        "material": ""
+      }
+    },
+    {
+      "importKey": "g5-a3-q032",
+      "sourceNumber": 32,
+      "category": "科学探究",
+      "sourceBodyIndices": [
+        180,
+        181,
+        182,
+        183,
+        184,
+        185,
+        186,
+        187,
+        188
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 32,
+        "stem": "小科想比较路面粗糙程度对摩擦力的影响。他把同一辆小车的车轮固定，使车轮不能转动，把钩码放在车上，再用弹簧测力计水平、匀速拉动小车，示数稳定后读数。每个钩码的质量相同，甲、乙分别表示同一辆小车的两次测试。设置和记录如下。要让比较更公平，应怎样改进？",
+        "tables": [
+          {
+            "headers": [
+              "测试",
+              "路面",
+              "车上钩码数量/个",
+              "测力计示数/牛"
+            ],
+            "rows": [
+              [
+                "甲",
+                "木板",
+                1,
+                "0.4"
+              ],
+              [
+                "乙",
+                "砂纸",
+                2,
+                "0.8"
+              ]
+            ],
+            "title": ""
+          }
+        ],
+        "options": {
+          "A": "甲、乙都再增加1个钩码，其余不变",
+          "B": "把乙次测试中车上的钩码改为1个，仍分别在木板和砂纸上测试",
+          "C": "各重复测试3次，路面和钩码数量仍按原表设置",
+          "D": "换用量程更大的测力计，路面和钩码数量不变"
+        },
+        "answer": "B",
+        "explanation": "甲、乙是同一辆车的两次测试，两次车轮均固定、用测力计水平匀速拉动。原方案同时改变路面和车上钩码数量，不能把示数差异只归因于路面。把乙次的钩码改为1个，保持其他条件相同，才只改变路面。重复测试或增大量程不能消除原方案的缺陷。",
+        "source_title": "教育科学出版社 科学五年级上册 第5课 摩擦力的比较",
+        "source_url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/92.jpg",
+        "source_position": "教材第83—84页 小车所受摩擦力的比较",
+        "adaptation_note": "补入教材车轮固定后测量摩擦力的装置图，载重数量以表格为准。明确甲、乙为同车两次测试；表中数据为命题设置，要求识别路面和载重同时改变的缺陷。",
+        "unit": "运动和力",
+        "knowledge": "识别同时改变载重和接触面的实验缺陷，选择只改变一个研究因素的改进方案。",
+        "preset_difficulty": 0.7,
+        "lesson": "第5课 摩擦力的比较",
+        "dimension": "实验评价",
+        "cognitive": "探究评价",
+        "material": "",
+        "figure_file": "/Users/zhangbenchley/Desktop/工作文档/期末出卷/.work_inquiry25_revision_20261029/assets/q32_textbook83_friction_operation_final.png",
+        "figure_caption": "摩擦力测量装置（教材配图，钩码数量按表设置）",
+        "figure_width_cm": 13.0
+      }
+    },
+    {
+      "importKey": "g5-a3-q033",
+      "sourceNumber": 33,
+      "category": "科学探究",
+      "sourceBodyIndices": [
+        189,
+        190,
+        191,
+        192,
+        193,
+        194,
+        195,
+        196,
+        197
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 33,
+        "group_id": "earth_a",
+        "group_title": "地表变化研究一 火山与地震",
+        "material": "老师参照图中的装置，用土豆泥堆成小山，在内部放入番茄酱并封住孔口，演示“火山喷发”模拟实验。观察记录如下。",
+        "stem": "根据记录，这个实验主要模拟火山喷发对地表的哪种作用？（    ）",
+        "options": {
+          "A": "地下岩层受到挤压后逐渐弯曲，使地表隆起",
+          "B": "喷出物覆盖、堆积在原有地表，使地表形态改变",
+          "C": "雨水把坡面的泥沙带到低处，使坡面出现沟槽",
+          "D": "岩层受挤压后突然断裂、错动，使地面震动"
+        },
+        "answer": "B",
+        "explanation": "模拟记录显示番茄酱从内部涌出并覆盖坡面、在坡脚堆积，对应火山喷出物覆盖、堆积后改变地表形态。侵蚀沟槽与地震断裂不是本题所记录的过程。",
+        "source_title": "教育科学出版社2026新编科学五年级上册 第四单元第2课 火山喷发对地表的作用",
+        "source_url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/112.jpg",
+        "source_position": "教材印刷第104页 火山喷发模拟实验步骤及装置照片；电子页112",
+        "adaptation_note": "依据教材土豆泥—番茄酱模型活动新编四选一，新增明确标注的喷发前后模拟现象记录。照片为教材真实装置局部，未伪称其直接显示了覆盖、堆积的全过程。",
+        "figure_file": "/Users/zhangbenchley/Desktop/工作文档/期末出卷/.work_inquiry25_20261028/assets/earth/q33_volcano_apparatus_textbook_p104.png",
+        "figure_caption": "火山喷发模拟装置（教材配图）",
+        "figure_width_cm": 4.1,
+        "tables": [
+          {
+            "title": "模拟记录",
+            "headers": [
+              "观察时段",
+              "观察记录"
+            ],
+            "rows": [
+              [
+                "喷发前",
+                "孔口被土豆泥封住，坡面上没有番茄酱。"
+              ],
+              [
+                "喷发后",
+                "番茄酱从孔口涌出，流过坡面，在坡脚堆积。"
+              ]
+            ]
+          }
+        ],
+        "审查备注": "认知为分析应用。对应Q33覆盖、堆积和模型解释；原蓝图前后图改为教材真实装置图加前后记录表，需如实列明。加热操作由老师演示，不将安全操作设为作答考点。",
+        "unit": "地球表面的变化",
+        "blueprint_point": "依据火山模拟喷发前后图，判断喷出物覆盖、堆积造成的地表变化，理解模型所反映的过程。",
+        "preset_difficulty": 0.9,
+        "question_type": "科学探究",
+        "lesson": "第2课 火山喷发对地表的作用",
+        "dimension": "模型解释",
+        "cognitive": "分析应用",
+        "source_type": "依据教材活动新编题目",
+        "render_order": [
+          "material",
+          "figure_file",
+          "tables",
+          "stem",
+          "options"
+        ],
+        "knowledge": "依据火山模拟喷发前后图，判断喷出物覆盖、堆积造成的地表变化，理解模型所反映的过程。"
+      }
+    },
+    {
+      "importKey": "g5-a3-q034",
+      "sourceNumber": 34,
+      "category": "科学探究",
+      "sourceBodyIndices": [
+        198,
+        199,
+        200,
+        201,
+        202,
+        203,
+        204,
+        205,
+        206,
+        207,
+        208
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 34,
+        "group_id": "earth_a",
+        "group_title": "地表变化研究一 火山与地震",
+        "material": "老师再用一根木筷模拟岩层受力的过程，先缓慢弯折，再继续用力。观察记录如下。",
+        "stem": "根据这组记录，对模型的解释最合理的是（    ）。",
+        "options": {
+          "A": "木筷刚开始弯曲时，就表示真实岩层已经发生地震",
+          "B": "木筷断裂的位置，可以直接用来确定真实地震将在哪里发生",
+          "C": "木筷会逐渐弯曲，说明真实地震只会缓慢发生，不会突然发生",
+          "D": "木筷突然断裂时释放能量并震动，类似岩层破裂或错动引发地震"
+        },
+        "answer": "D",
+        "explanation": "记录把持续受力形变和突然断裂、震动联系起来。模型帮助解释岩层积累的能量突然释放时产生震动，不能把岩层弯曲本身等同于地震，也不能由一次未断裂推断永不破裂。",
+        "source_title": "教育科学出版社2026新编科学五年级上册 第四单元第3课 地震对地表的作用",
+        "source_url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/116.jpg",
+        "source_position": "教材印刷第108页 模拟实验二 木筷弯折和岩层断裂错动照片；电子页116",
+        "adaptation_note": "依据教材木筷弯折直至断裂活动新编；新增双手感觉等模拟记录。只使用木筷受力照片，不把照片说成已断裂状态。",
+        "figure_file": "/Users/zhangbenchley/Desktop/工作文档/期末出卷/.work_inquiry25_20261028/assets/earth/q34_chopstick_model_textbook_p108.png",
+        "figure_caption": "木筷弯折模型（教材配图）",
+        "figure_width_cm": 7.0,
+        "tables": [
+          {
+            "title": "模拟记录",
+            "headers": [
+              "操作",
+              "现象"
+            ],
+            "rows": [
+              [
+                "缓慢弯折",
+                "木筷逐渐弯曲，仍未断裂。"
+              ],
+              [
+                "继续用力",
+                "木筷突然断裂，双手感到震动。"
+              ]
+            ]
+          }
+        ],
+        "审查备注": "认知为分析应用。没有声称所有弯曲都是地震，也没有要求预测真实地震时间。",
+        "unit": "地球表面的变化",
+        "blueprint_point": "依据模型受力形变、突然断裂并震动的记录，判断岩层突然破裂或错动释放能量的解释；弯曲本身不等于地震。",
+        "preset_difficulty": 0.9,
+        "question_type": "科学探究",
+        "lesson": "第3课 地震对地表的作用",
+        "dimension": "模型解释",
+        "cognitive": "分析应用",
+        "source_type": "依据教材活动新编题目",
+        "render_order": [
+          "material",
+          "figure_file",
+          "tables",
+          "stem",
+          "options"
+        ],
+        "knowledge": "依据模型受力形变、突然断裂并震动的记录，判断岩层突然破裂或错动释放能量的解释；弯曲本身不等于地震。"
+      }
+    },
+    {
+      "importKey": "g5-a3-q035",
+      "sourceNumber": 35,
+      "category": "科学探究",
+      "sourceBodyIndices": [
+        209,
+        210,
+        211,
+        212,
+        213,
+        214,
+        215,
+        216
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 35,
+        "group_id": "earth_b",
+        "group_title": "地表变化研究二 岩石观察",
+        "material": "科学课上，小组想比较三块岩石标本的软硬，将它们编号为甲、乙、丙。每块标本选定一处测试区域，依次用指甲、同一把铜钥匙和同一把小刀，在区域内不同的新位置刻划。每次擦去表面粉末，再观察是否仍留有凹痕，记录如下。",
+        "stem": "根据记录，三块标本测试部位的相对硬度，由软到硬排列正确的是（    ）。",
+        "options": {
+          "A": "甲、乙、丙",
+          "B": "甲、丙、乙",
+          "C": "乙、甲、丙",
+          "D": "丙、乙、甲"
+        },
+        "answer": "A",
+        "explanation": "甲可被指甲刻出凹痕；乙指甲刻不动、铜钥匙能刻出凹痕；丙铜钥匙留下的只是可擦去的粉末，擦后没有凹痕，小刀才能刻出凹痕。因此本次测试部位甲最软、丙最硬。",
+        "source_title": "教育科学出版社2026新编科学五年级上册 第四单元第4课 地球表面的岩石",
+        "source_url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/119.jpg",
+        "source_position": "教材印刷第111页 比较岩石坚硬程度活动及刻划照片；电子页119",
+        "adaptation_note": "补全比较岩石软硬的目的、样本编号、工具与刻划步骤。依据教材活动新编，模拟记录沿用原表；比较范围限于所测部位，擦去粉末后辨别凹痕。",
+        "figure_file": "/Users/zhangbenchley/Desktop/工作文档/期末出卷/.work_inquiry25_20261028/assets/earth/q35_scratch_test_textbook_p111.png",
+        "figure_caption": "岩石刻划观察（教材配图）",
+        "figure_width_cm": 8.4,
+        "tables": [
+          {
+            "title": "模拟记录",
+            "headers": [
+              "标本",
+              "指甲",
+              "铜钥匙",
+              "小刀"
+            ],
+            "rows": [
+              [
+                "甲",
+                "留下凹痕",
+                "留下凹痕",
+                "留下凹痕"
+              ],
+              [
+                "乙",
+                "没有凹痕",
+                "留下凹痕",
+                "留下凹痕"
+              ],
+              [
+                "丙",
+                "没有凹痕",
+                "出现白色粉末；擦去后无凹痕",
+                "留下凹痕"
+              ]
+            ]
+          }
+        ],
+        "审查备注": "认知为分析应用。比较的是本次三块标本各指定部位，不能外推为整块复合岩石各矿物的硬度完全相同，也不将“粉末”直接当成刻痕。",
+        "unit": "地球表面的变化",
+        "blueprint_point": "读取用指甲、铜钥匙、小刀刻划岩石指定部位的记录，比较本次标本的相对硬度，区分刻痕与残留粉末。",
+        "preset_difficulty": 0.8,
+        "question_type": "科学探究",
+        "lesson": "第4课 地球表面的岩石",
+        "dimension": "观察与比较",
+        "cognitive": "分析应用",
+        "source_type": "依据教材活动新编题目",
+        "render_order": [
+          "material",
+          "figure_file",
+          "tables",
+          "stem",
+          "options"
+        ],
+        "knowledge": "读取用指甲、铜钥匙、小刀刻划岩石指定部位的记录，比较本次标本的相对硬度，区分刻痕与残留粉末。"
+      }
+    },
+    {
+      "importKey": "g5-a3-q036",
+      "sourceNumber": 36,
+      "category": "科学探究",
+      "sourceBodyIndices": [
+        217,
+        218,
+        219,
+        220,
+        221,
+        222,
+        223,
+        224,
+        225,
+        226,
+        227
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 36,
+        "group_id": "earth_b",
+        "group_title": "地表变化研究二 岩石观察",
+        "material": "为了研究反复冷热变化会不会使岩石发生改变，老师把两块同类、大小相近、起初没有明显裂纹的岩石编号为甲、乙。甲每次先加热，再用镊子夹入冷水中冷却；乙不加热，只在常温水中浸泡。两块岩石都处理3次，每次处理后观察表面，并检查水底有没有碎屑，记录如下。",
+        "stem": "根据甲、乙两块岩石的处理方法和观察记录，可以作出的合理解释是（    ）。",
+        "options": {
+          "A": "甲乙都接触了水，说明两组现象不同只由水的作用造成",
+          "B": "甲出现碎屑，证明岩石已熔化后又重新凝固",
+          "C": "反复的温度变化可能使岩石产生裂纹、逐渐破碎",
+          "D": "乙没有明显变化，说明自然界中的岩石永远不会改变"
+        },
+        "answer": "C",
+        "explanation": "甲、乙都接触了水，但只有甲反复经历加热和冷却。甲的裂纹增多并出现碎屑，乙无明显变化，这组比较支持反复温度变化可能使岩石破碎。记录不能证明岩石熔化，也不能由乙短时间未变推断自然界中的岩石永远不变。",
+        "source_title": "教育科学出版社2026新编科学五年级上册 第四单元第5课 岩石的类别与变化",
+        "source_url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/124.jpg",
+        "source_position": "教材印刷第116页 研究温度对岩石变化的影响 活动照片；电子页124",
+        "adaptation_note": "补全研究目的、甲乙岩石的处理与观察步骤。加热由老师演示，常温浸水为比较条件。三次处理的观察记录为命题设置，照片仅作活动参照。",
+        "figure_file": "/Users/zhangbenchley/Desktop/工作文档/期末出卷/.work_inquiry25_20261028/assets/earth/q36_heat_cool_textbook_p116.png",
+        "figure_caption": "岩石冷却与碎屑观察（教材配图）",
+        "figure_width_cm": 8.4,
+        "tables": [
+          {
+            "title": "模拟记录",
+            "headers": [
+              "观察时段",
+              "甲 加热后放冷水",
+              "乙 只在常温水中浸泡"
+            ],
+            "rows": [
+              [
+                "处理前",
+                "完整，未见明显裂纹",
+                "完整，未见明显裂纹"
+              ],
+              [
+                "第1次后",
+                "出现细小裂纹",
+                "无明显变化"
+              ],
+              [
+                "第3次后",
+                "裂纹增多，水底有碎屑",
+                "无明显变化"
+              ]
+            ]
+          }
+        ],
+        "审查备注": "认知为分析应用。结论限定为“可能”，不能由一次课堂模拟直接计算自然风化年限或推断所有岩石相同反应。教师演示加热，不把该题变成酒精灯安全知识题。",
+        "unit": "地球表面的变化",
+        "blueprint_point": "依据岩石反复受热、冷却后的变化记录，解释温度变化可能使岩石破碎。",
+        "preset_difficulty": 0.8,
+        "question_type": "科学探究",
+        "lesson": "第5课 岩石的类别与变化",
+        "dimension": "因果解释",
+        "cognitive": "分析应用",
+        "source_type": "依据教材活动新编题目",
+        "render_order": [
+          "material",
+          "figure_file",
+          "tables",
+          "stem",
+          "options"
+        ],
+        "knowledge": "依据岩石反复受热、冷却后的变化记录，解释温度变化可能使岩石破碎。"
+      }
+    },
+    {
+      "importKey": "g5-a3-q037",
+      "sourceNumber": 37,
+      "category": "科学探究",
+      "sourceBodyIndices": [
+        228,
+        229,
+        230,
+        231,
+        232,
+        233,
+        234,
+        235
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 37,
+        "group_id": "earth_c",
+        "group_title": "地表变化研究三 水和风",
+        "material": "小组参照教材制作斜坡土层，用喷壶模拟降雨。左图为降雨前，右图为降雨后；观察记录如下。",
+        "stem": "①②③三项记录，依次反映了水的什么作用？（    ）",
+        "options": {
+          "A": "沉积、侵蚀、搬运",
+          "B": "侵蚀、搬运、沉积",
+          "C": "搬运、沉积、侵蚀",
+          "D": "侵蚀、沉积、搬运"
+        },
+        "answer": "B",
+        "explanation": "坡面泥土被冲走并形成沟槽是侵蚀；泥沙随水流移动是搬运；泥沙在低处停留、堆积是沉积。三者在同一次流水作用中可以连续发生。",
+        "source_title": "教育科学出版社2026新编科学五年级上册 第四单元第6课 水对地表的作用",
+        "source_url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/127.jpg",
+        "source_position": "教材印刷第119页 流水对地表的侵蚀和沉积作用模拟实验 前后照片；电子页127",
+        "adaptation_note": "直接使用教材降雨前后两盘土层照片，新增三项明确的命题用模拟记录；不以照片中看不清的细沟细节代替记录证据。四个选项同为三个过程的顺序组合。",
+        "figure_file": "/Users/zhangbenchley/Desktop/工作文档/期末出卷/.work_inquiry25_20261028/assets/earth/q37_rain_before_after_textbook_p119.png",
+        "figure_caption": "土层降雨前后变化 左为降雨前 右为降雨后",
+        "figure_width_cm": 8.4,
+        "tables": [
+          {
+            "title": "模拟记录",
+            "headers": [
+              "编号",
+              "观察记录"
+            ],
+            "rows": [
+              [
+                "①",
+                "坡面部分泥土被冲走，留下沟槽。"
+              ],
+              [
+                "②",
+                "流动的水中夹带泥沙，向坡下移动。"
+              ],
+              [
+                "③",
+                "坡脚低处积起一层新泥沙。"
+              ]
+            ]
+          }
+        ],
+        "审查备注": "认知为分析应用。题干明确每项证据，需区分侵蚀、搬运、沉积，不把水流本身直接等同于侵蚀。",
+        "unit": "地球表面的变化",
+        "blueprint_point": "在降雨模拟记录中区分水的侵蚀、搬运与沉积，指出对应的现象证据。",
+        "preset_difficulty": 0.8,
+        "question_type": "科学探究",
+        "lesson": "第6课 水对地表的作用",
+        "dimension": "证据推理",
+        "cognitive": "分析应用",
+        "source_type": "依据教材活动新编题目",
+        "render_order": [
+          "material",
+          "figure_file",
+          "tables",
+          "stem",
+          "options"
+        ],
+        "knowledge": "在降雨模拟记录中区分水的侵蚀、搬运与沉积，指出对应的现象证据。"
+      }
+    },
+    {
+      "importKey": "g5-a3-q038",
+      "sourceNumber": 38,
+      "category": "科学探究",
+      "sourceBodyIndices": [
+        236,
+        237,
+        238,
+        239,
+        240,
+        241
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 38,
+        "group_id": "earth_c",
+        "group_title": "地表变化研究三 水和风",
+        "material": "接着，小组想研究“坡度大小是否影响被流水带走的泥沙量”。每个方案都使用相同托盘、同种且等量的泥土，初始湿度、喷洒位置和高度相同；只按下表设置坡度、降雨量与降雨时间。",
+        "stem": "下列哪一个方案最适合用来公平比较坡度的影响？（    ）",
+        "options": {
+          "A": "方案甲",
+          "B": "方案乙",
+          "C": "方案丙",
+          "D": "方案丁"
+        },
+        "answer": "D",
+        "explanation": "丁只改变两盘坡度，降雨量和降雨时间相同，其他条件也相同，能针对坡度进行公平比较。甲同时改变坡度和降雨时间；乙没有改变坡度；丙同时改变坡度和降雨量。",
+        "source_title": "教育科学出版社2026新编科学五年级上册 第四单元第6课 水对地表的作用",
+        "source_url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/127.jpg",
+        "source_position": "教材印刷第119页 降雨模拟斜坡土层活动；电子页127",
+        "adaptation_note": "以教材降雨模型为共同情境，新编控制变量方案评价题。表内角度、水量、时间均为命题设置，不冒充教材实验数据。",
+        "tables": [
+          {
+            "title": "待评价的方案",
+            "headers": [
+              "方案",
+              "两盘坡度",
+              "两盘降雨量",
+              "两盘降雨时间"
+            ],
+            "rows": [
+              [
+                "甲",
+                "10°、30°",
+                "200毫升、200毫升",
+                "30秒、60秒"
+              ],
+              [
+                "乙",
+                "20°、20°",
+                "200毫升、400毫升",
+                "60秒、60秒"
+              ],
+              [
+                "丙",
+                "10°、30°",
+                "200毫升、400毫升",
+                "60秒、60秒"
+              ],
+              [
+                "丁",
+                "10°、30°",
+                "200毫升、200毫升",
+                "60秒、60秒"
+              ]
+            ]
+          }
+        ],
+        "审查备注": "认知为探究评价。丁是唯一只改变坡度的方案；明确统一初始湿度、材料、喷洒位置和高度。若制作正式实验方案，还应重复实验并比较平均值，但不是本题唯一判断条件。",
+        "unit": "地球表面的变化",
+        "blueprint_point": "针对雨量或坡度的影响，评价降雨模拟的变量设置，选择可公平比较的方案。",
+        "preset_difficulty": 0.7,
+        "question_type": "科学探究",
+        "lesson": "第6课 水对地表的作用",
+        "dimension": "控制变量",
+        "cognitive": "探究评价",
+        "source_type": "依据教材活动新编题目",
+        "render_order": [
+          "material",
+          "figure_file",
+          "tables",
+          "stem",
+          "options"
+        ],
+        "knowledge": "针对雨量或坡度的影响，评价降雨模拟的变量设置，选择可公平比较的方案。"
+      }
+    },
+    {
+      "importKey": "g5-a3-q039",
+      "sourceNumber": 39,
+      "category": "科学探究",
+      "sourceBodyIndices": [
+        242,
+        243,
+        244,
+        245,
+        246,
+        247,
+        248,
+        249,
+        250,
+        251,
+        252
+      ],
+      "copiedContexts": [],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 39,
+        "group_id": "earth_c",
+        "group_title": "地表变化研究三 水和风",
+        "material": "为了观察风怎样改变沙石地表，小组将细沙和小石砾混合，在托盘内堆成小沙堆。先观察沙堆外形和颗粒分布，再把电吹风对准沙堆，保持吹风方向、距离和档位不变，连续吹30秒。吹风后，比较原沙堆与下风向（风吹去的方向）的颗粒分布，记录如下。",
+        "stem": "根据沙粒、小石砾和沙堆外形的变化，对风作用的解释合理的是（    ）。",
+        "options": {
+          "A": "风把部分细沙搬到下风向堆积，小石砾大多留在原处",
+          "B": "原沙堆的变化只反映侵蚀，记录中没有搬运和堆积的证据",
+          "C": "下风向出现的细沙，都是小石砾在这30秒内磨碎形成的",
+          "D": "细沙能够移动，说明不同大小的颗粒都同样容易被风吹走"
+        },
+        "answer": "A",
+        "explanation": "原沙堆细沙减少、下风向细沙增多，而石砾多数原地不动，支持风选择性搬运部分细颗粒，并在别处堆积、改变沙堆形态。不能把新堆积的沙解释为短时间内石砾全部磨碎。",
+        "source_title": "教育科学出版社2026新编科学五年级上册 第四单元第7课 风对地表的作用",
+        "source_url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/132.jpg",
+        "source_position": "教材印刷第124页 电吹风吹沙堆的模拟活动与观察结果照片；电子页132",
+        "adaptation_note": "补全托盘、沙堆、固定方向和距离吹风、前后比较等步骤，并解释下风向。沿用教材操作和结果图，30秒与表中现象为命题设置。",
+        "figure_file": "/Users/zhangbenchley/Desktop/工作文档/期末出卷/.work_inquiry25_20261028/assets/earth/q39_wind_model_textbook_p124.png",
+        "figure_caption": "吹沙操作与观察结果（教材配图）",
+        "figure_width_cm": 8.4,
+        "tables": [
+          {
+            "title": "模拟记录",
+            "headers": [
+              "观察位置",
+              "吹风30秒后的记录"
+            ],
+            "rows": [
+              [
+                "原沙堆迎风一侧",
+                "细沙明显减少，多数小石砾仍留在原处。"
+              ],
+              [
+                "下风向",
+                "出现新的细沙堆积。"
+              ],
+              [
+                "原沙堆外形",
+                "与吹风前相比发生了改变。"
+              ]
+            ]
+          }
+        ],
+        "审查备注": "认知为分析应用。只比较本次固定风力下的材料反应，不泛化成真实风永远吹不动任何石砾。",
+        "unit": "地球表面的变化",
+        "blueprint_point": "依据吹沙实验中不同颗粒的移动、残留和堆积情况，解释风对地表的作用。",
+        "preset_difficulty": 0.8,
+        "question_type": "科学探究",
+        "lesson": "第7课 风对地表的作用",
+        "dimension": "数据解释",
+        "cognitive": "分析应用",
+        "source_type": "依据教材活动新编题目",
+        "render_order": [
+          "material",
+          "figure_file",
+          "tables",
+          "stem",
+          "options"
+        ],
+        "knowledge": "依据吹沙实验中不同颗粒的移动、残留和堆积情况，解释风对地表的作用。"
+      }
+    },
+    {
+      "importKey": "g5-a3-q040",
+      "sourceNumber": 40,
+      "category": "科学探究",
+      "sourceBodyIndices": [
+        253,
+        254,
+        255,
+        256,
+        257,
+        258,
+        259
+      ],
+      "copiedContexts": [
+        "复制原卷第39题题干、配图及数据，不复制选项或答案"
+      ],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 40,
+        "group_id": "earth_c",
+        "group_title": "地表变化研究三 水和风",
+        "material": "实验后，小组将模型与自然界作了对照：模型只有一小盘沙石、固定档位的风，持续30秒；真实地表范围大，材料多样，风力和风向也会改变。",
+        "stem": "结合第39题的记录和上述对照，哪项结论超出了模型证据能够支持的范围？（    ）",
+        "options": {
+          "A": "模型能显示风搬运部分细沙，并在别处形成堆积",
+          "B": "在本次实验条件下，细沙比小石砾更容易被风移动",
+          "C": "根据模型30秒的变化，就能确定真实沙漠形成所需的时间",
+          "D": "研究真实风作用，还需要结合地表材料和长期观测等资料"
+        },
+        "answer": "C",
+        "explanation": "模型与自然界的材料、风力、风向和时间尺度有差别，不能由这一盘沙在30秒内的变化直接确定真实沙漠的形成时间。A、B受本次记录支持；D指出还需补充模型以外的资料。",
+        "source_title": "教育科学出版社2026新编科学五年级上册 第四单元第7课 风对地表的作用",
+        "source_url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/132.jpg",
+        "source_position": "教材印刷第123页自然地貌资料与第124页吹沙模拟活动；电子页131—132",
+        "adaptation_note": "依据教材真实地貌与吹沙模型之间的对照新编证据局限题，新增模型条件说明。共用第39题装置与记录，不重复配图，不伪称教材中有30秒与真实形成时间的换算结论。",
+        "tables": [],
+        "审查备注": "认知为探究评价。评价结论是否越过证据边界；C是唯一超出项。模型可解释作用过程，但不能据此直接推算地貌形成时间。",
+        "unit": "地球表面的变化",
+        "blueprint_point": "依据吹沙模拟与真实风作用的对照资料，判断哪项结论超出模型证据所能支持的范围。",
+        "preset_difficulty": 0.7,
+        "question_type": "科学探究",
+        "lesson": "第7课 风对地表的作用",
+        "dimension": "证据与局限",
+        "cognitive": "探究评价",
+        "source_type": "依据教材活动新编题目",
+        "render_order": [
+          "material",
+          "figure_file",
+          "tables",
+          "stem",
+          "options"
+        ],
+        "knowledge": "依据吹沙模拟与真实风作用的对照资料，判断哪项结论超出模型证据所能支持的范围。"
+      }
+    },
+    {
+      "importKey": "g5-a3-q041",
+      "sourceNumber": 41,
+      "category": "实践创新",
+      "sourceBodyIndices": [
+        266,
+        267,
+        268,
+        269,
+        270,
+        271
+      ],
+      "copiedContexts": [
+        "原卷第41—45题共同材料"
+      ],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 41,
+        "material": "四种材料方案都使用老师提供的材料，所需部件齐全。初步组装和承载记录如下。",
+        "stem": "哪套方案符合费用、质量和承载要求，可以继续进行通行测试？（    ）",
+        "tables": [
+          {
+            "title": "候选方案资料",
+            "headers": [
+              "方案",
+              "材料虚拟总价/元",
+              "空车质量/克",
+              "装载1块橡皮后的情况"
+            ],
+            "widths": [
+              1.5,
+              4.0,
+              3.5,
+              8.0
+            ],
+            "rows": [
+              [
+                "甲",
+                80,
+                90,
+                "车架变形，无法稳定承载"
+              ],
+              [
+                "乙",
+                105,
+                90,
+                "车架稳定，可以承载"
+              ],
+              [
+                "丙",
+                95,
+                90,
+                "车架稳定，可以承载"
+              ],
+              [
+                "丁",
+                85,
+                115,
+                "车架稳定，可以承载"
+              ]
+            ]
+          }
+        ],
+        "options": {
+          "A": "方案甲",
+          "B": "方案乙",
+          "C": "方案丙",
+          "D": "方案丁"
+        },
+        "answer": "C",
+        "explanation": "丙的费用95元、空车质量90克，均在限制以内，且能稳定承载橡皮。甲承载不稳定，乙超预算，丁空车超重。丙仍需继续接受通行测试，不能据此直接认定所有任务均已达标。",
+        "source_url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/94.jpg",
+        "source_title": "教育科学出版社 科学五年级上册 第86页",
+        "source_position": "教材第86页任务要求，第87—88页材料选择与清单；电子页94—96",
+        "extra_sources": [
+          {
+            "title": "官方教材第88页 材料清单",
+            "url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/96.jpg"
+          }
+        ],
+        "adaptation_note": "依据教材工程任务与材料清单新编。100元、100克、1块橡皮及10秒的任务指标来自教材；四套方案的费用、质量与承载情况为命题设置，不是教材实测结果或真实商品报价。",
+        "unit": "运动和力",
+        "knowledge": "在月球小车任务给定的材料、载重和预算限制下，选择满足要求的材料方案。",
+        "preset_difficulty": 0.9,
+        "type": "实践创新",
+        "lesson": "第6课 制作月球小车",
+        "dimension": "方案选择",
+        "cognitive": "分析应用"
+      }
+    },
+    {
+      "importKey": "g5-a3-q042",
+      "sourceNumber": 42,
+      "category": "实践创新",
+      "sourceBodyIndices": [
+        272,
+        273,
+        274,
+        275,
+        276,
+        277,
+        278,
+        279,
+        280
+      ],
+      "copiedContexts": [
+        "原卷第41—45题共同材料"
+      ],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 42,
+        "material": "小组参照下图组装小车，并准备装载1块橡皮。",
+        "stem": "既要稳稳载物，又不影响驱动和转动，下面哪项制作建议最合理？（    ）",
+        "figure_file": "/Users/zhangbenchley/Desktop/工作文档/期末出卷/.work_practice5_20261029/q42_book_p88_design_crop.png",
+        "figure_width_cm": 8.8,
+        "figure_caption": "教材中的月球小车设计图（局部）",
+        "figure_alt": "太阳能小车设计图，标注太阳能板、小电动机、车身、支撑杆和四个车轮。",
+        "options": {
+          "A": "把橡皮固定在车身空位，避开齿轮、车轴和太阳能板。",
+          "B": "把太阳能板移到车身底部，上面的空位用来放橡皮。",
+          "C": "把车轴粘在车身上，再把橡皮固定在车身中央。",
+          "D": "拆下电机与车轴间的传动齿轮，腾出位置放橡皮。"
+        },
+        "answer": "A",
+        "explanation": "车身用来承载，太阳能板需要受光并为电动机供电，传动部件需要正常转动。A保留了这些功能；B影响受光，C限制车轴转动，D切断电机向车轴传递动力的路径。",
+        "source_url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/96.jpg",
+        "source_title": "教育科学出版社 科学五年级上册 第88页",
+        "source_position": "教材第88页设计图、第89页组装说明；电子页96—97",
+        "extra_sources": [
+          {
+            "title": "官方教材第89页 组装说明",
+            "url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/97.jpg"
+          }
+        ],
+        "figure_sources": [
+          {
+            "title": "教材第88页 原始页图",
+            "url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/96.jpg"
+          }
+        ],
+        "adaptation_note": "直接采用教材设计图局部，保留原部件与标注，不重绘结构。依据设计图及组装说明，新编增加载物位置的制作决策题。各项制作建议为命题设置，非教材原选择题。",
+        "unit": "运动和力",
+        "knowledge": "依据月球小车设计图，选择与驱动、承载和连接功能相匹配的结构安排。",
+        "preset_difficulty": 0.9,
+        "type": "实践创新",
+        "lesson": "第6课 制作月球小车",
+        "dimension": "结构设计",
+        "cognitive": "分析应用"
+      }
+    },
+    {
+      "importKey": "g5-a3-q043",
+      "sourceNumber": 43,
+      "category": "实践创新",
+      "sourceBodyIndices": [
+        282,
+        283,
+        284,
+        285,
+        286
+      ],
+      "copiedContexts": [
+        "原卷第41—45题共同材料"
+      ],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 43,
+        "material": "测试时，小车前进很费力。小组断开电源、抬起车身，用手转动车轮，仍觉得很费力；车轮没有碰到车身。检查发现，车轴被支架夹得过紧。",
+        "stem": "最应先采用哪项改进？（    ）",
+        "options": {
+          "A": "换更大的太阳能板，增加电动机的动力。",
+          "B": "给轮胎套上更粗糙的橡胶圈，减少打滑。",
+          "C": "调整太阳能板的角度，让它受到更多光照。",
+          "D": "调整车轴与支架的配合，让车轴转动顺畅。"
+        },
+        "answer": "D",
+        "explanation": "断开电源并将车轮悬空后仍转动费力，且已发现车轴被夹得过紧，应先处理这处转动受阻的问题。换太阳能板、调受光角度针对供电，套粗糙橡胶圈针对打滑，都不直接解决已发现的卡滞。改后仍需复测。",
+        "source_url": "https://jx.panqjy.cn/doc-18871100.html",
+        "source_title": "2026年教科版五年级上册科学3.6 制作月球小车 一课一练",
+        "source_position": "二、填空题第8题及参考答案第8题：车轴安装过紧造成转动不灵活",
+        "extra_sources": [
+          {
+            "title": "官方教材第92页 记录问题并改进",
+            "url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/100.jpg"
+          },
+          {
+            "title": "官方教材第93页 问题与解决方案举例",
+            "url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/101.jpg"
+          }
+        ],
+        "adaptation_note": "由网络填空题的车轴过紧现象改编为故障改进四选一，增加断电、悬空与检查记录，以区分转动卡滞、路面打滑及供电问题。仅采用该页已核实的相关条目，不采用其其他科学推论。现象为命题设置。",
+        "unit": "运动和力",
+        "knowledge": "根据月球小车测试现象，区分打滑、车轴卡滞等问题，提出有针对性的改进。",
+        "preset_difficulty": 0.9,
+        "type": "实践创新",
+        "lesson": "第7课 评价月球小车",
+        "dimension": "故障分析",
+        "cognitive": "分析应用"
+      }
+    },
+    {
+      "importKey": "g5-a3-q044",
+      "sourceNumber": 44,
+      "category": "实践创新",
+      "sourceBodyIndices": [
+        287,
+        288,
+        289,
+        290,
+        291,
+        292,
+        293,
+        294,
+        295
+      ],
+      "copiedContexts": [
+        "原卷第41—45题共同材料"
+      ],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 44,
+        "material": "小组参照教材的方法测试。改进前后都装同一块橡皮，在同一沙坑、相同光照和起点条件下，各测试3次；两种方案的空车质量均为90克。记录如下。",
+        "stem": "同时考虑任务指标和费用，下列验收结论正确的是（    ）。",
+        "figure_file": "/Users/zhangbenchley/Desktop/工作文档/期末出卷/.work_practice5_20261029/q44_book_p91_test_crop.png",
+        "figure_width_cm": 6.3,
+        "figure_caption": "教材中的沙坑测试场景（局部）",
+        "figure_alt": "学生在模拟沙坑中测试装有太阳能板的小车，并观察、记录通过情况。",
+        "tables": [
+          {
+            "title": "本次测试记录",
+            "headers": [
+              "方案",
+              "材料虚拟总价/元",
+              "3次通过沙坑的用时/秒"
+            ],
+            "widths": [
+              2.6,
+              5.0,
+              9.4
+            ],
+            "rows": [
+              [
+                "改进前",
+                95,
+                "11、12、11"
+              ],
+              [
+                "改进后",
+                105,
+                "8、9、8"
+              ]
+            ]
+          }
+        ],
+        "options": {
+          "A": "只有改进前的方案完全达标",
+          "B": "两个方案都还没有完全达标",
+          "C": "只有改进后的方案完全达标",
+          "D": "两个方案都已经完全达标"
+        },
+        "answer": "B",
+        "explanation": "原方案费用和空车质量符合要求，但3次通行均超过10秒；改进方案3次用时均在10秒以内，但虚拟总价105元超过预算。因此两个方案都未完全达标，还需继续改进并在相同条件下复测。105元是改进后的全部材料费用，不是新增费用。",
+        "source_url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/99.jpg",
+        "source_title": "教育科学出版社 科学五年级上册 第91页",
+        "source_position": "教材第86页任务指标、第90—91页评价表与测试活动、第92页改进；电子页94、98—100",
+        "extra_sources": [
+          {
+            "title": "官方教材第86页 任务要求",
+            "url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/94.jpg"
+          },
+          {
+            "title": "同课教学设计 测试和改进活动",
+            "url": "https://zy.21cnjy.com/26686453"
+          }
+        ],
+        "figure_sources": [
+          {
+            "title": "教材第91页 原始页图",
+            "url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/99.jpg"
+          }
+        ],
+        "adaptation_note": "依据教材评价表新编工程验收题，综合权衡重复测试、通行指标和总成本。照片只作测试活动参照；表中费用、质量、秒数以及统一光照、同条件3次测试为命题设置，不是照片或教材实测数据。",
+        "unit": "运动和力",
+        "knowledge": "评价小车改进效果时，在相同条件下重复测试，并同时核对任务指标与成本。",
+        "preset_difficulty": 0.9,
+        "type": "实践创新",
+        "lesson": "第7课 评价月球小车",
+        "dimension": "迭代评价",
+        "cognitive": "探究评价"
+      }
+    },
+    {
+      "importKey": "g5-a3-q045",
+      "sourceNumber": 45,
+      "category": "实践创新",
+      "sourceBodyIndices": [
+        296,
+        297,
+        298,
+        299,
+        300,
+        301,
+        302,
+        303,
+        304
+      ],
+      "copiedContexts": [
+        "原卷第41—45题共同材料"
+      ],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 45,
+        "material": "另一轮测试中，小组按同样方法记录了同一辆小车的3次用时，第3次明显偏慢，原因尚未查明。",
+        "stem": "为了如实评价并查明问题，接下来最合理的做法是（    ）。",
+        "tables": [
+          {
+            "title": "原始测试记录",
+            "headers": [
+              "测试次序",
+              "第1次",
+              "第2次",
+              "第3次"
+            ],
+            "widths": [
+              4.4,
+              4.2,
+              4.2,
+              4.2
+            ],
+            "rows": [
+              [
+                "通过沙坑的用时/秒",
+                "8.0",
+                "8.2",
+                "21.0"
+              ]
+            ]
+          }
+        ],
+        "options": {
+          "A": "采用最快一次作为最终成绩，其他结果不再记录。",
+          "B": "删去第3次记录，按前两次的平均时间评价。",
+          "C": "保留原始记录，检查差异原因，并按原条件复测另记结果。",
+          "D": "只保存3次的平均时间，不再保留各次原记录。"
+        },
+        "answer": "C",
+        "explanation": "偏慢的一次也是原始证据，尚不能认定它是错误数据。应保留全部记录，核查小车状态和测试条件，再按规定条件复测，并把新结果另行记录。复测不能覆盖旧记录，也不能只选最快一次。",
+        "source_url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/98.jpg",
+        "source_title": "教育科学出版社 科学五年级上册 第90页",
+        "source_position": "教材第90页测试时做好记录、第92—93页记录问题并改进；电子页98、100—101",
+        "extra_sources": [
+          {
+            "title": "官方教材第92页 问题与解决方案记录单",
+            "url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/100.jpg"
+          },
+          {
+            "title": "北京师范大学赛事官网 研究报告与日志中的原始记录要求",
+            "url": "https://simcc.bnu.edu.cn/ssdt/fsdt/d16b74934f964d3a9cb322776c68f6ba.htm"
+          }
+        ],
+        "adaptation_note": "依据教材如实记录、发现问题并改进的活动新编异常记录情境；8.0、8.2、21.0秒为命题设置。异常记录保留原则另由所列官方科研活动通知交叉核对，不标成教材或该网页已有选择题，也不预设偏慢必由操作失误造成。",
+        "unit": "运动和力",
+        "knowledge": "依据小组测试记录，选择保留异常数据、说明问题并提出复测的合理评价做法，体现如实记录与尊重证据。",
+        "preset_difficulty": 0.9,
+        "type": "实践创新",
+        "lesson": "第7课 评价月球小车",
+        "dimension": "态度与责任",
+        "cognitive": "探究评价"
+      }
+    },
+    {
+      "importKey": "g5-a3-q046",
+      "sourceNumber": 46,
+      "category": "综合能力",
+      "sourceBodyIndices": [
+        307,
+        308,
+        309,
+        310,
+        311,
+        312,
+        313
+      ],
+      "copiedContexts": [
+        "原卷第46—50题共同材料"
+      ],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 46,
+        "unit": "微小世界",
+        "lesson": "第6课 观察水中的微小生物",
+        "type": "综合能力",
+        "cognitive": "探究评价",
+        "dimension": "证据评价",
+        "preset_difficulty": 0.85,
+        "blueprint_point": "在雨后校园考察水样的观察记录中，区分观察事实与推测，判断结论是否超出证据。",
+        "material": "他们先观察从花坛旁水洼采集的水样。在老师指导下，小组将肉眼观察和显微镜观察的结果记录如下。",
+        "tables": [
+          {
+            "title": "水样观察记录",
+            "headers": [
+              "观察方式",
+              "记录"
+            ],
+            "rows": [
+              [
+                "肉眼观察",
+                "水样较清澈，没有看见小生物。"
+              ],
+              [
+                "显微镜观察",
+                "看到几种形状不同的微小生物，有些能主动改变运动方向。"
+              ]
+            ]
+          }
+        ],
+        "stem": "根据记录，下列说法中，哪一项还需要进一步调查才能确认？（    ）",
+        "options": {
+          "A": "水样中的微小生物有不同的形状。",
+          "B": "一些微小生物会改变运动方向。",
+          "C": "用肉眼没有看见水中的小生物。",
+          "D": "这些微小生物是雨水从空中带来的。"
+        },
+        "answer": "D",
+        "explanation": "A、B、C均可从本次观察记录直接得到；D对微小生物的来源作出了推测。本次只有雨后水样的观察，没有调查雨水、雨前环境等，不能把来源推测写成已证实的事实。D不必然错误，而是现有证据尚不足以证实。",
+        "source_title": "教育科学出版社 科学五年级上册 微小世界 单元官方电子教材",
+        "source_url": "https://www.esph.com.cn/docs/2026-09/982c0960f84a4a04a70596522b8a58e2.pdf",
+        "source_position": "教材第22—23页，第6课观察水中的微小生物：水样的显微观察与记录。",
+        "extra_sources": [
+          {
+            "title": "官方教材原页 第22页",
+            "url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/30.jpg"
+          },
+          {
+            "title": "官方教材原页 第23页",
+            "url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/31.jpg"
+          }
+        ],
+        "source_evidence": "已目视核实官方教材印刷第22页要求取河水或鱼缸水作显微观察，第23页要求把观察到的微小生物画下来并查阅资料了解种类与生活方式。",
+        "treatment": "依据教材观察活动迁移新编",
+        "adaptation_note": "把教材河水观察迁移到雨后校园水洼；观察记录为命题设置，不宣称真实课堂实测。题目考核事实与来源推测的边界，不要求仅凭静态照片认定生物来源。",
+        "figure_file": null,
+        "figure_caption": "",
+        "figure_recommendation": "本题应以观察记录表为核心，不宜配一张无关微生物照片并暗示它就是本次校园取样的实拍。若必须配图，可用教材第22页的观察活动图，并标教材图，不得标本次样本照片。",
+        "safety_boundary": "题干在教师指导下进行水样观察，不涉及培养未知微生物或接触口鼻。",
+        "blueprint_lesson": "第6课 观察水中微小生物",
+        "knowledge": "在雨后校园考察水样的观察记录中，区分观察事实与推测，判断结论是否超出证据。",
+        "figure_sources": []
+      }
+    },
+    {
+      "importKey": "g5-a3-q047",
+      "sourceNumber": 47,
+      "category": "综合能力",
+      "sourceBodyIndices": [
+        314,
+        315,
+        316,
+        317,
+        318,
+        319,
+        320,
+        321,
+        322
+      ],
+      "copiedContexts": [
+        "原卷第46—50题共同材料"
+      ],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 47,
+        "unit": "微小世界",
+        "lesson": "第7课 微生物与人类",
+        "type": "综合能力",
+        "cognitive": "分析应用",
+        "dimension": "情境迁移",
+        "preset_difficulty": 0.85,
+        "blueprint_point": "结合校园落叶堆肥资料，解释微生物分解作用及其与资源利用的联系。",
+        "material": "花坛旁还有清扫后堆放的落叶。小组想在观察展上提出一条利用落叶的建议，查到如下资料：把落叶等有机废物集中，保持适宜水分并定期翻动；充分腐熟后得到深色、松散的堆肥，可用于花坛改土。",
+        "tables": [],
+        "stem": "这一做法怎样使落叶变成可利用的资源？下列解释最合理的是（    ）。",
+        "options": {
+          "A": "微生物分解落叶，形成的腐熟堆肥可用于改良土壤。",
+          "B": "雨水把落叶浸软，可以代替微生物完成堆肥。",
+          "C": "把落叶剪碎使它变小，这就完成了堆肥。",
+          "D": "先杀灭落叶中的微生物，才能使落叶变成堆肥。"
+        },
+        "answer": "A",
+        "explanation": "堆肥的关键是微生物对落叶等有机物的分解。合理控制水分、通气等条件有助于这一过程；腐熟堆肥可改良土壤，使落叶得到再利用。单纯剪碎、浸泡都不等于完成堆肥，杀灭微生物也不能替代其分解作用。",
+        "source_title": "教育科学出版社 科学五年级上册 微小世界 单元官方电子教材",
+        "source_url": "https://www.esph.com.cn/docs/2026-09/982c0960f84a4a04a70596522b8a58e2.pdf",
+        "source_position": "教材第27页，第7课探索活动2：利用微生物处理厨余垃圾和枯枝落叶、制造堆肥。",
+        "extra_sources": [
+          {
+            "title": "美国环境保护署 Composting At Home",
+            "url": "https://www.epa.gov/recycle/composting-home"
+          },
+          {
+            "title": "美国环境保护署 Composting",
+            "url": "https://www.epa.gov/sustainable-management-food/composting"
+          }
+        ],
+        "source_evidence": "已目视核实教材第27页“微生物在环境保护上的应用”，原文与照片明确包括处理厨余及枯枝落叶、制造堆肥。EPA官方页面定义堆肥为微生物分解有机材料的过程，说明叶片可堆肥，腐熟堆肥可改土并提供植物养分。",
+        "treatment": "教材情境迁移新编",
+        "adaptation_note": "将教材的微生物环保应用迁移到校园落叶资源利用；过程资料按官方科学说明归纳，不是对教材图片所示堆肥场的一次实测记录。题目为新编四选一，不标作网络原题。 本文档调整选项顺序，正确选项为A。",
+        "figure_file": "/Users/zhangbenchley/Desktop/工作文档/期末出卷/.work_comprehensive5_20261029/q47_compost_textbook_p27.png",
+        "figure_width_cm": 5.4,
+        "figure_caption": "教材中的堆肥场景",
+        "figure_alt": "教材堆肥场景，左侧可见落叶等材料，右侧为木制堆肥围栏。",
+        "figure_sources": [
+          {
+            "label": "教材原图",
+            "title": "教育科学出版社 官方电子教材 第27页",
+            "url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/35.jpg"
+          }
+        ],
+        "image_source_url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/35.jpg",
+        "image_provenance": {
+          "original_file": "official_micro_ebook_035.jpg",
+          "original_size": [
+            1357,
+            1920
+          ],
+          "crop_xyxy": [
+            415,
+            1400,
+            810,
+            1720
+          ],
+          "method": "仅从官方教材原页裁取堆肥照片，不重绘、不生成或修改场景；保留原图“堆肥”字样。",
+          "sha256_source": "0f01f73ce9b3542331c8dcbf7619c0f2c9f5203bd3f50251252451b1d030d308"
+        },
+        "blueprint_lesson": "第7课 微生物与人类",
+        "knowledge": "结合校园落叶堆肥资料，解释微生物分解作用及其与资源利用的联系。"
+      }
+    },
+    {
+      "importKey": "g5-a3-q048",
+      "sourceNumber": 48,
+      "category": "综合能力",
+      "sourceBodyIndices": [
+        323,
+        324,
+        325,
+        326,
+        327,
+        328,
+        329
+      ],
+      "copiedContexts": [
+        "原卷第46—50题共同材料"
+      ],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 48,
+        "unit": "工具与技术",
+        "lesson": "第4课 巧用斜面",
+        "dimension": "综合决策",
+        "cognitive": "分析应用",
+        "preset_difficulty": 0.85,
+        "knowledge": "为搬运校园采集样品比较同一高度的坡道方案，权衡省力、路程和场地限制。",
+        "material": "为布置观察展，小组要把装有校园样品的同一只箱子搬到20厘米高的平台上。平台前可供坡道占用的水平距离不超过80厘米。样品箱沿相同材质的板面平稳运动，试用记录如下；三条坡道都能稳固搭建。",
+        "stem": "在能放得下的方案中，小组希望尽量省力，应选择（    ）。",
+        "options": {
+          "A": "甲坡道",
+          "B": "乙坡道",
+          "C": "丙坡道",
+          "D": "直接竖直提起"
+        },
+        "answer": "B",
+        "explanation": "甲、乙的水平占地都不超过80厘米，其中乙所需拉力4.5牛，小于甲的6牛，也小于直接提起的10牛。丙虽然更省力，但占地98厘米，超过现场限制。乙兼顾省力和场地，所走路程比甲长。",
+        "tables": [
+          {
+            "title": "搬运方案试用记录",
+            "headers": [
+              "搬运方式",
+              "搬运路程/厘米",
+              "坡道水平占地/厘米",
+              "平均拉力/牛"
+            ],
+            "rows": [
+              [
+                "甲坡道",
+                "50",
+                "46",
+                "6.0"
+              ],
+              [
+                "乙坡道",
+                "80",
+                "77",
+                "4.5"
+              ],
+              [
+                "丙坡道",
+                "100",
+                "98",
+                "4.0"
+              ],
+              [
+                "直接竖直提起",
+                "20",
+                "不搭坡道",
+                "10.0"
+              ]
+            ]
+          }
+        ],
+        "source_title": "教育科学出版社 五年级上册 工具与技术 单元教材",
+        "source_url": "https://www.esph.com.cn/docs/2026-09/43ed2bf8fa99453fa8cd28cef26a3b13.pdf",
+        "source_position": "教材第46—48页《巧用斜面》；单元PDF第14—16页，比较提升方式、不同坡度的斜面与生活应用",
+        "extra_sources": [
+          {
+            "title": "同课教学材料 巧用斜面学案",
+            "url": "https://jx.panqjy.cn/doc-18603700.html",
+            "locator": "探究活动二与拓展探究，讨论同高度的缓坡省力、增加斜面长度"
+          }
+        ],
+        "adaptation_note": "依据教材斜面搬运及不同坡度比较活动，迁移到校园样品运输，新编四选一；全部尺寸和拉力数据为命题设置，不是学校实测或网页原题数据。水平占地另列，避免把斜面长度与地面占用距离混为一谈。 表中长度按整厘米近似设置。",
+        "data_status": "方案和数值为命题设置；各数值符合相同高度下斜面更平缓、路程变长而用力减小的合理趋势。",
+        "figure_file": null,
+        "figure_recommendation": "本题数据表已是实质题目材料，无需装饰图片。若要示例图，可引用教材46页搬货上车原照片，需标示“斜面搬运示例”，不可声称是校园实测照片。",
+        "optional_figure_source": {
+          "page_image_url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/54.jpg",
+          "file": "/Users/zhangbenchley/Desktop/工作文档/期末出卷/.work_comprehensive5_20261029/tools_official_ebook_054.jpg",
+          "printed_page": 46
+        },
+        "review_notes": [
+          "不需三角函数计算，水平占地已直接给出；80厘米限制使乙唯一。",
+          "力的单位牛已在运动和力单元学习。",
+          "题目不是只背“越缓越省力”，必须先排除现场放不下的丙。",
+          "直接提起一行占地写“不搭坡道”，不把人的站立和箱体占地误写为0。"
+        ],
+        "blueprint_lesson": "第4课 巧用斜面",
+        "type": "综合能力",
+        "figure_caption": "",
+        "figure_sources": [],
+        "treatment": "依据教材及科学资料新编"
+      }
+    },
+    {
+      "importKey": "g5-a3-q049",
+      "sourceNumber": 49,
+      "category": "综合能力",
+      "sourceBodyIndices": [
+        330,
+        331,
+        332,
+        333,
+        334,
+        335,
+        336
+      ],
+      "copiedContexts": [
+        "原卷第46—50题共同材料"
+      ],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 49,
+        "unit": "工具与技术",
+        "lesson": "第7课 社会发展与工具和技术",
+        "blueprint_lesson_label": "第7课 推动社会发展的工具和技术",
+        "dimension": "技术评价",
+        "cognitive": "探究评价",
+        "preset_difficulty": 0.8,
+        "knowledge": "评价样品运输、观察与展示方案，说明工具改进和技术协同如何服务实际需求。",
+        "material": "看过水洼水样后，小组想进一步比较水洼与池塘中的微小生物，并在观察展上向全班展示。他们计划再次从这两处分别取水，运回教室观察。方案须同时做到：①运回教室后仍能分清采样地点；②看清草履虫等微小生物的细微结构；③全班同时看到同一幅观察图像。下表是小组拟定的四套方案，学校能提供所需工具。",
+        "stem": "按这三个目标，哪项评价最合理？（    ）",
+        "options": {
+          "A": "选甲，放大镜便于操作，照片也能投到屏幕上",
+          "B": "选乙，合装水样节省容器，显微镜也能拍摄",
+          "C": "选丙，同学轮流看目镜，都有机会直接观察",
+          "D": "选丁，保留地点信息，并共同观看清楚的显微图像"
+        },
+        "answer": "D",
+        "explanation": "丁把分瓶标注地点、显微观察拍摄和投影展示连成完整流程，满足三个目标。甲不能仅靠普通放大镜看清草履虫等微小生物的细微结构；乙把水样混装后无法保留两处的对应关系；丙能逐人观察，却不能让全班同时看到同一幅图像。评价依据是工具组合是否满足任务，而非工具是否新、数量是否多。",
+        "plans": [
+          {
+            "plan": "甲",
+            "transport": "分瓶标地点，固定运输",
+            "observe": "普通放大镜观察、拍照",
+            "display": "投影展示照片"
+          },
+          {
+            "plan": "乙",
+            "transport": "两处水样合装一瓶",
+            "observe": "显微镜观察、拍照",
+            "display": "投影展示照片"
+          },
+          {
+            "plan": "丙",
+            "transport": "分瓶标地点，固定运输",
+            "observe": "光学显微镜观察",
+            "display": "同学依次看目镜"
+          },
+          {
+            "plan": "丁",
+            "transport": "分瓶标地点，固定运输",
+            "observe": "显微镜观察、拍照",
+            "display": "投影展示照片"
+          }
+        ],
+        "tables": [
+          {
+            "title": "水样运输观察展示方案",
+            "headers": [
+              "方案",
+              "运输和记录",
+              "观察方式",
+              "展示方式"
+            ],
+            "rows": [
+              [
+                "甲",
+                "分瓶标地点，固定运输",
+                "普通放大镜观察、拍照",
+                "投影展示照片"
+              ],
+              [
+                "乙",
+                "两处水样合装一瓶",
+                "显微镜观察、拍照",
+                "投影展示照片"
+              ],
+              [
+                "丙",
+                "分瓶标地点，固定运输",
+                "光学显微镜观察",
+                "同学依次看目镜"
+              ],
+              [
+                "丁",
+                "分瓶标地点，固定运输",
+                "显微镜观察、拍照",
+                "投影展示照片"
+              ]
+            ]
+          }
+        ],
+        "source_title": "教育科学出版社 五年级上册 工具与技术 单元教材",
+        "source_url": "https://www.esph.com.cn/docs/2026-09/43ed2bf8fa99453fa8cd28cef26a3b13.pdf",
+        "source_position": "教材第58—61页《社会发展与工具和技术》，多个技术应用于同一工具、技术进步与需求联系；单元PDF第26—29页",
+        "extra_sources": [
+          {
+            "title": "同课教学素材 推动社会发展的工具和技术",
+            "url": "https://zy.21cnjy.com/26622917",
+            "locator": "探究新知 梳理制作独轮车应用技术；讨论同一种技术在不同工具的应用"
+          },
+          {
+            "title": "观察工具配合的教材参照",
+            "url": "https://www.esph.com.cn/docs/2026-09/982c0960f84a4a04a70596522b8a58e2.pdf",
+            "locator": "微小世界单元显微观察与观察记录活动"
+          }
+        ],
+        "adaptation_note": "依据本册多技术配合与满足实际需求的教材内容，将校园水样运输、显微观察和班级展示连为一个完整任务，新编四选一；四方案均为命题设置，不是网页原有选择题。通过核对三个任务目标评价方案，避免只选“最先进工具”的口号。 通过首次水洼观察引出再次采集水洼、池塘两处水样的任务，明确比较与班级展示的目的。",
+        "data_status": "四个方案为命题设置，未声称真实试用成绩。",
+        "figure_file": null,
+        "figure_recommendation": "本题方案对比表是主要材料，可直接呈现，不宜塞入四张器材图片占据读题空间。",
+        "official_title_note": "已目视核实出版社官方教材58页，实际课名为《社会发展与工具和技术》；部分同步资源及原细目表写作《推动社会发展的工具和技术》。",
+        "optional_figure_source": {
+          "page_image_url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/67.jpg",
+          "file": "/Users/zhangbenchley/Desktop/工作文档/期末出卷/.work_comprehensive5_20261029/tools_official_ebook_067.jpg",
+          "printed_page": 59
+        },
+        "review_notes": [
+          "四个选项都指向真实但不完整的优点，只有丁同时完成三个目标，不以选项荒谬程度提示答案。",
+          "若担心“普通放大镜能否看见微小生物”边界，可将目标明确为“看清水中草履虫等微小生物的形态细节”，或把甲观察方式改为“肉眼观察、拍照”；前者更贴教材且不荒诞。",
+          "题目限定“普通放大镜”而非高倍率简易显微镜。"
+        ],
+        "blueprint_lesson": "第7课 推动社会发展的工具和技术",
+        "type": "综合能力",
+        "figure_caption": "",
+        "figure_sources": [],
+        "treatment": "依据教材及科学资料新编"
+      }
+    },
+    {
+      "importKey": "g5-a3-q050",
+      "sourceNumber": 50,
+      "category": "综合能力",
+      "sourceBodyIndices": [
+        337,
+        338,
+        339,
+        340,
+        341,
+        342,
+        343,
+        344
+      ],
+      "copiedContexts": [
+        "原卷第46—50题共同材料"
+      ],
+      "transformations": [],
+      "editorialMetadata": {
+        "number": 50,
+        "unit": "地球表面的变化",
+        "lesson": "第6课 水对地表的作用",
+        "question_type": "综合能力",
+        "dimension": "证据评价",
+        "cognitive": "探究评价",
+        "preset_difficulty": 0.9,
+        "knowledge": "结合校园雨后沟槽和低处泥沙记录，评价水改变地表的解释及其证据是否充分。",
+        "material": "小组还想在观察展上解释花坛土坡上的沟槽和坡脚硬地上的泥沙是怎样形成的。为寻找证据，他们把老师在本次降雨前、降雨时留下的记录，与自己雨后考察的记录合在一起，整理如下表。所有记录都来自同一处土坡及其坡脚。",
+        "tables": [
+          {
+            "title": "本次降雨前后同一地点的观察记录",
+            "headers": [
+              "时间",
+              "观察记录"
+            ],
+            "rows": [
+              [
+                "降雨前",
+                "土坡表面没有沟槽；坡脚硬地已清扫干净。"
+              ],
+              [
+                "降雨时",
+                "夹带泥沙的水从坡面流到坡脚硬地。"
+              ],
+              [
+                "降雨后",
+                "坡面出现沟槽；坡脚硬地留下一层泥沙。"
+              ]
+            ]
+          }
+        ],
+        "stem": "根据这些记录，哪项结论还缺少证据，暂时不能作出？（    ）",
+        "options": {
+          "A": "这次降雨使观察土坡出现了沟槽。",
+          "B": "泥沙随水流从坡面移到了坡脚。",
+          "C": "这次降雨造成的侵蚀比上次小雨更强。",
+          "D": "泥沙被带到坡脚后，有一部分堆积下来。"
+        },
+        "answer": "C",
+        "explanation": "雨前、雨中和雨后的连续记录能支持这一次水流对观察土坡产生侵蚀、搬运和沉积作用。记录中没有上次小雨的侵蚀情况，不能据此比较两次降雨的侵蚀强弱；还应采用可比的记录并考虑坡面等条件的差异。",
+        "source_type": "依据官方教材活动新编题目",
+        "source_title": "教育科学出版社 科学五年级上册 第四单元第6课 水对地表的作用",
+        "source_url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/126.jpg",
+        "source_position": "教材印刷第118页 流水侵蚀与沉积的生活现象和资料；第119页 降雨前后对照记录活动（电子页126—127）",
+        "extra_sources": [
+          {
+            "title": "教育科学出版社 教材第119页 降雨前后对照记录",
+            "url": "https://esph-zyk.esph.com.cn/2026/0901/%E4%B9%89%E5%8A%A1%E6%95%99%E8%82%B2%E6%95%99%E7%A7%91%E4%B9%A6%E2%80%A2%E7%A7%91%E5%AD%A6_%E4%BA%94%E5%B9%B4%E7%BA%A7_%E4%B8%8A%E5%86%8C_%E6%95%99%E8%82%B2%E7%A7%91%E5%AD%A6%E5%87%BA%E7%89%88%E7%A4%BE/files/page/127.jpg",
+            "note": "已目视核对出版社原始电子教材印刷页119。"
+          },
+          {
+            "title": "USDA NRCS Rangeland Soil Quality Water Erosion 2024",
+            "url": "https://www.nrcs.usda.gov/sites/default/files/2024-05/NRCS_Rangeland%20Soil_Water%20Erosion_Factsheet_04092024.pdf",
+            "position": "第1页 What Is Water Erosion；第2—3页 Indicators of Erosion",
+            "evidence": "官方材料将水侵蚀说明为土壤材料被水剥离和移走，径流集中会切出沟槽，流速降低处可能沉积；比较观察与参照条件有助于判断土壤流失。"
+          }
+        ],
+        "figure_file": null,
+        "figure_caption": "",
+        "adaptation_note": "按教材雨前雨后对照活动，设置校园同地点雨前、雨中、雨后观察记录，考查能否发现比较结论缺少上一次降雨的证据。校园场景和记录均为命题设置，不声称真实校园实测，不使用教材中的外地侵蚀照片冒充校园现场。C项不是科学原理错误，而是现有记录不足以支持，因此适合探究评价。 雨前、雨中记录由老师提供，雨后记录来自小组考察；三阶段记录指向同一处花坛土坡及其坡脚。",
+        "design_review": {
+          "uniqueness": "A、B、D分别有同地点连续记录支持；只有C引入未提供的上一次降雨资料，唯一正确。",
+          "cognitive_alignment": "学生需审查证据能支持什么比较，而不是再做第37题侵蚀/搬运/沉积的名称匹配，认知为探究评价。",
+          "image_decision": "本题以清楚的连续记录表承载证据，不强配不真实的校园照片。若要实景配图，应有同地点、可核实的雨前雨后照片，不宜以不同地点的浑水图和沉积图作前后对照。",
+          "difficulty_boundary": "p=0.90是细目表预设，不是本题实测答对率；C项明确引入缺少的另一场雨，降低无关阅读负担。"
+        },
+        "blueprint_lesson": "第6课 水对地表的作用",
+        "type": "综合能力",
+        "figure_sources": [],
+        "treatment": "依据教材及科学资料新编"
+      }
+    }
+  ],
+  "checks": {
+    "continuousQuestions": true,
+    "answersMatchReferenceWordAndEditorialJson": true,
+    "sourceTableCount": 21,
+    "sourceImageFileCount": 25,
+    "answerDistribution": {
+      "A": 13,
+      "B": 12,
+      "C": 13,
+      "D": 12
+    },
+    "maxDifferentImagesPerQuestion": 2
+  }
+}

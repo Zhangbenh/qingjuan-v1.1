@@ -1,0 +1,3975 @@
+{
+  "format": "qingjuan-question-import-package",
+  "version": 1,
+  "status": "preview_only",
+  "questionCount": 50,
+  "fullScore": 100,
+  "questions": [
+    {
+      "importKey": "g5-a3-q001",
+      "sourceNumber": 1,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "下图是四种透明玻璃片的侧面示意图，适合做普通放大镜镜片的是       。"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/original-325f7ab2d8a403dc35b3.png",
+              "alt": "原卷配图"
+            },
+            {
+              "type": "text",
+              "text": "题1图"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "图中A"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "图中B"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "图中C"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "图中D"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "C",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "微小世界",
+            "第1课 研究放大镜",
+            "基本知识"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q002",
+      "sourceNumber": 2,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "用两个放大镜组合观察文字，想看到清晰且更大的图像，下列做法正确的是       。"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "必须将两块镜片紧贴，不能留间隙"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "让两块镜片平行对正，适当调整它们之间的距离"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "只要增加镜片数量，就不需要调节位置"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "两块镜片相距越远，看到的图像一定越清晰"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "B",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "微小世界",
+            "第2课 怎样放得更大",
+            "基本知识"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q003",
+      "sourceNumber": 3,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "下图是显微镜下拍摄的细胞照片。这些细胞最可能是       。"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/original-93e4b14468789401a9a7.png",
+              "alt": "原卷配图"
+            },
+            {
+              "type": "text",
+              "text": "题3图"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "洋葱鳞片叶内表皮细胞"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "人口腔上皮细胞"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "神经细胞"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "红细胞"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "A",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "微小世界",
+            "第5课 观察细胞",
+            "基本知识"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q004",
+      "sourceNumber": 4,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "关于微生物与食品的关系，下列说法正确的是       。"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "微生物只能使食物腐败，没有利用价值"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "制作面包可利用微生物，因此所有微生物都有益"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "霉菌会使食物发霉，因此所有微生物都有害"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "某些微生物可用于食品发酵，某些微生物会使食品霉变"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "D",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "微小世界",
+            "第7课 微生物与人类",
+            "基本知识"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q005",
+      "sourceNumber": 5,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "要把大量书本从教室前面运到后面，地面平坦、通道足够宽，途中没有台阶。选用下列哪种工具最合适？"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/original-4ef17dcf89e3e33a1d89.png",
+              "alt": "原卷配图"
+            },
+            {
+              "type": "text",
+              "text": "题5图"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "图中A"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "图中B"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "图中C"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "图中D"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "C",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "工具与技术",
+            "第1课 各种各样的工具",
+            "基本知识"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q006",
+      "sourceNumber": 6,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "图示为独轮车抬起车架时的杠杆模型。图中甲、乙、丙依次相当于       。"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/original-4d71ee0c853236797d56.png",
+              "alt": "原卷配图"
+            },
+            {
+              "type": "text",
+              "text": "题6图"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "支点、用力点、阻力点"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "支点、阻力点、用力点"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "用力点、支点、阻力点"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "阻力点、用力点、支点"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "B",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "工具与技术",
+            "第2课 独轮车省力的秘密",
+            "基本知识"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q007",
+      "sourceNumber": 7,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "使用滑轮提升重物时，区分定滑轮和动滑轮的主要依据是       。"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "滑轮是否转动"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "滑轮的直径大小"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "绳子的粗细"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "滑轮的轴是否随重物一起移动"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "D",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "工具与技术",
+            "第5课 妙用滑轮",
+            "基本知识"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q008",
+      "sourceNumber": 8,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "转动同一个轮轴，在大轮边缘用力比在细轴上用力通常会       。"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "更省力"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "更费力"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "用力相同"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "无法带动细轴转动"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "A",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "工具与技术",
+            "第6课 给小车安装方向盘",
+            "基本知识"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q009",
+      "sourceNumber": 9,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "拆解小车模型后发现，车架连接着车身、车轴等部件。车架的主要作用是       。"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "储存驱动小车的电能"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "为小车提供驱动力"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "与地面接触并滚动"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "支撑并固定相关部件"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "D",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "运动和力",
+            "第1课 拆解我的小车模型",
+            "基本知识"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q010",
+      "sourceNumber": 10,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "如图，松手后垫圈下落，拉动小车。使小车运动的动力主要来自       。"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/original-a35c086dca01b831ae96.png",
+              "alt": "原卷配图"
+            },
+            {
+              "type": "text",
+              "text": "题10图"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "细绳自身受到的重力"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "垫圈受到的竖直向下的重力"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "小车本身受到的重力"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "小车与桌面之间的摩擦力"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "B",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "运动和力",
+            "第2课 用重物驱动小车",
+            "基本知识"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q011",
+      "sourceNumber": 11,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "关于橡皮筋产生的弹力，下列说法正确的是       。"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "橡皮筋被拉长时不会产生弹力"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "橡皮筋无论拉多长都能恢复原状"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "在一定限度内拉长后，会产生使其恢复原状的弹力"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "橡皮筋产生的弹力方向总是竖直向下"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "C",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "运动和力",
+            "第3课 用弹力驱动小车",
+            "基本知识"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q012",
+      "sourceNumber": 12,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "汽车的驱动轮在泥地里打滑。司机在驱动轮前方铺上沙子，主要是为了       。"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "增大轮胎与地面间的摩擦力"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "减小轮胎与地面间的摩擦力"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "增大发动机提供的动力"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "减小汽车受到的重力"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "A",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "运动和力",
+            "第5课 摩擦力的比较",
+            "基本知识"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q013",
+      "sourceNumber": 13,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "下图是一种地形的示意图，这种地形是       。"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/original-40a2712099699be49101.png",
+              "alt": "原卷配图"
+            },
+            {
+              "type": "text",
+              "text": "题13图"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "平原"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "高原"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "丘陵"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "盆地"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "B",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "地球表面的变化",
+            "第1课 地球的表面",
+            "基本知识"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q014",
+      "sourceNumber": 14,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "观察记录表明，一块花岗岩中含有石英、长石和云母。关于这块花岗岩，下列说法正确的是       。"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "花岗岩本身就是一种矿物"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "石英、长石和云母都属于岩石"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "这块花岗岩由多种矿物组成"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "所有岩石都只由这三种矿物组成"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "C",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "地球表面的变化",
+            "第4课 地球表面的岩石",
+            "基本知识"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q015",
+      "sourceNumber": 15,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "图中岩石含有许多被胶结在一起的圆形或椭圆形小石块。这块岩石是       。"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/original-a61b24e35e1ddb0b6b0e.jpg",
+              "alt": "原卷配图"
+            },
+            {
+              "type": "text",
+              "text": "题15图"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "砾岩"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "花岗岩"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "大理岩"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "玄武岩"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "A",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "地球表面的变化",
+            "第5课 岩石的类别与变化",
+            "基本知识"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q016",
+      "sourceNumber": 16,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "小科用手持式简易显微镜观察叶片，物镜已对准叶片，视野明亮，但图像模糊。下一步最合理的是       。"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "只把LED光源调得更亮"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "只换一片面积更大的叶片"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "保持位置稳定，慢慢转动调焦环"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "来回晃动显微镜，快速更换观察位置"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "C",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "微小世界",
+            "第3课 用简易显微镜观察",
+            "科学探究"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q017",
+      "sourceNumber": 17,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "小科正在进行图中的操作。对这一操作及其后续步骤，判断正确的是       。"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/original-ac234291b35a2b7b9b2f.png",
+              "alt": "原卷配图"
+            },
+            {
+              "type": "text",
+              "text": "题17图　显微镜操作照片"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "正在对光，完成后直接画出细胞图"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "正在对光，完成后把玻片标本放上载物台"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "正在装片，完成后重新安放显微镜"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "正在调焦，完成后取下标本再对光"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "B",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "微小世界",
+            "第4课 用光学显微镜观察",
+            "科学探究"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q018",
+      "sourceNumber": 18,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "小组用光学显微镜观察细胞，目镜标有“10×”，物镜标有“40×”。记录单上的总放大倍数应填       。"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "50倍"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "40倍"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "100倍"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "400倍"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "D",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "微小世界",
+            "第4课 用光学显微镜观察",
+            "科学探究"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q019",
+      "sourceNumber": 19,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "小科观察洋葱表皮时，视野如图，反复调焦仍看不清重叠处的细胞。重做装片时，最应采用的方法是       。"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/original-bf473fe7c762be389e95.png",
+              "alt": "原卷配图"
+            },
+            {
+              "type": "text",
+              "text": "题19图　显微镜中的视野示意图"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "选薄表皮并展平，盖玻片一侧先接触水滴，再缓慢放下"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "选薄表皮并折叠，盖玻片一侧先接触水滴，再缓慢放下"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "选较厚表皮并展平，盖玻片从正上方迅速平放"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "选薄表皮并展平，盖玻片从正上方迅速平放"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "A",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "微小世界",
+            "第5课 观察细胞",
+            "科学探究"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q020",
+      "sourceNumber": 20,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "科学小组想判断池塘水中的微小物体是否是生物。他们将一滴池塘水制成玻片标本，用光学显微镜观察甲、乙两个物体，保持玻片不动，记录水流停止前后的变化：\n甲：与周围碎屑一起，随水流向同一方向漂移。\n乙：水流停止后仍能连续游动，遇到碎屑会绕开，形状较稳定。\n对于甲、乙是否是生物，下列哪项判断最有这些记录的支持？"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "甲一定是生物，因为它随水流发生了移动"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "乙更可能是生物，甲还需要更多观察证据"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "甲、乙一定都是生物，因为它们都移动过"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "甲、乙一定都不是生物，因为没有看到它们长大"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "B",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "微小世界",
+            "第6课 观察水中微小生物",
+            "科学探究"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q021",
+      "sourceNumber": 21,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "小组准备采集池塘水并制作玻片标本。下列方案最合适的是       。"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "老师在安全岸边取样→滴满载玻片→缓慢盖片→清洁器材并洗手"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "独自到湿滑岸边取样→少量滴样→缓慢盖片→清洁器材并洗手"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "老师在安全岸边取样→少量滴样→迅速平放盖片→清洁器材并洗手"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "老师在安全岸边取样→少量滴样→缓慢盖片→清洁器材并洗手"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "D",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "微小世界",
+            "第6课 观察水中微小生物",
+            "科学探究"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q022",
+      "sourceNumber": 22,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "小组用直尺模拟独轮车，车轮轴处为支点，扶手用力点固定在离支点20厘米处。沿同一方向平稳抬起同一个重物，只改变重物的位置，得到下表记录。根据这些记录，下列解释最合理的是       。"
+            },
+            {
+              "type": "text",
+              "text": "模拟实验记录"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/table-001.png",
+              "alt": "原卷表格1"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "重物离车轮轴越近，抬起它所需的力越小"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "重物离车轮轴越远，抬起它所需的力越小"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "重物位置变化，所需的力始终相同"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "把重物移近车轮轴后，重物本身变轻了"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "A",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "工具与技术",
+            "第2课 独轮车省力的秘密",
+            "科学探究"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q023",
+      "sourceNumber": 23,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "任务书要求：用身边的材料制作一辆能装载小物品、车轮能转动的独轮车。小组画了下面的设计图。下列哪份制作说明最便于其他同学按图制作？"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/original-065cd767e0eb1a525074.png",
+              "alt": "原卷配图"
+            },
+            {
+              "type": "text",
+              "text": "题23图　教材中的独轮车设计图（局部）"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "把车轮和车架粘死，防止车轮转动后松脱"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "只写“使用若干材料”，连接位置由制作者自己猜"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "用木棍搭车斗、木板做扶手，多层硬纸板做车轮；标清连接模块位置，留出车轮转动空间"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "只说明车身涂什么颜色，不说明各材料用在哪个部位"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "C",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "工具与技术",
+            "第3课 制作独轮车",
+            "科学探究"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q024",
+      "sourceNumber": 24,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "两个小组各做了一辆独轮车，想比较它们完成一次运书任务的表现，记录运送时间和车身是否平稳。下列测试方案最公平的是       。"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "两辆车都装同一摞书，由同一个人在同一条10米路线按相同要求操作"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "甲车装5本书，乙车装10本书，都在同一条路线测试"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "两辆车装同一摞书，甲车走平整路面，乙车走坑洼路面"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "两辆车装同一摞书，甲车运5米，乙车运10米，再比较用时"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "A",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "工具与技术",
+            "第3课 制作独轮车",
+            "科学探究"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q025",
+      "sourceNumber": 25,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "第25至26题共用实验情景"
+            },
+            {
+              "type": "text",
+              "text": "科学小组用橡皮筋比较提升重物时所需的拉力，重物是装有钩码的木盒。他们把同一根橡皮筋系在同一个木盒上，先量出橡皮筋未受拉时的长度，再在木盒平稳移动时量出受拉长度。受拉长度减去未受拉长度，就是伸长量。实验中，橡皮筋均未超过弹性限度。"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/original-d207bbf4c33b3a532bbd.png",
+              "alt": "原卷配图"
+            },
+            {
+              "type": "text",
+              "text": "题25—26图　竖直提升与沿斜面提升重物（教材配图）"
+            },
+            {
+              "type": "text",
+              "text": "小组分别竖直向上、沿同一斜面的板面向上平稳拉动木盒，各做3次，得到下表记录。数据支持的判断是       。"
+            },
+            {
+              "type": "text",
+              "text": "橡皮筋伸长量记录（单位：厘米）"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/table-002.png",
+              "alt": "原卷表格2"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "沿斜面提升时，重物的质量减小了"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "两种提升方法所需的拉力一样大"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "橡皮筋伸长越多，表示提升时的拉力越小"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "本次实验中，沿斜面提升比竖直提升所需的拉力小"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "D",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "工具与技术",
+            "第4课 巧用斜面",
+            "科学探究"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q026",
+      "sourceNumber": 26,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "第25至26题共用实验情景"
+            },
+            {
+              "type": "text",
+              "text": "科学小组用橡皮筋比较提升重物时所需的拉力，重物是装有钩码的木盒。他们把同一根橡皮筋系在同一个木盒上，先量出橡皮筋未受拉时的长度，再在木盒平稳移动时量出受拉长度。受拉长度减去未受拉长度，就是伸长量。实验中，橡皮筋均未超过弹性限度。"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/original-d207bbf4c33b3a532bbd.png",
+              "alt": "原卷配图"
+            },
+            {
+              "type": "text",
+              "text": "题25—26图　竖直提升与沿斜面提升重物（教材配图）"
+            },
+            {
+              "type": "text",
+              "text": "补充材料：原卷第25题的实验及记录（不含选项与答案）"
+            },
+            {
+              "type": "text",
+              "text": "小组分别竖直向上、沿同一斜面的板面向上平稳拉动木盒，各做3次，得到下表记录。数据支持的判断是       。"
+            },
+            {
+              "type": "text",
+              "text": "橡皮筋伸长量记录（单位：厘米）"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/table-002.png",
+              "alt": "原卷表格2"
+            },
+            {
+              "type": "text",
+              "text": "完成第25题的比较后，小组接着研究“斜面的坡度是否影响拉力大小”，仍用橡皮筋的伸长量作比较。下列设计最合理的是       。"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "保持木板高度不变，只改变木盒的质量"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "用同一块木板和同一个木盒，只改变木板一端的支撑高度"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "保持斜面坡度不变，只给木板表面贴不同材料"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "改变木板的支撑高度，同时换上更重的木盒"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "B",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "工具与技术",
+            "第4课 巧用斜面",
+            "科学探究"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q027",
+      "sourceNumber": 27,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "直接平稳提升一个重物需要4.0牛的拉力。按图中两种接法进行试验，测得下表记录。若要求“向上拉绳子的自由端，并且比直接提升更省力”，应选择哪种装置？"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/original-4ce80c95b76d7fe8b61b.png",
+              "alt": "原卷配图"
+            },
+            {
+              "type": "text",
+              "text": "题27图　甲、乙两种滑轮装置（教材配图局部）"
+            },
+            {
+              "type": "text",
+              "text": "平稳提升同一重物时的拉力"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/table-003.png",
+              "alt": "原卷表格3"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "选甲，甲向下拉绳就能提升重物，而且比直接提升省力"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "选乙，乙向下拉绳就能提升重物，而且拉力小于4.0牛"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "选乙，乙需要向上拉绳，测得的拉力也小于4.0牛"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "甲、乙都符合要求，因为它们都使用了能转动的滑轮"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "C",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "工具与技术",
+            "第5课 妙用滑轮",
+            "科学探究"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q028",
+      "sourceNumber": 28,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "在同一根轴上分别装上大小不同的轮盘。轴的粗细、悬挂的负载和其他操作条件都相同，用测力计沿轮缘的转动方向拉，使轴平稳转动，得到下表。数据支持的结论是       。"
+            },
+            {
+              "type": "text",
+              "text": "轮盘半径与拉力记录"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/table-004.png",
+              "alt": "原卷表格4"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "在本次模型中，轮盘半径越大，所需的拉力越小"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "轮盘半径越大，所需的拉力越大"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "轮盘半径改变，所需的拉力始终不变"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "换大轮盘后，悬挂负载受到的重力减小了"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "A",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "工具与技术",
+            "第6课 给小车安装方向盘",
+            "科学探究"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q029",
+      "sourceNumber": 29,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "如图，小车通过桌边的细绳与悬挂的垫圈相连。小组用同一辆小车，在同一水平桌面行驶相同路程，每次都从静止释放，只改变悬挂的相同垫圈数量，测量行驶时间。计时期间垫圈都未落地，记录如下。数据支持哪项判断？"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/original-e6714675cc8867633c00.png",
+              "alt": "原卷配图"
+            },
+            {
+              "type": "text",
+              "text": "题29图　重物驱动小车装置（教材配图，垫圈数量按表设置）"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/table-005.png",
+              "alt": "原卷表格5"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "垫圈越多，小车通过相同路程用时越长"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "垫圈数量改变，小车通过相同路程用时不变"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "在本次条件下，增加垫圈后小车通过相同路程用时变短"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "在本次条件下，6个垫圈比2个垫圈产生的驱动力更小"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "C",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "运动和力",
+            "第2课 用重物驱动小车",
+            "科学探究"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q030",
+      "sourceNumber": 30,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "如图，小组转动车轴，把橡皮筋缠绕在车轴上，松手后小车向前行驶。他们用同一辆小车、同一根橡皮筋在同一条水平路面测试，只改变缠绕圈数；橡皮筋均未超过弹性限度，记录如下。哪项结论有这些数据支持？"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/original-73e32f9293e17ded0936.png",
+              "alt": "原卷配图"
+            },
+            {
+              "type": "text",
+              "text": "题30图　橡皮筋驱动小车装置（教材配图）"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/table-006.png",
+              "alt": "原卷表格6"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "在本次10—30圈范围内，圈数增加，小车行驶得更远"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "缠绕50圈时，小车一定比30圈时行驶得更远"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "缠绕圈数加倍，行驶距离就恰好加倍"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "在本次10—30圈范围内，圈数增加，小车行驶得更近"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "A",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "运动和力",
+            "第3课 用弹力驱动小车",
+            "科学探究"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q031",
+      "sourceNumber": 31,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "图中是弹簧测力计的刻度和局部放大图。指针的示数应记录为       。"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/original-9d761790ebbf1d275482.png",
+              "alt": "原卷配图"
+            },
+            {
+              "type": "text",
+              "text": "题31图　测力计刻度及局部放大图"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "0.2牛"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "2.8牛"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "5.0牛"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "2.6牛"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "D",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "运动和力",
+            "第4课 测量力的大小",
+            "科学探究"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q032",
+      "sourceNumber": 32,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "小科想比较路面粗糙程度对摩擦力的影响。他把同一辆小车的车轮固定，使车轮不能转动，把钩码放在车上，再用弹簧测力计水平、匀速拉动小车，示数稳定后读数。每个钩码的质量相同，甲、乙分别表示同一辆小车的两次测试。设置和记录如下。要让比较更公平，应怎样改进？"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/original-ca3fd1f9fd6d84349e55.png",
+              "alt": "原卷配图"
+            },
+            {
+              "type": "text",
+              "text": "题32图　摩擦力测量装置（教材配图，钩码数量按表设置）"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/table-007.png",
+              "alt": "原卷表格7"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "甲、乙都再增加1个钩码，其余不变"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "把乙次测试中车上的钩码改为1个，仍分别在木板和砂纸上测试"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "各重复测试3次，路面和钩码数量仍按原表设置"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "换用量程更大的测力计，路面和钩码数量不变"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "B",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "运动和力",
+            "第5课 摩擦力的比较",
+            "科学探究"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q033",
+      "sourceNumber": 33,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "老师参照图中的装置，用土豆泥堆成小山，在内部放入番茄酱并封住孔口，演示“火山喷发”模拟实验。观察记录如下。"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/original-78cc06ce0476e698f5c5.png",
+              "alt": "原卷配图"
+            },
+            {
+              "type": "text",
+              "text": "题33图　火山喷发模拟装置（教材配图）"
+            },
+            {
+              "type": "text",
+              "text": "模拟记录"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/table-008.png",
+              "alt": "原卷表格8"
+            },
+            {
+              "type": "text",
+              "text": "根据记录，这个实验主要模拟火山喷发对地表的哪种作用？"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "地下岩层受到挤压后逐渐弯曲，使地表隆起"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "喷出物覆盖、堆积在原有地表，使地表形态改变"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "雨水把坡面的泥沙带到低处，使坡面出现沟槽"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "岩层受挤压后突然断裂、错动，使地面震动"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "B",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "地球表面的变化",
+            "第2课 火山喷发对地表的作用",
+            "科学探究"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q034",
+      "sourceNumber": 34,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "老师再用一根木筷模拟岩层受力的过程，先缓慢弯折，再继续用力。观察记录如下。"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/original-a94e9c53670f7f07d955.png",
+              "alt": "原卷配图"
+            },
+            {
+              "type": "text",
+              "text": "题34图　木筷弯折模型（教材配图）"
+            },
+            {
+              "type": "text",
+              "text": "模拟记录"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/table-009.png",
+              "alt": "原卷表格9"
+            },
+            {
+              "type": "text",
+              "text": "根据这组记录，对模型的解释最合理的是       。"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "木筷刚开始弯曲时，就表示真实岩层已经发生地震"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "木筷断裂的位置，可以直接用来确定真实地震将在哪里发生"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "木筷会逐渐弯曲，说明真实地震只会缓慢发生，不会突然发生"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "木筷突然断裂时释放能量并震动，类似岩层破裂或错动引发地震"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "D",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "地球表面的变化",
+            "第3课 地震对地表的作用",
+            "科学探究"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q035",
+      "sourceNumber": 35,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "科学课上，小组想比较三块岩石标本的软硬，将它们编号为甲、乙、丙。每块标本选定一处测试区域，依次用指甲、同一把铜钥匙和同一把小刀，在区域内不同的新位置刻划。每次擦去表面粉末，再观察是否仍留有凹痕，记录如下。"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/original-d035034d56816864bcd2.png",
+              "alt": "原卷配图"
+            },
+            {
+              "type": "text",
+              "text": "题35图　岩石刻划观察（教材配图）"
+            },
+            {
+              "type": "text",
+              "text": "模拟记录"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/table-010.png",
+              "alt": "原卷表格10"
+            },
+            {
+              "type": "text",
+              "text": "根据记录，三块标本测试部位的相对硬度，由软到硬排列正确的是       。"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "甲、乙、丙"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "甲、丙、乙"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "乙、甲、丙"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "丙、乙、甲"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "A",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "地球表面的变化",
+            "第4课 地球表面的岩石",
+            "科学探究"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q036",
+      "sourceNumber": 36,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "为了研究反复冷热变化会不会使岩石发生改变，老师把两块同类、大小相近、起初没有明显裂纹的岩石编号为甲、乙。甲每次先加热，再用镊子夹入冷水中冷却；乙不加热，只在常温水中浸泡。两块岩石都处理3次，每次处理后观察表面，并检查水底有没有碎屑，记录如下。"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/original-61e25dd3448e311d8f9e.png",
+              "alt": "原卷配图"
+            },
+            {
+              "type": "text",
+              "text": "题36图　岩石冷却与碎屑观察（教材配图）"
+            },
+            {
+              "type": "text",
+              "text": "模拟记录"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/table-011.png",
+              "alt": "原卷表格11"
+            },
+            {
+              "type": "text",
+              "text": "根据甲、乙两块岩石的处理方法和观察记录，可以作出的合理解释是       。"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "甲乙都接触了水，说明两组现象不同只由水的作用造成"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "甲出现碎屑，证明岩石已熔化后又重新凝固"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "反复的温度变化可能使岩石产生裂纹、逐渐破碎"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "乙没有明显变化，说明自然界中的岩石永远不会改变"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "C",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "地球表面的变化",
+            "第5课 岩石的类别与变化",
+            "科学探究"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q037",
+      "sourceNumber": 37,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "小组参照教材制作斜坡土层，用喷壶模拟降雨。左图为降雨前，右图为降雨后；观察记录如下。"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/original-26366c0d8dc40d3ba29d.png",
+              "alt": "原卷配图"
+            },
+            {
+              "type": "text",
+              "text": "题37图　土层降雨前后变化 左为降雨前 右为降雨后"
+            },
+            {
+              "type": "text",
+              "text": "模拟记录"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/table-012.png",
+              "alt": "原卷表格12"
+            },
+            {
+              "type": "text",
+              "text": "①②③三项记录，依次反映了水的什么作用？"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "沉积、侵蚀、搬运"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "侵蚀、搬运、沉积"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "搬运、沉积、侵蚀"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "侵蚀、沉积、搬运"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "B",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "地球表面的变化",
+            "第6课 水对地表的作用",
+            "科学探究"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q038",
+      "sourceNumber": 38,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "接着，小组想研究“坡度大小是否影响被流水带走的泥沙量”。每个方案都使用相同托盘、同种且等量的泥土，初始湿度、喷洒位置和高度相同；只按下表设置坡度、降雨量与降雨时间。"
+            },
+            {
+              "type": "text",
+              "text": "待评价的方案"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/table-013.png",
+              "alt": "原卷表格13"
+            },
+            {
+              "type": "text",
+              "text": "下列哪一个方案最适合用来公平比较坡度的影响？"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "方案甲"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "方案乙"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "方案丙"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "方案丁"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "D",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "地球表面的变化",
+            "第6课 水对地表的作用",
+            "科学探究"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q039",
+      "sourceNumber": 39,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "为了观察风怎样改变沙石地表，小组将细沙和小石砾混合，在托盘内堆成小沙堆。先观察沙堆外形和颗粒分布，再把电吹风对准沙堆，保持吹风方向、距离和档位不变，连续吹30秒。吹风后，比较原沙堆与下风向（风吹去的方向）的颗粒分布，记录如下。"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/original-6355adda2691e74ea81b.png",
+              "alt": "原卷配图"
+            },
+            {
+              "type": "text",
+              "text": "题39图　吹沙操作与观察结果（教材配图）"
+            },
+            {
+              "type": "text",
+              "text": "模拟记录"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/table-014.png",
+              "alt": "原卷表格14"
+            },
+            {
+              "type": "text",
+              "text": "根据沙粒、小石砾和沙堆外形的变化，对风作用的解释合理的是       。"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "风把部分细沙搬到下风向堆积，小石砾大多留在原处"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "原沙堆的变化只反映侵蚀，记录中没有搬运和堆积的证据"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "下风向出现的细沙，都是小石砾在这30秒内磨碎形成的"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "细沙能够移动，说明不同大小的颗粒都同样容易被风吹走"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "A",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "地球表面的变化",
+            "第7课 风对地表的作用",
+            "科学探究"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q040",
+      "sourceNumber": 40,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "补充材料：原卷第39题的实验及记录（不含选项与答案）"
+            },
+            {
+              "type": "text",
+              "text": "为了观察风怎样改变沙石地表，小组将细沙和小石砾混合，在托盘内堆成小沙堆。先观察沙堆外形和颗粒分布，再把电吹风对准沙堆，保持吹风方向、距离和档位不变，连续吹30秒。吹风后，比较原沙堆与下风向（风吹去的方向）的颗粒分布，记录如下。"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/original-6355adda2691e74ea81b.png",
+              "alt": "原卷配图"
+            },
+            {
+              "type": "text",
+              "text": "题39图　吹沙操作与观察结果（教材配图）"
+            },
+            {
+              "type": "text",
+              "text": "模拟记录"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/table-014.png",
+              "alt": "原卷表格14"
+            },
+            {
+              "type": "text",
+              "text": "根据沙粒、小石砾和沙堆外形的变化，对风作用的解释合理的是       。"
+            },
+            {
+              "type": "text",
+              "text": "实验后，小组将模型与自然界作了对照：模型只有一小盘沙石、固定档位的风，持续30秒；真实地表范围大，材料多样，风力和风向也会改变。"
+            },
+            {
+              "type": "text",
+              "text": "结合第39题的记录和上述对照，哪项结论超出了模型证据能够支持的范围？"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "模型能显示风搬运部分细沙，并在别处形成堆积"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "在本次实验条件下，细沙比小石砾更容易被风移动"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "根据模型30秒的变化，就能确定真实沙漠形成所需的时间"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "研究真实风作用，还需要结合地表材料和长期观测等资料"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "C",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "地球表面的变化",
+            "第7课 风对地表的作用",
+            "科学探究"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q041",
+      "sourceNumber": 41,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "设计与改进月球小车"
+            },
+            {
+              "type": "text",
+              "text": "阳光小组准备制作一辆太阳能“月球小车”模型，并在模拟沙坑中测试。任务要求如下："
+            },
+            {
+              "type": "text",
+              "text": "• 材料虚拟总价不超过100元；空车质量不超过100克。"
+            },
+            {
+              "type": "text",
+              "text": "• 装载1块橡皮，在10秒内自行通过模拟沙坑。"
+            },
+            {
+              "type": "text",
+              "text": "下面的费用、质量与测试记录为本次题目给定的资料。各题可独立作答。"
+            },
+            {
+              "type": "text",
+              "text": "四种材料方案都使用老师提供的材料，所需部件齐全。初步组装和承载记录如下。"
+            },
+            {
+              "type": "text",
+              "text": "候选方案资料"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/table-015.png",
+              "alt": "原卷表格15"
+            },
+            {
+              "type": "text",
+              "text": "哪套方案符合费用、质量和承载要求，可以继续进行通行测试？"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "方案甲"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "方案乙"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "方案丙"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "方案丁"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "C",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "运动和力",
+            "第6课 制作月球小车",
+            "实践创新"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q042",
+      "sourceNumber": 42,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "设计与改进月球小车"
+            },
+            {
+              "type": "text",
+              "text": "阳光小组准备制作一辆太阳能“月球小车”模型，并在模拟沙坑中测试。任务要求如下："
+            },
+            {
+              "type": "text",
+              "text": "• 材料虚拟总价不超过100元；空车质量不超过100克。"
+            },
+            {
+              "type": "text",
+              "text": "• 装载1块橡皮，在10秒内自行通过模拟沙坑。"
+            },
+            {
+              "type": "text",
+              "text": "下面的费用、质量与测试记录为本次题目给定的资料。各题可独立作答。"
+            },
+            {
+              "type": "text",
+              "text": "小组参照下图组装小车，并准备装载1块橡皮。"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/original-66f67d8ea909d3d73d3f.png",
+              "alt": "原卷配图"
+            },
+            {
+              "type": "text",
+              "text": "题42图　教材中的月球小车设计图（局部）"
+            },
+            {
+              "type": "text",
+              "text": "既要稳稳载物，又不影响驱动和转动，下面哪项制作建议最合理？"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "把橡皮固定在车身空位，避开齿轮、车轴和太阳能板。"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "把太阳能板移到车身底部，上面的空位用来放橡皮。"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "把车轴粘在车身上，再把橡皮固定在车身中央。"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "拆下电机与车轴间的传动齿轮，腾出位置放橡皮。"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "A",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "运动和力",
+            "第6课 制作月球小车",
+            "实践创新"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q043",
+      "sourceNumber": 43,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "设计与改进月球小车"
+            },
+            {
+              "type": "text",
+              "text": "阳光小组准备制作一辆太阳能“月球小车”模型，并在模拟沙坑中测试。任务要求如下："
+            },
+            {
+              "type": "text",
+              "text": "• 材料虚拟总价不超过100元；空车质量不超过100克。"
+            },
+            {
+              "type": "text",
+              "text": "• 装载1块橡皮，在10秒内自行通过模拟沙坑。"
+            },
+            {
+              "type": "text",
+              "text": "下面的费用、质量与测试记录为本次题目给定的资料。各题可独立作答。"
+            },
+            {
+              "type": "text",
+              "text": "测试时，小车前进很费力。小组断开电源、抬起车身，用手转动车轮，仍觉得很费力；车轮没有碰到车身。检查发现，车轴被支架夹得过紧。"
+            },
+            {
+              "type": "text",
+              "text": "最应先采用哪项改进？"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "换更大的太阳能板，增加电动机的动力。"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "给轮胎套上更粗糙的橡胶圈，减少打滑。"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "调整太阳能板的角度，让它受到更多光照。"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "调整车轴与支架的配合，让车轴转动顺畅。"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "D",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "运动和力",
+            "第7课 评价月球小车",
+            "实践创新"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q044",
+      "sourceNumber": 44,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "设计与改进月球小车"
+            },
+            {
+              "type": "text",
+              "text": "阳光小组准备制作一辆太阳能“月球小车”模型，并在模拟沙坑中测试。任务要求如下："
+            },
+            {
+              "type": "text",
+              "text": "• 材料虚拟总价不超过100元；空车质量不超过100克。"
+            },
+            {
+              "type": "text",
+              "text": "• 装载1块橡皮，在10秒内自行通过模拟沙坑。"
+            },
+            {
+              "type": "text",
+              "text": "下面的费用、质量与测试记录为本次题目给定的资料。各题可独立作答。"
+            },
+            {
+              "type": "text",
+              "text": "小组参照教材的方法测试。改进前后都装同一块橡皮，在同一沙坑、相同光照和起点条件下，各测试3次；两种方案的空车质量均为90克。记录如下。"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/original-2ec34197f8360bace9b1.png",
+              "alt": "原卷配图"
+            },
+            {
+              "type": "text",
+              "text": "题44图　教材中的沙坑测试场景（局部）"
+            },
+            {
+              "type": "text",
+              "text": "本次测试记录"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/table-016.png",
+              "alt": "原卷表格16"
+            },
+            {
+              "type": "text",
+              "text": "同时考虑任务指标和费用，下列验收结论正确的是       。"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "只有改进前的方案完全达标"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "两个方案都还没有完全达标"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "只有改进后的方案完全达标"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "两个方案都已经完全达标"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "B",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "运动和力",
+            "第7课 评价月球小车",
+            "实践创新"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q045",
+      "sourceNumber": 45,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "设计与改进月球小车"
+            },
+            {
+              "type": "text",
+              "text": "阳光小组准备制作一辆太阳能“月球小车”模型，并在模拟沙坑中测试。任务要求如下："
+            },
+            {
+              "type": "text",
+              "text": "• 材料虚拟总价不超过100元；空车质量不超过100克。"
+            },
+            {
+              "type": "text",
+              "text": "• 装载1块橡皮，在10秒内自行通过模拟沙坑。"
+            },
+            {
+              "type": "text",
+              "text": "下面的费用、质量与测试记录为本次题目给定的资料。各题可独立作答。"
+            },
+            {
+              "type": "text",
+              "text": "另一轮测试中，小组按同样方法记录了同一辆小车的3次用时，第3次明显偏慢，原因尚未查明。"
+            },
+            {
+              "type": "text",
+              "text": "原始测试记录"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/table-017.png",
+              "alt": "原卷表格17"
+            },
+            {
+              "type": "text",
+              "text": "为了如实评价并查明问题，接下来最合理的做法是       。"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "采用最快一次作为最终成绩，其他结果不再记录。"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "删去第3次记录，按前两次的平均时间评价。"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "保留原始记录，检查差异原因，并按原条件复测另记结果。"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "只保存3次的平均时间，不再保留各次原记录。"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "C",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "运动和力",
+            "第7课 评价月球小车",
+            "实践创新"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q046",
+      "sourceNumber": 46,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "学校准备举办“雨后校园观察展”。科学小组在花坛旁的水洼、落叶堆和土坡等处开展考察，收集样品，准备把观察记录和发现的问题展示给全班。请帮助他们完成第46—50题。"
+            },
+            {
+              "type": "text",
+              "text": "他们先观察从花坛旁水洼采集的水样。在老师指导下，小组将肉眼观察和显微镜观察的结果记录如下。"
+            },
+            {
+              "type": "text",
+              "text": "水样观察记录"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/table-018.png",
+              "alt": "原卷表格18"
+            },
+            {
+              "type": "text",
+              "text": "根据记录，下列说法中，哪一项还需要进一步调查才能确认？"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "水样中的微小生物有不同的形状。"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "一些微小生物会改变运动方向。"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "用肉眼没有看见水中的小生物。"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "这些微小生物是雨水从空中带来的。"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "D",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "微小世界",
+            "第6课 观察水中的微小生物",
+            "综合能力"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q047",
+      "sourceNumber": 47,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "学校准备举办“雨后校园观察展”。科学小组在花坛旁的水洼、落叶堆和土坡等处开展考察，收集样品，准备把观察记录和发现的问题展示给全班。请帮助他们完成第46—50题。"
+            },
+            {
+              "type": "text",
+              "text": "花坛旁还有清扫后堆放的落叶。小组想在观察展上提出一条利用落叶的建议，查到如下资料：把落叶等有机废物集中，保持适宜水分并定期翻动；充分腐熟后得到深色、松散的堆肥，可用于花坛改土。"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/original-554416619fe6e623cf93.png",
+              "alt": "原卷配图"
+            },
+            {
+              "type": "text",
+              "text": "题47图　教材中的堆肥场景"
+            },
+            {
+              "type": "text",
+              "text": "这一做法怎样使落叶变成可利用的资源？下列解释最合理的是       。"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "微生物分解落叶，形成的腐熟堆肥可用于改良土壤。"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "雨水把落叶浸软，可以代替微生物完成堆肥。"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "把落叶剪碎使它变小，这就完成了堆肥。"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "先杀灭落叶中的微生物，才能使落叶变成堆肥。"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "A",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "微小世界",
+            "第7课 微生物与人类",
+            "综合能力"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q048",
+      "sourceNumber": 48,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "学校准备举办“雨后校园观察展”。科学小组在花坛旁的水洼、落叶堆和土坡等处开展考察，收集样品，准备把观察记录和发现的问题展示给全班。请帮助他们完成第46—50题。"
+            },
+            {
+              "type": "text",
+              "text": "为布置观察展，小组要把装有校园样品的同一只箱子搬到20厘米高的平台上。平台前可供坡道占用的水平距离不超过80厘米。样品箱沿相同材质的板面平稳运动，试用记录如下；三条坡道都能稳固搭建。"
+            },
+            {
+              "type": "text",
+              "text": "搬运方案试用记录"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/table-019.png",
+              "alt": "原卷表格19"
+            },
+            {
+              "type": "text",
+              "text": "在能放得下的方案中，小组希望尽量省力，应选择       。"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "甲坡道"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "乙坡道"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "丙坡道"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "直接竖直提起"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "B",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "工具与技术",
+            "第4课 巧用斜面",
+            "综合能力"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q049",
+      "sourceNumber": 49,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "学校准备举办“雨后校园观察展”。科学小组在花坛旁的水洼、落叶堆和土坡等处开展考察，收集样品，准备把观察记录和发现的问题展示给全班。请帮助他们完成第46—50题。"
+            },
+            {
+              "type": "text",
+              "text": "看过水洼水样后，小组想进一步比较水洼与池塘中的微小生物，并在观察展上向全班展示。他们计划再次从这两处分别取水，运回教室观察。方案须同时做到：①运回教室后仍能分清采样地点；②看清草履虫等微小生物的细微结构；③全班同时看到同一幅观察图像。下表是小组拟定的四套方案，学校能提供所需工具。"
+            },
+            {
+              "type": "text",
+              "text": "水样运输观察展示方案"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/table-020.png",
+              "alt": "原卷表格20"
+            },
+            {
+              "type": "text",
+              "text": "按这三个目标，哪项评价最合理？"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "选甲，放大镜便于操作，照片也能投到屏幕上"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "选乙，合装水样节省容器，显微镜也能拍摄"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "选丙，同学轮流看目镜，都有机会直接观察"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "选丁，保留地点信息，并共同观看清楚的显微图像"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "D",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "工具与技术",
+            "第7课 社会发展与工具和技术",
+            "综合能力"
+          ]
+        }
+      }
+    },
+    {
+      "importKey": "g5-a3-q050",
+      "sourceNumber": 50,
+      "request": {
+        "defaultScore": 2,
+        "content": {
+          "questionType": "single",
+          "subject": "科学",
+          "stem": [
+            {
+              "type": "text",
+              "text": "学校准备举办“雨后校园观察展”。科学小组在花坛旁的水洼、落叶堆和土坡等处开展考察，收集样品，准备把观察记录和发现的问题展示给全班。请帮助他们完成第46—50题。"
+            },
+            {
+              "type": "text",
+              "text": "小组还想在观察展上解释花坛土坡上的沟槽和坡脚硬地上的泥沙是怎样形成的。为寻找证据，他们把老师在本次降雨前、降雨时留下的记录，与自己雨后考察的记录合在一起，整理如下表。所有记录都来自同一处土坡及其坡脚。"
+            },
+            {
+              "type": "text",
+              "text": "本次降雨前后同一地点的观察记录"
+            },
+            {
+              "type": "image",
+              "assetPath": "assets/table-021.png",
+              "alt": "原卷表格21"
+            },
+            {
+              "type": "text",
+              "text": "根据这些记录，哪项结论还缺少证据，暂时不能作出？"
+            }
+          ],
+          "options": [
+            {
+              "id": "A",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "这次降雨使观察土坡出现了沟槽。"
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "泥沙随水流从坡面移到了坡脚。"
+                }
+              ]
+            },
+            {
+              "id": "C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "这次降雨造成的侵蚀比上次小雨更强。"
+                }
+              ]
+            },
+            {
+              "id": "D",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "泥沙被带到坡脚后，有一部分堆积下来。"
+                }
+              ]
+            }
+          ],
+          "blankCount": 0,
+          "referenceAnswer": "C",
+          "rubric": "",
+          "knowledgeTags": [
+            "五年级",
+            "上册",
+            "教科版",
+            "地球表面的变化",
+            "第6课 水对地表的作用",
+            "综合能力"
+          ]
+        }
+      }
+    }
+  ]
+}
