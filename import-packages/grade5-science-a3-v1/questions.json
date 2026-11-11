@@ -17,15 +17,6 @@
             {
               "type": "text",
               "text": "下图是四种透明玻璃片的侧面示意图，适合做普通放大镜镜片的是       。"
-            },
-            {
-              "type": "image",
-              "assetPath": "assets/original-325f7ab2d8a403dc35b3.png",
-              "alt": "原卷配图"
-            },
-            {
-              "type": "text",
-              "text": "题1图"
             }
           ],
           "options": [
@@ -33,8 +24,9 @@
               "id": "A",
               "content": [
                 {
-                  "type": "text",
-                  "text": "图中A"
+                  "type": "image",
+                  "assetPath": "assets/option-q1-A.png",
+                  "alt": ""
                 }
               ]
             },
@@ -42,8 +34,9 @@
               "id": "B",
               "content": [
                 {
-                  "type": "text",
-                  "text": "图中B"
+                  "type": "image",
+                  "assetPath": "assets/option-q1-B.png",
+                  "alt": ""
                 }
               ]
             },
@@ -51,8 +44,9 @@
               "id": "C",
               "content": [
                 {
-                  "type": "text",
-                  "text": "图中C"
+                  "type": "image",
+                  "assetPath": "assets/option-q1-C.png",
+                  "alt": ""
                 }
               ]
             },
@@ -60,8 +54,9 @@
               "id": "D",
               "content": [
                 {
-                  "type": "text",
-                  "text": "图中D"
+                  "type": "image",
+                  "assetPath": "assets/option-q1-D.png",
+                  "alt": ""
                 }
               ]
             }
@@ -162,11 +157,7 @@
             {
               "type": "image",
               "assetPath": "assets/original-93e4b14468789401a9a7.png",
-              "alt": "原卷配图"
-            },
-            {
-              "type": "text",
-              "text": "题3图"
+              "alt": ""
             }
           ],
           "options": [
@@ -299,15 +290,6 @@
             {
               "type": "text",
               "text": "要把大量书本从教室前面运到后面，地面平坦、通道足够宽，途中没有台阶。选用下列哪种工具最合适？"
-            },
-            {
-              "type": "image",
-              "assetPath": "assets/original-4ef17dcf89e3e33a1d89.png",
-              "alt": "原卷配图"
-            },
-            {
-              "type": "text",
-              "text": "题5图"
             }
           ],
           "options": [
@@ -315,8 +297,13 @@
               "id": "A",
               "content": [
                 {
+                  "type": "image",
+                  "assetPath": "assets/option-q5-A.jpg",
+                  "alt": "背篓"
+                },
+                {
                   "type": "text",
-                  "text": "图中A"
+                  "text": "背篓"
                 }
               ]
             },
@@ -324,8 +311,13 @@
               "id": "B",
               "content": [
                 {
+                  "type": "image",
+                  "assetPath": "assets/option-q5-B.png",
+                  "alt": "扁担"
+                },
+                {
                   "type": "text",
-                  "text": "图中B"
+                  "text": "扁担"
                 }
               ]
             },
@@ -333,8 +325,13 @@
               "id": "C",
               "content": [
                 {
+                  "type": "image",
+                  "assetPath": "assets/option-q5-C.jpg",
+                  "alt": "四轮平板手推车"
+                },
+                {
                   "type": "text",
-                  "text": "图中C"
+                  "text": "四轮平板手推车"
                 }
               ]
             },
@@ -342,8 +339,13 @@
               "id": "D",
               "content": [
                 {
+                  "type": "image",
+                  "assetPath": "assets/option-q5-D.jpg",
+                  "alt": "货车"
+                },
+                {
                   "type": "text",
-                  "text": "图中D"
+                  "text": "货车"
                 }
               ]
             }
@@ -378,11 +380,7 @@
             {
               "type": "image",
               "assetPath": "assets/original-4d71ee0c853236797d56.png",
-              "alt": "原卷配图"
-            },
-            {
-              "type": "text",
-              "text": "题6图"
+              "alt": ""
             }
           ],
           "options": [
@@ -651,11 +649,7 @@
             {
               "type": "image",
               "assetPath": "assets/original-a35c086dca01b831ae96.png",
-              "alt": "原卷配图"
-            },
-            {
-              "type": "text",
-              "text": "题10图"
+              "alt": ""
             }
           ],
           "options": [
@@ -858,11 +852,7 @@
             {
               "type": "image",
               "assetPath": "assets/original-40a2712099699be49101.png",
-              "alt": "原卷配图"
-            },
-            {
-              "type": "text",
-              "text": "题13图"
+              "alt": ""
             }
           ],
           "options": [
@@ -999,11 +989,7 @@
             {
               "type": "image",
               "assetPath": "assets/original-a61b24e35e1ddb0b6b0e.jpg",
-              "alt": "原卷配图"
-            },
-            {
-              "type": "text",
-              "text": "题15图"
+              "alt": ""
             }
           ],
           "options": [
@@ -1140,11 +1126,7 @@
             {
               "type": "image",
               "assetPath": "assets/original-ac234291b35a2b7b9b2f.png",
-              "alt": "原卷配图"
-            },
-            {
-              "type": "text",
-              "text": "题17图　显微镜操作照片"
+              "alt": "显微镜操作照片"
             }
           ],
           "options": [
@@ -1281,11 +1263,7 @@
             {
               "type": "image",
               "assetPath": "assets/original-bf473fe7c762be389e95.png",
-              "alt": "原卷配图"
-            },
-            {
-              "type": "text",
-              "text": "题19图　显微镜中的视野示意图"
+              "alt": "显微镜中的视野示意图"
             }
           ],
           "options": [
@@ -1486,13 +1464,9 @@
               "text": "小组用直尺模拟独轮车，车轮轴处为支点，扶手用力点固定在离支点20厘米处。沿同一方向平稳抬起同一个重物，只改变重物的位置，得到下表记录。根据这些记录，下列解释最合理的是       。"
             },
             {
-              "type": "text",
-              "text": "模拟实验记录"
-            },
-            {
               "type": "image",
               "assetPath": "assets/table-001.png",
-              "alt": "原卷表格1"
+              "alt": "模拟实验记录"
             }
           ],
           "options": [
@@ -1563,11 +1537,7 @@
             {
               "type": "image",
               "assetPath": "assets/original-065cd767e0eb1a525074.png",
-              "alt": "原卷配图"
-            },
-            {
-              "type": "text",
-              "text": "题23图　教材中的独轮车设计图（局部）"
+              "alt": "教材中的独轮车设计图（局部）"
             }
           ],
           "options": [
@@ -1708,24 +1678,16 @@
             {
               "type": "image",
               "assetPath": "assets/original-d207bbf4c33b3a532bbd.png",
-              "alt": "原卷配图"
-            },
-            {
-              "type": "text",
-              "text": "题25—26图　竖直提升与沿斜面提升重物（教材配图）"
+              "alt": "竖直提升与沿斜面提升重物（教材配图）"
             },
             {
               "type": "text",
               "text": "小组分别竖直向上、沿同一斜面的板面向上平稳拉动木盒，各做3次，得到下表记录。数据支持的判断是       。"
             },
             {
-              "type": "text",
-              "text": "橡皮筋伸长量记录（单位：厘米）"
-            },
-            {
               "type": "image",
               "assetPath": "assets/table-002.png",
-              "alt": "原卷表格2"
+              "alt": "橡皮筋伸长量记录（单位：厘米）"
             }
           ],
           "options": [
@@ -1800,11 +1762,7 @@
             {
               "type": "image",
               "assetPath": "assets/original-d207bbf4c33b3a532bbd.png",
-              "alt": "原卷配图"
-            },
-            {
-              "type": "text",
-              "text": "题25—26图　竖直提升与沿斜面提升重物（教材配图）"
+              "alt": "竖直提升与沿斜面提升重物（教材配图）"
             },
             {
               "type": "text",
@@ -1815,13 +1773,9 @@
               "text": "小组分别竖直向上、沿同一斜面的板面向上平稳拉动木盒，各做3次，得到下表记录。数据支持的判断是       。"
             },
             {
-              "type": "text",
-              "text": "橡皮筋伸长量记录（单位：厘米）"
-            },
-            {
               "type": "image",
               "assetPath": "assets/table-002.png",
-              "alt": "原卷表格2"
+              "alt": "橡皮筋伸长量记录（单位：厘米）"
             },
             {
               "type": "text",
@@ -1896,20 +1850,12 @@
             {
               "type": "image",
               "assetPath": "assets/original-4ce80c95b76d7fe8b61b.png",
-              "alt": "原卷配图"
-            },
-            {
-              "type": "text",
-              "text": "题27图　甲、乙两种滑轮装置（教材配图局部）"
-            },
-            {
-              "type": "text",
-              "text": "平稳提升同一重物时的拉力"
+              "alt": "甲、乙两种滑轮装置（教材配图局部）"
             },
             {
               "type": "image",
               "assetPath": "assets/table-003.png",
-              "alt": "原卷表格3"
+              "alt": "平稳提升同一重物时的拉力"
             }
           ],
           "options": [
@@ -1978,13 +1924,9 @@
               "text": "在同一根轴上分别装上大小不同的轮盘。轴的粗细、悬挂的负载和其他操作条件都相同，用测力计沿轮缘的转动方向拉，使轴平稳转动，得到下表。数据支持的结论是       。"
             },
             {
-              "type": "text",
-              "text": "轮盘半径与拉力记录"
-            },
-            {
               "type": "image",
               "assetPath": "assets/table-004.png",
-              "alt": "原卷表格4"
+              "alt": "轮盘半径与拉力记录"
             }
           ],
           "options": [
@@ -2055,16 +1997,12 @@
             {
               "type": "image",
               "assetPath": "assets/original-e6714675cc8867633c00.png",
-              "alt": "原卷配图"
-            },
-            {
-              "type": "text",
-              "text": "题29图　重物驱动小车装置（教材配图，垫圈数量按表设置）"
+              "alt": "重物驱动小车装置（教材配图，垫圈数量按表设置）"
             },
             {
               "type": "image",
               "assetPath": "assets/table-005.png",
-              "alt": "原卷表格5"
+              "alt": ""
             }
           ],
           "options": [
@@ -2135,16 +2073,12 @@
             {
               "type": "image",
               "assetPath": "assets/original-73e32f9293e17ded0936.png",
-              "alt": "原卷配图"
-            },
-            {
-              "type": "text",
-              "text": "题30图　橡皮筋驱动小车装置（教材配图）"
+              "alt": "橡皮筋驱动小车装置（教材配图）"
             },
             {
               "type": "image",
               "assetPath": "assets/table-006.png",
-              "alt": "原卷表格6"
+              "alt": ""
             }
           ],
           "options": [
@@ -2215,11 +2149,7 @@
             {
               "type": "image",
               "assetPath": "assets/original-9d761790ebbf1d275482.png",
-              "alt": "原卷配图"
-            },
-            {
-              "type": "text",
-              "text": "题31图　测力计刻度及局部放大图"
+              "alt": "测力计刻度及局部放大图"
             }
           ],
           "options": [
@@ -2290,16 +2220,12 @@
             {
               "type": "image",
               "assetPath": "assets/original-ca3fd1f9fd6d84349e55.png",
-              "alt": "原卷配图"
-            },
-            {
-              "type": "text",
-              "text": "题32图　摩擦力测量装置（教材配图，钩码数量按表设置）"
+              "alt": "摩擦力测量装置（教材配图，钩码数量按表设置）"
             },
             {
               "type": "image",
               "assetPath": "assets/table-007.png",
-              "alt": "原卷表格7"
+              "alt": ""
             }
           ],
           "options": [
@@ -2370,20 +2296,12 @@
             {
               "type": "image",
               "assetPath": "assets/original-78cc06ce0476e698f5c5.png",
-              "alt": "原卷配图"
-            },
-            {
-              "type": "text",
-              "text": "题33图　火山喷发模拟装置（教材配图）"
-            },
-            {
-              "type": "text",
-              "text": "模拟记录"
+              "alt": "火山喷发模拟装置（教材配图）"
             },
             {
               "type": "image",
               "assetPath": "assets/table-008.png",
-              "alt": "原卷表格8"
+              "alt": "模拟记录"
             },
             {
               "type": "text",
@@ -2458,20 +2376,12 @@
             {
               "type": "image",
               "assetPath": "assets/original-a94e9c53670f7f07d955.png",
-              "alt": "原卷配图"
-            },
-            {
-              "type": "text",
-              "text": "题34图　木筷弯折模型（教材配图）"
-            },
-            {
-              "type": "text",
-              "text": "模拟记录"
+              "alt": "木筷弯折模型（教材配图）"
             },
             {
               "type": "image",
               "assetPath": "assets/table-009.png",
-              "alt": "原卷表格9"
+              "alt": "模拟记录"
             },
             {
               "type": "text",
@@ -2546,20 +2456,12 @@
             {
               "type": "image",
               "assetPath": "assets/original-d035034d56816864bcd2.png",
-              "alt": "原卷配图"
-            },
-            {
-              "type": "text",
-              "text": "题35图　岩石刻划观察（教材配图）"
-            },
-            {
-              "type": "text",
-              "text": "模拟记录"
+              "alt": "岩石刻划观察（教材配图）"
             },
             {
               "type": "image",
               "assetPath": "assets/table-010.png",
-              "alt": "原卷表格10"
+              "alt": "模拟记录"
             },
             {
               "type": "text",
@@ -2634,20 +2536,12 @@
             {
               "type": "image",
               "assetPath": "assets/original-61e25dd3448e311d8f9e.png",
-              "alt": "原卷配图"
-            },
-            {
-              "type": "text",
-              "text": "题36图　岩石冷却与碎屑观察（教材配图）"
-            },
-            {
-              "type": "text",
-              "text": "模拟记录"
+              "alt": "岩石冷却与碎屑观察（教材配图）"
             },
             {
               "type": "image",
               "assetPath": "assets/table-011.png",
-              "alt": "原卷表格11"
+              "alt": "模拟记录"
             },
             {
               "type": "text",
@@ -2722,20 +2616,12 @@
             {
               "type": "image",
               "assetPath": "assets/original-26366c0d8dc40d3ba29d.png",
-              "alt": "原卷配图"
-            },
-            {
-              "type": "text",
-              "text": "题37图　土层降雨前后变化 左为降雨前 右为降雨后"
-            },
-            {
-              "type": "text",
-              "text": "模拟记录"
+              "alt": "土层降雨前后变化 左为降雨前 右为降雨后"
             },
             {
               "type": "image",
               "assetPath": "assets/table-012.png",
-              "alt": "原卷表格12"
+              "alt": "模拟记录"
             },
             {
               "type": "text",
@@ -2808,13 +2694,9 @@
               "text": "接着，小组想研究“坡度大小是否影响被流水带走的泥沙量”。每个方案都使用相同托盘、同种且等量的泥土，初始湿度、喷洒位置和高度相同；只按下表设置坡度、降雨量与降雨时间。"
             },
             {
-              "type": "text",
-              "text": "待评价的方案"
-            },
-            {
               "type": "image",
               "assetPath": "assets/table-013.png",
-              "alt": "原卷表格13"
+              "alt": "待评价的方案"
             },
             {
               "type": "text",
@@ -2889,20 +2771,12 @@
             {
               "type": "image",
               "assetPath": "assets/original-6355adda2691e74ea81b.png",
-              "alt": "原卷配图"
-            },
-            {
-              "type": "text",
-              "text": "题39图　吹沙操作与观察结果（教材配图）"
-            },
-            {
-              "type": "text",
-              "text": "模拟记录"
+              "alt": "吹沙操作与观察结果（教材配图）"
             },
             {
               "type": "image",
               "assetPath": "assets/table-014.png",
-              "alt": "原卷表格14"
+              "alt": "模拟记录"
             },
             {
               "type": "text",
@@ -2981,20 +2855,12 @@
             {
               "type": "image",
               "assetPath": "assets/original-6355adda2691e74ea81b.png",
-              "alt": "原卷配图"
-            },
-            {
-              "type": "text",
-              "text": "题39图　吹沙操作与观察结果（教材配图）"
-            },
-            {
-              "type": "text",
-              "text": "模拟记录"
+              "alt": "吹沙操作与观察结果（教材配图）"
             },
             {
               "type": "image",
               "assetPath": "assets/table-014.png",
-              "alt": "原卷表格14"
+              "alt": "模拟记录"
             },
             {
               "type": "text",
@@ -3095,13 +2961,9 @@
               "text": "四种材料方案都使用老师提供的材料，所需部件齐全。初步组装和承载记录如下。"
             },
             {
-              "type": "text",
-              "text": "候选方案资料"
-            },
-            {
               "type": "image",
               "assetPath": "assets/table-015.png",
-              "alt": "原卷表格15"
+              "alt": "候选方案资料"
             },
             {
               "type": "text",
@@ -3196,11 +3058,7 @@
             {
               "type": "image",
               "assetPath": "assets/original-66f67d8ea909d3d73d3f.png",
-              "alt": "原卷配图"
-            },
-            {
-              "type": "text",
-              "text": "题42图　教材中的月球小车设计图（局部）"
+              "alt": "教材中的月球小车设计图（局部）"
             },
             {
               "type": "text",
@@ -3385,20 +3243,12 @@
             {
               "type": "image",
               "assetPath": "assets/original-2ec34197f8360bace9b1.png",
-              "alt": "原卷配图"
-            },
-            {
-              "type": "text",
-              "text": "题44图　教材中的沙坑测试场景（局部）"
-            },
-            {
-              "type": "text",
-              "text": "本次测试记录"
+              "alt": "教材中的沙坑测试场景（局部）"
             },
             {
               "type": "image",
               "assetPath": "assets/table-016.png",
-              "alt": "原卷表格16"
+              "alt": "本次测试记录"
             },
             {
               "type": "text",
@@ -3491,13 +3341,9 @@
               "text": "另一轮测试中，小组按同样方法记录了同一辆小车的3次用时，第3次明显偏慢，原因尚未查明。"
             },
             {
-              "type": "text",
-              "text": "原始测试记录"
-            },
-            {
               "type": "image",
               "assetPath": "assets/table-017.png",
-              "alt": "原卷表格17"
+              "alt": "原始测试记录"
             },
             {
               "type": "text",
@@ -3574,13 +3420,9 @@
               "text": "他们先观察从花坛旁水洼采集的水样。在老师指导下，小组将肉眼观察和显微镜观察的结果记录如下。"
             },
             {
-              "type": "text",
-              "text": "水样观察记录"
-            },
-            {
               "type": "image",
               "assetPath": "assets/table-018.png",
-              "alt": "原卷表格18"
+              "alt": "水样观察记录"
             },
             {
               "type": "text",
@@ -3659,11 +3501,7 @@
             {
               "type": "image",
               "assetPath": "assets/original-554416619fe6e623cf93.png",
-              "alt": "原卷配图"
-            },
-            {
-              "type": "text",
-              "text": "题47图　教材中的堆肥场景"
+              "alt": "教材中的堆肥场景"
             },
             {
               "type": "text",
@@ -3740,13 +3578,9 @@
               "text": "为布置观察展，小组要把装有校园样品的同一只箱子搬到20厘米高的平台上。平台前可供坡道占用的水平距离不超过80厘米。样品箱沿相同材质的板面平稳运动，试用记录如下；三条坡道都能稳固搭建。"
             },
             {
-              "type": "text",
-              "text": "搬运方案试用记录"
-            },
-            {
               "type": "image",
               "assetPath": "assets/table-019.png",
-              "alt": "原卷表格19"
+              "alt": "搬运方案试用记录"
             },
             {
               "type": "text",
@@ -3823,13 +3657,9 @@
               "text": "看过水洼水样后，小组想进一步比较水洼与池塘中的微小生物，并在观察展上向全班展示。他们计划再次从这两处分别取水，运回教室观察。方案须同时做到：①运回教室后仍能分清采样地点；②看清草履虫等微小生物的细微结构；③全班同时看到同一幅观察图像。下表是小组拟定的四套方案，学校能提供所需工具。"
             },
             {
-              "type": "text",
-              "text": "水样运输观察展示方案"
-            },
-            {
               "type": "image",
               "assetPath": "assets/table-020.png",
-              "alt": "原卷表格20"
+              "alt": "水样运输观察展示方案"
             },
             {
               "type": "text",
@@ -3906,13 +3736,9 @@
               "text": "小组还想在观察展上解释花坛土坡上的沟槽和坡脚硬地上的泥沙是怎样形成的。为寻找证据，他们把老师在本次降雨前、降雨时留下的记录，与自己雨后考察的记录合在一起，整理如下表。所有记录都来自同一处土坡及其坡脚。"
             },
             {
-              "type": "text",
-              "text": "本次降雨前后同一地点的观察记录"
-            },
-            {
               "type": "image",
               "assetPath": "assets/table-021.png",
-              "alt": "原卷表格21"
+              "alt": "本次降雨前后同一地点的观察记录"
             },
             {
               "type": "text",

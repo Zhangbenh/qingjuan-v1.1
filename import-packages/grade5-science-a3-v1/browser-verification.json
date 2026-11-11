@@ -1,9 +1,11 @@
 {
   "status": "passed",
   "questions": 50,
-  "imageElements": 50,
+  "imageElements": 56,
   "optionsPerQuestion": 4,
   "referenceToggle": "passed",
+  "optionPicturesGrouped": "passed",
+  "printedFigureNumbersRemoved": "passed",
   "desktopViewports": [
     "1280x720",
     "1440x900",

@@ -32,6 +32,19 @@ try {
   if (count !== 50) throw new Error(`Expected 50 questions, got ${count}`);
   const options = await page.locator("article.question").evaluateAll((cards) => cards.map((card) => card.querySelectorAll("li[data-option]").length));
   if (options.some((number) => number !== 4)) throw new Error("Question options are incomplete");
+  const visualContent = await page.locator("article.question").evaluateAll((cards) => cards.map((card) => ({
+    texts: [...card.querySelectorAll("p.text, figcaption")].map((element) => element.textContent.trim()),
+  })));
+  if (visualContent.some((card) => card.texts.some((text) => /^题\s*\d+(?:\s*[—–\-至]\s*\d+)?\s*图/.test(text)))) throw new Error("Printed figure numbers remain visible");
+  for (const id of ["q001", "q005"]) {
+    const card = page.locator(`#${id}`);
+    if (await card.locator(".options img").count() !== 4 || await card.locator("img").count() !== 4) throw new Error("Option images must be inside the four options");
+    const geometry = await card.locator(".options li").evaluateAll((items) => items.map((item) => {
+      const parent = item.getBoundingClientRect(), child = item.querySelector("img").getBoundingClientRect();
+      return child.left >= parent.left - 1 && child.right <= parent.right + 1 && child.top >= parent.top - 1 && child.bottom <= parent.bottom + 1;
+    }));
+    if (geometry.some((valid) => !valid)) throw new Error("A picture overflows its option");
+  }
   const references = page.locator(".reference");
   if (await references.count() !== 50 || !await references.first().isVisible()) throw new Error("Reference answers are missing");
   await page.locator("#answers").uncheck();
@@ -51,7 +64,7 @@ try {
     await card.screenshot({ path: path.join(output, `${id}.png`), animations: "disabled" });
   }
   if (externalRequests.length || failedRequests.length || errors.length) throw new Error(JSON.stringify({ externalRequests, failedRequests, errors }));
-  const report = { status: "passed", questions: count, imageElements: await page.locator("img").count(), optionsPerQuestion: 4, referenceToggle: "passed", desktopViewports: ["1280x720", "1440x900", "1920x1080"], externalRequests: 0, writeRequests: 0, failedResources: 0, pageErrors: 0, questionScreenshots: 50 };
+  const report = { status: "passed", questions: count, imageElements: await page.locator("img").count(), optionsPerQuestion: 4, referenceToggle: "passed", optionPicturesGrouped: "passed", printedFigureNumbersRemoved: "passed", desktopViewports: ["1280x720", "1440x900", "1920x1080"], externalRequests: 0, writeRequests: 0, failedResources: 0, pageErrors: 0, questionScreenshots: 50 };
   await fs.writeFile(path.join(output, "browser-verification.json"), JSON.stringify(report, null, 2) + "\n");
   console.log(JSON.stringify(report));
 } finally {

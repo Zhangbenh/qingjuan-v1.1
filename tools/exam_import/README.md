@@ -8,9 +8,11 @@
 python3 tools/exam_import/build.py
 ```
 
-需要现有frontend/node_modules中的Playwright及其Chromium，用于将21个原始数据表格渲染为PNG；Python部分只使用标准库。可以使用`--source-root`指定原资料文件夹、`--output`指定输出目录；原资料不改写。对同一个生成包明确重建时使用`--overwrite`，该选项只接受已有完整预览包，拒绝覆盖任意非空目录或源输入文件的上级目录。`--skip-table-render`只生成待检查的HTML，不是完整可交付包。
+需要现有frontend/node_modules中的Playwright及其Chromium，用于将21个原始数据表格和第1题的四个原SVG图形渲染为PNG；Python部分只使用标准库。可以使用`--source-root`指定原资料文件夹、`--output`指定输出目录；原资料不改写。对同一个生成包明确重建时使用`--overwrite`，该选项只接受已有完整预览包，拒绝覆盖任意非空目录或源输入文件的上级目录。`--skip-table-render`跳过表格PNG，只供检查表格HTML，输出不是完整可交付包。
 
-输出包括questions.json、manifest.json、assets、tables、preview.html及使用说明。image.assetPath是导入包字段；未来导入器须先A11上传，再转换为A08认可的mediaId。本阶段不提供正式入库命令。
+输出包括questions.json、manifest.json、assets、tables、option-drawings、preview.html及使用说明。image.assetPath是导入包字段；未来导入器须先A11上传，再转换为A08认可的mediaId。本阶段不提供正式入库命令。
+
+第1题从既有四项镜片SVG中分离对应图形，保留path和transform，不添加镜片名称；第5题使用相同的四张原独立照片。两张Word组合图仅保留溯源，其余图片用于题目；图示选项的图片与文字处于同一选项内。题N图编号前缀删除，真实说明放在图下，原始图注与转换记录保留在manifest。
 
 关键校验：原题号1—50连续且唯一；参考答案Word与四份编辑JSON全部一致；每题完整A—D选项；共用情境与Q26/Q40前题数据补全；每题最多四张不同图片；遇到合并表格、缺图、选项不完整或来源格式变化直接停止，不能猜测补齐。
 

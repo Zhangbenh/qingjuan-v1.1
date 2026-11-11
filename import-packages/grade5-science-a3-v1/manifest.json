@@ -34,6 +34,33 @@
       "authority": "editorial_metadata_only"
     }
   ],
+  "optionSourceInputs": [
+    {
+      "relativePath": ".work_basic15_images_20261028/q1_lenses_web.svg",
+      "sha256": "9eec2d7f6cef4c3e748d1fb4e09fb7b8809c4ca8a8137d7114fb7093acef37b6",
+      "bytes": 1573
+    },
+    {
+      "relativePath": ".work_basic15_images_20261028/q5_A_backbasket_original.jpg",
+      "sha256": "b7adb7c9b8480eb5e8c836e4a61b98ed45d1f626a5031148792f313ee5377334",
+      "bytes": 19731
+    },
+    {
+      "relativePath": ".work_basic15_images_20261028/q5_B_yoke_whitespace_crop.png",
+      "sha256": "3492526753d8c408d81a6f190153c3861303bd84c4a669f032b22e96b0622ade",
+      "bytes": 352271
+    },
+    {
+      "relativePath": ".work_basic15_images_20261028/q5_C_cart_alternative2_original.jpg",
+      "sha256": "1de6751c188278d91ea565b0fd0befb9c385bf5bde8b4e13555c29df18ab56fc",
+      "bytes": 341541
+    },
+    {
+      "relativePath": ".work_basic15_images_20261028/q5_D_truck_original.jpg",
+      "sha256": "11b06d2bd757c3bed0714d9f985a5323afe609ffc2836b9104d27bcb4d6334e1",
+      "bytes": 94140
+    }
+  ],
   "scope": {
     "grade": 5,
     "volume": "上册",
@@ -44,8 +71,9 @@
   },
   "conversionRules": [
     "题干、选项、原图、表格顺序以指定A3图文对齐Word为准，不用旧JSON覆盖终稿。",
-    "原图从Word原样提取；表格单元格与列比例保留，转换成PNG兼容现有题库图文块。",
-    "Q1、Q5保留带A—D的整张原图，四个文字选项仅指向图中对应标记。",
+    "Word原图原样保留用于溯源；表格单元格与列比例保留，转换成PNG兼容现有题库图文块。",
+    "Q1每个选项放原SVG对应图形，去掉图内字母、不添加镜片名称；Q5每个选项放原独立照片与原名称。Word中两张组合图仅作溯源，不显示在题干。",
+    "题N图等编号前缀删除；保留有意义的说明，置于对应图片下方。表格真实标题同样保留为其图注。",
     "25—26、41—45、46—50共同材料复制到各题；26与40补全前题实验记录以支持独立选题。",
     "解析、出处及原题号保存在清单，不混入学生题干，也不擅自把解析写入评分说明。",
     "本包仅供校对，不包含数据库编号，不调用接口或写入数据库；图片assetPath须在未来上传后替换为mediaId。"
@@ -77,14 +105,430 @@
     "word/media/grade5_25.png": "assets/original-554416619fe6e623cf93.png",
     "word/media/grade5_11.png": "assets/original-d207bbf4c33b3a532bbd.png"
   },
+  "captionConversions": [
+    {
+      "kind": "figure",
+      "sourceBodyIndex": 9,
+      "imageBodyIndex": 8,
+      "originalText": "题1图",
+      "caption": ""
+    },
+    {
+      "kind": "figure",
+      "sourceBodyIndex": 17,
+      "imageBodyIndex": 16,
+      "originalText": "题3图",
+      "caption": ""
+    },
+    {
+      "kind": "figure",
+      "sourceBodyIndex": 28,
+      "imageBodyIndex": 27,
+      "originalText": "题5图",
+      "caption": ""
+    },
+    {
+      "kind": "figure",
+      "sourceBodyIndex": 32,
+      "imageBodyIndex": 31,
+      "originalText": "题6图",
+      "caption": ""
+    },
+    {
+      "kind": "figure",
+      "sourceBodyIndex": 47,
+      "imageBodyIndex": 46,
+      "originalText": "题10图",
+      "caption": ""
+    },
+    {
+      "kind": "figure",
+      "sourceBodyIndex": 61,
+      "imageBodyIndex": 60,
+      "originalText": "题13图",
+      "caption": ""
+    },
+    {
+      "kind": "figure",
+      "sourceBodyIndex": 70,
+      "imageBodyIndex": 69,
+      "originalText": "题15图",
+      "caption": ""
+    },
+    {
+      "kind": "figure",
+      "sourceBodyIndex": 80,
+      "imageBodyIndex": 79,
+      "originalText": "题17图　显微镜操作照片",
+      "caption": "显微镜操作照片"
+    },
+    {
+      "kind": "figure",
+      "sourceBodyIndex": 89,
+      "imageBodyIndex": 88,
+      "originalText": "题19图　显微镜中的视野示意图",
+      "caption": "显微镜中的视野示意图"
+    },
+    {
+      "kind": "figure",
+      "sourceBodyIndex": 113,
+      "imageBodyIndex": 112,
+      "originalText": "题23图　教材中的独轮车设计图（局部）",
+      "caption": "教材中的独轮车设计图（局部）"
+    },
+    {
+      "kind": "figure",
+      "sourceBodyIndex": 128,
+      "imageBodyIndex": 127,
+      "originalText": "题25—26图　竖直提升与沿斜面提升重物（教材配图）",
+      "caption": "竖直提升与沿斜面提升重物（教材配图）"
+    },
+    {
+      "kind": "figure",
+      "sourceBodyIndex": 143,
+      "imageBodyIndex": 142,
+      "originalText": "题27图　甲、乙两种滑轮装置（教材配图局部）",
+      "caption": "甲、乙两种滑轮装置（教材配图局部）"
+    },
+    {
+      "kind": "figure",
+      "sourceBodyIndex": 159,
+      "imageBodyIndex": 158,
+      "originalText": "题29图　重物驱动小车装置（教材配图，垫圈数量按表设置）",
+      "caption": "重物驱动小车装置（教材配图，垫圈数量按表设置）"
+    },
+    {
+      "kind": "figure",
+      "sourceBodyIndex": 168,
+      "imageBodyIndex": 167,
+      "originalText": "题30图　橡皮筋驱动小车装置（教材配图）",
+      "caption": "橡皮筋驱动小车装置（教材配图）"
+    },
+    {
+      "kind": "figure",
+      "sourceBodyIndex": 177,
+      "imageBodyIndex": 176,
+      "originalText": "题31图　测力计刻度及局部放大图",
+      "caption": "测力计刻度及局部放大图"
+    },
+    {
+      "kind": "figure",
+      "sourceBodyIndex": 182,
+      "imageBodyIndex": 181,
+      "originalText": "题32图　摩擦力测量装置（教材配图，钩码数量按表设置）",
+      "caption": "摩擦力测量装置（教材配图，钩码数量按表设置）"
+    },
+    {
+      "kind": "figure",
+      "sourceBodyIndex": 191,
+      "imageBodyIndex": 190,
+      "originalText": "题33图　火山喷发模拟装置（教材配图）",
+      "caption": "火山喷发模拟装置（教材配图）"
+    },
+    {
+      "kind": "figure",
+      "sourceBodyIndex": 200,
+      "imageBodyIndex": 199,
+      "originalText": "题34图　木筷弯折模型（教材配图）",
+      "caption": "木筷弯折模型（教材配图）"
+    },
+    {
+      "kind": "figure",
+      "sourceBodyIndex": 211,
+      "imageBodyIndex": 210,
+      "originalText": "题35图　岩石刻划观察（教材配图）",
+      "caption": "岩石刻划观察（教材配图）"
+    },
+    {
+      "kind": "figure",
+      "sourceBodyIndex": 219,
+      "imageBodyIndex": 218,
+      "originalText": "题36图　岩石冷却与碎屑观察（教材配图）",
+      "caption": "岩石冷却与碎屑观察（教材配图）"
+    },
+    {
+      "kind": "figure",
+      "sourceBodyIndex": 230,
+      "imageBodyIndex": 229,
+      "originalText": "题37图　土层降雨前后变化 左为降雨前 右为降雨后",
+      "caption": "土层降雨前后变化 左为降雨前 右为降雨后"
+    },
+    {
+      "kind": "figure",
+      "sourceBodyIndex": 244,
+      "imageBodyIndex": 243,
+      "originalText": "题39图　吹沙操作与观察结果（教材配图）",
+      "caption": "吹沙操作与观察结果（教材配图）"
+    },
+    {
+      "kind": "figure",
+      "sourceBodyIndex": 274,
+      "imageBodyIndex": 273,
+      "originalText": "题42图　教材中的月球小车设计图（局部）",
+      "caption": "教材中的月球小车设计图（局部）"
+    },
+    {
+      "kind": "figure",
+      "sourceBodyIndex": 289,
+      "imageBodyIndex": 288,
+      "originalText": "题44图　教材中的沙坑测试场景（局部）",
+      "caption": "教材中的沙坑测试场景（局部）"
+    },
+    {
+      "kind": "figure",
+      "sourceBodyIndex": 316,
+      "imageBodyIndex": 315,
+      "originalText": "题47图　教材中的堆肥场景",
+      "caption": "教材中的堆肥场景"
+    },
+    {
+      "kind": "table",
+      "sourceBodyIndex": 106,
+      "imageBodyIndex": 107,
+      "originalText": "模拟实验记录",
+      "caption": "模拟实验记录"
+    },
+    {
+      "kind": "table",
+      "sourceBodyIndex": 130,
+      "imageBodyIndex": 131,
+      "originalText": "橡皮筋伸长量记录（单位：厘米）",
+      "caption": "橡皮筋伸长量记录（单位：厘米）"
+    },
+    {
+      "kind": "table",
+      "sourceBodyIndex": 144,
+      "imageBodyIndex": 145,
+      "originalText": "平稳提升同一重物时的拉力",
+      "caption": "平稳提升同一重物时的拉力"
+    },
+    {
+      "kind": "table",
+      "sourceBodyIndex": 152,
+      "imageBodyIndex": 153,
+      "originalText": "轮盘半径与拉力记录",
+      "caption": "轮盘半径与拉力记录"
+    },
+    {
+      "kind": "table",
+      "sourceBodyIndex": 192,
+      "imageBodyIndex": 193,
+      "originalText": "模拟记录",
+      "caption": "模拟记录"
+    },
+    {
+      "kind": "table",
+      "sourceBodyIndex": 201,
+      "imageBodyIndex": 202,
+      "originalText": "模拟记录",
+      "caption": "模拟记录"
+    },
+    {
+      "kind": "table",
+      "sourceBodyIndex": 212,
+      "imageBodyIndex": 213,
+      "originalText": "模拟记录",
+      "caption": "模拟记录"
+    },
+    {
+      "kind": "table",
+      "sourceBodyIndex": 220,
+      "imageBodyIndex": 221,
+      "originalText": "模拟记录",
+      "caption": "模拟记录"
+    },
+    {
+      "kind": "table",
+      "sourceBodyIndex": 231,
+      "imageBodyIndex": 232,
+      "originalText": "模拟记录",
+      "caption": "模拟记录"
+    },
+    {
+      "kind": "table",
+      "sourceBodyIndex": 237,
+      "imageBodyIndex": 238,
+      "originalText": "待评价的方案",
+      "caption": "待评价的方案"
+    },
+    {
+      "kind": "table",
+      "sourceBodyIndex": 245,
+      "imageBodyIndex": 246,
+      "originalText": "模拟记录",
+      "caption": "模拟记录"
+    },
+    {
+      "kind": "table",
+      "sourceBodyIndex": 267,
+      "imageBodyIndex": 268,
+      "originalText": "候选方案资料",
+      "caption": "候选方案资料"
+    },
+    {
+      "kind": "table",
+      "sourceBodyIndex": 290,
+      "imageBodyIndex": 291,
+      "originalText": "本次测试记录",
+      "caption": "本次测试记录"
+    },
+    {
+      "kind": "table",
+      "sourceBodyIndex": 297,
+      "imageBodyIndex": 298,
+      "originalText": "原始测试记录",
+      "caption": "原始测试记录"
+    },
+    {
+      "kind": "table",
+      "sourceBodyIndex": 308,
+      "imageBodyIndex": 309,
+      "originalText": "水样观察记录",
+      "caption": "水样观察记录"
+    },
+    {
+      "kind": "table",
+      "sourceBodyIndex": 324,
+      "imageBodyIndex": 325,
+      "originalText": "搬运方案试用记录",
+      "caption": "搬运方案试用记录"
+    },
+    {
+      "kind": "table",
+      "sourceBodyIndex": 331,
+      "imageBodyIndex": 332,
+      "originalText": "水样运输观察展示方案",
+      "caption": "水样运输观察展示方案"
+    },
+    {
+      "kind": "table",
+      "sourceBodyIndex": 338,
+      "imageBodyIndex": 339,
+      "originalText": "本次降雨前后同一地点的观察记录",
+      "caption": "本次降雨前后同一地点的观察记录"
+    }
+  ],
   "assets": [
+    {
+      "path": "assets/option-q1-A.png",
+      "kind": "option_image",
+      "sourceNumber": 1,
+      "optionId": "A",
+      "sourceInput": ".work_basic15_images_20261028/q1_lenses_web.svg",
+      "sourceSha256": "9eec2d7f6cef4c3e748d1fb4e09fb7b8809c4ca8a8137d7114fb7093acef37b6",
+      "drawingPath": "option-drawings/q1-A.svg",
+      "viewBox": "0 0 400 340",
+      "transformation": "保持原SVG组的path与transform不变，仅分离对应视区并去掉原字母标记，导出PNG",
+      "unchangedBytes": false,
+      "sha256": "350028fd979b6fd18e7069a7e46950631c5515af233b0897049f7fb8b6af0037",
+      "bytes": 11908,
+      "usage": "question"
+    },
+    {
+      "path": "assets/option-q1-B.png",
+      "kind": "option_image",
+      "sourceNumber": 1,
+      "optionId": "B",
+      "sourceInput": ".work_basic15_images_20261028/q1_lenses_web.svg",
+      "sourceSha256": "9eec2d7f6cef4c3e748d1fb4e09fb7b8809c4ca8a8137d7114fb7093acef37b6",
+      "drawingPath": "option-drawings/q1-B.svg",
+      "viewBox": "400 0 400 340",
+      "transformation": "保持原SVG组的path与transform不变，仅分离对应视区并去掉原字母标记，导出PNG",
+      "unchangedBytes": false,
+      "sha256": "4c167ae0298d466b285c6c79a4a885157cc133bec8ec2581e697da60b3338bd0",
+      "bytes": 11680,
+      "usage": "question"
+    },
+    {
+      "path": "assets/option-q1-C.png",
+      "kind": "option_image",
+      "sourceNumber": 1,
+      "optionId": "C",
+      "sourceInput": ".work_basic15_images_20261028/q1_lenses_web.svg",
+      "sourceSha256": "9eec2d7f6cef4c3e748d1fb4e09fb7b8809c4ca8a8137d7114fb7093acef37b6",
+      "drawingPath": "option-drawings/q1-C.svg",
+      "viewBox": "800 0 400 340",
+      "transformation": "保持原SVG组的path与transform不变，仅分离对应视区并去掉原字母标记，导出PNG",
+      "unchangedBytes": false,
+      "sha256": "9abb6929a913d922b8454fd6fc617007da68e401ec436cfe1d1bc685b011cfa0",
+      "bytes": 11950,
+      "usage": "question"
+    },
+    {
+      "path": "assets/option-q1-D.png",
+      "kind": "option_image",
+      "sourceNumber": 1,
+      "optionId": "D",
+      "sourceInput": ".work_basic15_images_20261028/q1_lenses_web.svg",
+      "sourceSha256": "9eec2d7f6cef4c3e748d1fb4e09fb7b8809c4ca8a8137d7114fb7093acef37b6",
+      "drawingPath": "option-drawings/q1-D.svg",
+      "viewBox": "1200 0 400 340",
+      "transformation": "保持原SVG组的path与transform不变，仅分离对应视区并去掉原字母标记，导出PNG",
+      "unchangedBytes": false,
+      "sha256": "c4bdcaa720daf3259d51a1503546b731c236bb8267fc79eaba1d8f00b05a6eef",
+      "bytes": 14439,
+      "usage": "question"
+    },
+    {
+      "path": "assets/option-q5-A.jpg",
+      "kind": "option_image",
+      "sourceNumber": 5,
+      "optionId": "A",
+      "sourceInput": ".work_basic15_images_20261028/q5_A_backbasket_original.jpg",
+      "sourceSha256": "b7adb7c9b8480eb5e8c836e4a61b98ed45d1f626a5031148792f313ee5377334",
+      "transformation": "使用原组合图对应的独立照片，字节保持不变",
+      "unchangedBytes": true,
+      "sha256": "b7adb7c9b8480eb5e8c836e4a61b98ed45d1f626a5031148792f313ee5377334",
+      "bytes": 19731,
+      "usage": "question"
+    },
+    {
+      "path": "assets/option-q5-B.png",
+      "kind": "option_image",
+      "sourceNumber": 5,
+      "optionId": "B",
+      "sourceInput": ".work_basic15_images_20261028/q5_B_yoke_whitespace_crop.png",
+      "sourceSha256": "3492526753d8c408d81a6f190153c3861303bd84c4a669f032b22e96b0622ade",
+      "transformation": "使用原组合图对应的独立照片，字节保持不变",
+      "unchangedBytes": true,
+      "sha256": "3492526753d8c408d81a6f190153c3861303bd84c4a669f032b22e96b0622ade",
+      "bytes": 352271,
+      "usage": "question"
+    },
+    {
+      "path": "assets/option-q5-C.jpg",
+      "kind": "option_image",
+      "sourceNumber": 5,
+      "optionId": "C",
+      "sourceInput": ".work_basic15_images_20261028/q5_C_cart_alternative2_original.jpg",
+      "sourceSha256": "1de6751c188278d91ea565b0fd0befb9c385bf5bde8b4e13555c29df18ab56fc",
+      "transformation": "使用原组合图对应的独立照片，字节保持不变",
+      "unchangedBytes": true,
+      "sha256": "1de6751c188278d91ea565b0fd0befb9c385bf5bde8b4e13555c29df18ab56fc",
+      "bytes": 341541,
+      "usage": "question"
+    },
+    {
+      "path": "assets/option-q5-D.jpg",
+      "kind": "option_image",
+      "sourceNumber": 5,
+      "optionId": "D",
+      "sourceInput": ".work_basic15_images_20261028/q5_D_truck_original.jpg",
+      "sourceSha256": "11b06d2bd757c3bed0714d9f985a5323afe609ffc2836b9104d27bcb4d6334e1",
+      "transformation": "使用原组合图对应的独立照片，字节保持不变",
+      "unchangedBytes": true,
+      "sha256": "11b06d2bd757c3bed0714d9f985a5323afe609ffc2836b9104d27bcb4d6334e1",
+      "bytes": 94140,
+      "usage": "question"
+    },
     {
       "path": "assets/original-065cd767e0eb1a525074.png",
       "kind": "original_image",
       "sha256": "065cd767e0eb1a525074e9a32a08b6525a7d043d638adccc80a840190ae27f96",
       "bytes": 502071,
       "sourceArchivePath": "word/media/grade5_10.png",
-      "unchangedBytes": true
+      "unchangedBytes": true,
+      "usage": "question"
     },
     {
       "path": "assets/original-26366c0d8dc40d3ba29d.png",
@@ -92,7 +536,8 @@
       "sha256": "26366c0d8dc40d3ba29dcbb99aaac7bed1adeaa7ff11cdbd2fe893b8173269ad",
       "bytes": 98656,
       "sourceArchivePath": "word/media/grade5_21.png",
-      "unchangedBytes": true
+      "unchangedBytes": true,
+      "usage": "question"
     },
     {
       "path": "assets/original-2ec34197f8360bace9b1.png",
@@ -100,7 +545,8 @@
       "sha256": "2ec34197f8360bace9b14db4b43aae837ab12770b7d77a7cc8ad63a7a121f18e",
       "bytes": 510331,
       "sourceArchivePath": "word/media/grade5_24.png",
-      "unchangedBytes": true
+      "unchangedBytes": true,
+      "usage": "question"
     },
     {
       "path": "assets/original-325f7ab2d8a403dc35b3.png",
@@ -108,7 +554,8 @@
       "sha256": "325f7ab2d8a403dc35b355bb2609968379a6c7ac2361a7cfc8da2c9a19420d9b",
       "bytes": 34763,
       "sourceArchivePath": "word/media/grade5_1.png",
-      "unchangedBytes": true
+      "unchangedBytes": true,
+      "usage": "source_only"
     },
     {
       "path": "assets/original-40a2712099699be49101.png",
@@ -116,7 +563,8 @@
       "sha256": "40a2712099699be49101393ae98ebebb81dad65556ae06ebdf4eb2c7fc8d5724",
       "bytes": 16422,
       "sourceArchivePath": "word/media/grade5_6.png",
-      "unchangedBytes": true
+      "unchangedBytes": true,
+      "usage": "question"
     },
     {
       "path": "assets/original-4ce80c95b76d7fe8b61b.png",
@@ -124,7 +572,8 @@
       "sha256": "4ce80c95b76d7fe8b61b14dfed19cb4b04aef8767a74fbd504c38a23d29ec444",
       "bytes": 232868,
       "sourceArchivePath": "word/media/grade5_12.png",
-      "unchangedBytes": true
+      "unchangedBytes": true,
+      "usage": "question"
     },
     {
       "path": "assets/original-4d71ee0c853236797d56.png",
@@ -132,7 +581,8 @@
       "sha256": "4d71ee0c853236797d56db3a08a5d37ede5583fa459e18523559767a9fc3bfb0",
       "bytes": 28663,
       "sourceArchivePath": "word/media/grade5_4.png",
-      "unchangedBytes": true
+      "unchangedBytes": true,
+      "usage": "question"
     },
     {
       "path": "assets/original-4ef17dcf89e3e33a1d89.png",
@@ -140,7 +590,8 @@
       "sha256": "4ef17dcf89e3e33a1d89cc8ee3cffc9be4202d9c70a5d7cd50596b315d8530ed",
       "bytes": 283979,
       "sourceArchivePath": "word/media/grade5_3.png",
-      "unchangedBytes": true
+      "unchangedBytes": true,
+      "usage": "source_only"
     },
     {
       "path": "assets/original-554416619fe6e623cf93.png",
@@ -148,7 +599,8 @@
       "sha256": "554416619fe6e623cf93e74e7fc5690e81d39bbeff58b5ca1a02025a2dd5ef5c",
       "bytes": 253877,
       "sourceArchivePath": "word/media/grade5_25.png",
-      "unchangedBytes": true
+      "unchangedBytes": true,
+      "usage": "question"
     },
     {
       "path": "assets/original-61e25dd3448e311d8f9e.png",
@@ -156,7 +608,8 @@
       "sha256": "61e25dd3448e311d8f9e4fab1132f154433fee3e12671f77f1f3a53a22fca4b2",
       "bytes": 241459,
       "sourceArchivePath": "word/media/grade5_20.png",
-      "unchangedBytes": true
+      "unchangedBytes": true,
+      "usage": "question"
     },
     {
       "path": "assets/original-6355adda2691e74ea81b.png",
@@ -164,7 +617,8 @@
       "sha256": "6355adda2691e74ea81b6913318d9ceeaf6b1d32480c4310d4ff1e053372116b",
       "bytes": 125193,
       "sourceArchivePath": "word/media/grade5_22.png",
-      "unchangedBytes": true
+      "unchangedBytes": true,
+      "usage": "question"
     },
     {
       "path": "assets/original-66f67d8ea909d3d73d3f.png",
@@ -172,7 +626,8 @@
       "sha256": "66f67d8ea909d3d73d3f464be6b7446bb4052eb0de45f80ee8189c0e6a97f6b0",
       "bytes": 168872,
       "sourceArchivePath": "word/media/grade5_23.png",
-      "unchangedBytes": true
+      "unchangedBytes": true,
+      "usage": "question"
     },
     {
       "path": "assets/original-73e32f9293e17ded0936.png",
@@ -180,7 +635,8 @@
       "sha256": "73e32f9293e17ded093618c8e2e86c4c0e3ac9d42b9e7b5c71d6f84dffaa0644",
       "bytes": 226044,
       "sourceArchivePath": "word/media/grade5_14.png",
-      "unchangedBytes": true
+      "unchangedBytes": true,
+      "usage": "question"
     },
     {
       "path": "assets/original-78cc06ce0476e698f5c5.png",
@@ -188,7 +644,8 @@
       "sha256": "78cc06ce0476e698f5c5cba317750c09a6ac670ba11576db8569b3389577f0b8",
       "bytes": 106455,
       "sourceArchivePath": "word/media/grade5_17.png",
-      "unchangedBytes": true
+      "unchangedBytes": true,
+      "usage": "question"
     },
     {
       "path": "assets/original-93e4b14468789401a9a7.png",
@@ -196,7 +653,8 @@
       "sha256": "93e4b14468789401a9a73e815fff576f6e0ef6af21a01671e2a475eb3cec64a9",
       "bytes": 162628,
       "sourceArchivePath": "word/media/grade5_2.png",
-      "unchangedBytes": true
+      "unchangedBytes": true,
+      "usage": "question"
     },
     {
       "path": "assets/original-9d761790ebbf1d275482.png",
@@ -204,7 +662,8 @@
       "sha256": "9d761790ebbf1d275482c35255e3236606227a786093f460988efea0f92436ee",
       "bytes": 127263,
       "sourceArchivePath": "word/media/grade5_15.png",
-      "unchangedBytes": true
+      "unchangedBytes": true,
+      "usage": "question"
     },
     {
       "path": "assets/original-a35c086dca01b831ae96.png",
@@ -212,7 +671,8 @@
       "sha256": "a35c086dca01b831ae96bae9c8f5f3c969d79d5c99e22e6a9b982d91ebb6e317",
       "bytes": 18016,
       "sourceArchivePath": "word/media/grade5_5.png",
-      "unchangedBytes": true
+      "unchangedBytes": true,
+      "usage": "question"
     },
     {
       "path": "assets/original-a61b24e35e1ddb0b6b0e.jpg",
@@ -220,7 +680,8 @@
       "sha256": "a61b24e35e1ddb0b6b0eda2d135cb3372acf7d2c20f5bab5252bbfbbe43d7b20",
       "bytes": 134697,
       "sourceArchivePath": "word/media/grade5_7.jpg",
-      "unchangedBytes": true
+      "unchangedBytes": true,
+      "usage": "question"
     },
     {
       "path": "assets/original-a94e9c53670f7f07d955.png",
@@ -228,7 +689,8 @@
       "sha256": "a94e9c53670f7f07d9550a4bf2e9f110e1108bbdfbd531a22e6ae31ee21ffec9",
       "bytes": 101417,
       "sourceArchivePath": "word/media/grade5_18.png",
-      "unchangedBytes": true
+      "unchangedBytes": true,
+      "usage": "question"
     },
     {
       "path": "assets/original-ac234291b35a2b7b9b2f.png",
@@ -236,7 +698,8 @@
       "sha256": "ac234291b35a2b7b9b2f34984fdb5433cd42e1095e7fd627172685efe7f704a0",
       "bytes": 78209,
       "sourceArchivePath": "word/media/grade5_8.png",
-      "unchangedBytes": true
+      "unchangedBytes": true,
+      "usage": "question"
     },
     {
       "path": "assets/original-bf473fe7c762be389e95.png",
@@ -244,7 +707,8 @@
       "sha256": "bf473fe7c762be389e9542b5a6b65c43161a5a65f679a736a0fcc68018a61bbd",
       "bytes": 63753,
       "sourceArchivePath": "word/media/grade5_9.png",
-      "unchangedBytes": true
+      "unchangedBytes": true,
+      "usage": "question"
     },
     {
       "path": "assets/original-ca3fd1f9fd6d84349e55.png",
@@ -252,7 +716,8 @@
       "sha256": "ca3fd1f9fd6d84349e55ab7bb7f4d62b4fa9b83a4343b3b6c5b8145299a522f1",
       "bytes": 92768,
       "sourceArchivePath": "word/media/grade5_16.png",
-      "unchangedBytes": true
+      "unchangedBytes": true,
+      "usage": "question"
     },
     {
       "path": "assets/original-d035034d56816864bcd2.png",
@@ -260,7 +725,8 @@
       "sha256": "d035034d56816864bcd2e9968faf5aef412eaa89ed219a50a7a15c5070747d9f",
       "bytes": 382831,
       "sourceArchivePath": "word/media/grade5_19.png",
-      "unchangedBytes": true
+      "unchangedBytes": true,
+      "usage": "question"
     },
     {
       "path": "assets/original-d207bbf4c33b3a532bbd.png",
@@ -268,7 +734,8 @@
       "sha256": "d207bbf4c33b3a532bbdc19c52157d2c64179f961b579fd49949c9e425c32390",
       "bytes": 345350,
       "sourceArchivePath": "word/media/grade5_11.png",
-      "unchangedBytes": true
+      "unchangedBytes": true,
+      "usage": "question"
     },
     {
       "path": "assets/original-e6714675cc8867633c00.png",
@@ -276,7 +743,8 @@
       "sha256": "e6714675cc8867633c0054c0de2b1cd3a8f91569670e7685219cfc611b880505",
       "bytes": 159724,
       "sourceArchivePath": "word/media/grade5_13.png",
-      "unchangedBytes": true
+      "unchangedBytes": true,
+      "usage": "question"
     },
     {
       "path": "assets/table-001.png",
@@ -284,7 +752,8 @@
       "sha256": "06e85eac64f9da591c16fde29c6444c1d2f724364bfb4624bc8ff4e6b49857cc",
       "bytes": 27915,
       "tableIndex": 1,
-      "unchangedBytes": false
+      "unchangedBytes": false,
+      "usage": "question"
     },
     {
       "path": "assets/table-002.png",
@@ -292,7 +761,8 @@
       "sha256": "0e782c64a6a12378d808428e87433b37a2ba41e656aaa3172891c803027edf84",
       "bytes": 30495,
       "tableIndex": 2,
-      "unchangedBytes": false
+      "unchangedBytes": false,
+      "usage": "question"
     },
     {
       "path": "assets/table-003.png",
@@ -300,7 +770,8 @@
       "sha256": "57e182ac763e8c35f78aec8737cf257e59cd41c5c9efcc8574b10d42ffff99ab",
       "bytes": 12012,
       "tableIndex": 3,
-      "unchangedBytes": false
+      "unchangedBytes": false,
+      "usage": "question"
     },
     {
       "path": "assets/table-004.png",
@@ -308,7 +779,8 @@
       "sha256": "947a33b3da23afabe91cf8e598baa813175dca375749d740e9c216d500f55139",
       "bytes": 27989,
       "tableIndex": 4,
-      "unchangedBytes": false
+      "unchangedBytes": false,
+      "usage": "question"
     },
     {
       "path": "assets/table-005.png",
@@ -316,7 +788,8 @@
       "sha256": "0da455da2199a317e3397455a9230ae30efa1e3f98563621adf3b1d0a3a4874c",
       "bytes": 28556,
       "tableIndex": 5,
-      "unchangedBytes": false
+      "unchangedBytes": false,
+      "usage": "question"
     },
     {
       "path": "assets/table-006.png",
@@ -324,7 +797,8 @@
       "sha256": "87561cdb9516ba787f8e9859ff73972675f0b9057e62bfdbcc81fa5b987e1390",
       "bytes": 29148,
       "tableIndex": 6,
-      "unchangedBytes": false
+      "unchangedBytes": false,
+      "usage": "question"
     },
     {
       "path": "assets/table-007.png",
@@ -332,7 +806,8 @@
       "sha256": "d33b466837963d93630e808c94526bf528fb5da7b28a53bb4320ca12de04ddb7",
       "bytes": 27848,
       "tableIndex": 7,
-      "unchangedBytes": false
+      "unchangedBytes": false,
+      "usage": "question"
     },
     {
       "path": "assets/table-008.png",
@@ -340,7 +815,8 @@
       "sha256": "4bc5393b51686168a7c3704bbefb458f15b2521714977f797233e7d5b510db62",
       "bytes": 42855,
       "tableIndex": 8,
-      "unchangedBytes": false
+      "unchangedBytes": false,
+      "usage": "question"
     },
     {
       "path": "assets/table-009.png",
@@ -348,7 +824,8 @@
       "sha256": "48beedc7aff035db605398c19ae5f4e8f6823250f4cf83aae9f984b1b4a123ed",
       "bytes": 41327,
       "tableIndex": 9,
-      "unchangedBytes": false
+      "unchangedBytes": false,
+      "usage": "question"
     },
     {
       "path": "assets/table-010.png",
@@ -356,7 +833,8 @@
       "sha256": "118c52f2673a3c26d93cb54ba2b415a1a4366771671c098b2b6392980b4759c1",
       "bytes": 48891,
       "tableIndex": 10,
-      "unchangedBytes": false
+      "unchangedBytes": false,
+      "usage": "question"
     },
     {
       "path": "assets/table-011.png",
@@ -364,7 +842,8 @@
       "sha256": "497f4d1a4b0624de6f77fc4214d26c1b8b3a71b9fbf33f75283cd6d8c463c64f",
       "bytes": 71992,
       "tableIndex": 11,
-      "unchangedBytes": false
+      "unchangedBytes": false,
+      "usage": "question"
     },
     {
       "path": "assets/table-012.png",
@@ -372,7 +851,8 @@
       "sha256": "45c16b712efcf24a3ebde9e3196dae9ae248af905fc77830f733d3a12fff7231",
       "bytes": 53216,
       "tableIndex": 12,
-      "unchangedBytes": false
+      "unchangedBytes": false,
+      "usage": "question"
     },
     {
       "path": "assets/table-013.png",
@@ -380,7 +860,8 @@
       "sha256": "6dab67694db91744a10faed12337b4dd5f509274a878e51036c5db7640f55be0",
       "bytes": 61016,
       "tableIndex": 13,
-      "unchangedBytes": false
+      "unchangedBytes": false,
+      "usage": "question"
     },
     {
       "path": "assets/table-014.png",
@@ -388,7 +869,8 @@
       "sha256": "9a8b0a7ca346bc4b996ceae75dc2fb0448badb06835648bb7b32c1323153ff36",
       "bytes": 62074,
       "tableIndex": 14,
-      "unchangedBytes": false
+      "unchangedBytes": false,
+      "usage": "question"
     },
     {
       "path": "assets/table-015.png",
@@ -396,7 +878,8 @@
       "sha256": "fffa631a799af7215fe247d43c534bec40a88a6f5cacf87239e0bdc864d1340e",
       "bytes": 78855,
       "tableIndex": 15,
-      "unchangedBytes": false
+      "unchangedBytes": false,
+      "usage": "question"
     },
     {
       "path": "assets/table-016.png",
@@ -404,7 +887,8 @@
       "sha256": "ccdcf48ed4b97f1d8340078c80f50a8b5042b5f8b927a10cdc0459f0817bea0e",
       "bytes": 37188,
       "tableIndex": 16,
-      "unchangedBytes": false
+      "unchangedBytes": false,
+      "usage": "question"
     },
     {
       "path": "assets/table-017.png",
@@ -412,7 +896,8 @@
       "sha256": "23d56cad4c12130edbe90c069226306a59eccbb33baf14e5e4cc3dddae8d95bc",
       "bytes": 27512,
       "tableIndex": 17,
-      "unchangedBytes": false
+      "unchangedBytes": false,
+      "usage": "question"
     },
     {
       "path": "assets/table-018.png",
@@ -420,7 +905,8 @@
       "sha256": "2fec9dc7d0d4b76c176db1657b17332cc9072d6e5ca33b064865690f05305d4f",
       "bytes": 50229,
       "tableIndex": 18,
-      "unchangedBytes": false
+      "unchangedBytes": false,
+      "usage": "question"
     },
     {
       "path": "assets/table-019.png",
@@ -428,7 +914,8 @@
       "sha256": "c09f68560983bb177f3a3a6b9882b32d4b6612417bef86286cba97cd1013ab10",
       "bytes": 59805,
       "tableIndex": 19,
-      "unchangedBytes": false
+      "unchangedBytes": false,
+      "usage": "question"
     },
     {
       "path": "assets/table-020.png",
@@ -436,7 +923,8 @@
       "sha256": "a7f9b584e7cb83958cdf8e6e6ad8fbf46b1f32e1dcde67dfe54b9f7c9d9978e5",
       "bytes": 106300,
       "tableIndex": 20,
-      "unchangedBytes": false
+      "unchangedBytes": false,
+      "usage": "question"
     },
     {
       "path": "assets/table-021.png",
@@ -444,7 +932,8 @@
       "sha256": "1872a15d9173341bea4718b3d2a73e81cbd15ae2dd99c2e644508569feb7a05e",
       "bytes": 59435,
       "tableIndex": 21,
-      "unchangedBytes": false
+      "unchangedBytes": false,
+      "usage": "question"
     }
   ],
   "tables": [
@@ -1119,7 +1608,7 @@
       ],
       "copiedContexts": [],
       "transformations": [
-        "原卷A—D选项在同一张原图中；保留原图，选项文字使用图中A／B／C／D作指引"
+        "从原镜片SVG中分离A—D对应图形，path与transform不变；每个选项只放对应图片，字母由选项编号显示，不添加镜片名称。"
       ],
       "editorialMetadata": {
         "number": 1,
@@ -1367,7 +1856,7 @@
       ],
       "copiedContexts": [],
       "transformations": [
-        "原卷A—D选项在同一张原图中；保留原图，选项文字使用图中A／B／C／D作指引"
+        "使用原组合图对应的背篓、扁担、四轮平板手推车、货车独立照片，图片和原名称置于各自选项内。"
       ],
       "editorialMetadata": {
         "number": 5,
@@ -4396,12 +4885,15 @@
     "answersMatchReferenceWordAndEditorialJson": true,
     "sourceTableCount": 21,
     "sourceImageFileCount": 25,
+    "optionImageCount": 8,
+    "referencedAssetCount": 52,
+    "imageReferenceCount": 56,
     "answerDistribution": {
       "A": 13,
       "B": 12,
       "C": 13,
       "D": 12
     },
-    "maxDifferentImagesPerQuestion": 2
+    "maxDifferentImagesPerQuestion": 4
   }
 }

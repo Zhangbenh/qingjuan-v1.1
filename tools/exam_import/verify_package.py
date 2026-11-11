@@ -50,6 +50,15 @@ def paragraphs(element):
     ]
 
 
+def vector_geometry(element):
+    return (
+        element.tag,
+        tuple(sorted(element.attrib.items())),
+        (element.text or "").strip(),
+        tuple(vector_geometry(child) for child in element),
+    )
+
+
 def verify(package_dir, source_root):
     package = read_json(package_dir / "questions.json")
     manifest = read_json(package_dir / "manifest.json")
@@ -70,9 +79,9 @@ def verify(package_dir, source_root):
     ]
 
     assets = {asset["path"]: asset for asset in manifest["assets"]}
-    assert len(assets) == len(manifest["assets"]) == 46
+    assert len(assets) == len(manifest["assets"]) == 54
     kinds = Counter(asset["kind"] for asset in assets.values())
-    assert kinds == {"original_image": 25, "table_render": 21}
+    assert kinds == {"original_image": 25, "table_render": 21, "option_image": 8}
     for name, record in assets.items():
         path = local_path(package_dir, name)
         data = path.read_bytes()
@@ -86,6 +95,7 @@ def verify(package_dir, source_root):
 
     references = Counter()
     max_images = 0
+    figure_number = re.compile(r"^题\s*\d+(?:\s*[—–\-至]\s*\d+)?\s*图")
     for question in questions:
         request = copy.deepcopy(question["request"])
         content = request["content"]
@@ -95,11 +105,33 @@ def verify(package_dir, source_root):
             "Editorial explanations must not become a rubric"
         )
         assert [option["id"] for option in content["options"]] == list("ABCD")
+        assert not any(
+            block["type"] == "text" and figure_number.match(block["text"])
+            for group in [content["stem"], *(o["content"] for o in content["options"])]
+            for block in group
+        ), "Printed figure numbers must not remain in question content"
+        if question["sourceNumber"] in {1, 5}:
+            assert not any(b["type"] == "image" for b in content["stem"])
+            assert all(
+                sum(b["type"] == "image" for b in option["content"]) == 1
+                for option in content["options"]
+            ), "Each picture option must own its image"
+            option_text = [
+                "".join(b["text"] for b in o["content"] if b["type"] == "text")
+                for o in content["options"]
+            ]
+            assert option_text == (
+                ["", "", "", ""]
+                if question["sourceNumber"] == 1
+                else ["背篓", "扁担", "四轮平板手推车", "货车"]
+            )
         image_paths = set()
         for group in [content["stem"], *(o["content"] for o in content["options"])]:
             for block in group:
                 if block["type"] != "image":
                     continue
+                assert not figure_number.match(block.get("alt", ""))
+                assert not re.fullmatch(r"原卷(?:配图|表格\d+)", block.get("alt", ""))
                 name = block.pop("assetPath")
                 assert name in assets
                 references[name] += 1
@@ -110,7 +142,13 @@ def verify(package_dir, source_root):
         validate_content(model.content.model_dump(mode="json"))
         assert len(json.dumps(request, ensure_ascii=False).encode()) <= 2 * 1024 * 1024
     assert max_images <= 4
-    assert set(references) == set(assets), "Every packaged image must be referenced"
+    source_only = {
+        name for name, item in assets.items() if item.get("usage") == "source_only"
+    }
+    assert len(source_only) == 2
+    assert all(assets[name]["kind"] == "original_image" for name in source_only)
+    assert set(references) == set(assets) - source_only
+    assert not set(references) & source_only
 
     preview = (package_dir / "preview.html").read_text(encoding="utf-8")
     assert len(re.findall(r'<article\b[^>]*\bid="q\d{3}"', preview)) == 50
@@ -136,6 +174,37 @@ def verify(package_dir, source_root):
                 sha(local_path(source_root, record["relativePath"]).read_bytes())
                 == record["sha256"]
             )
+        for record in manifest["optionSourceInputs"]:
+            assert (
+                sha(local_path(source_root, record["relativePath"]).read_bytes())
+                == record["sha256"]
+            )
+        for record in assets.values():
+            if record["kind"] != "option_image":
+                continue
+            original = local_path(source_root, record["sourceInput"])
+            assert sha(original.read_bytes()) == record["sourceSha256"]
+            if record["unchangedBytes"]:
+                assert (
+                    original.read_bytes()
+                    == local_path(package_dir, record["path"]).read_bytes()
+                )
+            else:
+                assert record["sourceNumber"] == 1
+                source_vector = ET.fromstring(original.read_bytes())
+                drawing = ET.fromstring(
+                    local_path(package_dir, record["drawingPath"]).read_bytes()
+                )
+                svg = {"s": "http://www.w3.org/2000/svg"}
+                source_groups = source_vector.findall("./s:g", svg)
+                drawing_groups = drawing.findall("./s:g", svg)
+                option_index = ord(record["optionId"]) - ord("A")
+                assert len(source_groups) == 4 and len(drawing_groups) == 1
+                assert vector_geometry(source_groups[option_index]) == vector_geometry(
+                    drawing_groups[0]
+                )
+                assert drawing.attrib["viewBox"] == f"{400 * option_index} 0 400 340"
+                assert not drawing.findall(".//s:text", svg)
         with ZipFile(exam_path) as archive:
             document = ET.fromstring(archive.read("word/document.xml"))
             body = list(document.find("w:body", NS))
@@ -156,6 +225,10 @@ def verify(package_dir, source_root):
                         sha(archive.read(record["sourceArchivePath"]))
                         == record["sha256"]
                     )
+            for change in manifest["captionConversions"]:
+                raw = "".join(body[change["sourceBodyIndex"]].itertext())
+                assert change["originalText"].strip() in raw
+                assert not figure_number.match(change["caption"])
         with ZipFile(key_path) as archive:
             document = ET.fromstring(archive.read("word/document.xml"))
             rows = [
@@ -187,6 +260,12 @@ def verify(package_dir, source_root):
         "assetCount": len(assets),
         "originalImages": kinds["original_image"],
         "renderedTables": kinds["table_render"],
+        "optionImages": kinds["option_image"],
+        "sourceOnlyImages": len(source_only),
+        "referencedImageAssets": len(references),
+        "optionPicturesBelongToTheirOptions": True,
+        "printedFigureNumberLabelsRemoved": True,
+        "optionSvgGeometryAndPhotoBytesVerified": source_verified,
         "maxDifferentImagesPerQuestion": max_images,
         "sourceFilesAnswersTableCellsAndOriginalImageBytesVerified": source_verified,
         "questionDataSha256": sha((package_dir / "questions.json").read_bytes()),

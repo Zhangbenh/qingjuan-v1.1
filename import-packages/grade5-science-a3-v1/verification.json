@@ -4,11 +4,17 @@
   "questionCount": 50,
   "fullScore": 100,
   "apiSchemaValidated": 50,
-  "assetCount": 46,
+  "assetCount": 54,
   "originalImages": 25,
   "renderedTables": 21,
-  "maxDifferentImagesPerQuestion": 2,
+  "optionImages": 8,
+  "sourceOnlyImages": 2,
+  "referencedImageAssets": 52,
+  "optionPicturesBelongToTheirOptions": true,
+  "printedFigureNumberLabelsRemoved": true,
+  "optionSvgGeometryAndPhotoBytesVerified": true,
+  "maxDifferentImagesPerQuestion": 4,
   "sourceFilesAnswersTableCellsAndOriginalImageBytesVerified": true,
-  "questionDataSha256": "92f10970a0ad84a74d2a38742a666e7a3ae5b4fbca5fb4a646ea2547c174dae1",
-  "manifestSha256": "d37117bbaf16f8e06919d4d9fe802aaf25a616657dc20e01c0a3519622102aa1"
+  "questionDataSha256": "51cc0453badfdfd97088eb60f2dd2bec4d330fc66da29ef132a1da75e2b0ea6e",
+  "manifestSha256": "786435e8204d524c976bbd8e0548539ccdd8616e872d19b31b6c7a18fe6c1135"
 }
