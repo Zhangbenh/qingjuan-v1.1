@@ -1,0 +1,29 @@
+name: qingjuan-database
+
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:3540c0362c809df084ffac0ae69fe794515f9de92692f02178bcdce0ef0302ac
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: qingjuan
+      POSTGRES_USER: qingjuan_admin
+      POSTGRES_PASSWORD: ${QINGJUAN_ADMIN_PASSWORD:?Run python3 database/manage.py up first}
+      QINGJUAN_APP_PASSWORD: ${QINGJUAN_APP_PASSWORD:?Run python3 database/manage.py up first}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --auth-local=trust
+      TZ: UTC
+      PGTZ: UTC
+    ports:
+      - "127.0.0.1:${QINGJUAN_DB_PORT:-15433}:5432"
+    volumes:
+      - database-data:/var/lib/postgresql/data
+      - ./pg_hba.conf:/etc/qingjuan/pg_hba.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U qingjuan_admin -d qingjuan"]
+      interval: 2s
+      timeout: 3s
+      retries: 25
+    command: ["postgres", "-c", "timezone=UTC", "-c", "log_timezone=UTC", "-c", "hba_file=/etc/qingjuan/pg_hba.conf"]
+
+volumes:
+  database-data:

@@ -1,0 +1,105 @@
+"""Complete-paper request contracts; source IDs are traceability, not item identity."""
+
+import re
+from datetime import datetime
+from decimal import Decimal
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from ..questions.schemas import Content, QuestionCreateRequest, StrictModel, TimeToken
+
+Identifier = Annotated[UUID, Field(strict=False)]
+
+
+class Metadata(StrictModel):
+    title: str = Field(min_length=1, max_length=200)
+    subject: str = Field(min_length=1, max_length=64)
+    description: str = Field(max_length=10000)
+
+    @field_validator("title", "subject", mode="before")
+    @classmethod
+    def normalized_names(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+
+class ItemFields(StrictModel):
+    sourceQuestionId: Identifier | None
+    order: int = Field(ge=1, le=999)
+    score: Decimal
+    content: Content
+
+    @field_validator("score", mode="before")
+    @classmethod
+    def exact_score(cls, value):
+        return QuestionCreateRequest.exact_score(value)
+
+
+class ExistingItem(ItemFields):
+    paperItemId: Identifier
+
+
+class NewItem(ItemFields):
+    paperItemId: None
+    clientItemKey: str = Field(min_length=1, max_length=80)
+
+
+class PaperCreateRequest(Metadata):
+    description: str = Field(default="", max_length=10000)
+    items: list[NewItem] = Field(default_factory=list, max_length=999)
+
+
+class TokenModel(StrictModel):
+    expectedUpdatedAt: TimeToken
+
+    @field_validator("expectedUpdatedAt")
+    @classmethod
+    def valid_timestamp(cls, value):
+        datetime.fromisoformat(value)
+        return value
+
+
+class PaperSaveRequest(Metadata, TokenModel):
+    items: list[ExistingItem | NewItem] = Field(max_length=999)
+
+
+class PaperCopyRequest(TokenModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+
+    @model_validator(mode="before")
+    @classmethod
+    def no_explicit_null(cls, values):
+        if isinstance(values, dict) and "title" in values and values["title"] is None:
+            raise ValueError("copy title may be omitted but cannot be null")
+        return values
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def normalized_title(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+
+class PaperStatusRequest(TokenModel):
+    status: Literal["archived"]
+
+
+class PaperFilters(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    page: int = Field(default=1, ge=1)
+    pageSize: int = Field(default=20, ge=1, le=100)
+    keyword: str = Field(default="", max_length=100)
+    subject: str | None = Field(default=None, min_length=1, max_length=64)
+    status: Literal["draft", "locked", "archived", "all"] = "all"
+
+    @field_validator("page", "pageSize", mode="before")
+    @classmethod
+    def integer_query(cls, value):
+        if isinstance(value, str) and not re.fullmatch(r"[0-9]+", value):
+            raise ValueError("integer query parameter required")
+        return value
+
+    @field_validator("subject", mode="before")
+    @classmethod
+    def normalized_subject(cls, value):
+        return value.strip() if isinstance(value, str) else value

@@ -1,0 +1,316 @@
+"""Atomic manual composition: independent snapshots, edit tokens and historical media pools."""
+
+from datetime import datetime, timedelta
+from decimal import Decimal
+from uuid import uuid4
+
+from ...errors import ApiError
+from ..auth.service import timestamp, utcnow
+from ..media import repository as media_repository
+from ..questions.content import media_ids, to_database, to_public, validate_content
+from . import repository
+
+
+def actions(status, task_refs):
+    if status == "draft":
+        result = ["read", "edit", "copy", "archive"]
+        if not task_refs:
+            result.append("delete")
+        return result
+    return ["read", "copy", "archive"] if status == "locked" else ["read", "copy"]
+
+
+def summary(record, *, count=None, total=None, task_refs=None):
+    return {
+        "id": str(record["id"]),
+        "title": record["title"],
+        "subject": record["subject"],
+        "description": record["description"],
+        "status": record["status"],
+        "questionCount": record["question_count"] if count is None else count,
+        "fullScore": float(record["full_score"] if total is None else total),
+        "createdAt": timestamp(record["created_at"]),
+        "updatedAt": timestamp(record["updated_at"]),
+        "allowedActions": actions(
+            record["status"], record["has_tasks"] if task_refs is None else task_refs
+        ),
+    }
+
+
+def detail(record, items, *, task_refs):
+    result = summary(
+        record,
+        count=len(items),
+        total=sum((item["score"] for item in items), Decimal(0)),
+        task_refs=task_refs,
+    )
+    result["createdBy"] = str(record["created_by"])
+    result["items"] = [
+        {
+            "paperItemId": str(item["id"]),
+            "sourceQuestionId": None
+            if item["source_question_id"] is None
+            else str(item["source_question_id"]),
+            "order": item["sort_order"],
+            "score": float(item["score"]),
+            "content": to_public(item["question_snapshot"]),
+        }
+        for item in sorted(items, key=lambda row: row["sort_order"])
+    ]
+    return result
+
+
+def require_paper(record):
+    if record is None:
+        raise ApiError("RESOURCE_NOT_FOUND")
+    return record
+
+
+def check_updated(record, token):
+    if record["updated_at"] != datetime.fromisoformat(token):
+        raise ApiError("UPDATE_CONFLICT", current_updated_at=timestamp(record["updated_at"]))
+
+
+def validate_items(items, subject, old_by_id):
+    keys, ids, orders = [], [], []
+    for item in items:
+        if item.paperItemId is None:
+            keys.append(item.clientItemKey)
+        else:
+            ids.append(item.paperItemId)
+            old = old_by_id.get(item.paperItemId)
+            if old is None:
+                raise ApiError("RESOURCE_NOT_FOUND")
+            if item.sourceQuestionId != old["source_question_id"]:
+                raise ApiError("VALIDATION_ERROR")
+        orders.append(item.order)
+        content = item.content.model_dump(mode="json")
+        validate_content(content)
+        if content["subject"] != subject:
+            raise ApiError("INVALID_QUESTION")
+    if (
+        len(keys) != len(set(keys))
+        or len(ids) != len(set(ids))
+        or sorted(orders) != list(range(1, len(items) + 1))
+    ):
+        raise ApiError("VALIDATION_ERROR")
+
+
+def authorize_inputs(conn, actor_id, subject, items, old_items):
+    new_source_ids = {
+        item.sourceQuestionId
+        for item in items
+        if item.paperItemId is None and item.sourceQuestionId is not None
+    }
+    source_ids = {item.sourceQuestionId for item in items if item.sourceQuestionId is not None}
+    sources = repository.lock_source_questions(conn, actor_id, source_ids)
+    if not new_source_ids <= set(sources):
+        raise ApiError("RESOURCE_NOT_FOUND")
+    for source_id in new_source_ids:
+        source = sources[source_id]
+        if source["status"] != "active":
+            raise ApiError("STATE_CONFLICT")
+        if source["subject"] != subject:
+            raise ApiError("INVALID_QUESTION")
+    old_pool = (
+        set().union(*(media_ids(row["question_snapshot"]) for row in old_items))
+        if old_items
+        else set()
+    )
+    requested = (
+        set().union(*(media_ids(item.content.model_dump(mode="json")) for item in items))
+        if items
+        else set()
+    )
+    files = media_repository.lock_references(conn, requested)
+    if requested != set(files):
+        raise ApiError("RESOURCE_NOT_FOUND")
+    for item in items:
+        source = sources.get(item.sourceQuestionId)
+        allowed = old_pool | (media_ids(to_public(source)) if source is not None else set())
+        for media_id in media_ids(item.content.model_dump(mode="json")):
+            if files[media_id]["uploaded_by"] != actor_id and media_id not in allowed:
+                raise ApiError("RESOURCE_NOT_FOUND")
+
+
+def same_item(item, old):
+    return (
+        item.order == old["sort_order"]
+        and item.score == old["score"]
+        and item.sourceQuestionId == old["source_question_id"]
+        and item.content.model_dump(mode="json") == to_public(old["question_snapshot"])
+    )
+
+
+class PaperService:
+    def __init__(self, auth):
+        self.auth = auth
+
+    def list(self, raw, filters):
+        with self.auth.authorized(raw, teacher=True) as (conn, user, _):
+            total, records = repository.list_papers(conn, user["id"], filters)
+            return {
+                "items": [summary(record) for record in records],
+                "page": filters.page,
+                "pageSize": filters.pageSize,
+                "total": total,
+            }
+
+    def read(self, raw, paper_id):
+        with self.auth.authorized(raw, teacher=True) as (conn, user, _):
+            record = require_paper(repository.find_paper(conn, paper_id, user["id"], lock="share"))
+            return detail(
+                record,
+                repository.list_items(conn, paper_id),
+                task_refs=repository.has_tasks(conn, paper_id),
+            )
+
+    def create(self, raw, csrf, model):
+        with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (conn, user, _):
+            validate_items(model.items, model.subject, {})
+            authorize_inputs(conn, user["id"], model.subject, model.items, [])
+            paper = repository.create_paper(
+                conn, model.title, model.subject, model.description, user["id"]
+            )
+            rows, mapping = [], []
+            for item in sorted(model.items, key=lambda value: value.order):
+                row = repository.create_item(
+                    conn,
+                    paper["id"],
+                    uuid4(),
+                    item.sourceQuestionId,
+                    item.order,
+                    item.score,
+                    to_database(item.content.model_dump(mode="json")),
+                )
+                rows.append(row)
+                mapping.append({"clientItemKey": item.clientItemKey, "paperItemId": str(row["id"])})
+            return {"paper": detail(paper, rows, task_refs=False), "itemIdMap": mapping}
+
+    def save(self, raw, csrf, paper_id, model):
+        with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (conn, user, _):
+            paper = require_paper(repository.find_paper(conn, paper_id, user["id"], lock=True))
+            check_updated(paper, model.expectedUpdatedAt)
+            if paper["status"] != "draft":
+                raise ApiError("PAPER_LOCKED")
+            old_items = repository.list_items(conn, paper_id, lock=True)
+            old_by_id = {row["id"]: row for row in old_items}
+            validate_items(model.items, model.subject, old_by_id)
+            authorize_inputs(conn, user["id"], model.subject, model.items, old_items)
+            metadata_same = (paper["title"], paper["subject"], paper["description"]) == (
+                model.title,
+                model.subject,
+                model.description,
+            )
+            if (
+                metadata_same
+                and len(model.items) == len(old_items)
+                and all(
+                    item.paperItemId is not None and same_item(item, old_by_id[item.paperItemId])
+                    for item in model.items
+                )
+            ):
+                return {
+                    "paper": detail(
+                        paper, old_items, task_refs=repository.has_tasks(conn, paper_id)
+                    ),
+                    "itemIdMap": [],
+                }
+            repository.defer_item_order(conn)
+            rebuilding = paper["subject"] != model.subject
+            retained = {item.paperItemId for item in model.items if item.paperItemId is not None}
+            for old in old_items:
+                if rebuilding or old["id"] not in retained:
+                    repository.delete_item(conn, old["id"])
+            if rebuilding:
+                repository.change_subject(conn, paper_id, model.subject)
+            mapping = []
+            for item in sorted(model.items, key=lambda value: value.order):
+                content = to_database(item.content.model_dump(mode="json"))
+                if item.paperItemId is None:
+                    row = repository.create_item(
+                        conn,
+                        paper_id,
+                        uuid4(),
+                        item.sourceQuestionId,
+                        item.order,
+                        item.score,
+                        content,
+                    )
+                    mapping.append(
+                        {"clientItemKey": item.clientItemKey, "paperItemId": str(row["id"])}
+                    )
+                elif rebuilding:
+                    old = old_by_id[item.paperItemId]
+                    repository.create_item(
+                        conn,
+                        paper_id,
+                        old["id"],
+                        old["source_question_id"],
+                        item.order,
+                        item.score,
+                        content,
+                        created_at=old["created_at"],
+                        updated_at=max(utcnow(), old["updated_at"] + timedelta(microseconds=1)),
+                    )
+                elif not same_item(item, old_by_id[item.paperItemId]):
+                    repository.update_item(conn, item.paperItemId, item.order, item.score, content)
+            paper = repository.update_paper(
+                conn, paper_id, model.title, model.subject, model.description
+            )
+            return {
+                "paper": detail(
+                    paper,
+                    repository.list_items(conn, paper_id),
+                    task_refs=repository.has_tasks(conn, paper_id),
+                ),
+                "itemIdMap": mapping,
+            }
+
+    def copy(self, raw, csrf, paper_id, model):
+        with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (conn, user, _):
+            source = require_paper(repository.find_paper(conn, paper_id, user["id"], lock=True))
+            check_updated(source, model.expectedUpdatedAt)
+            old_items = repository.list_items(conn, paper_id)
+            title = model.title if model.title is not None else source["title"][:196] + "（副本）"
+            paper = repository.create_paper(
+                conn, title, source["subject"], source["description"], user["id"]
+            )
+            rows = [
+                repository.create_item(
+                    conn,
+                    paper["id"],
+                    uuid4(),
+                    old["source_question_id"],
+                    old["sort_order"],
+                    old["score"],
+                    old["question_snapshot"],
+                )
+                for old in old_items
+            ]
+            return detail(paper, rows, task_refs=False)
+
+    def archive(self, raw, csrf, paper_id, model):
+        with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (conn, user, _):
+            paper = require_paper(repository.find_paper(conn, paper_id, user["id"], lock=True))
+            check_updated(paper, model.expectedUpdatedAt)
+            if paper["status"] != "archived":
+                paper = repository.archive_paper(conn, paper_id)
+            return detail(
+                paper,
+                repository.list_items(conn, paper_id),
+                task_refs=repository.has_tasks(conn, paper_id),
+            )
+
+    def delete(self, raw, csrf, paper_id, token):
+        with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (conn, user, _):
+            paper = require_paper(repository.find_paper(conn, paper_id, user["id"], lock=True))
+            check_updated(paper, token)
+            if repository.has_tasks(conn, paper_id):
+                raise ApiError("PAPER_REFERENCED")
+            if paper["status"] != "draft":
+                raise ApiError("PAPER_LOCKED")
+            for item in repository.list_items(conn, paper_id, lock=True):
+                repository.delete_item(conn, item["id"])
+            repository.delete_paper(conn, paper_id)
+            return {"paperId": str(paper_id), "deleted": True}

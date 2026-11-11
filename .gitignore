@@ -1,0 +1,47 @@
+# Private local databases, credentials, uploads and demonstration runtimes.
+/.local-*/
+/.moodle-demo/
+/.playwright-mcp/
+.env
+.env.*
+*.env
+!.env.example
+!.env.sample
+!*.env.example
+!*.env.sample
+
+# Reference projects keep their own repositories and are not part of this app.
+/moodle/
+/Online-Testing-Platform/
+
+# Python environments, caches and test output.
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# JavaScript dependencies and generated bundles.
+node_modules/
+dist/
+.vite/
+coverage/
+
+# Reproducible browser screenshots, reports and database verification output.
+artifacts/
+test-results/
+playwright-report/
+blob-report/
+
+# Local editor and operating-system files.
+.DS_Store
+.AppleDouble/
+~$*
+*.swp
+*.swo
+*.log

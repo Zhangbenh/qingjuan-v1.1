@@ -1,0 +1,51 @@
+import { computed, onUnmounted, reactive, ref, shallowRef, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { useLiveSession } from "../session";
+import { StaleSessionError, liveErrorMessage } from "../http";
+import { usePaperApi } from "./api";
+import { assertPaperDetail, draftFromPaper, paperFilters, paperQuery } from "./model";
+import type { PaperDetail, PaperPage } from "./types";
+export function usePaperList() {
+  const api = usePaperApi(), session = useLiveSession(), route = useRoute(), router = useRouter();
+  const filters = computed(() => paperFilters(route.query));
+  const form = reactive({ keyword: "", subject: "", status: "all" });
+  watch(filters, (f) => Object.assign(form, { keyword: f.keyword, subject: f.subject ?? "", status: f.status }), { immediate: true });
+  const data = shallowRef<PaperPage | null>(null), preview = shallowRef<PaperDetail | null>(null);
+  const previewDraft = computed(() => preview.value ? draftFromPaper(preview.value) : null);
+  const loading = ref(false), previewLoading = ref(false), error = ref(""), previewError = ref("");
+  let sequence = 0, previewSequence = 0, controller: AbortController | undefined, previewController: AbortController | undefined;
+  async function load() {
+    if (!session.user || session.checking || session.error) return;
+    controller?.abort(); const abort = new AbortController(); controller = abort; const ticket = ++sequence;
+    loading.value = true; error.value = ""; data.value = null;
+    try {
+      const result = await api.list(filters.value, abort.signal);
+      if (ticket !== sequence) return;
+      data.value = result;
+      if (!result.items.length && result.total > 0 && filters.value.page > Math.ceil(result.total / filters.value.pageSize)) void router.replace({ query: { ...route.query, page: String(Math.ceil(result.total / filters.value.pageSize)) } });
+    } catch (failure) { if (ticket === sequence && !abort.signal.aborted && !(failure instanceof StaleSessionError)) error.value = liveErrorMessage(failure); }
+    finally { if (ticket === sequence) loading.value = false; }
+  }
+  async function loadPreview() {
+    previewController?.abort(); const ticket = ++previewSequence; preview.value = null; previewError.value = ""; previewLoading.value = false;
+    const id = typeof route.query.previewId === "string" ? route.query.previewId : "";
+    if (!id || !session.user || session.checking || session.error) return;
+    const abort = new AbortController(); previewController = abort; previewLoading.value = true;
+    try { const result = await api.get(id, abort.signal); assertPaperDetail(result); if (ticket === previewSequence) preview.value = result; }
+    catch (failure) { if (ticket === previewSequence && !abort.signal.aborted && !(failure instanceof StaleSessionError)) previewError.value = liveErrorMessage(failure); }
+    finally { if (ticket === previewSequence) previewLoading.value = false; }
+  }
+  watch(() => JSON.stringify([filters.value, session.user?.id, session.scopeEpoch]), load, { immediate: true });
+  watch(() => JSON.stringify([route.query.previewId, session.user?.id, session.scopeEpoch]), loadPreview, { immediate: true });
+  onUnmounted(() => { sequence++; previewSequence++; controller?.abort(); previewController?.abort(); });
+  async function search() {
+    const previous = route.fullPath;
+    await router.replace({ query: paperQuery(paperFilters({ ...form, page: "1", pageSize: String(filters.value.pageSize) })) });
+    if (previous === route.fullPath) await load();
+  }
+  function page(page: number, pageSize = filters.value.pageSize) { return router.replace({ query: { ...paperQuery({ ...filters.value, page, pageSize }), ...(route.query.previewId ? { previewId: route.query.previewId } : {}) } }); }
+  function openPreview(id: string) { return router.replace({ query: { ...route.query, previewId: id } }); }
+  function closePreview() { previewSequence++; previewController?.abort(); preview.value = null; return router.replace({ query: { ...route.query, previewId: undefined } }); }
+  function edit(id?: string) { return router.push({ path: id ? `/live/teacher/papers/${id}/edit` : "/live/teacher/papers/new", query: paperQuery(filters.value) }); }
+  return { route, filters, form, data, preview, previewDraft, loading, previewLoading, error, previewError, load, loadPreview, search, page, openPreview, closePreview, edit };
+}

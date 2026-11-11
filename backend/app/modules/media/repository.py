@@ -1,0 +1,63 @@
+"""Media metadata and legal-use lookups. No metadata mutation or deletion API."""
+
+
+def insert_media(conn, record):
+    return conn.execute(
+        """INSERT INTO public.media_files(id,original_name,storage_key,mime_type,size_bytes,uploaded_by)
+        VALUES(%s,%s,%s,%s,%s,%s) RETURNING *""",
+        tuple(
+            record[key]
+            for key in (
+                "id",
+                "original_name",
+                "storage_key",
+                "mime_type",
+                "size_bytes",
+                "uploaded_by",
+            )
+        ),
+    ).fetchone()
+
+
+def find_media(conn, media_id):
+    return conn.execute("SELECT * FROM public.media_files WHERE id=%s", (media_id,)).fetchone()
+
+
+def lock_references(conn, media_ids):
+    if not media_ids:
+        return {}
+    rows = conn.execute(
+        "SELECT * FROM public.media_files WHERE id=ANY(%s) ORDER BY id FOR KEY SHARE",
+        (list(media_ids),),
+    ).fetchall()
+    return {row["id"]: row for row in rows}
+
+
+def can_read(conn, media, user):
+    if user["role"] == "teacher":
+        if media["uploaded_by"] == user["id"]:
+            return True
+        return conn.execute(
+            """SELECT EXISTS(SELECT 1 FROM public.questions q WHERE q.created_by=%s
+              AND %s=ANY(public.qj_media_ids(jsonb_build_object('stem',q.stem,'options',q.options))))
+            OR EXISTS(SELECT 1 FROM public.paper_items pi JOIN public.papers p ON p.id=pi.paper_id
+              WHERE p.created_by=%s AND %s=ANY(public.qj_media_ids(pi.question_snapshot))) AS allowed""",
+            (user["id"], media["id"], user["id"], media["id"]),
+        ).fetchone()["allowed"]
+    return conn.execute(
+        """SELECT EXISTS(SELECT 1 FROM public.task_students ts
+          JOIN public.tasks t ON t.id=ts.task_id JOIN public.paper_items pi ON pi.paper_id=t.paper_id
+          WHERE ts.student_id=%s AND ts.status IN ('not_started','draft')
+            AND %s=ANY(public.qj_media_ids(pi.question_snapshot))) AS allowed""",
+        (user["id"], media["id"]),
+    ).fetchone()["allowed"]
+
+
+def audit_rows(conn):
+    return conn.execute(
+        """SELECT m.*,EXISTS(SELECT 1 FROM public.questions q
+            WHERE m.id=ANY(public.qj_media_ids(jsonb_build_object('stem',q.stem,'options',q.options))))
+          OR EXISTS(SELECT 1 FROM public.paper_items pi
+            WHERE m.id=ANY(public.qj_media_ids(pi.question_snapshot))) AS referenced
+        FROM public.media_files m ORDER BY m.id"""
+    ).fetchall()

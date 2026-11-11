@@ -1,0 +1,1123 @@
+[
+  {
+    "name": "匿名身份引导",
+    "schema": "AuthState",
+    "valid": true,
+    "value": {
+      "authenticated": false,
+      "user": null,
+      "session": null,
+      "csrfToken": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "serverTime": "2026-11-10T01:00:00.123456Z"
+    }
+  },
+  {
+    "name": "有效教师登录返回",
+    "schema": "AuthState",
+    "valid": true,
+    "value": {
+      "authenticated": true,
+      "user": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "陈老师（虚构）",
+        "loginName": "teacher_demo",
+        "role": "teacher",
+        "identityNumber": null,
+        "status": "active",
+        "updatedAt": "2026-11-10T01:00:00.123456Z",
+        "currentClass": null
+      },
+      "session": {
+        "authenticatedAt": "2026-11-10T01:00:00.123456Z",
+        "lastSeenAt": "2026-11-10T01:00:00.123456Z",
+        "idleExpiresAt": "2026-11-10T01:30:00Z",
+        "absoluteExpiresAt": "2026-11-10T13:00:00Z"
+      },
+      "csrfToken": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "serverTime": "2026-11-10T01:00:00.123456Z"
+    }
+  },
+  {
+    "name": "停用用户不得出现在认证成功模型",
+    "schema": "AuthState",
+    "valid": false,
+    "value": {
+      "authenticated": true,
+      "user": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "陈老师（虚构）",
+        "loginName": "teacher_demo",
+        "role": "teacher",
+        "identityNumber": null,
+        "status": "disabled",
+        "updatedAt": "2026-11-10T01:00:00.123456Z",
+        "currentClass": null
+      },
+      "session": {
+        "authenticatedAt": "2026-11-10T01:00:00.123456Z",
+        "lastSeenAt": "2026-11-10T01:00:00.123456Z",
+        "idleExpiresAt": "2026-11-10T01:30:00Z",
+        "absoluteExpiresAt": "2026-11-10T13:00:00Z"
+      },
+      "csrfToken": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "serverTime": "2026-11-10T01:00:00.123456Z"
+    }
+  },
+  {
+    "name": "登录历史密码允许短于新密码规则",
+    "schema": "LoginRequest",
+    "valid": true,
+    "value": {
+      "loginName": "student001",
+      "password": "old-demo"
+    }
+  },
+  {
+    "name": "登录不得客户端指定角色",
+    "schema": "LoginRequest",
+    "valid": false,
+    "value": {
+      "loginName": "student001",
+      "password": "old-demo",
+      "role": "teacher"
+    }
+  },
+  {
+    "name": "登录名首尾空格被拒绝",
+    "schema": "LoginRequest",
+    "valid": false,
+    "value": {
+      "loginName": " student001",
+      "password": "demo"
+    }
+  },
+  {
+    "name": "新密码长度规则",
+    "schema": "ChangePasswordRequest",
+    "valid": true,
+    "value": {
+      "currentPassword": "old-demo",
+      "newPassword": "Example-Only-New-Password"
+    }
+  },
+  {
+    "name": "新密码过短",
+    "schema": "ChangePasswordRequest",
+    "valid": false,
+    "value": {
+      "currentPassword": "old-demo",
+      "newPassword": "12345678"
+    }
+  },
+  {
+    "name": "合法小数分值4.35",
+    "schema": "Score",
+    "valid": true,
+    "value": 4.35
+  },
+  {
+    "name": "分值不能先舍入再接受",
+    "schema": "Score",
+    "valid": false,
+    "value": 4.355
+  },
+  {
+    "name": "保存首次答案",
+    "schema": "SaveStudentAnswerRequest",
+    "valid": true,
+    "value": {
+      "answerContent": [
+        "A",
+        "C"
+      ],
+      "expectedVersion": 0
+    }
+  },
+  {
+    "name": "版本不得藏进答案对象",
+    "schema": "SaveStudentAnswerRequest",
+    "valid": false,
+    "value": {
+      "answerContent": {
+        "value": [
+          "A",
+          "C"
+        ],
+        "version": 3
+      },
+      "expectedVersion": 0
+    }
+  },
+  {
+    "name": "学生写入不能伪造得分",
+    "schema": "SaveStudentAnswerRequest",
+    "valid": false,
+    "value": {
+      "answerContent": "A",
+      "expectedVersion": 0,
+      "score": 5
+    }
+  },
+  {
+    "name": "首次保存返回版本1",
+    "schema": "SavedStudentAnswer",
+    "valid": true,
+    "value": {
+      "answerId": "00000000-0000-4000-8000-000000000905",
+      "paperItemId": "00000000-0000-4000-8000-000000000605",
+      "answerContent": "实验记录",
+      "version": 1,
+      "savedAt": "2026-11-10T01:00:00.123456Z"
+    }
+  },
+  {
+    "name": "持久答案版本不能为0",
+    "schema": "SavedStudentAnswer",
+    "valid": false,
+    "value": {
+      "answerId": "00000000-0000-4000-8000-000000000905",
+      "paperItemId": "00000000-0000-4000-8000-000000000605",
+      "answerContent": "实验记录",
+      "version": 0,
+      "savedAt": "2026-11-10T01:00:00.123456Z"
+    }
+  },
+  {
+    "name": "五题型内容_single",
+    "schema": "QuestionContent",
+    "valid": true,
+    "value": {
+      "questionType": "single",
+      "subject": "科学",
+      "stem": [
+        {
+          "type": "text",
+          "text": "怎样控制条件并记录实验？"
+        }
+      ],
+      "options": [
+        {
+          "id": "A",
+          "content": [
+            {
+              "type": "text",
+              "text": "甲"
+            }
+          ]
+        },
+        {
+          "id": "B",
+          "content": [
+            {
+              "type": "text",
+              "text": "乙"
+            }
+          ]
+        }
+      ],
+      "blankCount": 0,
+      "referenceAnswer": "A",
+      "rubric": "满分5分",
+      "knowledgeTags": [
+        "实验记录"
+      ]
+    }
+  },
+  {
+    "name": "五题型内容_multiple",
+    "schema": "QuestionContent",
+    "valid": true,
+    "value": {
+      "questionType": "multiple",
+      "subject": "科学",
+      "stem": [
+        {
+          "type": "text",
+          "text": "怎样控制条件并记录实验？"
+        }
+      ],
+      "options": [
+        {
+          "id": "A",
+          "content": [
+            {
+              "type": "text",
+              "text": "甲"
+            }
+          ]
+        },
+        {
+          "id": "B",
+          "content": [
+            {
+              "type": "text",
+              "text": "乙"
+            }
+          ]
+        }
+      ],
+      "blankCount": 0,
+      "referenceAnswer": [
+        "A",
+        "B"
+      ],
+      "rubric": "满分5分",
+      "knowledgeTags": [
+        "实验记录"
+      ]
+    }
+  },
+  {
+    "name": "五题型内容_judge",
+    "schema": "QuestionContent",
+    "valid": true,
+    "value": {
+      "questionType": "judge",
+      "subject": "科学",
+      "stem": [
+        {
+          "type": "text",
+          "text": "怎样控制条件并记录实验？"
+        }
+      ],
+      "options": [],
+      "blankCount": 0,
+      "referenceAnswer": "true",
+      "rubric": "满分5分",
+      "knowledgeTags": [
+        "实验记录"
+      ]
+    }
+  },
+  {
+    "name": "五题型内容_blank",
+    "schema": "QuestionContent",
+    "valid": true,
+    "value": {
+      "questionType": "blank",
+      "subject": "科学",
+      "stem": [
+        {
+          "type": "text",
+          "text": "怎样控制条件并记录实验？"
+        }
+      ],
+      "options": [],
+      "blankCount": 2,
+      "referenceAnswer": [
+        "蒸发",
+        "凝结"
+      ],
+      "rubric": "满分5分",
+      "knowledgeTags": [
+        "实验记录"
+      ]
+    }
+  },
+  {
+    "name": "五题型内容_essay",
+    "schema": "QuestionContent",
+    "valid": true,
+    "value": {
+      "questionType": "essay",
+      "subject": "科学",
+      "stem": [
+        {
+          "type": "text",
+          "text": "怎样控制条件并记录实验？"
+        }
+      ],
+      "options": [],
+      "blankCount": 0,
+      "referenceAnswer": "保持条件相同并记录",
+      "rubric": "满分5分",
+      "knowledgeTags": [
+        "实验记录"
+      ]
+    }
+  },
+  {
+    "name": "学生题面白名单",
+    "schema": "StudentQuestion",
+    "valid": true,
+    "value": {
+      "paperItemId": "00000000-0000-4000-8000-000000000605",
+      "order": 1,
+      "questionType": "essay",
+      "stem": [
+        {
+          "type": "text",
+          "text": "怎样控制条件并记录实验？"
+        }
+      ],
+      "options": [],
+      "blankCount": 0,
+      "score": 5
+    }
+  },
+  {
+    "name": "学生题面不能携带参考答案",
+    "schema": "StudentQuestion",
+    "valid": false,
+    "value": {
+      "paperItemId": "00000000-0000-4000-8000-000000000605",
+      "order": 1,
+      "questionType": "essay",
+      "stem": [
+        {
+          "type": "text",
+          "text": "怎样控制条件并记录实验？"
+        }
+      ],
+      "options": [],
+      "blankCount": 0,
+      "score": 5,
+      "referenceAnswer": "参考答案"
+    }
+  },
+  {
+    "name": "关闭后草稿只读恢复",
+    "schema": "StudentTaskView",
+    "valid": true,
+    "value": {
+      "taskId": "00000000-0000-4000-8000-000000000701",
+      "taskStudentId": "00000000-0000-4000-8000-000000000801",
+      "title": "科学周练",
+      "paperTitle": "科学探究",
+      "subject": "科学",
+      "instructions": "独立完成",
+      "publishedAt": "2026-11-10T01:00:00.123456Z",
+      "taskStatus": "closed",
+      "questionCount": 1,
+      "fullScore": 5,
+      "questions": [
+        {
+          "paperItemId": "00000000-0000-4000-8000-000000000605",
+          "order": 1,
+          "questionType": "essay",
+          "stem": [
+            {
+              "type": "text",
+              "text": "怎样控制条件并记录实验？"
+            }
+          ],
+          "options": [],
+          "blankCount": 0,
+          "score": 5
+        }
+      ],
+      "answers": [
+        {
+          "paperItemId": "00000000-0000-4000-8000-000000000605",
+          "answerId": "00000000-0000-4000-8000-000000000905",
+          "answerContent": "实验记录",
+          "version": 3
+        }
+      ],
+      "canStart": false,
+      "canSave": false,
+      "canSubmit": false,
+      "readOnly": true,
+      "answerStatus": "draft",
+      "startedAt": "2026-11-10T01:00:00.123456Z",
+      "savedAt": "2026-11-10T01:00:00.123456Z"
+    }
+  },
+  {
+    "name": "关闭后不得声称可保存",
+    "schema": "StudentTaskView",
+    "valid": false,
+    "value": {
+      "taskId": "00000000-0000-4000-8000-000000000701",
+      "taskStudentId": "00000000-0000-4000-8000-000000000801",
+      "title": "科学周练",
+      "paperTitle": "科学探究",
+      "subject": "科学",
+      "instructions": "独立完成",
+      "publishedAt": "2026-11-10T01:00:00.123456Z",
+      "taskStatus": "closed",
+      "questionCount": 1,
+      "fullScore": 5,
+      "questions": [
+        {
+          "paperItemId": "00000000-0000-4000-8000-000000000605",
+          "order": 1,
+          "questionType": "essay",
+          "stem": [
+            {
+              "type": "text",
+              "text": "怎样控制条件并记录实验？"
+            }
+          ],
+          "options": [],
+          "blankCount": 0,
+          "score": 5
+        }
+      ],
+      "answers": [
+        {
+          "paperItemId": "00000000-0000-4000-8000-000000000605",
+          "answerId": "00000000-0000-4000-8000-000000000905",
+          "answerContent": "实验记录",
+          "version": 3
+        }
+      ],
+      "canStart": false,
+      "canSave": true,
+      "canSubmit": false,
+      "readOnly": true,
+      "answerStatus": "draft",
+      "startedAt": "2026-11-10T01:00:00.123456Z",
+      "savedAt": "2026-11-10T01:00:00.123456Z"
+    }
+  },
+  {
+    "name": "已提交仅回执分支",
+    "schema": "StudentTaskView",
+    "valid": true,
+    "value": {
+      "taskId": "00000000-0000-4000-8000-000000000701",
+      "taskStudentId": "00000000-0000-4000-8000-000000000801",
+      "title": "科学周练",
+      "taskStatus": "closed",
+      "answerStatus": "submitted",
+      "receipt": {
+        "taskId": "00000000-0000-4000-8000-000000000701",
+        "taskStudentId": "00000000-0000-4000-8000-000000000801",
+        "title": "科学周练",
+        "status": "submitted",
+        "submittedAt": "2026-11-10T01:00:00.123456Z"
+      },
+      "canStart": false,
+      "canSave": false,
+      "canSubmit": false,
+      "readOnly": true
+    }
+  },
+  {
+    "name": "已提交分支不能带答案列表",
+    "schema": "StudentTaskView",
+    "valid": false,
+    "value": {
+      "taskId": "00000000-0000-4000-8000-000000000701",
+      "taskStudentId": "00000000-0000-4000-8000-000000000801",
+      "title": "科学周练",
+      "taskStatus": "closed",
+      "answerStatus": "submitted",
+      "receipt": {
+        "taskId": "00000000-0000-4000-8000-000000000701",
+        "taskStudentId": "00000000-0000-4000-8000-000000000801",
+        "title": "科学周练",
+        "status": "submitted",
+        "submittedAt": "2026-11-10T01:00:00.123456Z"
+      },
+      "canStart": false,
+      "canSave": false,
+      "canSubmit": false,
+      "readOnly": true,
+      "answers": []
+    }
+  },
+  {
+    "name": "学生回执不含成绩",
+    "schema": "StudentTaskView",
+    "valid": false,
+    "value": {
+      "taskId": "00000000-0000-4000-8000-000000000701",
+      "taskStudentId": "00000000-0000-4000-8000-000000000801",
+      "title": "科学周练",
+      "taskStatus": "closed",
+      "answerStatus": "submitted",
+      "receipt": {
+        "taskId": "00000000-0000-4000-8000-000000000701",
+        "taskStudentId": "00000000-0000-4000-8000-000000000801",
+        "title": "科学周练",
+        "status": "submitted",
+        "submittedAt": "2026-11-10T01:00:00.123456Z"
+      },
+      "canStart": false,
+      "canSave": false,
+      "canSubmit": false,
+      "readOnly": true,
+      "score": 4
+    }
+  },
+  {
+    "name": "提交带逐题已确认版本",
+    "schema": "SubmitAnswersRequest",
+    "valid": true,
+    "value": {
+      "answerVersions": [
+        {
+          "paperItemId": "00000000-0000-4000-8000-000000000605",
+          "version": 3
+        }
+      ]
+    }
+  },
+  {
+    "name": "提交不携带整卷旧答案",
+    "schema": "SubmitAnswersRequest",
+    "valid": false,
+    "value": {
+      "answerVersions": [
+        {
+          "paperItemId": "00000000-0000-4000-8000-000000000605",
+          "version": 3
+        }
+      ],
+      "answers": {
+        "PI001": "旧答案"
+      }
+    }
+  },
+  {
+    "name": "提交版本不能为负",
+    "schema": "SubmitAnswersRequest",
+    "valid": false,
+    "value": {
+      "answerVersions": [
+        {
+          "paperItemId": "00000000-0000-4000-8000-000000000605",
+          "version": -1
+        }
+      ]
+    }
+  },
+  {
+    "name": "教师答案包含正式评分和记录版本",
+    "schema": "TeacherAnswer",
+    "valid": true,
+    "value": {
+      "answerId": "00000000-0000-4000-8000-000000000905",
+      "taskId": "00000000-0000-4000-8000-000000000701",
+      "taskStudentId": "00000000-0000-4000-8000-000000000801",
+      "paperItemId": "00000000-0000-4000-8000-000000000605",
+      "student": {
+        "studentId": "00000000-0000-4000-8000-000000000101",
+        "name": "林小禾（虚构）",
+        "number": "TEST2026050101",
+        "classId": "00000000-0000-4000-8000-000000000201",
+        "className": "五年级一班",
+        "schoolYear": "2026-2027",
+        "gradeLevel": 5
+      },
+      "order": 1,
+      "question": {
+        "questionType": "essay",
+        "subject": "科学",
+        "stem": [
+          {
+            "type": "text",
+            "text": "怎样控制条件并记录实验？"
+          }
+        ],
+        "options": [],
+        "blankCount": 0,
+        "referenceAnswer": "保持条件相同并记录",
+        "rubric": "满分5分",
+        "knowledgeTags": [
+          "实验记录"
+        ]
+      },
+      "fullScore": 5,
+      "answerContent": "实验记录",
+      "version": 3,
+      "score": 4,
+      "comment": "补充重复实验",
+      "gradedBy": "00000000-0000-4000-8000-000000000001",
+      "gradedAt": "2026-11-10T01:00:00.123456Z",
+      "gradingSource": "teacher",
+      "gradingDraft": null,
+      "updatedAt": "2026-11-10T01:00:00.123456Z"
+    }
+  },
+  {
+    "name": "正式得分不能缺评分来源",
+    "schema": "TeacherAnswer",
+    "valid": false,
+    "value": {
+      "answerId": "00000000-0000-4000-8000-000000000905",
+      "taskId": "00000000-0000-4000-8000-000000000701",
+      "taskStudentId": "00000000-0000-4000-8000-000000000801",
+      "paperItemId": "00000000-0000-4000-8000-000000000605",
+      "student": {
+        "studentId": "00000000-0000-4000-8000-000000000101",
+        "name": "林小禾（虚构）",
+        "number": "TEST2026050101",
+        "classId": "00000000-0000-4000-8000-000000000201",
+        "className": "五年级一班",
+        "schoolYear": "2026-2027",
+        "gradeLevel": 5
+      },
+      "order": 1,
+      "question": {
+        "questionType": "essay",
+        "subject": "科学",
+        "stem": [
+          {
+            "type": "text",
+            "text": "怎样控制条件并记录实验？"
+          }
+        ],
+        "options": [],
+        "blankCount": 0,
+        "referenceAnswer": "保持条件相同并记录",
+        "rubric": "满分5分",
+        "knowledgeTags": [
+          "实验记录"
+        ]
+      },
+      "fullScore": 5,
+      "answerContent": "实验记录",
+      "version": 3,
+      "score": 4,
+      "comment": "补充重复实验",
+      "gradedBy": "00000000-0000-4000-8000-000000000001",
+      "gradedAt": "2026-11-10T01:00:00.123456Z",
+      "gradingSource": null,
+      "gradingDraft": null,
+      "updatedAt": "2026-11-10T01:00:00.123456Z"
+    }
+  },
+  {
+    "name": "评分草稿可尚未输入得分",
+    "schema": "SaveGradingDraftRequest",
+    "valid": true,
+    "value": {
+      "score": null,
+      "comment": "先核查",
+      "expectedVersion": 3
+    }
+  },
+  {
+    "name": "确认评分需要有效得分",
+    "schema": "ConfirmGradeRequest",
+    "valid": false,
+    "value": {
+      "score": null,
+      "comment": "待核查",
+      "expectedVersion": 3
+    }
+  },
+  {
+    "name": "确认评分使用新版本",
+    "schema": "ConfirmGradeRequest",
+    "valid": true,
+    "value": {
+      "score": 4.5,
+      "comment": "复核确认",
+      "expectedVersion": 4
+    }
+  },
+  {
+    "name": "教师不能通过评分接口改学生答案",
+    "schema": "ConfirmGradeRequest",
+    "valid": false,
+    "value": {
+      "score": 4.5,
+      "comment": "复核确认",
+      "expectedVersion": 4,
+      "answerContent": "替换答案"
+    }
+  },
+  {
+    "name": "允许创建空白试卷草稿",
+    "schema": "PaperCreateRequest",
+    "valid": true,
+    "value": {
+      "title": "新试卷",
+      "subject": "科学"
+    }
+  },
+  {
+    "name": "新增卷内题目带临时键",
+    "schema": "NewPaperItemInput",
+    "valid": true,
+    "value": {
+      "paperItemId": null,
+      "clientItemKey": "local-item-1",
+      "sourceQuestionId": null,
+      "order": 1,
+      "score": 5,
+      "content": {
+        "questionType": "essay",
+        "subject": "科学",
+        "stem": [
+          {
+            "type": "text",
+            "text": "怎样控制条件并记录实验？"
+          }
+        ],
+        "options": [],
+        "blankCount": 0,
+        "referenceAnswer": "保持条件相同并记录",
+        "rubric": "满分5分",
+        "knowledgeTags": [
+          "实验记录"
+        ]
+      }
+    }
+  },
+  {
+    "name": "现有卷内题目使用正式编号",
+    "schema": "ExistingPaperItemInput",
+    "valid": true,
+    "value": {
+      "paperItemId": "00000000-0000-4000-8000-000000000605",
+      "sourceQuestionId": "00000000-0000-4000-8000-000000000405",
+      "order": 1,
+      "score": 5,
+      "content": {
+        "questionType": "essay",
+        "subject": "科学",
+        "stem": [
+          {
+            "type": "text",
+            "text": "怎样控制条件并记录实验？"
+          }
+        ],
+        "options": [],
+        "blankCount": 0,
+        "referenceAnswer": "保持条件相同并记录",
+        "rubric": "满分5分",
+        "knowledgeTags": [
+          "实验记录"
+        ]
+      }
+    }
+  },
+  {
+    "name": "试卷编辑不能缺时间令牌",
+    "schema": "PaperSaveRequest",
+    "valid": false,
+    "value": {
+      "title": "新试卷",
+      "subject": "科学",
+      "description": "",
+      "items": []
+    }
+  },
+  {
+    "name": "学生资料不能改角色",
+    "schema": "StudentUpdateRequest",
+    "valid": false,
+    "value": {
+      "expectedUpdatedAt": "2026-11-10T01:00:00.123456Z",
+      "role": "teacher"
+    }
+  },
+  {
+    "name": "资料PATCH不能只有令牌",
+    "schema": "StudentUpdateRequest",
+    "valid": false,
+    "value": {
+      "expectedUpdatedAt": "2026-11-10T01:00:00.123456Z"
+    }
+  },
+  {
+    "name": "合法学生停用请求",
+    "schema": "StudentUpdateRequest",
+    "valid": true,
+    "value": {
+      "expectedUpdatedAt": "2026-11-10T01:00:00.123456Z",
+      "status": "disabled"
+    }
+  },
+  {
+    "name": "发布请求带持久编号",
+    "schema": "PublishTaskRequest",
+    "valid": true,
+    "value": {
+      "requestId": "00000000-0000-4000-8000-000000000701",
+      "paperId": "00000000-0000-4000-8000-000000000501",
+      "classIds": [
+        "00000000-0000-4000-8000-000000000201"
+      ],
+      "title": "科学周练"
+    }
+  },
+  {
+    "name": "发布编号重试班级列表允许规范化去重",
+    "schema": "PublishTaskRequest",
+    "valid": true,
+    "value": {
+      "requestId": "00000000-0000-4000-8000-000000000701",
+      "paperId": "00000000-0000-4000-8000-000000000501",
+      "classIds": [
+        "00000000-0000-4000-8000-000000000201",
+        "00000000-0000-4000-8000-000000000201"
+      ],
+      "title": "科学周练"
+    }
+  },
+  {
+    "name": "发布不能指定教师",
+    "schema": "PublishTaskRequest",
+    "valid": false,
+    "value": {
+      "requestId": "00000000-0000-4000-8000-000000000701",
+      "paperId": "00000000-0000-4000-8000-000000000501",
+      "classIds": [
+        "00000000-0000-4000-8000-000000000201"
+      ],
+      "title": "科学周练",
+      "publishedBy": "00000000-0000-4000-8000-000000000002"
+    }
+  },
+  {
+    "name": "未知业务错误码拒绝",
+    "schema": "ErrorResponse",
+    "valid": false,
+    "value": {
+      "error": {
+        "code": "UNKNOWN_FAILURE",
+        "message": "失败"
+      },
+      "traceId": "00000000-0000-4000-8000-000000000999"
+    }
+  },
+  {
+    "name": "统一版本冲突错误",
+    "schema": "ErrorResponse",
+    "valid": true,
+    "value": {
+      "error": {
+        "code": "VERSION_CONFLICT",
+        "message": "已变化",
+        "currentVersion": 4
+      },
+      "traceId": "00000000-0000-4000-8000-000000000999"
+    }
+  },
+  {
+    "name": "卷内合法小数0.29",
+    "schema": "NewPaperItemInput",
+    "valid": true,
+    "value": {
+      "paperItemId": null,
+      "clientItemKey": "local-item-1",
+      "sourceQuestionId": null,
+      "order": 1,
+      "score": 0.29,
+      "content": {
+        "questionType": "essay",
+        "subject": "科学",
+        "stem": [
+          {
+            "type": "text",
+            "text": "怎样控制条件并记录实验？"
+          }
+        ],
+        "options": [],
+        "blankCount": 0,
+        "referenceAnswer": "保持条件相同并记录",
+        "rubric": "满分5分",
+        "knowledgeTags": [
+          "实验记录"
+        ]
+      }
+    }
+  },
+  {
+    "name": "卷内过精度不能舍入",
+    "schema": "NewPaperItemInput",
+    "valid": false,
+    "value": {
+      "paperItemId": null,
+      "clientItemKey": "local-item-1",
+      "sourceQuestionId": null,
+      "order": 1,
+      "score": 1.001,
+      "content": {
+        "questionType": "essay",
+        "subject": "科学",
+        "stem": [
+          {
+            "type": "text",
+            "text": "怎样控制条件并记录实验？"
+          }
+        ],
+        "options": [],
+        "blankCount": 0,
+        "referenceAnswer": "保持条件相同并记录",
+        "rubric": "满分5分",
+        "knowledgeTags": [
+          "实验记录"
+        ]
+      }
+    }
+  },
+  {
+    "name": "卷内分值不能为零",
+    "schema": "NewPaperItemInput",
+    "valid": false,
+    "value": {
+      "paperItemId": null,
+      "clientItemKey": "local-item-1",
+      "sourceQuestionId": null,
+      "order": 1,
+      "score": 0,
+      "content": {
+        "questionType": "essay",
+        "subject": "科学",
+        "stem": [
+          {
+            "type": "text",
+            "text": "怎样控制条件并记录实验？"
+          }
+        ],
+        "options": [],
+        "blankCount": 0,
+        "referenceAnswer": "保持条件相同并记录",
+        "rubric": "满分5分",
+        "knowledgeTags": [
+          "实验记录"
+        ]
+      }
+    }
+  },
+  {
+    "name": "已有无来源题允许完整保存",
+    "schema": "PaperSaveRequest",
+    "valid": true,
+    "value": {
+      "title": "纸卷",
+      "subject": "科学",
+      "description": "",
+      "items": [
+        {
+          "paperItemId": "00000000-0000-4000-8000-000000000605",
+          "sourceQuestionId": null,
+          "order": 1,
+          "score": 5,
+          "content": {
+            "questionType": "essay",
+            "subject": "科学",
+            "stem": [
+              {
+                "type": "text",
+                "text": "怎样控制条件并记录实验？"
+              }
+            ],
+            "options": [],
+            "blankCount": 0,
+            "referenceAnswer": "保持条件相同并记录",
+            "rubric": "满分5分",
+            "knowledgeTags": [
+              "实验记录"
+            ]
+          }
+        }
+      ],
+      "expectedUpdatedAt": "2026-11-10T08:00:00.000001Z"
+    }
+  },
+  {
+    "name": "已有项不得夹带临时键",
+    "schema": "ExistingPaperItemInput",
+    "valid": false,
+    "value": {
+      "paperItemId": "00000000-0000-4000-8000-000000000605",
+      "sourceQuestionId": "00000000-0000-4000-8000-000000000405",
+      "order": 1,
+      "score": 5,
+      "content": {
+        "questionType": "essay",
+        "subject": "科学",
+        "stem": [
+          {
+            "type": "text",
+            "text": "怎样控制条件并记录实验？"
+          }
+        ],
+        "options": [],
+        "blankCount": 0,
+        "referenceAnswer": "保持条件相同并记录",
+        "rubric": "满分5分",
+        "knowledgeTags": [
+          "实验记录"
+        ]
+      },
+      "clientItemKey": "temporary"
+    }
+  },
+  {
+    "name": "新项不得缺临时键",
+    "schema": "NewPaperItemInput",
+    "valid": false,
+    "value": {
+      "paperItemId": null,
+      "sourceQuestionId": null,
+      "order": 1,
+      "score": 5,
+      "content": {
+        "questionType": "essay",
+        "subject": "科学",
+        "stem": [
+          {
+            "type": "text",
+            "text": "怎样控制条件并记录实验？"
+          }
+        ],
+        "options": [],
+        "blankCount": 0,
+        "referenceAnswer": "保持条件相同并记录",
+        "rubric": "满分5分",
+        "knowledgeTags": [
+          "实验记录"
+        ]
+      }
+    }
+  },
+  {
+    "name": "总分不套用单题上限",
+    "schema": "TotalScore",
+    "valid": true,
+    "value": 1999999.98
+  },
+  {
+    "name": "复制可省略名称",
+    "schema": "PaperCopyRequest",
+    "valid": true,
+    "value": {
+      "expectedUpdatedAt": "2026-11-10T08:00:00.000001Z"
+    }
+  },
+  {
+    "name": "复制名称不能显式为空值",
+    "schema": "PaperCopyRequest",
+    "valid": false,
+    "value": {
+      "expectedUpdatedAt": "2026-11-10T08:00:00.000001Z",
+      "title": null
+    }
+  },
+  {
+    "name": "归档试卷不可恢复草稿",
+    "schema": "PaperStatusRequest",
+    "valid": false,
+    "value": {
+      "expectedUpdatedAt": "2026-11-10T08:00:00.000001Z",
+      "status": "draft"
+    }
+  },
+  {
+    "name": "删除成功显式true",
+    "schema": "PaperDeleteResult",
+    "valid": true,
+    "value": {
+      "paperId": "00000000-0000-4000-8000-000000000001",
+      "deleted": true
+    }
+  },
+  {
+    "name": "删除成功不可返回false",
+    "schema": "PaperDeleteResult",
+    "valid": false,
+    "value": {
+      "paperId": "00000000-0000-4000-8000-000000000001",
+      "deleted": false
+    }
+  }
+]

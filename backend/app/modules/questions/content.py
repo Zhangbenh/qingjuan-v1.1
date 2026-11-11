@@ -1,0 +1,88 @@
+"""Explicit public/database mapping; answer text and stable option IDs are preserved."""
+
+from uuid import UUID
+
+from ...errors import ApiError
+
+
+def media_ids(content):
+    result = set()
+    for blocks in [content["stem"], *(option["content"] for option in content["options"])]:
+        for block in blocks:
+            if block["type"] == "image":
+                result.add(UUID(str(block.get("mediaId", block.get("media_id")))))
+    return result
+
+
+def validate_content(content):
+    block_groups = [content["stem"], *(option["content"] for option in content["options"])]
+    if any(
+        not any(block["type"] == "image" or block["text"].strip() for block in blocks)
+        for blocks in block_groups
+    ):
+        raise ApiError("INVALID_QUESTION")
+    option_ids = [option["id"] for option in content["options"]]
+    tags = content["knowledgeTags"]
+    if len(option_ids) != len(set(option_ids)) or len(tags) != len(set(tags)):
+        raise ApiError("INVALID_QUESTION")
+    kind, answer = content["questionType"], content["referenceAnswer"]
+    if kind == "single" and answer not in option_ids:
+        raise ApiError("INVALID_QUESTION")
+    if kind == "multiple" and (
+        len(answer) != len(set(answer)) or not set(answer) <= set(option_ids)
+    ):
+        raise ApiError("INVALID_QUESTION")
+    if kind == "blank" and len(answer) != content["blankCount"]:
+        raise ApiError("INVALID_QUESTION")
+    if len(media_ids(content)) > 4:
+        raise ApiError("INVALID_QUESTION")
+
+
+def _db_blocks(blocks):
+    return [
+        {"type": "text", "text": block["text"]}
+        if block["type"] == "text"
+        else {"type": "image", "media_id": str(block["mediaId"]), "alt": block.get("alt", "")}
+        for block in blocks
+    ]
+
+
+def to_database(content):
+    return {
+        "question_type": content["questionType"],
+        "subject": content["subject"],
+        "stem": _db_blocks(content["stem"]),
+        "options": [
+            {"id": option["id"], "content": _db_blocks(option["content"])}
+            for option in content["options"]
+        ],
+        "blank_count": content["blankCount"],
+        "reference_answer": content["referenceAnswer"],
+        "rubric": content["rubric"],
+        "knowledge_tags": content["knowledgeTags"],
+    }
+
+
+def _api_blocks(blocks):
+    return [
+        {"type": "text", "text": block["text"]}
+        if block["type"] == "text"
+        else {"type": "image", "mediaId": str(UUID(block["media_id"])), "alt": block.get("alt", "")}
+        for block in blocks
+    ]
+
+
+def to_public(record):
+    return {
+        "questionType": record["question_type"],
+        "subject": record["subject"],
+        "stem": _api_blocks(record["stem"]),
+        "options": [
+            {"id": option["id"], "content": _api_blocks(option["content"])}
+            for option in record["options"]
+        ],
+        "blankCount": record["blank_count"],
+        "referenceAnswer": record["reference_answer"],
+        "rubric": record["rubric"],
+        "knowledgeTags": record["knowledge_tags"],
+    }
