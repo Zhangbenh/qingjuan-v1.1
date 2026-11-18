@@ -29,9 +29,9 @@
 
 已检查1280×720、1440×900、1920×1080及展开／折叠侧栏。整页没有横向溢出；矩阵局部滚动，图片鉴权读取成功。以下1440截图已逐张查看：
 
-- [统计概览](../frontend/artifacts/task-analysis/overview-1440.png)
-- [成绩矩阵](../frontend/artifacts/task-analysis/matrix-1440.png)
-- [只读答案核查](../frontend/artifacts/task-analysis/inspector-1440.png)
+- 统计概览 `frontend/artifacts/task-analysis/overview-1440.png`
+- 成绩矩阵 `frontend/artifacts/task-analysis/matrix-1440.png`
+- 只读答案核查 `frontend/artifacts/task-analysis/inspector-1440.png`
 
 ## 容量检查的实际范围
 

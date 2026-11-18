@@ -38,7 +38,7 @@
 
 本项只下载入口HTML和两份核心资源，不包括后续页面按需加载的全部文件、题图或JavaScript执行。19.706秒代表该请求组合的传输完成时间，不等于真实设备已经完成页面渲染。
 
-证据：[静态下载报告](../.local-loadtest/20261113T073802Z/static-cold-report.json)。本文仅摘取汇总指标，不复制其中的逐客户端记录。
+证据：静态下载报告 `.local-loadtest/20261113T073802Z/static-cold-report.json`。本文仅摘取汇总指标，不复制其中的逐客户端记录。
 
 ## 已完成：原配置27人同时登录未通过
 
@@ -61,7 +61,7 @@
 
 本阶段个人网站主页和目录探针全部为200。登录失败必须单独保留，后续答题成功不改变这一结论。
 
-证据：[首轮登录汇总](../.local-loadtest/20261113T073802Z/client-login-burst/summary.json)、[逐请求事件](../.local-loadtest/20261113T073802Z/client-login-burst/events.jsonl)。
+证据：首轮登录汇总 `.local-loadtest/20261113T073802Z/client-login-burst/summary.json`、逐请求事件 `.local-loadtest/20261113T073802Z/client-login-burst/events.jsonl`。
 
 ## 已完成：分批预登录后的27人同时答题
 
@@ -90,7 +90,7 @@
 
 本场景期间个人网站主页47次探针全部为200，P95为1.074秒、最长1.227秒；目录47次也全部为200，P95为0.778秒、最长1.309秒。
 
-证据：[答题场景汇总](../.local-loadtest/20261113T073802Z/client-answer-burst/summary.json)、[逐请求事件](../.local-loadtest/20261113T073802Z/client-answer-burst/events.jsonl)、[重复提交服务端摘要对照](../.local-loadtest/20261113T073802Z/server-evidence/repeat-audit.json)。
+证据：答题场景汇总 `.local-loadtest/20261113T073802Z/client-answer-burst/summary.json`、逐请求事件 `.local-loadtest/20261113T073802Z/client-answer-burst/events.jsonl`、重复提交服务端摘要对照 `.local-loadtest/20261113T073802Z/server-evidence/repeat-audit.json`。
 
 ## 已完成：临时连接等待上限对照，仅作为候选
 
@@ -109,7 +109,7 @@
 
 这次对照支持将“排队等待过早超时”作为后续配置优化方向，但没有消除约3.5秒的登录等待，也不能解释为吞吐能力已经提升。**候选只做了一轮同时登录，没有在10秒配置下重新验证完整答题与自动收卷链路，尚不是正式修复。**原配置首轮失败仍保留，不被候选成功替代。
 
-证据：[隔离10秒配置登录汇总](../.local-loadtest/20261113T073802Z/client-login-pool10/summary.json)。
+证据：隔离10秒配置登录汇总 `.local-loadtest/20261113T073802Z/client-login-pool10/summary.json`。
 
 ## 已完成：1分钟任务后台自动收卷，业务通过、网站有一次超时
 
@@ -140,7 +140,7 @@
 
 **个人网站探针出现一次异常，与答题业务结果分别报告。**在题图下载期间，目录探针29次中有1次`WEBSITE_NETWORK_ERROR`，约4.036秒后仍未收到HTTP状态；下一次探针恢复，没有达到连续两次异常的中止条件。客户端只保存了泛化网络错误，不能据此认定具体异常类型或服务端宕机。其余28次目录请求均为200，目录探针P95为0.780秒；主页29次全部为200，P95为0.778秒、最长1.061秒。保护未触发不能解释成“全程零错误”或“个人网站完全不受影响”。
 
-证据：[自动收卷场景汇总](../.local-loadtest/20261113T073802Z/client-auto-timeout/summary.json)、[逐请求事件](../.local-loadtest/20261113T073802Z/client-auto-timeout/events.jsonl)。
+证据：自动收卷场景汇总 `.local-loadtest/20261113T073802Z/client-auto-timeout/summary.json`、逐请求事件 `.local-loadtest/20261113T073802Z/client-auto-timeout/events.jsonl`。
 
 ## 保护、最终审计与清理
 
@@ -177,7 +177,7 @@
 
 收尾的9次HTTP检查由服务器自身发起，只用于确认连通；不能把其中耗时与本地公网客户端的延迟基线直接比较。
 
-证据：[最终核验](../.local-loadtest/20261113T073802Z/server-evidence/final.json)、[数据库审计](../.local-loadtest/20261113T073802Z/server-evidence/audit.json)、[资源汇总](../.local-loadtest/20261113T073802Z/server-evidence/resource-summary.json)、[清理记录](../.local-loadtest/20261113T073802Z/server-evidence/cleanup.json)。服务端证据归档下载后已在本地核对SHA-256：`5abc666250f612dea59730ef44c26512e7e451ad44e44a788a7bd94e99a20259`。
+证据：最终核验 `.local-loadtest/20261113T073802Z/server-evidence/final.json`、数据库审计 `.local-loadtest/20261113T073802Z/server-evidence/audit.json`、资源汇总 `.local-loadtest/20261113T073802Z/server-evidence/resource-summary.json`、清理记录 `.local-loadtest/20261113T073802Z/server-evidence/cleanup.json`。服务端证据归档下载后已在本地核对SHA-256：`5abc666250f612dea59730ef44c26512e7e451ad44e44a788a7bd94e99a20259`。
 
 ## 当前可执行结论
 

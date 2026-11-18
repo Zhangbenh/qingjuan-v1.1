@@ -72,4 +72,4 @@ A56补充服务器维护权限，新增A60使用统计；全库只返回维护�
 
 覆盖连续四层新增及自动选中、编号复制、空白和重名、三种未保存决定、归属链启停、完整点字段保留、旧令牌409、普通教师只读与本人题目边界、多点题量去重、第二页编辑回跳、同身份迟到POST不重复创建。测试写入只发生在隔离数据库。
 
-实施前工作区快照及逐表基线保存在私人`.local-imports/knowledge-page-20261112T002100Z`，已核对校验值。当前真实服务已启动并在聊天侧边打开知识点管理页。隔离环境验收截图见[页面截图](../outputs/knowledge-management-20261112/knowledge-management.png)；使用方式见[前端说明](../frontend/docs/knowledge.md)。
+实施前工作区快照及逐表基线保存在私人`.local-imports/knowledge-page-20261112T002100Z`，已核对校验值。当前真实服务已启动并在聊天侧边打开知识点管理页。隔离环境验收截图见页面截图 `outputs/knowledge-management-20261112/knowledge-management.png`；使用方式见[前端说明](../frontend/docs/knowledge.md)。

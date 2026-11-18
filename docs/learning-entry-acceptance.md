@@ -32,9 +32,9 @@ OpenAPI SHA-256保持`d9b5c06d3b2f0358eb9861155efee8597e4f8cffd62c47f482da648ffd
 
 1280×720、1440×900、1920×1080下，任务选择、分析和占位页分别展开／折叠侧栏，整页无横向溢出。截图等待加载蒙层消失并滚至页顶后生成，以下1440截图已逐张查看：
 
-- [任务选择](../frontend/artifacts/learning-entry/tasks-1440.png)
-- [长期分析占位](../frontend/artifacts/learning-entry/placeholder-1440.png)
-- [分析轻外壳](../frontend/artifacts/learning-entry/analysis-1440.png)
+- 任务选择 `frontend/artifacts/learning-entry/tasks-1440.png`
+- 长期分析占位 `frontend/artifacts/learning-entry/placeholder-1440.png`
+- 分析轻外壳 `frontend/artifacts/learning-entry/analysis-1440.png`
 
 日志保存在`frontend/artifacts/learning-entry/`：`learning-e2e.log`、`learning-logout-e2e.log`、`related-e2e.log`、`session-student-e2e.log`；为去除截图加载蒙层重跑的3个场景仅用于取图，不重复计入不同场景总数。
 
