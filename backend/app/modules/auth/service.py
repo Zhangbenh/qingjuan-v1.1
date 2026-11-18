@@ -1,6 +1,7 @@
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from threading import BoundedSemaphore
 
 from ...errors import ApiError
 from ...security import (
@@ -41,6 +42,7 @@ class AuthService:
         self.db = db
         self.settings = settings
         self.limiter = LoginLimiter(settings)
+        self._password_checks = BoundedSemaphore(2)
 
     @staticmethod
     def alive(session, now):
@@ -258,6 +260,12 @@ class AuthService:
 
     def _password_login(self, raw, csrf, model, account):
         with self.db.transaction() as conn:
+            candidate = repo.find_login_user(conn, account)
+        password_hash = candidate["password_hash"] if candidate else DUMMY_HASH
+        # Bound Argon2 memory use while keeping its queue and computation off the pool.
+        with self._password_checks:
+            correct = verify_password(password_hash, model.password)
+        with self.db.transaction() as conn:
             user = repo.find_login_user(conn, account, lock=True)
             session = repo.find_session(conn, raw, lock=True)
             if (
@@ -267,40 +275,42 @@ class AuthService:
             ):
                 raise ApiError("CSRF_INVALID")
             check_csrf(session, csrf)
-            correct = verify_password(user["password_hash"] if user else DUMMY_HASH, model.password)
             pi = credential_channel(raw) == "pi"
+            # Only the same account and hash that passed verification can receive a session.
+            # A password reset while Argon2 was running invalidates this login attempt.
             if (
-                not user
-                or not correct
+                not correct
+                or not candidate
+                or not user
+                or user["id"] != candidate["id"]
+                or user["password_hash"] != password_hash
                 or user["status"] != "active"
-                or pi
-                and user["role"] != "student"
+                or (pi and user["role"] != "student")
             ):
                 return None
-            else:
-                now = utcnow()
-                repo.revoke_session(conn, session["id"], "replaced", now)
-                new_raw, new_csrf = new_token(), new_token()
-                absolute = None if pi else now + timedelta(seconds=self.settings.absolute_seconds)
-                authenticated = repo.insert_session(
-                    conn,
-                    new_raw,
-                    new_csrf,
-                    user["id"],
-                    now,
-                    None
-                    if pi
-                    else min(now + timedelta(seconds=self.settings.idle_seconds), absolute),
-                    absolute,
-                    policy="pi_remembered" if pi else "web",
-                )
-                return AuthResult(
-                    self.pi_authenticated_body(conn, user, authenticated)
-                    if pi
-                    else self.authenticated_body(conn, user, authenticated),
-                    new_raw,
-                    PI_COOKIE_SECONDS if pi else self.settings.absolute_seconds,
-                )
+            now = utcnow()
+            repo.revoke_session(conn, session["id"], "replaced", now)
+            new_raw, new_csrf = new_token(), new_token()
+            absolute = None if pi else now + timedelta(seconds=self.settings.absolute_seconds)
+            authenticated = repo.insert_session(
+                conn,
+                new_raw,
+                new_csrf,
+                user["id"],
+                now,
+                None
+                if pi
+                else min(now + timedelta(seconds=self.settings.idle_seconds), absolute),
+                absolute,
+                policy="pi_remembered" if pi else "web",
+            )
+            return AuthResult(
+                self.pi_authenticated_body(conn, user, authenticated)
+                if pi
+                else self.authenticated_body(conn, user, authenticated),
+                new_raw,
+                PI_COOKIE_SECONDS if pi else self.settings.absolute_seconds,
+            )
 
     def logout(self, raw, csrf):
         with self.db.transaction() as conn:
