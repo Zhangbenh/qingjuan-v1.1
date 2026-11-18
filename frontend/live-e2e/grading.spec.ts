@@ -69,6 +69,70 @@ test('自动保存仅为草稿，正式零分确认后先同生下一题，再�
  await selectScore(page,'4.5');await page.getByRole('button',{name:'确认并继续',exact:true}).click();await expect.poll(()=>new URL(page.url()).searchParams.get('taskStudentId')).not.toBe(fixture.students[4].taskStudentId);await expect(page).toHaveURL(/after=/);await expect.poll(()=>new URL(page.url()).searchParams.get('taskStudentId')).toMatch(/^[0-9a-f-]{36}$/);const nextStudent=new URL(page.url()).searchParams.get('taskStudentId')!;const nextResponse=await page.request.get(`/api/v1/teacher/tasks/${fixture.taskId}/submissions/${nextStudent}`);expect(nextResponse.status()).toBe(200);const nextSubmission=await nextResponse.json(),nextAnswer=nextSubmission.answers.find((answer:any)=>answer.score===null);expect(nextAnswer).toBeTruthy();await expect.poll(()=>new URL(page.url()).searchParams.get('paperItemId')).toBe(nextAnswer.paperItemId);await expect.poll(()=>new URL(page.url()).searchParams.get('answerId')).toBe(nextAnswer.answerId);await expect(page.getByTestId('live-grading-answer')).toContainText(`第${nextAnswer.order}题`);await expect(score(page).getByRole('radio').first()).toBeEnabled();await expect(page.getByTestId('live-grading-answer').getByRole('heading',{level:2})).toHaveText(nextAnswer.student.name+nextAnswer.student.number);await page.getByRole('button',{name:'上一份',exact:true}).click();if(nextAnswer.gradingDraft!==null){const decision=page.getByRole('dialog',{name:'本题还有评分草稿',exact:true});await expect(decision).toBeVisible();await decision.getByRole('button',{name:'保存草稿后切换',exact:true}).click();}await expect.poll(()=>new URL(page.url()).searchParams.get('taskStudentId')).toBe(fixture.students[4].taskStudentId);await expect.poll(()=>new URL(page.url()).searchParams.get('paperItemId')).toBe(fixture.paperItemIds[4]);await expect.poll(()=>new URL(page.url()).searchParams.get('answerId')).toBe(fixture.students[4].answerIds[4]);await expect(page.getByTestId('live-grading-answer')).toContainText('4.5分 · 已阅');
 });
 
+test('登录核验跨过自动保存时点，同一教师恢复后只补存一次草稿', async ({ page }) => {
+  await page.clock.install();
+  await login(page);
+  const index = 15;
+  await open(page, index, 1, 'student', 'all');
+  const answerId = fixture.students[index].answerIds[0];
+  const initial = await read(page, answerId);
+  expect(initial.score).not.toBeNull();
+  expect(initial.gradingDraft).toBeNull();
+
+  const draftPath = `/api/v1/teacher/tasks/${fixture.taskId}/answers/${answerId}/grading-draft`;
+  const drafts: unknown[] = [];
+  let formalWrites = 0;
+  page.on('request', (request) => {
+    if (request.method() !== 'PUT') return;
+    const requestPath = new URL(request.url()).pathname;
+    if (requestPath === draftPath) drafts.push(request.postDataJSON());
+    if (isWrite(request.url(), 'grade')) formalWrites++;
+  });
+
+  let releaseCheck!: () => void;
+  const checkHeld = new Promise<void>((resolve) => { releaseCheck = resolve; });
+  const isMe = (url: URL) => url.pathname === '/api/v1/me';
+  await page.route(isMe, async (route) => {
+    await checkHeld;
+    await route.continue();
+  });
+  const note = '登录核验完成后补存这条评语';
+  try {
+    // Keep the one-second debounce from elapsing before the delayed auth request starts.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 5_000));
+    await comment(page).fill(note);
+    const checking = page.waitForRequest((request) => isMe(new URL(request.url())));
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await checking;
+    const cover = page.getByText('正在重新确认登录状态…', { exact: true });
+    await expect(cover).toBeVisible();
+    await page.clock.runFor(1_500);
+    await expect(cover).toBeVisible();
+    expect(drafts).toHaveLength(0);
+    expect((await read(page, answerId)).version).toBe(initial.version);
+  } finally {
+    releaseCheck();
+    await page.clock.resume();
+  }
+
+  await saved(page);
+  await expect(comment(page)).toHaveValue(note);
+  await page.clock.runFor(1_500);
+  const stored = await read(page, answerId);
+  expect(drafts).toEqual([{ score: initial.score, comment: note, expectedVersion: initial.version }]);
+  expect(formalWrites).toBe(0);
+  expect(stored).toMatchObject({
+    answerId,
+    version: initial.version + 1,
+    score: initial.score,
+    comment: initial.comment,
+    gradedBy: initial.gradedBy,
+    gradedAt: initial.gradedAt,
+    gradingSource: initial.gradingSource,
+    gradingDraft: { score: initial.score, comment: note },
+  });
+});
+
 test('服务器草稿刷新恢复，切题和离页三选只保存或放弃草稿，不确认成绩',async({page})=>{
  await login(page);await open(page,1,5);await expect(score(page)).toHaveAttribute('data-selected-score','');await expect(comment(page)).not.toHaveValue('');const initial=await read(page,fixture.draftAnswerId);await page.getByRole('button',{name:'放弃本题草稿',exact:true}).first().click();await expect(comment(page)).toHaveValue('');const discarded=await read(page,fixture.draftAnswerId);expect(discarded.gradingDraft).toBeNull();expect(discarded.version).toBe(initial.version+1);expect(discarded.score).toBeNull();
  await selectScore(page,'2');await comment(page).fill('仅草稿，不是正式成绩');await page.getByRole('link',{name:'账户',exact:true}).click();let decision=page.getByRole('dialog',{name:'本题还有评分草稿',exact:true});await decision.getByRole('button',{name:'取消',exact:true}).click();await expect(comment(page)).toHaveValue('仅草稿，不是正式成绩');await page.getByRole('link',{name:'账户',exact:true}).click();decision=page.getByRole('dialog',{name:'本题还有评分草稿',exact:true});await decision.getByRole('button',{name:'保存草稿后切换',exact:true}).click();await expect(page).toHaveURL(/\/live\/account$/);expect((await read(page,fixture.draftAnswerId)).score).toBeNull();

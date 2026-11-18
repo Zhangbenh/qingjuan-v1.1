@@ -12,9 +12,16 @@ import { assertGradeResult, assertQueue, assertSubmission, assertTeacherAnswer, 
 import { forgetGradingRecovery, gradingGeneration, readGradingRecovery, retainGradingRecovery } from "./memory";
 import type { GradingLocation, GradingQueue, Mutation, QuestionQueueItem, QueueFilters, StudentQueueItem, Submission, TeacherAnswer } from "./types";
 
+interface AutosaveIntent {
+  answerId: string;
+  generation: number;
+  revision: number;
+}
+
 export function useLiveGrading() {
   const route=useRoute(),router=useRouter(),session=useLiveSession(),context=useTaskContext(),api=useGradingApi();
   const taskId=String(route.params.taskId),owner=session.principalKey??"",actorId=session.user?.id??"",generation=gradingGeneration();
+  const workspaceEpoch = session.workspaceEpoch;
   const location=computed(()=>locationFromQuery(route.query)),task=context.task;
   const analysisReturn=computed(()=>analysisReturnPath(taskId,route.query));
   const studentAnalysisReturn=computed(()=>analysisReturn.value?null:studentAnalysisReturnPath(taskId,route.query));
@@ -29,8 +36,16 @@ export function useLiveGrading() {
   const canEdit=computed(()=>!!current.value&&!locked.value);
   let alive=true,readSequence=0,queueSequence=0,writeEpoch=0,draftGeneration=0,internalNavigation=false,lastQuery="",lastQueueKey="",guardFlight:Promise<boolean>|null=null;
   let detailController:AbortController|undefined,queueController:AbortController|undefined,timer:ReturnType<typeof setTimeout>|undefined,writeFlight:Promise<boolean>|null=null;
-  function sameOwner(){return alive&&session.principalKey===owner&&session.user?.id===actorId&&!session.checking&&!session.error&&generation===gradingGeneration()&&task.value?.taskId===taskId;}
-  function clearTimer(){if(timer!==undefined)clearTimeout(timer);timer=undefined;}
+  let pendingAutosave: AutosaveIntent | null = null;
+  function sameWorkspace() {
+    return alive && session.principalKey === owner && session.workspaceEpoch === workspaceEpoch && generation === gradingGeneration();
+  }
+  function sameOwner(){return sameWorkspace()&&session.user?.id===actorId&&!session.checking&&!session.error&&task.value?.taskId===taskId;}
+  function cancelAutosave() {
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+    pendingAutosave = null;
+  }
   function stash(){const a=current.value;if(a)retainGradingRecovery(owner,taskId,a.answerId,{baseline:a,scoreInput:scoreInput.value,comment:comment.value,revision:revision.value,savedRevision:savedRevision.value,unknown:unknown.value},generation);}
   function formFrom(answer:TeacherAnswer){const draft=answer.gradingDraft;scoreInput.value=(draft?draft.score:answer.score)===null?"":String(draft?draft.score:answer.score);comment.value=draft?draft.comment:answer.comment;revision.value=0;savedRevision.value=0;unknown.value=null;conflict.value=null;confirmedLocally.value=false;}
   function replaceInSubmission(answer:TeacherAnswer){if(submission.value?.taskStudentId===answer.taskStudentId){submission.value={...submission.value,answers:submission.value.answers.map(a=>a.answerId===answer.answerId?answer:a)};}}
@@ -92,7 +107,22 @@ export function useLiveGrading() {
     finally{if(ticket===readSequence)detailLoading.value=false;}
   }
   async function refresh(){if(writeFlight)await writeFlight;await loadQueue(location.value,true);if(current.value){const result=await readCurrent();if(result)hydrate(result,true);}else await loadWorkspace();}
-  function edit(field:"score"|"comment",value:string){if(!canEdit.value)return;if(field==="score")scoreInput.value=value;else comment.value=value;revision.value++;confirmedLocally.value=false;error.value="";stash();clearTimer();const epoch=draftGeneration,id=current.value!.answerId;timer=setTimeout(()=>{timer=undefined;if(epoch===draftGeneration&&current.value?.answerId===id)void saveDraft();},1000);}
+  function edit(field: "score" | "comment", value: string) {
+    if (!canEdit.value || !current.value) return;
+    if (field === "score") scoreInput.value = value;
+    else comment.value = value;
+    revision.value++;
+    confirmedLocally.value = false;
+    error.value = "";
+    stash();
+    cancelAutosave();
+    const intent = { answerId: current.value.answerId, generation: draftGeneration, revision: revision.value };
+    pendingAutosave = intent;
+    timer = setTimeout(() => {
+      timer = undefined;
+      void flushAutosave(intent);
+    }, 1000);
+  }
   function acceptAnswer(answer:TeacherAnswer,mutation:Mutation,epoch:number){
     if(!sameOwner()||current.value?.answerId!==answer.answerId)return;current.value=answer;replaceInSubmission(answer);unknown.value=null;conflict.value=null;
     if(epoch===draftGeneration){if(mutation.kind==="draft"){savedRevision.value=mutation.revision;}else{scoreInput.value=answer.score===null?"":String(answer.score);comment.value=answer.comment;revision.value++;savedRevision.value=revision.value;if(mutation.kind==="confirm")confirmedLocally.value=true;}}
@@ -112,10 +142,43 @@ export function useLiveGrading() {
   }
   async function serial(action:()=>Promise<boolean>){while(writeFlight){const ok=await writeFlight;if(!ok&&unknown.value)return false;}const operation=action();writeFlight=operation;try{return await operation;}finally{if(writeFlight===operation)writeFlight=null;}}
   function input(required=false){const a=current.value;if(!a)throw new Error("请先读取作答。");if(Array.from(comment.value).length>10000)throw new Error("评语不能超过10000个字符。");return{score:parseScore(scoreInput.value,a.fullScore,required),comment:comment.value};}
-  async function saveDraft(){clearTimer();const epoch=draftGeneration;return serial(async()=>{if(!sameOwner()||!current.value||unknown.value||conflict.value||epoch!==draftGeneration)return false;if(!localDirty.value)return true;try{const fields=input();return perform({kind:"draft",answerId:current.value.answerId,taskStudentId:current.value.taskStudentId,paperItemId:current.value.paperItemId,expectedVersion:current.value.version,revision:revision.value,...fields},epoch);}catch(failure){error.value=liveErrorMessage(failure);return false;}});}
+  async function writeDraft(epoch: number) {
+    const answer = current.value;
+    if (!sameOwner() || !answer || unknown.value || conflict.value || epoch !== draftGeneration) return false;
+    if (!localDirty.value) return true;
+    try {
+      return perform({
+        kind: "draft", answerId: answer.answerId, taskStudentId: answer.taskStudentId, paperItemId: answer.paperItemId,
+        expectedVersion: answer.version, revision: revision.value, ...input(),
+      }, epoch);
+    } catch (failure) {
+      error.value = liveErrorMessage(failure);
+      return false;
+    }
+  }
+  async function saveDraft() {
+    cancelAutosave();
+    const epoch = draftGeneration;
+    return serial(() => writeDraft(epoch));
+  }
+  async function flushAutosave(intent: AutosaveIntent) {
+    await serial(async () => {
+      if (pendingAutosave !== intent) return false;
+      if (!sameWorkspace() || current.value?.answerId !== intent.answerId || draftGeneration !== intent.generation
+        || revision.value !== intent.revision || !localDirty.value || unknown.value || conflict.value || switching.value || confirming.value) {
+        cancelAutosave();
+        return false;
+      }
+      // An expired timer can wait for verification, but only while no write has been sent.
+      if (session.checking || session.error) return false;
+      cancelAutosave();
+      return writeDraft(intent.generation);
+    });
+    if (pendingAutosave === intent && (unknown.value || conflict.value)) cancelAutosave();
+  }
   async function checkUnknown(){if(writeFlight)await writeFlight;const mutation=unknown.value,result=await readCurrent();if(!result)return false;if(mutation){if(mutationMatches(result,mutation,actorId)){acceptAnswer(result,mutation,draftGeneration);notice.value="已核对服务器上的操作结果，没有重复写入。";if(mutation.kind==="confirm")await refreshCounts();return true;}if(result.version>mutation.expectedVersion){unknown.value=null;conflict.value=result;error.value="服务器已有不同评分，请对照后选择。";}else error.value="服务器暂未反映原操作，仍不能证明请求已结束。请继续核对；放弃草稿会另行建立版本保护。";stash();return false;}hydrate(result,true);return !conflict.value;}
   async function discardDraft(){
-    clearTimer();draftGeneration++;const epoch=draftGeneration;while(writeFlight)await writeFlight;
+    cancelAutosave();draftGeneration++;const epoch=draftGeneration;while(writeFlight)await writeFlight;
     if(!sameOwner()||!current.value)return false;
     let originalUnknown:Mutation|null=null;
     if(conflict.value){error.value="请先对照服务器评分，明确选择采用服务器内容或保留本页内容，再放弃草稿。";return false;}
@@ -126,16 +189,16 @@ export function useLiveGrading() {
   async function confirmGrade(next=false){
     if(confirming.value||!sameOwner()||!current.value||unknown.value||conflict.value)return;confirming.value=true;
     try{
-      clearTimer();if(!(await saveDraft()))return;if(!sameOwner()||unknown.value||conflict.value||!current.value)return;
+      cancelAutosave();if(!(await saveDraft()))return;if(!sameOwner()||unknown.value||conflict.value||!current.value)return;
       if(!(confirmedLocally.value&&!localDirty.value&&!hasDraft.value)){
         let fields;try{fields=input(true);}catch(failure){error.value=liveErrorMessage(failure);return;}
-        const a=current.value,epoch=draftGeneration;const ok=await serial(()=>perform({kind:"confirm",answerId:a.answerId,taskStudentId:a.taskStudentId,paperItemId:a.paperItemId,expectedVersion:a.version,revision:revision.value,...fields},epoch));if(!ok)return;draftGeneration++;clearTimer();
+        const a=current.value,epoch=draftGeneration;const ok=await serial(()=>perform({kind:"confirm",answerId:a.answerId,taskStudentId:a.taskStudentId,paperItemId:a.paperItemId,expectedVersion:a.version,revision:revision.value,...fields},epoch));if(!ok)return;draftGeneration++;cancelAutosave();
       }
       const fresh=await refreshCounts();if(next&&fresh)await advance();
     }finally{confirming.value=false;}
   }
-  async function useServer(){const value=conflict.value;if(!value||!sameOwner())return;clearTimer();draftGeneration++;current.value=value;replaceInSubmission(value);formFrom(value);forgetGradingRecovery(owner,taskId,value.answerId);stash();error.value="";}
-  async function keepMine(){const value=conflict.value;if(!value||!sameOwner())return;const score=scoreInput.value,message=comment.value;clearTimer();draftGeneration++;current.value=value;replaceInSubmission(value);formFrom(value);scoreInput.value=score;comment.value=message;revision.value++;stash();await saveDraft();}
+  async function useServer(){const value=conflict.value;if(!value||!sameOwner())return;cancelAutosave();draftGeneration++;current.value=value;replaceInSubmission(value);formFrom(value);forgetGradingRecovery(owner,taskId,value.answerId);stash();error.value="";}
+  async function keepMine(){const value=conflict.value;if(!value||!sameOwner())return;const score=scoreInput.value,message=comment.value;cancelAutosave();draftGeneration++;current.value=value;replaceInSubmission(value);formFrom(value);scoreInput.value=score;comment.value=message;revision.value++;stash();await saveDraft();}
   async function guard(){
     if(session.principalKey!==owner)return true;
     if(!current.value||!localDirty.value&&!hasDraft.value&&!unknown.value&&!conflict.value)return true;
@@ -146,7 +209,7 @@ export function useLiveGrading() {
   function allowSwitch(){if(!guardFlight)guardFlight=guard().finally(()=>{guardFlight=null;});return guardFlight;}
   async function go(next:GradingLocation,recordHistory=true,skipGuard=false){
     if(!sameOwner()||!skipGuard&&!(await allowSwitch()))return false;const previous={...location.value};if(scopeKey(previous)!==scopeKey(next))history.value=[];else if(recordHistory&&current.value)history.value.push({...previous,taskStudentId:current.value.taskStudentId,paperItemId:current.value.paperItemId,answerId:current.value.answerId});
-    switching.value=true;clearTimer();draftGeneration++;lastQuery=JSON.stringify(locationFromQuery(queryFromLocation(next)));internalNavigation=true;
+    switching.value=true;cancelAutosave();draftGeneration++;lastQuery=JSON.stringify(locationFromQuery(queryFromLocation(next)));internalNavigation=true;
     try{await router.push({query:navigationQuery(next)});internalNavigation=false;await loadWorkspace();return true;}catch(failure){error.value=`切换未完成：${liveErrorMessage(failure)}。当前评分保留。`;return false;}finally{internalNavigation=false;switching.value=false;}
   }
   async function returnToAnalysis(){const target=analysisReturn.value;if(!target||!sameOwner()||writing.value||confirming.value||switching.value)return;try{await router.push(target);}catch(failure){error.value=`返回分析未完成：${liveErrorMessage(failure)}。当前评分保留。`;}}
@@ -174,7 +237,17 @@ export function useLiveGrading() {
   onBeforeRouteLeave(allowSwitch);onBeforeRouteUpdate(()=>internalNavigation||allowSwitch());
   watch(()=>JSON.stringify(location.value),key=>{if(key===lastQuery)return;lastQuery=key;void loadWorkspace();},{immediate:true});
   watch(()=>session.scopeEpoch,()=>{if(sameOwner())void refresh();});
+  watch(
+    () => [session.checking, session.error, session.principalKey, session.workspaceEpoch],
+    () => {
+      if (!sameWorkspace()) {
+        cancelAutosave();
+        return;
+      }
+      if (pendingAutosave && timer === undefined && sameOwner()) void flushAutosave(pendingAutosave);
+    },
+  );
   const unload=(event:BeforeUnloadEvent)=>{if(localDirty.value||unknown.value){event.preventDefault();event.returnValue="";}};if(typeof window!=="undefined")window.addEventListener("beforeunload",unload);
-  onScopeDispose(()=>{stash();alive=false;readSequence++;queueSequence++;draftGeneration++;detailController?.abort();queueController?.abort();clearTimer();unregister?.();decision.settle("cancel");if(typeof window!=="undefined")window.removeEventListener("beforeunload",unload);});
+  onScopeDispose(()=>{stash();alive=false;readSequence++;queueSequence++;draftGeneration++;detailController?.abort();queueController?.abort();cancelAutosave();unregister?.();decision.settle("cancel");if(typeof window!=="undefined")window.removeEventListener("beforeunload",unload);});
   return{task,location,analysisReturn,returnToAnalysis,studentAnalysisReturn,returnToStudentAnalysis,queue,submission,current,scoreInput,comment,localDirty,hasDraft,saveState,queueLoading,detailLoading,writing,confirming,switching,unknown,conflict,locked,canEdit,error,queueError,notice,decision,history,edit,saveDraft,discardDraft,checkUnknown,confirmGrade,useServer,keepMine,refresh,selectStudent,selectAnswer,changeContext,loadMore,previous,advance,allowSwitch};
 }

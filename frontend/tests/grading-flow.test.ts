@@ -19,7 +19,7 @@ function deferred<T>() { let resolve!: (v: T) => void; const promise = new Promi
 beforeEach(() => {
   vi.useFakeTimers(); vi.spyOn(console, 'warn').mockImplementation(() => {}); clearGradingMemory(); gradingIdentity(gradingOwner);
   db = gradingFixture(); scope = effectScope();
-  ctx.session = reactive({ principalKey: gradingOwner, user: { id: uuid(1), role: 'teacher' }, scopeEpoch: 1, checking: false, error: '' });
+  ctx.session = reactive({ principalKey: gradingOwner, user: { id: uuid(1), role: 'teacher' }, scopeEpoch: 1, workspaceEpoch: 1, checking: false, error: '' });
   ctx.route = reactive({ params: { taskId: db.task.taskId }, query: {} });
   const navigate = async (target: { query: object }) => { ctx.route.query = { ...target.query }; };
   ctx.router = { push: vi.fn(navigate), replace: vi.fn(navigate) };
@@ -134,6 +134,127 @@ describe('评分草稿、正式确认与串行写入', () => {
     const f = await ready(); f.edit('comment', '待确定'); await f.confirmGrade();
     expect(ctx.api.draft).toHaveBeenCalledTimes(1); expect(ctx.api.confirm).not.toHaveBeenCalled();
     expect(f.current.value!.score).toBeNull(); expect(f.error.value).toContain('0分需明确填写');
+  });
+});
+
+describe('登录核验期间的阅卷自动保存', () => {
+  function verification() {
+    const user = ctx.session.user;
+    ctx.session.scopeEpoch++;
+    ctx.session.user = null;
+    ctx.session.checking = true;
+    return () => {
+      ctx.session.user = user;
+      ctx.session.checking = false;
+      ctx.session.error = '';
+    };
+  }
+
+  it('同一账号核验跨过计时点后，尚未发出的草稿补存一次', async () => {
+    const f = await ready(), id = f.current.value!.answerId;
+    f.edit('comment', '核验期间保留');
+    const finish = verification();
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(ctx.api.draft).not.toHaveBeenCalled();
+    expect(f.comment.value).toBe('核验期间保留');
+    finish();
+    await settle();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(ctx.api.draft).toHaveBeenCalledTimes(1);
+    expect(db.answer(id)).toMatchObject({ version: 2, score: null, gradingDraft: { comment: '核验期间保留' } });
+    expect(ctx.api.confirm).not.toHaveBeenCalled();
+    expect(f.localDirty.value).toBe(false);
+  });
+
+  it('核验失败期间保留待保存输入，之后验证同一账号才补存', async () => {
+    const f = await ready();
+    f.edit('score', '3');
+    const finish = verification();
+    await vi.advanceTimersByTimeAsync(1500);
+    ctx.session.error = '会话读取失败';
+    ctx.session.checking = false;
+    await settle();
+    expect(ctx.api.draft).not.toHaveBeenCalled();
+    expect(f.localDirty.value).toBe(true);
+    ctx.session.scopeEpoch++;
+    ctx.session.checking = true;
+    await settle();
+    finish();
+    await settle();
+    expect(ctx.api.draft).toHaveBeenCalledTimes(1);
+    expect(f.localDirty.value).toBe(false);
+  });
+
+  it('换人后即使回到原账号，旧工作区也不能自动补存', async () => {
+    const f = await ready();
+    f.edit('comment', '私人评语');
+    const finish = verification();
+    await vi.advanceTimersByTimeAsync(1500);
+    ctx.session.workspaceEpoch++;
+    ctx.session.principalKey = `${uuid(2)}:teacher`;
+    ctx.session.user = { id: uuid(2), role: 'teacher' };
+    ctx.session.checking = false;
+    await settle();
+    ctx.session.workspaceEpoch++;
+    ctx.session.principalKey = gradingOwner;
+    finish();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(ctx.api.draft).not.toHaveBeenCalled();
+    expect(f.canEdit.value).toBe(false);
+  });
+
+  it('放弃已暂停的草稿时取消补存，切题后也不会发送旧输入', async () => {
+    const f = await ready(), old = f.current.value!.answerId;
+    f.edit('comment', '这份输入需要丢弃');
+    const finish = verification();
+    await vi.advanceTimersByTimeAsync(1500);
+    finish();
+    expect(await f.discardDraft()).toBe(true);
+    await f.selectAnswer(db.answers[1]!);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(f.current.value!.answerId).not.toBe(old);
+    expect(ctx.api.draft).not.toHaveBeenCalled();
+    expect(ctx.api.discard).toHaveBeenCalledTimes(1);
+    expect(db.answer(old).gradingDraft).toBeNull();
+  });
+
+  it('补存用原来版本核对，其他页面已评分时保留冲突而不覆盖', async () => {
+    const f = await ready(), id = f.current.value!.answerId;
+    f.edit('comment', '本页评语');
+    const finish = verification();
+    await vi.advanceTimersByTimeAsync(1500);
+    db.mutate('confirm', id, { score: 2, comment: '另一页正式评语', expectedVersion: 1 });
+    ctx.api.draft.mockRejectedValueOnce(new LiveApiError(409, 'VERSION_CONFLICT', '旧版本'));
+    finish();
+    await settle();
+    const recheck = verification();
+    await settle();
+    recheck();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(ctx.api.draft).toHaveBeenCalledExactlyOnceWith(db.task.taskId, id, { score: null, comment: '本页评语', expectedVersion: 1 });
+    expect(f.comment.value).toBe('本页评语');
+    expect(f.conflict.value).toMatchObject({ version: 2, score: 2, comment: '另一页正式评语' });
+    expect(db.answer(id).gradingDraft).toBeNull();
+  });
+
+  it('已经发送却丢失回执的草稿，重新核验后仍只等核对', async () => {
+    const f = await ready(), id = f.current.value!.answerId;
+    ctx.api.draft.mockImplementationOnce(async (_task: string, answerId: string, input: GradeInput) => {
+      db.mutate('draft', answerId, input);
+      throw new LiveApiError(503, 'DEPENDENCY_UNAVAILABLE', '回执丢失');
+    });
+    f.edit('comment', '服务器已经保存');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(f.unknown.value?.kind).toBe('draft');
+    const finish = verification();
+    await vi.advanceTimersByTimeAsync(1500);
+    finish();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(ctx.api.draft).toHaveBeenCalledTimes(1);
+    expect(f.unknown.value?.kind).toBe('draft');
+    expect(await f.checkUnknown()).toBe(true);
+    expect(db.answer(id)).toMatchObject({ version: 2, score: null, gradingDraft: { comment: '服务器已经保存' } });
+    expect(ctx.api.draft).toHaveBeenCalledTimes(1);
   });
 });
 

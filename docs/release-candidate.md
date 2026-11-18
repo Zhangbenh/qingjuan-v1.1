@@ -7,8 +7,8 @@
 在候选提交的独立干净检出中运行下列命令。目标应是检出之外一个尚不存在的目录。构建依赖使用仓库中的锁文件，准备 Node、npm、uv 和 `.python-version` 指定的 Python。
 
 ```sh
-uv run --no-project --python 3.13 python deploy/release_candidate.py --source . --version v1.0.0-rc.1 --output ../qingjuan-v1.0.0-rc.1
-uv run --no-project --python 3.13 python deploy/release_candidate.py --verify ../qingjuan-v1.0.0-rc.1
+uv run --no-project --python 3.13 python deploy/release_candidate.py --source . --version v1.0.0-rc.2 --output ../qingjuan-v1.0.0-rc.2
+uv run --no-project --python 3.13 python deploy/release_candidate.py --verify ../qingjuan-v1.0.0-rc.2
 ```
 
 候选目录结构如下。
@@ -27,9 +27,9 @@ uv run --no-project --python 3.13 python deploy/release_candidate.py --verify ..
 从待升级数据库以只读方式取出 `infra.schema_migrations` 的版本与 SHA-256，保存为 `{版本: 校验值}` 的 JSON 对象。候选工具校验账本确为候选迁移的连续前缀，然后列出尚未执行的迁移。已经执行的迁移必须逐文件原字节匹配。
 
 ```sh
-uv run --no-project --python 3.13 python deploy/release_state.py plan --artifact ../qingjuan-v1.0.0-rc.1 --ledger ../applied-migrations.json
+uv run --no-project --python 3.13 python deploy/release_state.py plan --artifact ../qingjuan-v1.0.0-rc.2 --ledger ../applied-migrations.json
 uv run --no-project --python 3.13 python deploy/release_state.py init --stage ../release-rehearsal
-uv run --no-project --python 3.13 python deploy/release_state.py switch --stage ../release-rehearsal --artifact ../qingjuan-v1.0.0-rc.1 --ledger ../applied-migrations.json --component web --component api
+uv run --no-project --python 3.13 python deploy/release_state.py switch --stage ../release-rehearsal --artifact ../qingjuan-v1.0.0-rc.2 --ledger ../applied-migrations.json --component web --component api
 ```
 
 切换 API 前，传入的账本必须已经包含该版本所需的迁移。`switch` 输出回退收据，`rollback` 接受收据和需要退回的组件。网页、API、树莓派可独立演练，同一轮切换网页和 API 前先核对版本兼容性。隔离切换工具只操作带标记的演练目录中的版本指针。实际服务、代理和数据库由下一阶段的隔离升级流程验收。
