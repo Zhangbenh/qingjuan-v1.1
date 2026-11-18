@@ -44,9 +44,43 @@ class Database:
     @contextmanager
     def transaction(self):
         with self.pool.connection() as connection, connection.transaction():
+            # Establish the contract before any identity, advisory-lock or business SQL.
+            # Do not inherit a different administrator default or a reused connection setting.
+            connection.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
             yield connection
 
     def ready(self):
         with self.transaction() as connection:
+            connection.execute("SELECT id,node_type,parent_id FROM public.knowledge_nodes LIMIT 0")
+            connection.execute(
+                "SELECT question_id,point_id FROM public.question_knowledge_links LIMIT 0"
+            )
             connection.execute("SELECT 1 FROM public.users LIMIT 0")
-            connection.execute("SELECT token_hash, csrf_token FROM auth.sessions LIMIT 0")
+            connection.execute(
+                "SELECT id,teacher_id,package_id,book_id,run_id,status FROM public.question_import_jobs LIMIT 0"
+            )
+            connection.execute(
+                "SELECT job_id,import_key,question_id,run_id,based_on_updated_at FROM public.question_import_items LIMIT 0"
+            )
+            connection.execute(
+                "SELECT recognition_job_id,source_item_key,confirmed_by,confirmed_at FROM public.questions LIMIT 0"
+            )
+            connection.execute(
+                "SELECT id,teacher_id,request_id,status FROM public.question_recognition_jobs LIMIT 0"
+            )
+            quality_ready = connection.execute(
+                "SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid='public.question_recognition_jobs'::regclass AND conname='question_recognition_jobs_run_kind_check'"
+            ).fetchone()
+            if not quality_ready or "'quality'" not in quality_ready["definition"]:
+                raise psycopg.OperationalError("Recognition quality migration is required")
+            connection.execute(
+                "SELECT effective_deadline_at, submission_source FROM public.task_students LIMIT 0"
+            )
+            connection.execute("SELECT token_hash, csrf_token, policy FROM auth.sessions LIMIT 0")
+            connection.execute(
+                "SELECT opens_at, closes_at, time_limit_minutes FROM public.tasks LIMIT 0"
+            )
+            connection.execute(
+                "SELECT id, teacher_id, package_id, content_hash, result_json, created_at "
+                "FROM public.question_imports LIMIT 0"
+            )

@@ -9,7 +9,7 @@ import type { DraftQuestion } from "../src/live/questions/types";
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const timestamp = "2026-11-10T10:00:00.123456Z";
 const auth = { authenticated: true, user: { id: uuid(1), name: "教师", loginName: "teacher", role: "teacher", status: "active", updatedAt: timestamp, identityNumber: null, currentClass: null }, csrfToken: "c".repeat(43), serverTime: timestamp, session: { authenticatedAt: timestamp, lastSeenAt: timestamp, idleExpiresAt: timestamp, absoluteExpiresAt: timestamp } };
-function question(): DraftQuestion { const q = newQuestion("科学"); q.content.stem[0] = { type: "text", text: "题干" }; q.content.options.forEach((o) => { o.content = [{ type: "text", text: `选项${o.id}` }]; }); q.content.referenceAnswer = "A"; return q; }
+function question(): DraftQuestion { const q = newQuestion("科学"); q.content.knowledgePointIds = [uuid(900)]; q.content.stem[0] = { type: "text", text: "题干" }; q.content.options.forEach((o) => { o.content = [{ type: "text", text: `选项${o.id}` }]; }); q.content.referenceAnswer = "A"; return q; }
 function png(width = 1, height = 1, animated = false) {
   const values = [137, 80, 78, 71, 13, 10, 26, 10];
   const chunk = (name: string, data: number[]) => values.push(...[data.length >>> 24, data.length >>> 16 & 255, data.length >>> 8 & 255, data.length & 255], ...Array.from(name).map((x) => x.charCodeAt(0)), ...data, 0, 0, 0, 0);
@@ -59,7 +59,7 @@ describe("真实题库的内容与题型契约", () => {
   it("分数、标签及全量JSON大小都独立校验", () => {
     const q = question(); q.defaultScore = 0.29; expect(validateQuestion(q)).toBe("");
     q.defaultScore = 0.001; expect(validateQuestion(q)).toContain("分值"); q.defaultScore = 5;
-    q.content.knowledgeTags = ["知识点", "知识点"]; expect(validateQuestion(q)).toContain("知识点"); q.content.knowledgeTags = [];
+    q.content.knowledgePointIds = [uuid(900), uuid(900)]; expect(validateQuestion(q)).toContain("知识点"); q.content.knowledgePointIds = [uuid(900)];
     q.content.stem = Array.from({ length: 50 }, () => ({ type: "text", text: "a".repeat(50000) })); expect(validateQuestion(q)).toContain("2MiB");
   });
   it("原始分值文本不把1.001舍入成1.00，0.29合法", () => {
@@ -74,7 +74,7 @@ describe("真实题库的内容与题型契约", () => {
     expect(mayHaveWritten(new LiveApiError(422, "INVALID_QUESTION", "invalid"))).toBe(false);
   });
   it("列表筛选不包含预览ID和编辑空位分组，刷新可以还原分页", () => {
-    const a = filtersFromQuery({ keyword: "水", questionType: "blank", subject: "科学", status: "all", knowledgeTag: "实验", page: "2", pageSize: "50", previewId: uuid(1), blankPage: "3" });
+    const a = filtersFromQuery({ keyword: "水", questionType: "blank", subject: "科学", status: "all", knowledgeNodeIds: uuid(900), knowledgeMatch: "all", page: "2", pageSize: "50", previewId: uuid(1), blankPage: "3" });
     expect(filterQuery(a)).not.toHaveProperty("previewId"); expect(filterQuery(a)).not.toHaveProperty("blankPage");
     expect(filtersFromQuery(filterQuery(a))).toEqual(a);
   });
@@ -120,5 +120,15 @@ describe("安全multipart与Blob传输", () => {
     await ready(); fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: { code: "UPDATE_CONFLICT", message: "冲突", currentUpdatedAt: "2026-11-10T10:00:01.999999Z" }, traceId: uuid(2) }), { status: 409 }));
     await expect(useQuestionApi().update(uuid(3), serialize(question()), timestamp)).rejects.toBeInstanceOf(LiveApiError);
     const [, request] = fetchMock.mock.calls[1]!; expect(JSON.parse(request.body).expectedUpdatedAt).toBe(timestamp); expect(request.method).toBe("PUT"); expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+  it("归档后拒绝发送识题质量凭证，手工保存请求不附带该字段", async () => {
+    await ready(); const body = { ...serialize(question()), qualityReview: { expectedRevision: uuid(8), issueIds: [], confirmSource: true, note: "已对照原图核对" } };
+    await expect(useQuestionApi().update(uuid(3), body, timestamp)).rejects.toMatchObject({ code: "RECOGNITION_ARCHIVED" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+  it("读取普通题目时忽略归档的识题上下文，不妨碍已有题目校对", async () => {
+    await ready(); fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ id: uuid(3), recognition: { quality: null, suggestedQuality: { status: "checked" } } })));
+    const result = await useQuestionApi().get(uuid(3));
+    expect(result.id).toBe(uuid(3)); expect(result).not.toHaveProperty("recognition");
   });
 });

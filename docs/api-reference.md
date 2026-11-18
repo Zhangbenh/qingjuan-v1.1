@@ -1,6 +1,6 @@
 # 青卷 API 请求与返回字段参考 V1
 
-日期：2026-11-10。第一阶段设计已补齐：**54 个首轮接口**的参数、返回模型、状态码及业务错误；**3 个学情接口继续预留**。本文件不代表后端已经实现。
+日期：2026-11-17。保留**68个操作编号**，其中**67项当前可用**，**图片识题A62—A66共5项已归档**；另有班级与年级2个学情接口预留。归档接口当前只返回统一不可用错误，原请求模型用于追溯，见[归档说明](question-recognition-archive.md)。
 
 - [接口清单与业务规则](api-contract.md)
 - [全部字段模型](api-models.md)
@@ -86,6 +86,24 @@
 | [A52](#a52) | PUT | `/student/tasks/{taskId}/answers/{paperItemId}` | 保存一道题答案 |
 | [A53](#a53) | POST | `/student/tasks/{taskId}/submit` | 正式交卷 |
 | [A54](#a54) | GET | `/student/tasks/{taskId}/receipt` | 提交回执 |
+| [A55](#a55) | POST | `/teacher/questions/import` | 核对已登记的 V1 原包回执 |
+| [A56](#a56) | GET | `/teacher/knowledge-nodes` | 查询知识点目录 |
+| [A57](#a57) | GET | `/teacher/knowledge-nodes/{nodeId}` | 读取目录节点 |
+| [A58](#a58) | POST | `/teacher/knowledge-nodes` | 创建目录节点 |
+| [A59](#a59) | PATCH | `/teacher/knowledge-nodes/{nodeId}` | 保存目录可变信息 |
+| [A60](#a60) | GET | `/teacher/knowledge-nodes/{nodeId}/usage` | 读取目录节点使用情况 |
+| [A61](#a61) | DELETE | `/teacher/questions/{questionId}` | 删除本人草稿 |
+| [A62](#a62) | POST | `/teacher/question-recognitions` | 已归档：上传题图创建识别任务 |
+| [A63](#a63) | GET | `/teacher/question-recognitions` | 已归档：查询本人图片识别任务 |
+| [A64](#a64) | GET | `/teacher/question-recognitions/{jobId}` | 已归档：读取识别进度与建议 |
+| [A65](#a65) | POST | `/teacher/question-recognitions/{jobId}/runs` | 已归档：主动重试识别或知识点推荐 |
+| [A66](#a66) | GET | `/teacher/question-recognitions/{jobId}/files/{fileId}` | 已归档：鉴权读取识别原图 |
+| [A67](#a67) | GET | `/teacher/learning/students` | 学生分析选择列表 |
+| [A68](#a68) | GET | `/teacher/learning/students/{studentId}` | 学生个人跨任务分析 |
+| [A69](#a69) | POST | `/teacher/question-import-jobs` | 上传V3 ZIP并保存草稿、启动知识点匹配 |
+| [A70](#a70) | GET | `/teacher/question-import-jobs` | 查询本人ZIP知识点匹配批次 |
+| [A71](#a71) | GET | `/teacher/question-import-jobs/{jobId}` | 读取匹配批次、逐题建议及疑点 |
+| [A72](#a72) | POST | `/teacher/question-import-jobs/{jobId}/runs` | 主动重试失败项或重新匹配 |
 
 ## A01
 
@@ -191,7 +209,7 @@
 
 **教师工作台汇总**　`GET /api/v1/teacher/dashboard`
 
-当前教师已发布任务的总数、收卷/阅卷计数和最近任务一次返回；不拉取全部答案。
+仅当前发布教师；从本人全部历史任务（含已结束任务）一次一致读取四项计数及两组有界任务摘要，不读取完整答案。recentTasks按发布时间倒序、任务编号升序；pendingTasks仅待阅份数大于0，按发布时间正序、任务编号升序。两组可重叠，指标不由截取列表累加。asOf是本次统一计算时点，不是跨请求版本。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -199,7 +217,8 @@
 
 | 名称 | 位置 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- | --- |
-| `recentLimit` | query | integer | 否 | 默认 `5`；最小 `1`；最大 `20` |
+| `recentLimit` | query | integer | 否 | 默认 `5`；最小 `1`；最大 `20`；最近发布任务数量；与待阅列表独立截取。 |
+| `pendingLimit` | query | integer | 否 | 默认 `5`；最小 `1`；最大 `20`；优先待阅任务数量；包括已截止、已结束任务，按发布先后截取。 |
 
 请求体：无。
 
@@ -209,7 +228,7 @@
 | --- | --- | --- |
 | 200 | [TeacherDashboard](api-models.md#teacherdashboard) | 成功 |
 
-本接口业务错误：`FORBIDDEN`。
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`。
 
 声明的错误HTTP状态：401、403、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
 
@@ -217,7 +236,7 @@
 
 **分页查询题库**　`GET /api/v1/teacher/questions`
 
-仅查询当前教师创建的题目；不要求有班级或任教关系。keyword按字面包含匹配题干文字或知识点，百分号和下划线不作为通配符；subject、knowledgeTag去首尾空格后精确匹配。默认active、每页20条、最多100条，按updatedAt降序及id稳定排序。列表仅摘要，纯图片题干stemPreview为“图片题干”；空页items=[]。
+仅当前教师题库；knowledgeNodeIds使用节点编号、含后代点，knowledgeMatch任一/全部按题目去重，名称不再作为分类过滤依据。keyword字面包含匹配题面或目录名称。默认active、每页20、最多100，按更新时间和编号稳定排序。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -230,8 +249,9 @@
 | `keyword` | query | string | 否 | 默认 `""`；最短 `0`；最长 `100`；按该资源说明搜索；空串等同不筛选。 |
 | `questionType` | query | [QuestionType](api-models.md#questiontype) | 否 | 见引用类型 |
 | `subject` | query | string | 否 | 最短 `1`；最长 `64`；规范化的学科名称；去首尾空格，不接受仅空白。 |
-| `status` | query | string | 否 | 取值 `["active","archived","all"]`；默认 `"active"` |
-| `knowledgeTag` | query | string | 否 | 最短 `1`；最长 `50` |
+| `status` | query | string | 否 | 取值 `["draft","active","archived","all"]`；默认 `"active"` |
+| `knowledgeNodeIds` | query | string | 否 | 逗号分隔的最多100个目录UUID；可为任一层，按后代具体点匹配。重复编号按同一节点处理。 |
+| `knowledgeMatch` | query | string | 否 | 取值 `["any","all"]`；默认 `"any"` |
 
 请求体：无。
 
@@ -265,7 +285,7 @@
 
 | HTTP | 模型或内容 | 说明 |
 | --- | --- | --- |
-| 200 | [QuestionDetail](api-models.md#questiondetail) | 成功，直接返回所述对象。 |
+| 200 | [QuestionReadDetail](api-models.md#questionreaddetail) | 成功，直接返回所述对象。 |
 
 本接口业务错误：`RESOURCE_NOT_FOUND`、`FORBIDDEN`。
 
@@ -275,7 +295,7 @@
 
 **新建题库题目**　`POST /api/v1/teacher/questions`
 
-创建教师与UUID由服务器确定，初始active。严格验证五题型、选项编号、答案引用、空位及图片数量；新增引用仅限本人上传的图片。JSON分值按十进制解析，拒绝超范围或超过两位小数，不自动舍入；答案正文不trim。创建结果未知时不自动重发，相同内容不代表同一记录。
+创建教师与UUID由服务器确定，初始active。严格验证五题型、选项编号、答案引用、空位及图片数量；新增引用仅限本人上传的图片。JSON分值按十进制解析，拒绝超范围或超过两位小数，不自动舍入；答案正文不trim。创建结果未知时不自动重发，相同内容不代表同一记录。 知识归属只接受knowledgePointIds；先锁对象并检查编辑令牌，再锁点及祖先校验。返回knowledgeGroups和独立knowledgeTags仅为只读展示。题库关联按差异更新；卷内只写冻结快照，不改题库。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -283,20 +303,15 @@
 
 请求头：`X-CSRF-Token` 必填；`Origin` 按会话规则；`Referer` 按会话规则。
 
-请求体（application/json）：[QuestionCreateRequest](api-models.md#questioncreaterequest)。
-
-| 字段 | 类型 | 必填 | 约束与含义 |
-| --- | --- | --- | --- |
-| `content` | [QuestionContent](api-models.md#questioncontent) | 是 | 见引用模型及业务规则 |
-| `defaultScore` | [PositiveScore](api-models.md#positivescore) | 是 | 见引用模型及业务规则 |
+请求体（application/json）：[QuestionCreateCommand](api-models.md#questioncreatecommand)。
 
 成功返回：
 
 | HTTP | 模型或内容 | 说明 |
 | --- | --- | --- |
-| 201 | [QuestionDetail](api-models.md#questiondetail) | 成功，直接返回所述对象。 |
+| 201 | [QuestionReadDetail](api-models.md#questionreaddetail) | 成功，直接返回所述对象。 |
 
-本接口业务错误：`RESOURCE_NOT_FOUND`、`INVALID_QUESTION`、`VALIDATION_ERROR`、`FORBIDDEN`。
+本接口业务错误：`RESOURCE_NOT_FOUND`、`INVALID_QUESTION`、`VALIDATION_ERROR`、`FORBIDDEN`、`INVALID_KNOWLEDGE_SELECTION`。
 
 声明的错误HTTP状态：400、401、403、404、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
 
@@ -304,7 +319,7 @@
 
 **完整保存题目**　`PUT /api/v1/teacher/questions/{questionId}`
 
-仅创建教师；锁题后检查原样expectedUpdatedAt，再检查归档状态。归档题只读，须先恢复；返回409 STATE_CONFLICT。整体保存内容与默认分值，新引用仅本人上传；可保留锁定后的服务器旧题面已有合法图片编号，不能信客户端旧编号或用一般读取权限推导引用权。同内容不推进更新时间，旧令牌仍409；JSON分值按十进制检查，不舍入。已加入试卷的副本不联动修改。
+仅创建教师；锁题后检查原样expectedUpdatedAt，再检查归档状态。归档题只读，须先恢复；返回409 STATE_CONFLICT。整体保存内容与默认分值，新引用仅本人上传；可保留锁定后的服务器旧题面已有合法图片编号，不能信客户端旧编号或用一般读取权限推导引用权。同内容不推进更新时间，旧令牌仍409；JSON分值按十进制检查，不舍入。已加入试卷的副本不联动修改。 知识归属只接受knowledgePointIds；先锁对象并检查编辑令牌，再锁点及祖先校验。返回knowledgeGroups和独立knowledgeTags仅为只读展示。题库关联按差异更新；卷内只写冻结快照，不改题库。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -316,21 +331,15 @@
 
 请求头：`X-CSRF-Token` 必填；`Origin` 按会话规则；`Referer` 按会话规则。
 
-请求体（application/json）：[QuestionUpdateRequest](api-models.md#questionupdaterequest)。
-
-| 字段 | 类型 | 必填 | 约束与含义 |
-| --- | --- | --- | --- |
-| `content` | [QuestionContent](api-models.md#questioncontent) | 是 | 见引用模型及业务规则 |
-| `defaultScore` | [PositiveScore](api-models.md#positivescore) | 是 | 见引用模型及业务规则 |
-| `expectedUpdatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 原样提交服务器最近返回的updatedAt；禁止浏览器生成或截断精度。 |
+请求体（application/json）：[QuestionSaveCommand](api-models.md#questionsavecommand)。
 
 成功返回：
 
 | HTTP | 模型或内容 | 说明 |
 | --- | --- | --- |
-| 200 | [QuestionDetail](api-models.md#questiondetail) | 成功，直接返回所述对象。 |
+| 200 | [QuestionReadDetail](api-models.md#questionreaddetail) | 成功，直接返回所述对象。 |
 
-本接口业务错误：`RESOURCE_NOT_FOUND`、`UPDATE_CONFLICT`、`INVALID_QUESTION`、`VALIDATION_ERROR`、`FORBIDDEN`、`STATE_CONFLICT`。
+本接口业务错误：`RESOURCE_NOT_FOUND`、`UPDATE_CONFLICT`、`INVALID_QUESTION`、`VALIDATION_ERROR`、`FORBIDDEN`、`STATE_CONFLICT`、`INVALID_KNOWLEDGE_SELECTION`、`RECOGNITION_ARCHIVED`、`MATCHING_REVIEW_CONFLICT`。
 
 声明的错误HTTP状态：400、401、403、404、409、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
 
@@ -363,7 +372,7 @@
 | --- | --- | --- |
 | 200 | [QuestionDetail](api-models.md#questiondetail) | 成功，直接返回所述对象。 |
 
-本接口业务错误：`RESOURCE_NOT_FOUND`、`UPDATE_CONFLICT`、`FORBIDDEN`。
+本接口业务错误：`RESOURCE_NOT_FOUND`、`UPDATE_CONFLICT`、`FORBIDDEN`、`INVALID_KNOWLEDGE_SELECTION`、`INVALID_QUESTION`、`STATE_CONFLICT`。
 
 声明的错误HTTP状态：400、401、403、404、409、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
 
@@ -399,7 +408,7 @@
 
 **按权限读取图片**　`GET /api/v1/media/{mediaId}/content`
 
-正常身份按上传归属或合法题目/试卷使用关系授权，编号本身不授权。学生走冻结task_students和paper_items；任一未提交且可读题面的合法分配即可授权，closed未交仍可读，submitted关系不授予权限但不否定其他合法分配；不按当前班级重验。返回原始字节，真实Content-Type、nosniff、private,no-store及追踪号；元数据存在而文件缺失返回503。
+正常身份按上传归属或合法题目/试卷使用关系授权，编号本身不授权。学生走冻结task_students和paper_items；任一未提交且可读题面的合法分配即可授权，closed未交仍可读，submitted关系不授予权限但不否定其他合法分配；不按当前班级重验。返回原始字节，真实Content-Type、nosniff、private,no-store及追踪号；元数据存在而文件缺失返回503。 新时间任务学生读图规则：未开始须任务open、已开放未截止且无个人限时；已开始未交且已开放可只读（包括到期/手动结束），submitted仍拒绝。旧三项均NULL任务沿用原规则；同图任一其他合法任务仍可授权。教师规则不变。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -481,7 +490,7 @@
 
 **创建试卷草稿**　`POST /api/v1/teacher/papers`
 
-创建教师由当前身份确定，允许空草稿。整卷最多999题及2 MiB JSON，同一事务保存父卷和全部卷内项，成功返回完整paper和所有新项itemIdMap。新sourceQuestionId可为空；非空须为本人、同学科且active的真实题库记录。图片引用由服务器核对本人上传及该来源题实际图片，不能借一般读取权授权。来源归档返回409 STATE_CONFLICT，来源不可访问404，跨学科或非法引用422 INVALID_QUESTION。
+创建教师由当前身份确定，允许空草稿。整卷最多999题及2 MiB JSON，同一事务保存父卷和全部卷内项，成功返回完整paper和所有新项itemIdMap。新sourceQuestionId可为空；非空须为本人、同学科且active的真实题库记录。图片引用由服务器核对本人上传及该来源题实际图片，不能借一般读取权授权。来源归档返回409 STATE_CONFLICT，来源不可访问404，跨学科或非法引用422 INVALID_QUESTION。 知识归属只接受knowledgePointIds；先锁对象并检查编辑令牌，再锁点及祖先校验。返回knowledgeGroups和独立knowledgeTags仅为只读展示。题库关联按差异更新；卷内只写冻结快照，不改题库。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -504,7 +513,7 @@
 | --- | --- | --- |
 | 201 | [PaperSaveResult](api-models.md#papersaveresult) | 成功，直接返回所述对象。 |
 
-本接口业务错误：`RESOURCE_NOT_FOUND`、`INVALID_QUESTION`、`VALIDATION_ERROR`、`FORBIDDEN`、`STATE_CONFLICT`。
+本接口业务错误：`RESOURCE_NOT_FOUND`、`INVALID_QUESTION`、`VALIDATION_ERROR`、`FORBIDDEN`、`STATE_CONFLICT`、`INVALID_KNOWLEDGE_SELECTION`。
 
 声明的错误HTTP状态：400、401、403、404、409、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
 
@@ -512,7 +521,7 @@
 
 **完整保存试卷草稿**　`PUT /api/v1/teacher/papers/{paperId}`
 
-仅创建教师。先锁父卷，校验原样expectedUpdatedAt，再检查draft状态；旧令牌UPDATE_CONFLICT，非草稿PAPER_LOCKED。整卷替换、遗漏旧项即删除；最多999题及2 MiB，不能分批替代整卷保存。现有项须属于本卷，sourceQuestionId不可重绑；新增项null正式编号并附唯一clientItemKey。新来源须本人同科active；旧来源后续修改或归档不阻止保存，不回源覆盖卷内快照。图片授权取自本人上传、服务器核验该项真实来源及本卷锁定旧快照，不能信客户端旧图片集合。父卷和所有增删内容顺序分值一起提交，失败全回滚；仅子项变化亦推进父时间，整卷无变化不推进。正常重排延迟题序唯一约束；更换学科时先删除旧项、修改父卷、重建请求项，保留现有项编号和创建时间、变化项更新时间严格递增。成功必须同时采用paper、itemIdMap与updatedAt。
+仅创建教师。先锁父卷，校验原样expectedUpdatedAt，再检查draft状态；旧令牌UPDATE_CONFLICT，非草稿PAPER_LOCKED。整卷替换、遗漏旧项即删除；最多999题及2 MiB，不能分批替代整卷保存。现有项须属于本卷，sourceQuestionId不可重绑；新增项null正式编号并附唯一clientItemKey。新来源须本人同科active；旧来源后续修改或归档不阻止保存，不回源覆盖卷内快照。图片授权取自本人上传、服务器核验该项真实来源及本卷锁定旧快照，不能信客户端旧图片集合。父卷和所有增删内容顺序分值一起提交，失败全回滚；仅子项变化亦推进父时间，整卷无变化不推进。正常重排延迟题序唯一约束；更换学科时先删除旧项、修改父卷、重建请求项，保留现有项编号和创建时间、变化项更新时间严格递增。成功必须同时采用paper、itemIdMap与updatedAt。 知识归属只接受knowledgePointIds；先锁对象并检查编辑令牌，再锁点及祖先校验。返回knowledgeGroups和独立knowledgeTags仅为只读展示。题库关联按差异更新；卷内只写冻结快照，不改题库。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -540,7 +549,7 @@
 | --- | --- | --- |
 | 200 | [PaperSaveResult](api-models.md#papersaveresult) | 成功，直接返回所述对象。 |
 
-本接口业务错误：`RESOURCE_NOT_FOUND`、`PAPER_LOCKED`、`UPDATE_CONFLICT`、`INVALID_QUESTION`、`VALIDATION_ERROR`、`FORBIDDEN`、`STATE_CONFLICT`。
+本接口业务错误：`RESOURCE_NOT_FOUND`、`PAPER_LOCKED`、`UPDATE_CONFLICT`、`INVALID_QUESTION`、`VALIDATION_ERROR`、`FORBIDDEN`、`STATE_CONFLICT`、`INVALID_KNOWLEDGE_SELECTION`。
 
 声明的错误HTTP状态：400、401、403、404、409、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
 
@@ -1148,7 +1157,7 @@
 
 **任务列表**　`GET /api/v1/teacher/tasks`
 
-只查当前发布教师的任务；按publishedAt倒序、taskId稳定排序。列表只含摘要与进度，不包含整卷学生答案。 classId在此仅筛选包含该班级的任务，单项progress仍为整项任务；按班级进度通过收卷/分析接口读取。
+只查当前发布教师的任务；按publishedAt倒序、taskId稳定排序。列表只含摘要与进度，不包含整卷学生答案。 classId在此仅筛选包含该班级的任务，单项progress仍为整项任务；按班级进度通过收卷/分析接口读取。 三项时间配置与availability随任务返回；同次响应共用serverNow。availability按closed→expired→scheduled→active计算，到期不写status/closedAt，也不改变统计。status=open筛选仍含待开始/开放中/已截止，from/to仍按实际发布时间。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -1183,7 +1192,7 @@
 
 **任务概览**　`GET /api/v1/teacher/tasks/{taskId}`
 
-发布教师读取固定班级范围、锁定试卷摘要、题号导航及收卷阅卷进度。现行任教关系撤销不剥夺其既有任务权限。
+发布教师读取固定班级范围、锁定试卷摘要、题号导航及收卷阅卷进度。现行任教关系撤销不剥夺其既有任务权限。 状态、进度和固定范围使用一致读取；班级与学生范围取发布快照，不回用当前班名和现行名单。 三项时间配置与availability随任务返回；同次响应共用serverNow。availability按closed→expired→scheduled→active计算，到期不写status/closedAt，也不改变统计。status=open筛选仍含待开始/开放中/已截止，from/to仍按实际发布时间。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -1201,7 +1210,7 @@
 | --- | --- | --- |
 | 200 | [TeacherTaskDetail](api-models.md#teachertaskdetail) | 成功 |
 
-本接口业务错误：`FORBIDDEN`、`RESOURCE_NOT_FOUND`。
+本接口业务错误：`FORBIDDEN`、`RESOURCE_NOT_FOUND`、`VALIDATION_ERROR`。
 
 声明的错误HTTP状态：401、403、404、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
 
@@ -1209,7 +1218,7 @@
 
 **发布试卷**　`POST /api/v1/teacher/tasks`
 
-真实身份校验后按requestId取得数据库事务级互斥锁再读取任务，READ COMMITTED。首次令tasks.id=requestId，锁卷、建任务和完整固定名单同事务提交；同学年各班均须有有效学生，跨班重复学生拒绝。重放比较规范化后的paperId/title/instructions/classIds和原发布者，匹配返回原任务及当前状态，不重查现任教或名单；同键不同参数/发布者409。并发冲突回滚整单，包括锁卷。
+来源与CSRF及真实身份预检通过后，发布事务先取得现有名单管理互斥锁，再锁内重验身份、按requestId取得事务锁并读取既有任务，READ COMMITTED。已有任务先比较发布者及规范化paperId/title/instructions/classIds，匹配返回200/replayed=true，不再校验expectedPaperUpdatedAt、现任教、名单或试卷状态。同编号不同参数或发布者409 PUBLISH_REQUEST_CONFLICT。首发先锁本人试卷并在锁内检查原截止；未过截止再比较expectedPaperUpdatedAt，不一致409 UPDATE_CONFLICT及currentUpdatedAt，只允许非空draft/locked卷。目标班须active、同学年，当前教师有效任教对应学科，各班至少一名正常在籍学生，跨班重复学生409 SCOPE_CONFLICT。首次令tasks.id=requestId；锁卷、建任务、完整快照分配同事务提交，无答案记录。失败含锁卷全回滚。 任务时限第一阶段：可选opensAt/closesAt/timeLimitMinutes规范缺省为NULL，按同一时刻纳入原参数核对；成功重放先于截止与试卷令牌检查。首发等待锁后重新取serverNow，确认本人试卷且查无原任务后，如closesAt<=该时刻则409 PUBLISH_WINDOW_EXPIRED，无任务/锁卷残留；格式与相对先后422。发布后配置冻结。本轮只保存配置和教师侧派生状态，无真实学生计时/自动交卷。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -1226,6 +1235,10 @@
 | `classIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `100`；接收班级输入集合；后端将UUID规范化后去重排序，并用于重放比较。 |
 | `title` | string | 是 | 最短 `1`；最长 `200` |
 | `instructions` | string | 否 | 默认 `""`；最短 `0`；最长 `10000` |
+| `expectedPaperUpdatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 发布预览A14返回的原样试卷updatedAt，首次发布锁卷后比较；成功请求重放先识别原任务，不再校验该前置令牌，也不将令牌加入业务参数去重比较。 |
+| `opensAt` | [Timestamp](api-models.md#timestamp) 或 null | 否 | 默认 `null`；计划开放时间；省略或NULL表示从publishedAt立即开放。允许过去时间，不能因此在发布前作答。 |
+| `closesAt` | [Timestamp](api-models.md#timestamp) 或 null | 否 | 默认 `null`；任务统一硬截止；省略或NULL表示无自动截止。两项均非空时必须晚于opensAt，首发时还须晚于锁内实际发布时间。与closedAt不同。 |
+| `timeLimitMinutes` | [TaskTimeLimitMinutes](api-models.md#tasktimelimitminutes) | 否 | 默认 `null` |
 
 成功返回：
 
@@ -1234,15 +1247,15 @@
 | 201 | [PublishTaskCreated](api-models.md#publishtaskcreated) | 成功 |
 | 200 | [PublishTaskReplayed](api-models.md#publishtaskreplayed) | 相同请求的成功重放；replayed=true |
 
-本接口业务错误：`FORBIDDEN`、`RESOURCE_NOT_FOUND`、`PUBLISH_REQUEST_CONFLICT`、`SCOPE_CONFLICT`、`STATE_CONFLICT`、`VALIDATION_ERROR`。
+本接口业务错误：`FORBIDDEN`、`RESOURCE_NOT_FOUND`、`PUBLISH_REQUEST_CONFLICT`、`SCOPE_CONFLICT`、`STATE_CONFLICT`、`VALIDATION_ERROR`、`UPDATE_CONFLICT`、`INVALID_QUESTION`、`PUBLISH_WINDOW_EXPIRED`。
 
-声明的错误HTTP状态：401、403、404、409、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+声明的错误HTTP状态：400、401、403、404、409、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
 
 ## A39
 
 **结束任务**　`POST /api/v1/teacher/tasks/{taskId}/close`
 
-无业务请求体。锁定任务后结束，关闭后拒绝学生开始/保存/交卷但保留草稿；重复结束返回原closedAt，不重新开放，不自动提交学生答案。
+无业务请求体，仅任务发布者操作，作用于全部接收班级。在同一事务锁定任务并固定关闭时点，先将当时已自然到期、已开始且未提交的答卷按库内已保存答案以timeout来源正式提交，再关闭任务并保留其余未到期草稿；未开始者不代交。关闭后未提交者不能再开始、保存或主动交卷；已交者的合法重试仍返回原回执，教师仍可阅卷。重复结束返回原closedAt，不重新开放。任一步失败全部回滚。结果不明先读取核对；若仍开放，允许主动重复同一结束请求。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -1262,7 +1275,7 @@
 | --- | --- | --- |
 | 200 | [CloseTaskResult](api-models.md#closetaskresult) | 成功 |
 
-本接口业务错误：`FORBIDDEN`、`RESOURCE_NOT_FOUND`。
+本接口业务错误：`FORBIDDEN`、`RESOURCE_NOT_FOUND`、`VALIDATION_ERROR`。
 
 声明的错误HTTP状态：401、403、404、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
 
@@ -1302,7 +1315,7 @@
 
 **阅卷队列**　`GET /api/v1/teacher/tasks/{taskId}/grading-queue`
 
-仅已提交作答。student模式先按学生任务分组再分页；question模式按指定题的答案分页。固定快照学号及编号排序；保存后查剩余集合，游标到尾仍有待阅时回到队首，不能页码加一。
+仅任务发布教师读取已提交作答。student模式先按学生任务分组，question模式按指定题目答案；快照学号及记录编号稳定排序。cursor普通翻页；after用于确认后从当前位置查询剩余项，与cursor互斥。锚点即使已移出待阅集合仍有效。pending到尾仍有待阅时前端回队首，all/graded到尾停止；所有计数不受reviewStatus或分页截断。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -1317,6 +1330,7 @@
 | `reviewStatus` | query | string | 否 | 取值 `["pending","graded","all"]`；默认 `"pending"` |
 | `pageSize` | query | integer | 否 | 默认 `20`；最小 `1`；最大 `100` |
 | `cursor` | query | string | 否 | 最短 `1`；最长 `4096`；服务器不透明游标，绑定模式、任务、班级、题目及筛选；改变筛选后重置。 |
+| `after` | query | [UUID](api-models.md#uuid) | 否 | 保存后继续的锚点；与cursor互斥。student模式为taskStudentId，question模式为answerId；在同任务/班级/题目已提交集合内定位，不要求锚点仍匹配reviewStatus。 |
 
 请求体：无。
 
@@ -1423,7 +1437,7 @@
 
 **放弃评分草稿**　`DELETE /api/v1/teacher/tasks/{taskId}/answers/{answerId}/grading-draft`
 
-查询参数expectedVersion是读取时同一答案记录版本。仅清除草稿，保留正式评分；实际更新时加一并返回新版本。已经无草稿且版本匹配可返回当前版本；旧版本仍409。
+查询参数expectedVersion为同一答案记录版本。权限、已提交状态及版本匹配后，始终清除grading_draft并令version加一，即使当前草稿已NULL；正式评分与学生答案不动。此版本边界阻止迟到旧A44重新建草稿；旧版本409，不自动重发。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -1488,7 +1502,7 @@
 
 **单次试卷分析**　`GET /api/v1/teacher/tasks/{taskId}/analysis`
 
-发布教师读取同一task/class范围；完整已阅才计平均、最高、最低与分布，单题使用该题已评分人数。得分率按本题满分换算，不写死100分。客观题correctRate本版为已评分中满分份数比例；主观题null。
+发布教师按固定task/class范围读取。整卷每题有正式得分才计均分、最高、最低与分布；单题按该题正式评分人数。评分草稿不计，0分有效。所有汇总在单次一致快照内计算，asOf不是跨请求快照令牌。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -1507,7 +1521,7 @@
 | --- | --- | --- |
 | 200 | [TaskAnalysis](api-models.md#taskanalysis) | 成功 |
 
-本接口业务错误：`FORBIDDEN`、`RESOURCE_NOT_FOUND`、`SCOPE_CONFLICT`。
+本接口业务错误：`FORBIDDEN`、`RESOURCE_NOT_FOUND`、`SCOPE_CONFLICT`、`VALIDATION_ERROR`。
 
 声明的错误HTTP状态：401、403、404、409、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
 
@@ -1544,7 +1558,7 @@
 
 **我的任务**　`GET /api/v1/student/tasks`
 
-仅当前登录学生的固定接收任务；不接受studentId指定他人。已转班/离班仍按固定接收名单展示，停用账号停止访问。
+读取当前学生的固定任务分配，按发布时间倒序及任务编号稳定排序，默认每页20条、最多100条。筛选仅缩小本人范围；同时返回个人有效截止、待自动收卷标志和serverNow。读取不开始或提交作答。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -1574,7 +1588,7 @@
 
 **学生任务详情和草稿恢复**　`GET /api/v1/student/tasks/{taskId}`
 
-返回当前学生专用白名单视图。发布已有taskStudentId不等于已开始。读取不变更状态、不创建答案、不加版本；关闭未交也能只读恢复本人草稿；已提交仅摘要及回执，无题目答案和评分。
+一致读取当前学生固定分配、允许查看的题面及本人逐题答案和版本。未开放或个人限时开始前只给说明；已开始可只读恢复；自然到期等待自动收卷，手动提前结束保留未交草稿；已提交只给回执。GET不执行交卷。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -1600,7 +1614,7 @@
 
 **开始或继续答题**　`POST /api/v1/student/tasks/{taskId}/start`
 
-无业务请求体。已有学生任务从not_started变draft并记录服务端开始时间；开放已开始不重写时间，已提交直接返回submitted视图；关闭未交409TASK_CLOSED，草稿改由A50只读恢复。
+无请求体。首次开始固定服务器startedAt和effectiveDeadlineAt。仅已开放且未到期可开始；重复开始不重置，已提交返回submitted视图。题量满分来自摘要，个人限时开始前不返回题面。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -1628,7 +1642,7 @@
 
 **保存一道题答案**　`PUT /api/v1/student/tasks/{taskId}/answers/{paperItemId}`
 
-当前登录学生+taskId定位自己的学生任务，paperItemId定位卷内题。仅open且draft可写；版本0只用于创建，已有记录旧版本必须匹配。答案结构、选项集合、空数与题型校验；保存成功更新最近保存时间。学生不能改评分字段。
+逐题保存answerContent及expectedVersion。仅本人已开始、未结束且未到期可写；首次expectedVersion=0创建version=1，后续按版本更新并推进savedAt；每次实际写入版本+1。校验题型、选项、空数和长度；学生不可写评分。到期返回TASK_CLOSED且不改变答案，由后台收卷。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -1663,7 +1677,7 @@
 
 **正式交卷**　`POST /api/v1/student/tasks/{taskId}/submit`
 
-同一事务锁定任务与学生任务；先判断已提交并返回原回执，再判断任务关闭/版本。未提交时版本清单恰好覆盖全卷，补齐空白答案、标记提交、客观题规则评分一并提交。答卷不能用旧整卷表单绕过逐题保存。
+接收完整answerVersions，不接收整卷答案。锁内先识别已提交并返回原回执；未到期主动提交比较全部版本，到期则只按库内答案以timeout收卷。统一事务补空答案、标记提交、生成单选/多选/判断正式得分；填空/简答待人工。提前手动结束未交草稿不代交。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -1679,7 +1693,7 @@
 
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
-| `answerVersions` | 数组＜object＞ | 是 | 最少项 `1` |
+| `answerVersions` | 数组＜object＞ | 是 | 最少项 `1`；最多项 `999` |
 
 内嵌字段 `answerVersions[]`（该对象存在时）：
 
@@ -1702,7 +1716,7 @@
 
 **提交回执**　`GET /api/v1/student/tasks/{taskId}/receipt`
 
-只读取本人已提交结果，重复读取不重新提交。未提交409NOT_SUBMITTED；返回任务、学生任务、状态和原提交时间，不含分数。
+只读本人正式提交回执，返回实际submittedAt与submissionSource。未提交返回NOT_SUBMITTED，不触发收卷；已提交重复读取不变，不含成绩和答案。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -1724,17 +1738,548 @@
 
 声明的错误HTTP状态：401、403、404、409、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
 
+## A55
+
+**核对已登记的 V1 原包回执**　`POST /api/v1/teacher/questions/import`
+
+仅接受已经成功登记或导入的原版V1 ZIP。教师会话、来源及CSRF必检。按教师、批次编号和原内容摘要查询，匹配时返回200，新增题目和图片均为0。同批次换内容返回409，未成功登记的V1包返回422 IMPORT_VERSION_CONVERSION_REQUIRED。V2包含原先成功过的包一律返回422 INVALID_IMPORT_PACKAGE，fieldErrors定位到version。新题请使用A69上传V3 ZIP。
+
+会话：须有效登录，并按对象范围检查权限。
+
+路径及查询参数：无。
+
+请求头：`X-CSRF-Token` 必填；`Origin` 按会话规则；`Referer` 按会话规则。
+
+请求体（multipart/form-data）：[QuestionImportUploadRequest](api-models.md#questionimportuploadrequest)。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `file` | string | 是 | 格式 `"binary"`；标准 ZIP，最多50 MiB；只接受这一个字段。 |
+
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 200 | [QuestionImportResult](api-models.md#questionimportresult) | 已登记的 V1 原包回执，新增题目和图片均为0 |
+
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`INVALID_IMPORT_PACKAGE`、`IMPORT_PACKAGE_CONFLICT`、`IMPORT_VERSION_CONVERSION_REQUIRED`。
+
+声明的错误HTTP状态：400、401、403、409、413、415、422、429、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A56
+
+**查询知识点目录**　`GET /api/v1/teacher/knowledge-nodes`
+
+教师可读完整目录；创建和修改另要求配置的目录维护权限。名称无空白、同父唯一；编号、类型、上级和册书身份不可直接修改；目录只停用不删除。
+
+会话：须有效登录，并按对象范围检查权限。
+
+参数：
+
+| 名称 | 位置 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- | --- |
+| `parentId` | query | [UUID](api-models.md#uuid) | 否 | 见引用类型 |
+| `nodeType` | query | string | 否 | 取值 `["book","unit","lesson","point"]` |
+| `bookId` | query | [UUID](api-models.md#uuid) | 否 | 见引用类型 |
+| `keyword` | query | string | 否 | 默认 `""`；最长 `100` |
+| `status` | query | string | 否 | 取值 `["active","inactive","all"]`；默认 `"all"` |
+
+请求体：无。
+
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 200 | [KnowledgeNodeList](api-models.md#knowledgenodelist) | 成功 |
+
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`RESOURCE_NOT_FOUND`。
+
+声明的错误HTTP状态：400、401、403、404、409、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A57
+
+**读取目录节点**　`GET /api/v1/teacher/knowledge-nodes/{nodeId}`
+
+教师可读完整目录；创建和修改另要求配置的目录维护权限。名称无空白、同父唯一；编号、类型、上级和册书身份不可直接修改；目录只停用不删除。
+
+会话：须有效登录，并按对象范围检查权限。
+
+参数：
+
+| 名称 | 位置 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- | --- |
+| `nodeId` | path | [UUID](api-models.md#uuid) | 是 | 见引用类型 |
+
+请求体：无。
+
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 200 | [KnowledgeNode](api-models.md#knowledgenode) | 成功 |
+
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`RESOURCE_NOT_FOUND`。
+
+声明的错误HTTP状态：400、401、403、404、409、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A58
+
+**创建目录节点**　`POST /api/v1/teacher/knowledge-nodes`
+
+教师可读完整目录；创建和修改另要求配置的目录维护权限。名称无空白、同父唯一；编号、类型、上级和册书身份不可直接修改；目录只停用不删除。
+
+会话：须有效登录，并按对象范围检查权限。
+
+路径及查询参数：无。
+
+请求头：`X-CSRF-Token` 必填；`Origin` 按会话规则；`Referer` 按会话规则。
+
+请求体（application/json）：[KnowledgeNodeCreateRequest](api-models.md#knowledgenodecreaterequest)。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `nodeType` | string | 是 | 取值 `["book","unit","lesson","point"]` |
+| `parentId` | [UUID](api-models.md#uuid) 或 null | 是 | 见引用模型及业务规则 |
+| `name` | string | 是 | 最短 `1`；最长 `50`；格式规则 `"^[^\\s/\\\\]+$"` |
+| `sortOrder` | integer | 否 | 默认 `1`；最小 `1`；最大 `2147483647` |
+| `status` | string | 否 | 取值 `["active","inactive"]`；默认 `"active"` |
+| `contentScope` | string 或 null | 否 | 见引用模型及业务规则 |
+| `description` | string 或 null | 否 | 见引用模型及业务规则 |
+| `boundary` | string / null 或 null | 否 | 见引用模型及业务规则 |
+| `sourceRefs` | 数组＜[KnowledgeSourceRef](api-models.md#knowledgesourceref)＞ 或 null | 否 | 见引用模型及业务规则 |
+| `subject` | string 或 null | 否 | 见引用模型及业务规则 |
+| `publisher` | string 或 null | 否 | 见引用模型及业务规则 |
+| `edition` | string 或 null | 否 | 见引用模型及业务规则 |
+| `gradeLevel` | integer 或 null | 否 | 见引用模型及业务规则 |
+| `volume` | string 或 null | 否 | 见引用模型及业务规则 |
+
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 201 | [KnowledgeNode](api-models.md#knowledgenode) | 成功 |
+
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`RESOURCE_NOT_FOUND`、`UPDATE_CONFLICT`、`KNOWLEDGE_NODE_CONFLICT`。
+
+声明的错误HTTP状态：400、401、403、404、409、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A59
+
+**保存目录可变信息**　`PATCH /api/v1/teacher/knowledge-nodes/{nodeId}`
+
+教师可读完整目录；创建和修改另要求配置的目录维护权限。名称无空白、同父唯一；编号、类型、上级和册书身份不可直接修改；目录只停用不删除。使用服务器原样expectedUpdatedAt防止并发覆盖。
+
+会话：须有效登录，并按对象范围检查权限。
+
+参数：
+
+| 名称 | 位置 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- | --- |
+| `nodeId` | path | [UUID](api-models.md#uuid) | 是 | 见引用类型 |
+
+请求头：`X-CSRF-Token` 必填；`Origin` 按会话规则；`Referer` 按会话规则。
+
+请求体（application/json）：[KnowledgeNodePatchRequest](api-models.md#knowledgenodepatchrequest)。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `name` | string | 是 | 最短 `1`；最长 `50`；格式规则 `"^[^\\s/\\\\]+$"` |
+| `sortOrder` | integer | 否 | 默认 `1`；最小 `1`；最大 `2147483647` |
+| `status` | string | 否 | 取值 `["active","inactive"]`；默认 `"active"` |
+| `contentScope` | string 或 null | 否 | 见引用模型及业务规则 |
+| `description` | string 或 null | 否 | 见引用模型及业务规则 |
+| `boundary` | string / null 或 null | 否 | 见引用模型及业务规则 |
+| `sourceRefs` | 数组＜[KnowledgeSourceRef](api-models.md#knowledgesourceref)＞ 或 null | 否 | 见引用模型及业务规则 |
+| `expectedUpdatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 200 | [KnowledgeNode](api-models.md#knowledgenode) | 成功 |
+
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`RESOURCE_NOT_FOUND`、`UPDATE_CONFLICT`、`KNOWLEDGE_NODE_CONFLICT`。
+
+声明的错误HTTP状态：400、401、403、404、409、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A60
+
+**读取目录节点使用情况**　`GET /api/v1/teacher/knowledge-nodes/{nodeId}/usage`
+
+教师可读取本人关联题目统计。具体点包含自身，上层包含所有后代点，按题目编号去重并区分可用与归档；仅统计题库及正式知识关联，不统计历史卷内副本。目录维护者额外读取全库汇总，普通教师catalogQuestions为null。不扩大题目读取权限；同次返回采用同一读取快照，跨请求数量允许变化。未知节点404；不接受查询参数或请求体。
+
+会话：须有效登录，并按对象范围检查权限。
+
+参数：
+
+| 名称 | 位置 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- | --- |
+| `nodeId` | path | [UUID](api-models.md#uuid) | 是 | 见引用类型 |
+
+请求体：无。
+
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 200 | [KnowledgeNodeUsage](api-models.md#knowledgenodeusage) | 成功 |
+
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`RESOURCE_NOT_FOUND`。
+
+声明的错误HTTP状态：400、401、403、404、409、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A61
+
+**删除本人草稿**　`DELETE /api/v1/teacher/questions/{questionId}`
+
+
+
+会话：须有效登录，并按对象范围检查权限。
+
+参数：
+
+| 名称 | 位置 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- | --- |
+| `questionId` | path | [UUID](api-models.md#uuid) | 是 | 见引用类型 |
+| `expectedUpdatedAt` | query | [Timestamp](api-models.md#timestamp) | 是 | 见引用类型 |
+
+请求头：`X-CSRF-Token` 必填；`Origin` 按会话规则；`Referer` 按会话规则。
+
+请求体：无。
+
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 200 | [QuestionDeleteResult](api-models.md#questiondeleteresult) | 成功 |
+
+本接口业务错误：`FORBIDDEN`、`RESOURCE_NOT_FOUND`、`UPDATE_CONFLICT`、`STATE_CONFLICT`、`VALIDATION_ERROR`。
+
+声明的错误HTTP状态：400、401、403、404、409、413、415、422、429、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A62
+
+**已归档：上传题图创建识别任务**　`POST /api/v1/teacher/question-recognitions`
+
+2026-11-17起归档，当前版本不可用。通过现有会话、角色、来源和CSRF检查后，返回503 RECOGNITION_ARCHIVED，不读取或保存识题任务、原图，不调用供应商。下方请求模型保留供历史客户端定位；恢复需先修改代码和重新验收。
+
+会话：须有效登录，并按对象范围检查权限。
+
+路径及查询参数：无。
+
+请求头：`X-CSRF-Token` 必填；`Origin` 按会话规则；`Referer` 按会话规则。
+
+请求体（multipart/form-data）：[RecognitionUploadRequest](api-models.md#recognitionuploadrequest)。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `requestId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `bookId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `files` | 数组＜string＞ | 是 | 最少项 `1`；最多项 `10` |
+
+历史请求已归档，当前无成功返回。
+
+
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`RECOGNITION_ARCHIVED`。
+
+声明的错误HTTP状态：401、403、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A63
+
+**已归档：查询本人图片识别任务**　`GET /api/v1/teacher/question-recognitions`
+
+2026-11-17起归档，当前版本不可用。通过现有会话、角色、来源和CSRF检查后，返回503 RECOGNITION_ARCHIVED，不读取或保存识题任务、原图，不调用供应商。下方请求模型保留供历史客户端定位；恢复需先修改代码和重新验收。
+
+会话：须有效登录，并按对象范围检查权限。
+
+参数：
+
+| 名称 | 位置 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- | --- |
+| `page` | query | integer | 否 | 默认 `1`；最小 `1` |
+| `pageSize` | query | integer | 否 | 默认 `20`；最小 `1`；最大 `100` |
+| `status` | query | string | 否 | 取值 `["queued","running","completed","partially_failed","failed"]` |
+| `requestId` | query | [UUID](api-models.md#uuid) | 否 | 见引用类型 |
+
+请求体：无。
+
+历史请求已归档，当前无成功返回。
+
+
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`RECOGNITION_ARCHIVED`。
+
+声明的错误HTTP状态：401、403、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A64
+
+**已归档：读取识别进度与建议**　`GET /api/v1/teacher/question-recognitions/{jobId}`
+
+2026-11-17起归档，当前版本不可用。通过现有会话、角色、来源和CSRF检查后，返回503 RECOGNITION_ARCHIVED，不读取或保存识题任务、原图，不调用供应商。下方请求模型保留供历史客户端定位；恢复需先修改代码和重新验收。
+
+会话：须有效登录，并按对象范围检查权限。
+
+参数：
+
+| 名称 | 位置 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- | --- |
+| `jobId` | path | [UUID](api-models.md#uuid) | 是 | 见引用类型 |
+
+请求体：无。
+
+历史请求已归档，当前无成功返回。
+
+
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`RECOGNITION_ARCHIVED`。
+
+声明的错误HTTP状态：401、403、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A65
+
+**已归档：主动重试识别或知识点推荐**　`POST /api/v1/teacher/question-recognitions/{jobId}/runs`
+
+2026-11-17起归档，当前版本不可用。通过现有会话、角色、来源和CSRF检查后，返回503 RECOGNITION_ARCHIVED，不读取或保存识题任务、原图，不调用供应商。下方请求模型保留供历史客户端定位；恢复需先修改代码和重新验收。
+
+会话：须有效登录，并按对象范围检查权限。
+
+参数：
+
+| 名称 | 位置 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- | --- |
+| `jobId` | path | [UUID](api-models.md#uuid) | 是 | 见引用类型 |
+
+请求头：`X-CSRF-Token` 必填；`Origin` 按会话规则；`Referer` 按会话规则。
+
+请求体（application/json）：[RecognitionRunRequest](api-models.md#recognitionrunrequest)。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `requestId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `mode` | string | 是 | 取值 `["retry_failed","recognize","knowledge","quality"]` |
+| `itemKeys` | array / null | 否 | 最少项 `1`；最多项 `10`；项目不可重复；省略时retry_failed选失败项，其他模式选全部非丢弃项；knowledge要求已有题目。 |
+| `expectedUpdatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+
+历史请求已归档，当前无成功返回。
+
+
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`RECOGNITION_ARCHIVED`。
+
+声明的错误HTTP状态：400、401、403、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A66
+
+**已归档：鉴权读取识别原图**　`GET /api/v1/teacher/question-recognitions/{jobId}/files/{fileId}`
+
+2026-11-17起归档，当前版本不可用。通过现有会话、角色、来源和CSRF检查后，返回503 RECOGNITION_ARCHIVED，不读取或保存识题任务、原图，不调用供应商。下方请求模型保留供历史客户端定位；恢复需先修改代码和重新验收。
+
+会话：须有效登录，并按对象范围检查权限。
+
+参数：
+
+| 名称 | 位置 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- | --- |
+| `jobId` | path | [UUID](api-models.md#uuid) | 是 | 见引用类型 |
+| `fileId` | path | [UUID](api-models.md#uuid) | 是 | 见引用类型 |
+
+请求体：无。
+
+历史请求已归档，当前无成功返回。
+
+
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`RECOGNITION_ARCHIVED`。
+
+声明的错误HTTP状态：401、403、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A67
+
+**学生分析选择列表**　`GET /api/v1/teacher/learning/students`
+
+仅教师。候选为当前有权查看的在籍学生与本人历史发布任务接收者的并集，按studentId去重；班级筛选匹配当前可见关系或本人历史快照。历史身份不能授予当前其他班级或其他发布教师成绩权限。关键词按展示姓名和学号字面包含匹配。未知/重复参数和非法分页拒绝。
+
+会话：须有效登录，并按对象范围检查权限。
+
+参数：
+
+| 名称 | 位置 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- | --- |
+| `keyword` | query | string | 否 | 最短 `0`；最长 `100`；展示姓名或学号的字面包含匹配。 |
+| `classId` | query | [UUID](api-models.md#uuid) | 否 | 关联班级：当前可见班级或本人任务的发布时班级。 |
+| `page` | query | integer | 否 | 默认 `1`；最小 `1` |
+| `pageSize` | query | integer | 否 | 默认 `20`；最小 `1`；最大 `100` |
+
+请求体：无。
+
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 200 | [LearningStudentPage](api-models.md#learningstudentpage) | 成功 |
+
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`。
+
+声明的错误HTTP状态：401、403、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A68
+
+**学生个人跨任务分析**　`GET /api/v1/teacher/learning/students/{studentId}`
+
+落实原R01。仅教师，学生须属于A67同一授权候选并集；无权/未知404，授权学生在所选学科与日期无任务时200空结果。只纳入本人发布任务，时间按publishedAt左闭右开。完整已阅才能形成整卷总分和趋势，0分有效，草稿不参与。知识点使用冻结卷内快照；旧无标准编号记录只计历史未归类。任务明细分页不影响全范围指标与知识点，GET不保存或交卷。
+
+会话：须有效登录，并按对象范围检查权限。
+
+参数：
+
+| 名称 | 位置 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- | --- |
+| `studentId` | path | [UUID](api-models.md#uuid) | 是 | 稳定学生编号；非任务快照姓名或学号。 |
+| `subject` | query | string | 是 | 最短 `1`；最长 `64`；去首尾空白后精确匹配，一个学科。 |
+| `from` | query | [Timestamp](api-models.md#timestamp) | 是 | UTC、Z结尾，任务发布时间起点（包含）。 |
+| `to` | query | [Timestamp](api-models.md#timestamp) | 是 | UTC、Z结尾，任务发布时间终点（不包含），须晚于from。 |
+| `page` | query | integer | 否 | 默认 `1`；最小 `1` |
+| `pageSize` | query | integer | 否 | 默认 `20`；最小 `1`；最大 `100` |
+
+请求体：无。
+
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 200 | [StudentLearningAnalysis](api-models.md#studentlearninganalysis) | 成功 |
+
+本接口业务错误：`FORBIDDEN`、`RESOURCE_NOT_FOUND`、`VALIDATION_ERROR`。
+
+声明的错误HTTP状态：401、403、404、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A69
+
+**上传V3 ZIP并保存草稿、启动知识点匹配**　`POST /api/v1/teacher/question-import-jobs`
+
+仅file与bookId。先全量校验完整题面，再同事务保存全部普通草稿、媒体及批次映射。AI只更新建议，教师采用后A09保存，A10逐题确认。服务器固定册书，按教师/packageId幂等；原包原册书重放不新建题、不重启AI。内容、册书或既有历史回执占用同批次编号时返回409。V2包返回422 INVALID_IMPORT_PACKAGE。模型未配置仍保存草稿并明确不可匹配。未知写结果使用原包和原册书核对重试。
+
+会话：须有效登录，并按对象范围检查权限。
+
+路径及查询参数：无。
+
+请求头：`X-CSRF-Token` 必填；`Origin` 按会话规则；`Referer` 按会话规则。
+
+请求体（multipart/form-data）：[QuestionImportJobUploadRequest](api-models.md#questionimportjobuploadrequest)。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `file` | string | 是 | 格式 `"binary"` |
+| `bookId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 200 | [QuestionImportJobCreated](api-models.md#questionimportjobcreated) | 读取成功或原请求重放 |
+| 202 | [QuestionImportJobCreated](api-models.md#questionimportjobcreated) | 新建批次或运行已接受 |
+
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`INVALID_IMPORT_PACKAGE`、`IMPORT_PACKAGE_CONFLICT`、`RESOURCE_NOT_FOUND`、`INVALID_KNOWLEDGE_SELECTION`。
+
+声明的错误HTTP状态：400、401、403、404、409、413、415、422、429、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A70
+
+**查询本人ZIP知识点匹配批次**　`GET /api/v1/teacher/question-import-jobs`
+
+本人批次，按创建时间倒序和编号稳定排序；仅范围内筛选、分页。匹配进度与当前草稿/可用/丢弃数量分别返回。
+
+会话：须有效登录，并按对象范围检查权限。
+
+参数：
+
+| 名称 | 位置 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- | --- |
+| `page` | query | integer | 否 | 默认 `1`；最小 `1` |
+| `pageSize` | query | integer | 否 | 默认 `20`；最小 `1`；最大 `100` |
+| `bookId` | query | [UUID](api-models.md#uuid) | 否 | 见引用类型 |
+| `status` | query | string | 否 | 取值 `["queued","running","completed","partially_failed","failed"]` |
+
+请求体：无。
+
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 200 | [QuestionImportJobPage](api-models.md#questionimportjobpage) | 读取成功或原请求重放 |
+
+本接口业务错误：`FORBIDDEN`、`RESOURCE_NOT_FOUND`、`VALIDATION_ERROR`。
+
+声明的错误HTTP状态：401、403、404、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A71
+
+**读取匹配批次、逐题建议及疑点**　`GET /api/v1/teacher/question-import-jobs/{jobId}`
+
+只读本人批次，返回原题号到题库编号映射及独立AI建议；不返回其他教师任务、密钥或原始供应商请求。
+
+会话：须有效登录，并按对象范围检查权限。
+
+参数：
+
+| 名称 | 位置 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- | --- |
+| `jobId` | path | [UUID](api-models.md#uuid) | 是 | 见引用类型 |
+
+请求体：无。
+
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 200 | [QuestionImportJobDetail](api-models.md#questionimportjobdetail) | 读取成功或原请求重放 |
+
+本接口业务错误：`FORBIDDEN`、`RESOURCE_NOT_FOUND`、`VALIDATION_ERROR`。
+
+声明的错误HTTP状态：401、403、404、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A72
+
+**主动重试失败项或重新匹配**　`POST /api/v1/teacher/question-import-jobs/{jobId}/runs`
+
+requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终返回该请求最初登记的运行编号，job是当前批次状态。每批最多100次主动新运行。仅未确认、未丢弃草稿可执行；运行忙时409。原题号不变，不重新建题，不覆盖教师正文或已选知识点。runId及题目更新时间隔离迟到响应。未配置AI返回503，未知计费结果不自动重发。
+
+会话：须有效登录，并按对象范围检查权限。
+
+参数：
+
+| 名称 | 位置 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- | --- |
+| `jobId` | path | [UUID](api-models.md#uuid) | 是 | 见引用类型 |
+
+请求头：`X-CSRF-Token` 必填；`Origin` 按会话规则；`Referer` 按会话规则。
+
+请求体（application/json）：[QuestionImportJobRunRequest](api-models.md#questionimportjobrunrequest)。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `requestId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `action` | string | 是 | 取值 `["retry_failed","rematch"]` |
+| `importKeys` | 数组＜string＞ | 否 | 默认 `[]`；最少项 `0`；最多项 `100`；项目不可重复；省略或空数组表示全部当前可处理项；显式选中的题必须全部符合条件。 |
+
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 200 | [QuestionImportJobRunResult](api-models.md#questionimportjobrunresult) | 读取成功或原请求重放 |
+| 202 | [QuestionImportJobRunResult](api-models.md#questionimportjobrunresult) | 新建批次或运行已接受 |
+
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`RESOURCE_NOT_FOUND`、`STATE_CONFLICT`、`MATCHING_RUN_CONFLICT`、`MATCHING_RUN_LIMIT`、`MATCHING_NOT_CONFIGURED`、`INVALID_KNOWLEDGE_SELECTION`。
+
+声明的错误HTTP状态：400、401、403、404、409、413、415、422、429、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
 ## 后续预留接口
 
-以下仅保留方向，不生成空响应接口，也不计入54项首轮实现验收。
+以下仅保留方向，不生成空响应接口，也不计入已实现业务验收。
 
 | 编号 | 路径 | 已知必填筛选 | 状态 |
 | --- | --- | --- | --- |
-| R01 | `/teacher/learning/students/{studentId}` | `subject`, `from`, `to` | 指标及返回模型另行确定 |
 | R02 | `/teacher/learning/classes/{classId}` | `subject`, `from`, `to` | 指标及返回模型另行确定 |
 | R03 | `/teacher/learning/grades/{gradeLevel}` | `schoolYear`, `subject`, `from`, `to` | 指标及返回模型另行确定 |
 
 ## 第一阶段校验范围
 
-OpenAPI结构、模型引用、54项操作计数、参数位置、示例模型及字段白名单通过静态校验。校验结果详见[校验记录](api-stage1-checks.md)。这是第一阶段历史静态校验；当前基础服务的权限、事务、会话和浏览器验证见 [后端验收](../backend/ACCEPTANCE.md)。
+静态检查覆盖OpenAPI结构、模型引用、68项操作计数、参数位置、正反例及学生字段白名单。第一阶段历史记录见[校验记录](api-stage1-checks.md)；首轮收尾结果见[收尾验收](first-round-cleanup-acceptance.md)。权限、事务、会话和浏览器的运行验证见[后端验收](../backend/ACCEPTANCE.md)。
 

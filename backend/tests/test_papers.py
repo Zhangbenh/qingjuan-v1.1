@@ -45,7 +45,14 @@ def test_empty_paper_draft_and_five_question_types_have_exact_totals_and_id_mapp
     assert {row["paperItemId"] for row in created["itemIdMap"]} == {
         item["paperItemId"] for item in paper["items"]
     }
-    assert [row["content"] for row in paper["items"]] == [item["content"] for item in items]
+    assert [
+        {
+            key: value
+            for key, value in row["content"].items()
+            if key not in {"knowledgeTags", "knowledgeGroups"}
+        }
+        for row in paper["items"]
+    ] == [item["content"] for item in items]
     assert read_ok(client, f"/teacher/papers/{paper['id']}", "PaperDetail") == paper
 
 
@@ -244,6 +251,9 @@ def test_paper_item_reorder_and_subject_change_preserve_ids_and_creation_times(c
     changed_items = deepcopy(after_reorder["items"])
     for item in changed_items:
         item["content"]["subject"] = "数学"
+        from .knowledge_support import MATH_POINT
+
+        item["content"]["knowledgePointIds"] = [str(MATH_POINT)]
     changed = request_write(
         client,
         "PUT",

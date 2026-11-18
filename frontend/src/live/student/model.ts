@@ -1,0 +1,51 @@
+import { LiveApiError } from "../http";
+import { validId } from "../papers/model";
+import { timeToken } from "../tasks/model";
+import { availabilityAt, compareInstants, MAX_TIME_LIMIT } from "../tasks/timing";
+import type { AnswerValue, Receipt, SavedAnswer, StudentAnswer, StudentFilters, StudentPage, StudentQuestion, StudentView } from "./types";
+export const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
+export const equal = (a: unknown,b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const integer = (v: unknown,min=0,max=Number.MAX_SAFE_INTEGER) => typeof v === "number" && Number.isSafeInteger(v) && v >= min && v <= max;
+const text = (v: unknown,min=0,max=10000) => typeof v === "string" && Array.from(v).length >= min && Array.from(v).length <= max;
+const nullableTime = (v: unknown) => v === null || timeToken(v);
+export function invalidStudent(): never { throw new LiveApiError(200,"INVALID_RESPONSE","学生数据不完整或对象不匹配，已停止操作，请重新核对。"); }
+function only(value: unknown,keys:string[]) { if (!value || typeof value!=="object" || Array.isArray(value) || Object.keys(value).some(key=>!keys.includes(key))) invalidStudent(); }
+const baseKeys=["taskId","taskStudentId","title","taskStatus","answerStatus","canStart","canSave","canSubmit","readOnly","serverNow","availability","effectiveDeadlineAt","autoSubmitPending"];
+function privateFields(value: unknown) { if (Array.isArray(value)) return value.forEach(privateFields); if (!value || typeof value !== "object") return; for (const [key,child] of Object.entries(value)) { if (["referenceAnswer","rubric","gradingDraft","gradedBy","totalScore","knowledgeTags","knowledgeGroups","knowledgePointIds","loginName"].includes(key)) invalidStudent(); privateFields(child); } }
+export function blankAnswer(q: StudentQuestion): AnswerValue { return q.questionType === "multiple" ? [] : q.questionType === "blank" ? Array.from({length:q.blankCount},()=>"") : ""; }
+export function complete(q: StudentQuestion,value: AnswerValue): boolean { return q.questionType === "blank" ? Array.isArray(value) && value.length === q.blankCount && value.every(v=>v.trim()) : Array.isArray(value) ? value.length > 0 : value.trim().length > 0; }
+function assertQuestion(q: StudentQuestion,index: number) {
+  only(q,["paperItemId","order","questionType","stem","options","blankCount","score"]);
+  if (!q || !validId(q.paperItemId) || q.order !== index+1 || !["single","multiple","judge","blank","essay"].includes(q.questionType) || !integer(q.blankCount,0,999) || typeof q.score !== "number" || !Number.isFinite(q.score) || q.score <= 0 || !Array.isArray(q.stem) || !q.stem.length || !Array.isArray(q.options) || q.options.length > 20 || new Set(q.options.map(o=>o.id)).size !== q.options.length) invalidStudent();
+  const blocks = [...q.stem,...q.options.flatMap(o=>{ only(o,["id","content"]); if (!text(o.id,1,32) || !Array.isArray(o.content) || !o.content.length) invalidStudent(); return o.content; })];
+  blocks.forEach(b=>{ only(b,b?.type==="text"?["type","text"]:["type","mediaId","alt"]); if (!b || (b.type === "text" ? typeof b.text !== "string" : b.type !== "image" || !validId(b.mediaId) || b.alt !== undefined && typeof b.alt !== "string")) invalidStudent(); });
+  if ((q.questionType === "single" || q.questionType === "multiple") ? q.options.length < 2 : q.options.length !== 0) invalidStudent();
+  if (q.questionType === "blank" ? q.blankCount < 1 : q.blankCount !== 0) invalidStudent();
+}
+export function assertAnswer(a: StudentAnswer,q: StudentQuestion) {
+  if (!a || a.paperItemId !== q.paperItemId || !integer(a.version) || (a.answerId === null ? a.version !== 0 : !validId(a.answerId) || a.version < 1)) invalidStudent();
+  const v = a.answerContent;
+  if (q.questionType === "multiple" || q.questionType === "blank") { if (!Array.isArray(v) || !v.every(x=>typeof x === "string")) invalidStudent(); if (q.questionType === "blank" ? v.length !== q.blankCount : new Set(v).size !== v.length || v.some(x=>!q.options.some(o=>o.id === x))) invalidStudent(); }
+  else if (typeof v !== "string" || q.questionType === "single" && v !== "" && !q.options.some(o=>o.id === v) || q.questionType === "judge" && !["","true","false"].includes(v)) invalidStudent();
+}
+function assertTiming(t: {opensAt:string|null;closesAt:string|null;timeLimitMinutes:number|null;taskStatus:"open"|"closed";availability:string},now:string) { if (!nullableTime(t.opensAt) || !nullableTime(t.closesAt) || t.timeLimitMinutes !== null && !integer(t.timeLimitMinutes,1,MAX_TIME_LIMIT) || t.opensAt && t.closesAt && compareInstants(t.closesAt,t.opensAt)! <= 0 || t.availability !== availabilityAt({...t,status:t.taskStatus},now)) invalidStudent(); }
+export function assertReceipt(v: unknown,taskId:string,taskStudentId?:string): asserts v is Receipt { privateFields(v); only(v,["taskId","taskStudentId","title","status","submittedAt","submissionSource"]); const r=v as Receipt; if (!r || r.taskId !== taskId || !validId(r.taskStudentId) || taskStudentId && r.taskStudentId !== taskStudentId || !text(r.title,1,200) || r.status !== "submitted" || !timeToken(r.submittedAt) || !["student","timeout",null].includes(r.submissionSource)) invalidStudent(); }
+export function assertView(value: unknown,id:string): asserts value is StudentView {
+  privateFields(value); const v=value as StudentView;
+  if (!v || v.taskId !== id || !validId(v.taskStudentId) || !text(v.title,1,200) || !["open","closed"].includes(v.taskStatus) || !timeToken(v.serverNow) || !["scheduled","active","expired","closed"].includes(v.availability) || [v.readOnly,v.canStart,v.canSave,v.canSubmit].some(x=>typeof x !== "boolean")) invalidStudent();
+  if (v.taskStatus === "closed" ? v.availability !== "closed" : v.availability === "closed") invalidStudent();
+  if (!nullableTime(v.effectiveDeadlineAt) || typeof v.autoSubmitPending !== "boolean") invalidStudent();
+  if (v.answerStatus === "submitted") { only(v,[...baseKeys,"receipt"]); if (!v.readOnly || v.canStart || v.canSave || v.canSubmit || v.autoSubmitPending || "questions" in v || "answers" in v) invalidStudent(); assertReceipt(v.receipt,id,v.taskStudentId); return; }
+  if (!["not_started","draft"].includes(v.answerStatus) || !text(v.paperTitle,1,200) || !text(v.subject,1,64) || !text(v.instructions) || !timeToken(v.publishedAt) || !integer(v.questionCount,1,999) || typeof v.fullScore !== "number" || !Number.isFinite(v.fullScore) || v.fullScore <= 0 || !Array.isArray(v.questions) || !Array.isArray(v.answers)) invalidStudent();
+  only(v,[...baseKeys,"paperTitle","subject","instructions","publishedAt","questionCount","fullScore","opensAt","closesAt","timeLimitMinutes","startedAt","savedAt","questions","answers"]);
+  v.answers.forEach(a=>only(a,["paperItemId","answerId","answerContent","version"]));
+  assertTiming(v,v.serverNow); if (v.effectiveDeadlineAt !== undefined && !nullableTime(v.effectiveDeadlineAt) || v.autoSubmitPending !== undefined && typeof v.autoSubmitPending !== "boolean") invalidStudent();
+  const visible = v.answerStatus === "draft" || v.availability === "active" && v.timeLimitMinutes === null;
+  if (visible ? v.questions.length !== v.questionCount || v.answers.length !== v.questions.length : v.questions.length !== 0 || v.answers.length !== 0) invalidStudent();
+  if (new Set(v.questions.map(q=>q.paperItemId)).size !== v.questions.length || new Set(v.answers.map(a=>a.paperItemId)).size !== v.answers.length) invalidStudent();
+  v.questions.forEach((q,i)=>{ assertQuestion(q,i); const a=v.answers.find(a=>a.paperItemId===q.paperItemId); if (!a) invalidStudent(); assertAnswer(a,q); });
+  if (v.answerStatus === "not_started") { if (!v.readOnly || v.canSave || v.canSubmit || v.canStart !== (v.availability === "active") || v.startedAt !== null || v.savedAt !== null || v.answers.some(a=>a.answerId!==null || a.version!==0)) invalidStudent(); }
+  else if (!timeToken(v.startedAt) || !nullableTime(v.savedAt) || !nullableTime(v.effectiveDeadlineAt) || typeof v.autoSubmitPending !== "boolean" || v.canStart || v.readOnly === v.canSave || v.canSave !== v.canSubmit || (v.taskStatus === "closed" || v.availability === "expired" || v.autoSubmitPending) && !v.readOnly) invalidStudent();
+}
+export function assertSaved(value:unknown,q:StudentQuestion): asserts value is SavedAnswer { privateFields(value); only(value,["answerId","paperItemId","answerContent","version","savedAt"]); const a=value as SavedAnswer; assertAnswer(a,q); if (!a.answerId || a.version < 1 || !timeToken(a.savedAt)) invalidStudent(); }
+export function assertPage(value:unknown,filters:StudentFilters): asserts value is StudentPage { privateFields(value); only(value,["items","page","pageSize","total","serverNow"]); const p=value as StudentPage; if (!p || !timeToken(p.serverNow) || !Array.isArray(p.items) || p.page!==filters.page || p.pageSize!==filters.pageSize || !integer(p.total) || p.items.length>p.pageSize || new Set(p.items.map(t=>t.taskId)).size!==p.items.length) invalidStudent(); p.items.forEach(t=>{ only(t,["taskId","taskStudentId","title","paperTitle","subject","taskStatus","answerStatus","publishedAt","questionCount","fullScore","submittedAt","opensAt","closesAt","timeLimitMinutes","availability","effectiveDeadlineAt","autoSubmitPending"]); if (!validId(t.taskId) || !validId(t.taskStudentId) || !text(t.title,1,200) || !text(t.paperTitle,1,200) || !text(t.subject,1,64) || !["open","closed"].includes(t.taskStatus) || !["not_started","draft","submitted"].includes(t.answerStatus) || !timeToken(t.publishedAt) || !integer(t.questionCount,1,999) || typeof t.fullScore!=="number" || !Number.isFinite(t.fullScore) || t.fullScore<=0 || !nullableTime(t.submittedAt) || !nullableTime(t.effectiveDeadlineAt) || typeof t.autoSubmitPending!=="boolean" || (t.answerStatus==="submitted") !== (t.submittedAt!==null)) invalidStudent(); assertTiming(t,p.serverNow); }); }

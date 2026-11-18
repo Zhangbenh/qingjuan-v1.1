@@ -1,4 +1,5 @@
 import type { ErrorBody } from "./types";
+import { publicPath } from "../app/public-path";
 
 export class LiveApiError extends Error {
   constructor(
@@ -19,6 +20,11 @@ export class StaleSessionError extends Error {
   constructor() { super("登录状态已变化，已丢弃旧请求结果"); }
 }
 
+/** A failed write response cannot establish whether its transaction committed. */
+export function mayHaveWritten(failure: unknown): boolean {
+  return failure instanceof StaleSessionError || failure instanceof LiveApiError && (failure.status >= 500 || ["NETWORK_ERROR", "INVALID_RESPONSE"].includes(failure.code));
+}
+
 export interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
@@ -35,7 +41,7 @@ export async function liveRequest<T>(path: string, options: RequestOptions = {})
   if (options.csrfToken) headers.set("X-CSRF-Token", options.csrfToken);
   let response: Response;
   try {
-    response = await fetch(`/api/v1${path}`, {
+    response = await fetch(publicPath(`api/v1${path}`), {
       method: options.method ?? "GET",
       credentials: "same-origin",
       cache: "no-store",
@@ -96,8 +102,12 @@ const messages: Record<string, string> = {
   CLASS_HAS_ACTIVE_STUDENTS: "班级仍有在籍学生（包括停用账号），请先处理学生归属。",
   SCOPE_CONFLICT: "当前对象或目标班级不符合本次操作范围，请重新核对。",
   STATE_CONFLICT: "当前状态不允许此操作，请重新读取资料。",
+  TASK_CLOSED: "当前任务尚未开放、已截止或已结束，请核对任务状态。",
+  NOT_SUBMITTED: "服务器尚未确认提交，请继续核对任务状态。",
+  VERSION_CONFLICT: "答案在另一个页面发生了变化，当前输入已保留，请核对后选择。",
   INVALID_QUESTION: "题目内容不符合题型规则，请检查选项、参考答案、空位与图片。",
   PAPER_LOCKED: "试卷已锁定或归档，不能修改。请读取最新试卷；需要调整时复制为新草稿。",
+  PUBLISH_REQUEST_CONFLICT: "原发布编号与当前请求不一致，请先核对原任务，不要另建发布重试。",
   PAPER_REFERENCED: "试卷已有发布记录，不能删除。可以归档保留。",
   INVALID_IMAGE: "图片无效：请使用静态PNG、JPEG或WebP，像素不超过2500万。",
   FILE_TOO_LARGE: "单张图片不能超过5MiB。",

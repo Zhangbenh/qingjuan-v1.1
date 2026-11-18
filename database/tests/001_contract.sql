@@ -399,7 +399,8 @@ SELECT pg_temp.expect_failure($sql$
 $sql$, 'archiving does not unlock paper');
 
 SELECT pg_temp.test_assert(
-  (SELECT count(*) = 10 FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'),
+  (SELECT count(*) = 10 FROM information_schema.tables WHERE table_schema = 'public'
+    AND table_type = 'BASE TABLE' AND table_name <> 'question_imports'),
   'exactly ten public business tables'
 );
 

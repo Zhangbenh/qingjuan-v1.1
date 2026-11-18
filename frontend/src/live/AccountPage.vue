@@ -3,6 +3,7 @@ import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { useLiveSession } from "./session";
 import { liveErrorMessage } from "./http";
+import PageHeading from "../shared/components/PageHeading.vue";
 
 const session = useLiveSession();
 const router = useRouter();
@@ -30,9 +31,8 @@ async function changePassword() {
 </script>
 
 <template>
-  <section v-if="session.user">
-    <h1>我的账户</h1>
-    <p class="live-description">核对当前登录信息，管理自己的密码。</p>
+  <section v-if="session.user" class="account-page">
+    <PageHeading title="我的账户" description="核对当前登录信息，管理自己的密码。" />
     <el-card shadow="never" class="account-card">
       <el-descriptions :column="2" border>
         <el-descriptions-item label="姓名">{{ session.user.name }}</el-descriptions-item>
@@ -41,7 +41,7 @@ async function changePassword() {
         <el-descriptions-item label="学号 / 编号">{{ session.user.identityNumber || '—' }}</el-descriptions-item>
         <el-descriptions-item v-if="session.user.role === 'student'" label="当前班级">{{ session.user.currentClass ? `${session.user.currentClass.schoolYear} · ${session.user.currentClass.name}` : '暂未分班' }}</el-descriptions-item>
       </el-descriptions>
-      <p v-if="session.user.role === 'student'" class="live-description student-note">学生真实入口目前开放账户管理。答题功能仍可在本地演示中体验。</p>
+      <p v-if="session.user.role === 'student'" class="live-description student-note">学生试卷与当前登录身份绑定。<router-link to="/live/student/tasks">进入我的试卷</router-link></p>
     </el-card>
     <el-card shadow="never" class="password-card">
       <h2>修改密码</h2>
@@ -59,6 +59,7 @@ async function changePassword() {
 
 <style scoped>
 .live-description { color: #72868c; line-height: 1.7; }
+.account-page { min-width: 0; }
 .account-card { margin-top: 24px; }
 .password-card { margin-top: 24px; max-width: 620px; }
 .el-form { margin-top: 24px; max-width: 420px; }

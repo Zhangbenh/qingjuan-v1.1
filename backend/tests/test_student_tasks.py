@@ -1,0 +1,506 @@
+"""Real student HTTP and finalization tests, restricted to disposable fixtures."""
+
+from contextlib import contextmanager
+from copy import deepcopy
+from datetime import UTC, datetime, timedelta
+from uuid import UUID, uuid4
+
+from fastapi.testclient import TestClient
+
+from app.main import create_app
+from app.modules.student_tasks import service as student_service
+from app.modules.student_tasks import worker as worker_module
+from app.modules.student_tasks.worker import AutoSubmitWorker
+
+from .paper_support import create_paper, new_item
+from .roster_support import request_write, snapshot_rows
+from .support import ORIGIN
+from .task_support import publish_ok
+from .test_foundation_api import API, assert_contract, assert_error, bootstrap, headers, login
+
+
+def prepare(client, records, *, timing=None, kinds=None, both=False):
+    if not bootstrap(client)["authenticated"]:
+        login(client)
+    kinds = kinds or ["single", "multiple", "judge", "blank", "essay"]
+    paper = create_paper(
+        client,
+        [new_item(kind, order=index + 1, score=index + 1) for index, kind in enumerate(kinds)],
+    )["paper"]
+    classes = [records["class_a"], records["class_b"]] if both else [records["class_a"]]
+    task, _ = publish_ok(client, paper, classes, **(timing or {}))
+    return task, paper
+
+
+@contextmanager
+def student_client(settings, *, clock=None, name="fixture.student"):
+    app = create_app(settings)
+    if clock is not None:
+        app.state.student_tasks.clock = clock
+    with TestClient(app, base_url=ORIGIN, raise_server_exceptions=False) as client:
+        login(client, name)
+        yield client
+
+
+def path(task, suffix=""):
+    return f"/student/tasks/{task['taskId']}" + suffix
+
+
+def view(client, task):
+    response = client.get(API + path(task))
+    assert response.status_code == 200, response.text
+    assert_contract(response, "StudentTaskView")
+    return response.json()
+
+
+def command(client, target):
+    return client.post(API + target, headers=headers(bootstrap(client)["csrfToken"]))
+
+
+def start(client, task):
+    response = command(client, path(task, "/start"))
+    assert response.status_code == 200, response.text
+    assert_contract(response, "StudentTaskView")
+    return response.json()
+
+
+def save(client, task, item, answer, version=0):
+    return request_write(
+        client,
+        "PUT",
+        path(task, f"/answers/{item['paperItemId']}"),
+        {"answerContent": answer, "expectedVersion": version},
+    )
+
+
+def versions(paper, values=None):
+    values = values or {}
+    return {
+        "answerVersions": [
+            {"paperItemId": item["paperItemId"], "version": values.get(item["paperItemId"], 0)}
+            for item in paper["items"]
+        ]
+    }
+
+
+def submit(client, task, body):
+    return request_write(client, "POST", path(task, "/submit"), body)
+
+
+def test_student_routes_require_real_student_identity(client, settings):
+    task_id = uuid4()
+    response = client.get(API + f"/student/tasks/{task_id}")
+    assert_error(response, 401, "SESSION_REQUIRED")
+    login(client)
+    assert_error(client.get(API + "/student/tasks"), 403, "FORBIDDEN")
+    with student_client(settings) as student:
+        assert_error(student.get(API + f"/student/tasks/{task_id}"), 404, "RESOURCE_NOT_FOUND")
+        assert_error(
+            student.get(API + "/student/tasks", params={"studentId": str(uuid4())}),
+            422,
+            "VALIDATION_ERROR",
+        )
+
+
+def test_list_and_preview_are_student_owned_and_business_read_only(
+    client, records, settings, database
+):
+    task, _paper = prepare(client, records, both=True)
+    before = snapshot_rows(database, "SELECT * FROM public.task_students ORDER BY id")
+    with student_client(settings) as student:
+        response = student.get(
+            API + "/student/tasks", params={"pageSize": 1, "keyword": task["title"]}
+        )
+        assert response.status_code == 200
+        assert_contract(response, "StudentTaskPage")
+        assert response.json()["total"] == 1
+        summary = response.json()["items"][0]
+        assert summary["answerStatus"] == "not_started"
+        assert summary["effectiveDeadlineAt"] is None and summary["autoSubmitPending"] is False
+        preview = view(student, task)
+        assert preview["canStart"] and preview["readOnly"] and not preview["canSave"]
+        assert len(preview["questions"]) == 5
+        assert [answer["version"] for answer in preview["answers"]] == [0] * 5
+        assert [answer["answerContent"] for answer in preview["answers"]] == [
+            "",
+            [],
+            "",
+            ["", ""],
+            "",
+        ]
+        forbidden = {
+            "referenceAnswer",
+            "rubric",
+            "knowledgeTags",
+            "knowledgeGroups",
+            "knowledgePointIds",
+            "gradingDraft",
+            "passwordHash",
+            "gradedBy",
+            "studentId",
+            "comment",
+        }
+
+        def inspect(value):
+            if isinstance(value, dict):
+                assert not forbidden.intersection(value)
+                for child in value.values():
+                    inspect(child)
+            elif isinstance(value, list):
+                for child in value:
+                    inspect(child)
+
+        inspect(preview)
+        assert_error(student.get(API + path(task, "/receipt")), 409, "NOT_SUBMITTED")
+    assert snapshot_rows(database, "SELECT * FROM public.task_students ORDER BY id") == before
+    assert snapshot_rows(database, "SELECT id FROM public.answer_records") == []
+
+
+def test_unassigned_task_is_hidden_even_after_class_membership_changes(
+    client, records, settings, database
+):
+    task, _ = prepare(client, records)
+    with student_client(settings, name="fixture.student.b") as other:
+        assert other.get(API + "/student/tasks").json()["items"] == []
+        assert_error(other.get(API + path(task)), 404, "RESOURCE_NOT_FOUND")
+    with database.connect() as connection:
+        connection.execute(
+            "UPDATE public.class_members SET left_at=clock_timestamp() WHERE user_id=%s AND subject IS NULL",
+            (records["student"],),
+        )
+    with student_client(settings) as student:
+        assert view(student, task)["taskId"] == task["taskId"]
+
+
+def test_start_is_idempotent_and_save_uses_actual_question_versions(
+    client, records, settings, database
+):
+    task, paper = prepare(client, records)
+    with student_client(settings) as student:
+        beginning = start(student, task)
+        assert beginning["answerStatus"] == "draft" and beginning["canSave"]
+        assert start(student, task)["startedAt"] == beginning["startedAt"]
+        item = paper["items"][4]
+        response = save(student, task, item, "  保留原文\n与换行。  ")
+        assert response.status_code == 201, response.text
+        assert_contract(response, "SavedStudentAnswer")
+        assert response.json()["version"] == 1
+        conflict = save(student, task, item, "迟到内容", 0)
+        assert_error(conflict, 409, "VERSION_CONFLICT")
+        assert conflict.json()["error"]["currentVersion"] == 1
+        read = view(student, task)
+        assert read["answers"][4]["answerContent"] == "  保留原文\n与换行。  "
+        updated = save(student, task, item, "", 1)
+        assert updated.status_code == 200 and updated.json()["version"] == 2
+        assert len(snapshot_rows(database, "SELECT * FROM public.answer_records")) == 1
+
+
+def test_answer_shapes_and_unknown_write_fields_are_rejected_without_mutation(
+    client, records, settings, database
+):
+    task, paper = prepare(client, records)
+    with student_client(settings) as student:
+        assert_error(save(student, task, paper["items"][0], "A"), 409, "STATE_CONFLICT")
+        start(student, task)
+        for index, invalid in [
+            (0, "Z"),
+            (1, ["A", "A"]),
+            (1, ["Z"]),
+            (2, "yes"),
+            (3, ["单空"]),
+            (4, ["数组不是简答"]),
+        ]:
+            assert_error(save(student, task, paper["items"][index], invalid), 422, "INVALID_ANSWER")
+        wrong_kind = save(student, task, paper["items"][2], True)
+        assert_error(wrong_kind, 422, "VALIDATION_ERROR")
+        body = {"answerContent": "A", "expectedVersion": 0, "score": 100}
+        assert_error(
+            request_write(
+                student, "PUT", path(task, f"/answers/{paper['items'][0]['paperItemId']}"), body
+            ),
+            422,
+            "VALIDATION_ERROR",
+        )
+        assert_error(
+            request_write(
+                student,
+                "PUT",
+                path(task, f"/answers/{uuid4()}"),
+                {"answerContent": "A", "expectedVersion": 0},
+            ),
+            404,
+            "RESOURCE_NOT_FOUND",
+        )
+    assert snapshot_rows(database, "SELECT * FROM public.answer_records") == []
+
+
+def test_submission_fills_blanks_scores_objectives_and_returns_receipt_only(
+    client, records, settings, database
+):
+    task, paper = prepare(client, records)
+    with student_client(settings) as student:
+        start(student, task)
+        current = {}
+        for item, answer in zip(
+            paper["items"], ["A", ["B", "A"], "true", ["", "部分输入"], ""], strict=True
+        ):
+            response = save(student, task, item, answer)
+            assert response.status_code == 201
+            current[item["paperItemId"]] = response.json()["version"]
+        stale = versions(paper)
+        assert_error(submit(student, task, stale), 409, "VERSION_CONFLICT")
+        result = submit(student, task, versions(paper, current))
+        assert result.status_code == 200, result.text
+        assert_contract(result, "StudentReceipt")
+        original = result.json()
+        assert original["submissionSource"] == "student"
+        assert set(original) == {
+            "taskId",
+            "taskStudentId",
+            "title",
+            "status",
+            "submittedAt",
+            "submissionSource",
+        }
+        submitted = view(student, task)
+        assert submitted["receipt"] == original
+        assert "questions" not in submitted and "answers" not in submitted
+        assert start(student, task)["receipt"] == original
+        assert_error(save(student, task, paper["items"][0], "B", 2), 409, "STATE_CONFLICT")
+        closed = command(client, f"/teacher/tasks/{task['taskId']}/close")
+        assert closed.status_code == 200
+        repeated = submit(student, task, stale)
+        assert repeated.status_code == 200 and repeated.json() == original
+        assert student.get(API + path(task, "/receipt")).json() == original
+    rows = snapshot_rows(
+        database,
+        "SELECT a.*,i.sort_order FROM public.answer_records a JOIN public.paper_items i ON i.id=a.paper_item_id ORDER BY i.sort_order",
+    )
+    assert [row["score"] for row in rows] == [1, 2, 3, None, None]
+    assert [row["grading_source"] for row in rows] == ["auto", "auto", "auto", None, None]
+
+
+def test_version_set_must_exactly_cover_paper_before_normal_submission(
+    client, records, settings, database
+):
+    task, paper = prepare(client, records)
+    with student_client(settings) as student:
+        start(student, task)
+        complete = versions(paper)
+        for bad in [
+            complete["answerVersions"][:-1],
+            complete["answerVersions"] + [deepcopy(complete["answerVersions"][0])],
+            complete["answerVersions"] + [{"paperItemId": str(uuid4()), "version": 0}],
+        ]:
+            assert_error(submit(student, task, {"answerVersions": bad}), 422, "INVALID_VERSION_SET")
+        result = submit(student, task, complete)
+        assert result.status_code == 200, result.text
+    rows = snapshot_rows(
+        database,
+        "SELECT a.*,i.sort_order FROM public.answer_records a JOIN public.paper_items i ON i.id=a.paper_item_id ORDER BY i.sort_order",
+    )
+    assert len(rows) == 5
+    assert [row["score"] for row in rows] == [0, 0, 0, None, None]
+
+
+def test_personal_limit_hides_unstarted_questions_and_fixes_minimum_deadline(
+    client, records, settings
+):
+    now = [datetime.now(UTC) + timedelta(seconds=2)]
+    closes = now[0] + timedelta(seconds=30)
+    task, paper = prepare(
+        client,
+        records,
+        timing={"timeLimitMinutes": 2, "closesAt": student_service.timestamp(closes)},
+    )
+    with student_client(settings, clock=lambda: now[0]) as student:
+        preview = view(student, task)
+        assert preview["questions"] == preview["answers"] == [] and preview["canStart"]
+        begun = start(student, task)
+        assert begun["effectiveDeadlineAt"] == student_service.timestamp(closes)
+        initial = begun["startedAt"]
+        now[0] += timedelta(seconds=5)
+        assert start(student, task)["startedAt"] == initial
+        assert view(student, task)["effectiveDeadlineAt"] == begun["effectiveDeadlineAt"]
+        now[0] = closes
+        before = view(student, task)
+        assert before["answerStatus"] == "draft" and before["autoSubmitPending"]
+        assert before["readOnly"] and not before["canSave"] and len(before["questions"]) == 5
+        assert_error(save(student, task, paper["items"][0], "A"), 409, "TASK_CLOSED")
+        result = submit(student, task, versions(paper))
+        assert result.status_code == 200, result.text
+        assert result.json()["submissionSource"] == "timeout"
+        assert result.json()["submittedAt"] == student_service.timestamp(now[0])
+
+
+def test_scheduled_and_expired_unstarted_tasks_do_not_expose_or_create_answers(
+    client, records, settings, database
+):
+    now = [datetime.now(UTC) + timedelta(seconds=2)]
+    task, _paper = prepare(
+        client,
+        records,
+        timing={
+            "opensAt": student_service.timestamp(now[0] + timedelta(seconds=10)),
+            "closesAt": student_service.timestamp(now[0] + timedelta(seconds=20)),
+        },
+    )
+    with student_client(settings, clock=lambda: now[0]) as student:
+        scheduled = view(student, task)
+        assert scheduled["questions"] == [] and not scheduled["canStart"]
+        assert_error(command(student, path(task, "/start")), 409, "STATE_CONFLICT")
+        now[0] += timedelta(seconds=20)
+        expired = view(student, task)
+        assert expired["questions"] == [] and expired["answerStatus"] == "not_started"
+        assert_error(command(student, path(task, "/start")), 409, "TASK_CLOSED")
+    assert snapshot_rows(database, "SELECT id FROM public.answer_records") == []
+
+
+def test_manual_early_close_preserves_readonly_draft_and_worker_does_not_submit_it(
+    client, records, settings, database
+):
+    task, paper = prepare(client, records, timing={"timeLimitMinutes": 1})
+    now = [datetime.now(UTC)]
+    with student_client(settings, clock=lambda: now[0]) as student:
+        begun = start(student, task)
+        assert save(student, task, paper["items"][4], "保留已保存草稿").status_code == 201
+        assert command(client, f"/teacher/tasks/{task['taskId']}/close").status_code == 200
+        now[0] += timedelta(minutes=2)
+        readonly = view(student, task)
+        assert (
+            readonly["answerStatus"] == "draft"
+            and readonly["readOnly"]
+            and not readonly["autoSubmitPending"]
+        )
+        assert readonly["answers"][4]["answerContent"] == "保留已保存草稿"
+        worker = AutoSubmitWorker(student.app.state.db, clock=lambda: now[0])
+        assert worker.run_batch() == 0
+        assert_error(submit(student, task, versions(paper)), 409, "TASK_CLOSED")
+        assert_error(student.get(API + path(task, "/receipt")), 409, "NOT_SUBMITTED")
+        assert begun["effectiveDeadlineAt"] == readonly["effectiveDeadlineAt"]
+
+
+def test_worker_compensates_due_drafts_once_and_leaves_unstarted_students_unsubmitted(
+    client, records, settings, database
+):
+    task, paper = prepare(client, records, timing={"timeLimitMinutes": 1}, both=True)
+    now = [datetime.now(UTC)]
+    with student_client(settings, clock=lambda: now[0]) as student:
+        start(student, task)
+        assert save(student, task, paper["items"][0], "A").status_code == 201
+        now[0] += timedelta(minutes=2)
+        snapshot = snapshot_rows(database, "SELECT * FROM public.task_students ORDER BY id")
+        assert view(student, task)["autoSubmitPending"]
+        assert snapshot_rows(database, "SELECT * FROM public.task_students ORDER BY id") == snapshot
+        worker = AutoSubmitWorker(student.app.state.db, batch_size=1, clock=lambda: now[0])
+        assert worker.run_batch() == 1
+        result = student.get(API + path(task, "/receipt"))
+        assert result.status_code == 200
+        assert result.json()["submissionSource"] == "timeout"
+        unchanged = snapshot_rows(database, "SELECT * FROM public.answer_records ORDER BY id")
+        assert worker.run_batch() == 0
+        assert (
+            snapshot_rows(database, "SELECT * FROM public.answer_records ORDER BY id") == unchanged
+        )
+    attempts = snapshot_rows(
+        database, "SELECT student_id,status FROM public.task_students ORDER BY student_id"
+    )
+    assert {row["student_id"]: row["status"] for row in attempts} == {
+        records["student"]: "submitted",
+        records["student_b"]: "not_started",
+    }
+
+
+def test_worker_failure_rolls_back_one_attempt_and_continues_other_students(
+    client, records, settings, database, monkeypatch, caplog
+):
+    task, paper = prepare(client, records, timing={"timeLimitMinutes": 1}, both=True)
+    now = [datetime.now(UTC)]
+    with (
+        student_client(settings, clock=lambda: now[0]) as first,
+        student_client(settings, clock=lambda: now[0], name="fixture.student.b") as second,
+    ):
+        a = start(first, task)
+        b = start(second, task)
+        failed_id = UUID(a["taskStudentId"])
+        now[0] += timedelta(minutes=2)
+        real = worker_module.finalize_attempt
+
+        def fail_one(conn, task_row, attempt, **kwargs):
+            if attempt["id"] == failed_id:
+                student_service.repository.insert_answer(
+                    conn, attempt["id"], UUID(paper["items"][0]["paperItemId"]), "A"
+                )
+                raise RuntimeError("sensitive SQL and answer must never enter logs")
+            return real(conn, task_row, attempt, **kwargs)
+
+        monkeypatch.setattr(worker_module, "finalize_attempt", fail_one)
+        worker = AutoSubmitWorker(first.app.state.db, batch_size=1, clock=lambda: now[0])
+        caplog.set_level("INFO", logger="qingjuan.auto_submit")
+        # Either UUID order is valid; keep sweeping until both candidates were examined.
+        assert worker.run_batch() in {0, 1}
+        worker.run_batch()
+        assert worker.last_metrics["elapsedMilliseconds"] >= 0
+        assert "sensitive SQL" not in caplog.text
+        rows = snapshot_rows(database, "SELECT id,status FROM public.task_students ORDER BY id")
+        assert {row["id"]: row["status"] for row in rows} == {
+            failed_id: "draft",
+            UUID(b["taskStudentId"]): "submitted",
+        }
+        assert (
+            snapshot_rows(
+                database,
+                "SELECT * FROM public.answer_records WHERE task_student_id=%s",
+                (failed_id,),
+            )
+            == []
+        )
+        monkeypatch.setattr(worker_module, "finalize_attempt", real)
+        worker._retry_attempts.clear()
+        assert worker.run_batch() == 1
+
+
+def test_worker_skips_busy_parent_without_waiting_or_touching_sessions(
+    client, records, settings, database
+):
+    task, _paper = prepare(client, records, timing={"timeLimitMinutes": 1})
+    now = [datetime.now(UTC)]
+    with student_client(settings, clock=lambda: now[0]) as student:
+        start(student, task)
+        now[0] += timedelta(minutes=2)
+        sessions = snapshot_rows(database, "SELECT * FROM auth.sessions ORDER BY id")
+        with database.connect() as holder:
+            holder.execute("SELECT id FROM public.tasks WHERE id=%s FOR UPDATE", (task["taskId"],))
+            worker = AutoSubmitWorker(student.app.state.db, clock=lambda: now[0])
+            assert worker.run_batch() == 0
+        assert worker.run_batch() == 1
+        assert snapshot_rows(database, "SELECT * FROM auth.sessions ORDER BY id") == sessions
+
+
+def test_student_submission_and_finalizer_failures_leave_no_partial_submission(
+    client, records, settings, database, monkeypatch
+):
+    task, paper = prepare(client, records)
+    with student_client(settings) as student:
+        started = start(student, task)
+        real = student_service.repository.insert_answer
+        calls = [0]
+
+        def fail_after_first(conn, attempt_id, item_id, answer):
+            calls[0] += 1
+            if calls[0] == 2:
+                raise RuntimeError("synthetic write failure")
+            return real(conn, attempt_id, item_id, answer)
+
+        monkeypatch.setattr(student_service.repository, "insert_answer", fail_after_first)
+        result = submit(student, task, versions(paper))
+        assert_error(result, 500, "INTERNAL_ERROR")
+        assert snapshot_rows(database, "SELECT * FROM public.answer_records") == []
+        row = snapshot_rows(
+            database, "SELECT * FROM public.task_students WHERE id=%s", (started["taskStudentId"],)
+        )[0]
+        assert (
+            row["status"] == "draft"
+            and row["submitted_at"] is None
+            and row["submission_source"] is None
+        )

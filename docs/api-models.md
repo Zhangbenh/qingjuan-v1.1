@@ -1,6 +1,6 @@
 # API 字段模型 V1
 
-日期：2026-11-10。由 [OpenAPI](openapi.json) 的字段定义整理；接口使用位置见 [接口参考](api-reference.md)。这些是契约模型；当前真实服务已实现 A01—A04、A06—A35，其余实现范围见 [后端说明](../backend/README.md)。
+日期：2026-11-17。由 [OpenAPI](openapi.json) 的字段定义整理；接口使用位置见 [接口参考](api-reference.md)。保留68个历史操作编号，当前67项可用，图片识题A62—A66共5项已归档。历史识题模型只供追溯，见[归档说明](question-recognition-archive.md)。
 
 固定对象均拒绝未知字段。必填与可空分别判断：字段可以“必填且可空”。数组和嵌套对象沿引用展开；额外跨字段、权限与状态规则仍须后端执行。
 
@@ -95,7 +95,9 @@ UTC RFC 3339 时间，使用Z。updatedAt 作为令牌时保留服务器返回�
 | `blankCount` | integer | 是 | 固定 `0` |
 | `referenceAnswer` | string | 是 | 最短 `1`；最长 `16` |
 | `rubric` | string | 是 | 最短 `0`；最长 `10000` |
-| `knowledgeTags` | 数组＜string＞ | 是 | 最少项 `0`；最多项 `20`；项目不可重复 |
+| `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
+| `knowledgeGroups` | [KnowledgeGroups](api-models.md#knowledgegroups) | 是 | 仅返回 |
+| `knowledgeTags` | 数组＜string＞ | 是 | 项目不可重复；仅返回；服务器按四层生成的独立名称列表；同名仅兼容显示去重，不用于保存、筛选或统计。无空白，不拼接路径，不设旧的20标签总数上限。 |
 
 未知字段：拒绝。
 
@@ -112,7 +114,9 @@ UTC RFC 3339 时间，使用Z。updatedAt 作为令牌时保留服务器返回�
 | `blankCount` | integer | 是 | 固定 `0` |
 | `referenceAnswer` | 数组＜string＞ | 是 | 最少项 `1`；最多项 `20`；项目不可重复 |
 | `rubric` | string | 是 | 最短 `0`；最长 `10000` |
-| `knowledgeTags` | 数组＜string＞ | 是 | 最少项 `0`；最多项 `20`；项目不可重复 |
+| `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
+| `knowledgeGroups` | [KnowledgeGroups](api-models.md#knowledgegroups) | 是 | 仅返回 |
+| `knowledgeTags` | 数组＜string＞ | 是 | 项目不可重复；仅返回；服务器按四层生成的独立名称列表；同名仅兼容显示去重，不用于保存、筛选或统计。无空白，不拼接路径，不设旧的20标签总数上限。 |
 
 未知字段：拒绝。
 
@@ -129,7 +133,9 @@ UTC RFC 3339 时间，使用Z。updatedAt 作为令牌时保留服务器返回�
 | `blankCount` | integer | 是 | 固定 `0` |
 | `referenceAnswer` | string | 是 | 取值 `["true","false"]` |
 | `rubric` | string | 是 | 最短 `0`；最长 `10000` |
-| `knowledgeTags` | 数组＜string＞ | 是 | 最少项 `0`；最多项 `20`；项目不可重复 |
+| `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
+| `knowledgeGroups` | [KnowledgeGroups](api-models.md#knowledgegroups) | 是 | 仅返回 |
+| `knowledgeTags` | 数组＜string＞ | 是 | 项目不可重复；仅返回；服务器按四层生成的独立名称列表；同名仅兼容显示去重，不用于保存、筛选或统计。无空白，不拼接路径，不设旧的20标签总数上限。 |
 
 未知字段：拒绝。
 
@@ -146,7 +152,9 @@ UTC RFC 3339 时间，使用Z。updatedAt 作为令牌时保留服务器返回�
 | `blankCount` | integer | 是 | 最小 `1`；最大 `999` |
 | `referenceAnswer` | 数组＜string＞ | 是 | 最少项 `1`；最多项 `999` |
 | `rubric` | string | 是 | 最短 `0`；最长 `10000` |
-| `knowledgeTags` | 数组＜string＞ | 是 | 最少项 `0`；最多项 `20`；项目不可重复 |
+| `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
+| `knowledgeGroups` | [KnowledgeGroups](api-models.md#knowledgegroups) | 是 | 仅返回 |
+| `knowledgeTags` | 数组＜string＞ | 是 | 项目不可重复；仅返回；服务器按四层生成的独立名称列表；同名仅兼容显示去重，不用于保存、筛选或统计。无空白，不拼接路径，不设旧的20标签总数上限。 |
 
 未知字段：拒绝。
 
@@ -163,7 +171,9 @@ UTC RFC 3339 时间，使用Z。updatedAt 作为令牌时保留服务器返回�
 | `blankCount` | integer | 是 | 固定 `0` |
 | `referenceAnswer` | string | 是 | 最短 `0`；最长 `20000` |
 | `rubric` | string | 是 | 最短 `0`；最长 `10000` |
-| `knowledgeTags` | 数组＜string＞ | 是 | 最少项 `0`；最多项 `20`；项目不可重复 |
+| `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
+| `knowledgeGroups` | [KnowledgeGroups](api-models.md#knowledgegroups) | 是 | 仅返回 |
+| `knowledgeTags` | 数组＜string＞ | 是 | 项目不可重复；仅返回；服务器按四层生成的独立名称列表；同名仅兼容显示去重，不用于保存、筛选或统计。无空白，不拼接路径，不设旧的20标签总数上限。 |
 
 未知字段：拒绝。
 
@@ -239,6 +249,7 @@ UTC RFC 3339 时间，使用Z。updatedAt 作为令牌时保留服务器返回�
 | `field` | string | 是 | 最短 `1`；最长 `300` |
 | `code` | string | 是 | 最短 `1`；最长 `80` |
 | `message` | string | 是 | 最短 `1`；最长 `300` |
+| `importKey` | string | 否 | 最短 `1`；最长 `100`；格式规则 `"^(?=.*\\S)[^\\u0000-\\u001F\\u007F]+$"` |
 
 未知字段：拒绝。
 
@@ -255,7 +266,7 @@ UTC RFC 3339 时间，使用Z。updatedAt 作为令牌时保留服务器返回�
 
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
-| `code` | string | 是 | 取值 `["INVALID_JSON","INVALID_CURSOR","INVALID_CREDENTIALS","SESSION_REQUIRED","SESSION_EXPIRED","SESSION_REVOKED","FORBIDDEN","CSRF_INVALID","ORIGIN_NOT_ALLOWED","ACCOUNT_DISABLED","RESOURCE_NOT_FOUND","METHOD_NOT_ALLOWED","VERSION_CONFLICT","UPDATE_CONFLICT","STATE_CONFLICT","PUBLISH_REQUEST_CONFLICT","DUPLICATE_LOGIN_NAME","DUPLICATE_IDENTITY_NUMBER","DUPLICATE_CLASS","MEMBERSHIP_CONFLICT","CLASS_HAS_ACTIVE_STUDENTS","PAPER_LOCKED","PAPER_REFERENCED","TASK_CLOSED","ALREADY_AUTHENTICATED","NOT_SUBMITTED","SCOPE_CONFLICT","FILE_TOO_LARGE","PAYLOAD_TOO_LARGE","UNSUPPORTED_MEDIA_TYPE","VALIDATION_ERROR","INVALID_QUESTION","INVALID_ANSWER","INVALID_IMAGE","INVALID_VERSION_SET","SCORE_OUT_OF_RANGE","CURRENT_PASSWORD_INVALID","RATE_LIMITED","INTERNAL_ERROR","DEPENDENCY_UNAVAILABLE"]` |
+| `code` | string | 是 | 取值 `["INVALID_JSON","INVALID_CURSOR","INVALID_CREDENTIALS","SESSION_REQUIRED","SESSION_EXPIRED","SESSION_REVOKED","FORBIDDEN","CSRF_INVALID","ORIGIN_NOT_ALLOWED","ACCOUNT_DISABLED","RESOURCE_NOT_FOUND","METHOD_NOT_ALLOWED","VERSION_CONFLICT","UPDATE_CONFLICT","STATE_CONFLICT","PUBLISH_REQUEST_CONFLICT","DUPLICATE_LOGIN_NAME","DUPLICATE_IDENTITY_NUMBER","DUPLICATE_CLASS","MEMBERSHIP_CONFLICT","CLASS_HAS_ACTIVE_STUDENTS","PAPER_LOCKED","PAPER_REFERENCED","TASK_CLOSED","ALREADY_AUTHENTICATED","NOT_SUBMITTED","SCOPE_CONFLICT","FILE_TOO_LARGE","PAYLOAD_TOO_LARGE","UNSUPPORTED_MEDIA_TYPE","VALIDATION_ERROR","INVALID_QUESTION","INVALID_ANSWER","INVALID_IMAGE","INVALID_VERSION_SET","SCORE_OUT_OF_RANGE","CURRENT_PASSWORD_INVALID","RATE_LIMITED","INTERNAL_ERROR","DEPENDENCY_UNAVAILABLE","INVALID_IMPORT_PACKAGE","IMPORT_PACKAGE_CONFLICT","PUBLISH_WINDOW_EXPIRED","INVALID_KNOWLEDGE_SELECTION","KNOWLEDGE_NODE_CONFLICT","IMPORT_VERSION_CONVERSION_REQUIRED","RECOGNITION_NOT_CONFIGURED","RECOGNITION_CONFLICT","RECOGNITION_INVALID_RESULT","QUESTION_REVIEW_REQUIRED","QUALITY_REVIEW_CONFLICT","RECOGNITION_ARCHIVED","MATCHING_REVIEW_CONFLICT","MATCHING_RUN_CONFLICT","MATCHING_RUN_LIMIT","MATCHING_NOT_CONFIGURED"]` |
 | `message` | string | 是 | 最短 `1`；最长 `500` |
 | `fieldErrors` | 数组＜[FieldError](api-models.md#fielderror)＞ | 否 | 最少项 `0`；最多项 `100` |
 | `currentVersion` | integer | 否 | 最小 `0` |
@@ -341,16 +352,47 @@ UTC RFC 3339 时间，使用Z。updatedAt 作为令牌时保留服务器返回�
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
 | `id` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
-| `questionType` | [QuestionType](api-models.md#questiontype) | 是 | 见引用模型及业务规则 |
+| `questionType` | [QuestionType](api-models.md#questiontype) 或 null | 是 | 见引用模型及业务规则 |
 | `subject` | string | 是 | 最短 `1`；最长 `64`；规范化的学科名称；去首尾空格，不接受仅空白。 |
 | `stemPreview` | string | 是 | 最短 `0`；最长 `240` |
-| `knowledgeTags` | 数组＜string＞ | 是 | 最少项 `0`；最多项 `20`；项目不可重复 |
-| `defaultScore` | [PositiveScore](api-models.md#positivescore) | 是 | 见引用模型及业务规则 |
-| `status` | string | 是 | 取值 `["active","archived"]` |
+| `knowledgeTags` | 数组＜string＞ | 是 | 项目不可重复；仅返回；服务器按四层生成的独立名称列表；同名仅兼容显示去重，不用于保存、筛选或统计。无空白，不拼接路径，不设旧的20标签总数上限。 |
+| `defaultScore` | [PositiveScore](api-models.md#positivescore) 或 null | 是 | 见引用模型及业务规则 |
+| `status` | string | 是 | 取值 `["draft","active","archived"]` |
 | `updatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
-| `allowedActions` | 数组＜string＞ | 是 | 最少项 `0`；项目不可重复 |
+| `allowedActions` | 数组＜string＞ | 是 | 项目不可重复 |
+| `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `0`；最多项 `20`；项目不可重复 |
+| `knowledgeGroups` | [KnowledgeGroups](api-models.md#knowledgegroups) | 是 | 仅返回 |
 
 未知字段：拒绝。
+
+条件约束：
+
+```json
+[
+  {
+    "if": {
+      "properties": {
+        "status": {
+          "const": "draft"
+        }
+      }
+    },
+    "else": {
+      "properties": {
+        "questionType": {
+          "$ref": "#/components/schemas/QuestionType"
+        },
+        "defaultScore": {
+          "$ref": "#/components/schemas/PositiveScore"
+        },
+        "knowledgePointIds": {
+          "minItems": 1
+        }
+      }
+    }
+  }
+]
+```
 
 ## QuestionDetail
 
@@ -363,7 +405,11 @@ UTC RFC 3339 时间，使用Z。updatedAt 作为令牌时保留服务器返回�
 | `createdBy` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
 | `createdAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
 | `updatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
-| `allowedActions` | 数组＜string＞ | 是 | 最少项 `0`；项目不可重复 |
+| `allowedActions` | 数组＜string＞ | 是 | 项目不可重复 |
+| `recognition` | [QuestionRecognitionContext](api-models.md#questionrecognitioncontext) | 否 | 历史识题来源模型，归档期间A07省略此可选字段；数据库中的来源和历史质量记录仍保留。 |
+| `confirmedBy` | [UUID](api-models.md#uuid) | 否 | 见引用模型及业务规则 |
+| `confirmedAt` | [Timestamp](api-models.md#timestamp) | 否 | 见引用模型及业务规则 |
+| `importMatching` | [QuestionImportMatchingContext](api-models.md#questionimportmatchingcontext) | 否 | 见引用模型及业务规则 |
 
 未知字段：拒绝。
 
@@ -371,7 +417,7 @@ UTC RFC 3339 时间，使用Z。updatedAt 作为令牌时保留服务器返回�
 
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
-| `content` | [QuestionContent](api-models.md#questioncontent) | 是 | 见引用模型及业务规则 |
+| `content` | [QuestionWriteContent](api-models.md#questionwritecontent) | 是 | 见引用模型及业务规则 |
 | `defaultScore` | [PositiveScore](api-models.md#positivescore) | 是 | 见引用模型及业务规则 |
 
 未知字段：拒绝。
@@ -380,7 +426,7 @@ UTC RFC 3339 时间，使用Z。updatedAt 作为令牌时保留服务器返回�
 
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
-| `content` | [QuestionContent](api-models.md#questioncontent) | 是 | 见引用模型及业务规则 |
+| `content` | [QuestionWriteContent](api-models.md#questionwritecontent) | 是 | 见引用模型及业务规则 |
 | `defaultScore` | [PositiveScore](api-models.md#positivescore) | 是 | 见引用模型及业务规则 |
 | `expectedUpdatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 原样提交服务器最近返回的updatedAt；禁止浏览器生成或截断精度。 |
 
@@ -424,7 +470,7 @@ multipart/form-data；只接受一个file字段，不接受额外字段或重复
 | `originalName` | string | 是 | 最短 `1`；最长 `255` |
 | `mimeType` | string | 是 | 取值 `["image/png","image/jpeg","image/webp"]` |
 | `sizeBytes` | integer | 是 | 最小 `1`；最大 `5242880` |
-| `contentUrl` | string | 是 | 最短 `1`；最长 `512`；格式规则 `"^/api/v1/media/[0-9a-f-]+/content$"` |
+| `contentUrl` | string | 是 | 最短 `1`；最长 `512`；格式规则 `"^(?:/[A-Za-z0-9_-]+)*/api/v1/media/[0-9a-f-]+/content$"` |
 | `createdAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
 
 未知字段：拒绝。
@@ -437,7 +483,7 @@ multipart/form-data；只接受一个file字段，不接受额外字段或重复
 | `sourceQuestionId` | [UUID](api-models.md#uuid) 或 null | 是 | 见引用模型及业务规则 |
 | `order` | integer | 是 | 最小 `1`；最大 `999` |
 | `score` | [PositiveScore](api-models.md#positivescore) | 是 | 见引用模型及业务规则 |
-| `content` | [QuestionContent](api-models.md#questioncontent) | 是 | 见引用模型及业务规则 |
+| `content` | [PaperQuestionContent](api-models.md#paperquestioncontent) | 是 | 见引用模型及业务规则 |
 
 未知字段：拒绝。
 
@@ -451,7 +497,7 @@ multipart/form-data；只接受一个file字段，不接受额外字段或重复
 | `sourceQuestionId` | [UUID](api-models.md#uuid) 或 null | 是 | 见引用模型及业务规则 |
 | `order` | integer | 是 | 最小 `1`；最大 `999` |
 | `score` | [PositiveScore](api-models.md#positivescore) | 是 | 见引用模型及业务规则 |
-| `content` | [QuestionContent](api-models.md#questioncontent) | 是 | 见引用模型及业务规则 |
+| `content` | [PaperQuestionWriteContent](api-models.md#paperquestionwritecontent) | 是 | 见引用模型及业务规则 |
 
 未知字段：拒绝。
 
@@ -466,7 +512,7 @@ multipart/form-data；只接受一个file字段，不接受额外字段或重复
 | `sourceQuestionId` | [UUID](api-models.md#uuid) 或 null | 是 | 见引用模型及业务规则 |
 | `order` | integer | 是 | 最小 `1`；最大 `999` |
 | `score` | [PositiveScore](api-models.md#positivescore) | 是 | 见引用模型及业务规则 |
-| `content` | [QuestionContent](api-models.md#questioncontent) | 是 | 见引用模型及业务规则 |
+| `content` | [PaperQuestionWriteContent](api-models.md#paperquestionwritecontent) | 是 | 见引用模型及业务规则 |
 
 未知字段：拒绝。
 
@@ -940,6 +986,8 @@ title可省略，默认原名前196字符加（副本）；总长最多200字符
 
 ## TeacherTaskSummary
 
+包含冻结的时间配置和服务器计算的availability；status筛选仍保持open/closed原义，open可包含待开始、开放中及已截止。
+
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
 | `taskId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
@@ -952,12 +1000,53 @@ title可省略，默认原名前196字符加（副本）；总长最多200字符
 | `closedAt` | [Timestamp](api-models.md#timestamp) 或 null | 是 | 见引用模型及业务规则 |
 | `classes` | 数组＜[TaskClassSnapshot](api-models.md#taskclasssnapshot)＞ | 是 | 最少项 `1` |
 | `progress` | [TaskProgress](api-models.md#taskprogress) | 是 | 见引用模型及业务规则 |
+| `opensAt` | [Timestamp](api-models.md#timestamp) 或 null | 是 | 计划开放时间；省略或NULL表示从publishedAt立即开放。允许过去时间，不能因此在发布前作答。 |
+| `closesAt` | [Timestamp](api-models.md#timestamp) 或 null | 是 | 任务统一硬截止；省略或NULL表示无自动截止。两项均非空时必须晚于opensAt，首发时还须晚于锁内实际发布时间。与closedAt不同。 |
+| `timeLimitMinutes` | [TaskTimeLimitMinutes](api-models.md#tasktimelimitminutes) | 是 | 见引用模型及业务规则 |
+| `availability` | [TaskAvailability](api-models.md#taskavailability) | 是 | 见引用模型及业务规则 |
 
 未知字段：拒绝。
 
+条件约束：
+
+```json
+[
+  {
+    "if": {
+      "properties": {
+        "status": {
+          "const": "closed"
+        }
+      },
+      "required": [
+        "status"
+      ]
+    },
+    "then": {
+      "properties": {
+        "availability": {
+          "const": "closed"
+        }
+      }
+    },
+    "else": {
+      "properties": {
+        "availability": {
+          "enum": [
+            "scheduled",
+            "active",
+            "expired"
+          ]
+        }
+      }
+    }
+  }
+]
+```
+
 ## TeacherTaskDetail
 
-返回固定试卷摘要及题号导航，不批量包含所有学生答案。
+返回固定试卷摘要及题号导航，不批量包含所有学生答案。 serverNow供显示校准；已截止不写closedAt，不改变收卷和评分。
 
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
@@ -975,8 +1064,50 @@ title可省略，默认原名前196字符加（副本）；总长最多200字符
 | `paper` | [PaperSummary](api-models.md#papersummary) | 是 | 见引用模型及业务规则 |
 | `questions` | 数组＜object＞ | 是 | 最少项 `1` |
 | `publishedBy` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `opensAt` | [Timestamp](api-models.md#timestamp) 或 null | 是 | 计划开放时间；省略或NULL表示从publishedAt立即开放。允许过去时间，不能因此在发布前作答。 |
+| `closesAt` | [Timestamp](api-models.md#timestamp) 或 null | 是 | 任务统一硬截止；省略或NULL表示无自动截止。两项均非空时必须晚于opensAt，首发时还须晚于锁内实际发布时间。与closedAt不同。 |
+| `timeLimitMinutes` | [TaskTimeLimitMinutes](api-models.md#tasktimelimitminutes) | 是 | 见引用模型及业务规则 |
+| `availability` | [TaskAvailability](api-models.md#taskavailability) | 是 | 见引用模型及业务规则 |
+| `serverNow` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
 
 未知字段：拒绝。
+
+条件约束：
+
+```json
+[
+  {
+    "if": {
+      "properties": {
+        "status": {
+          "const": "closed"
+        }
+      },
+      "required": [
+        "status"
+      ]
+    },
+    "then": {
+      "properties": {
+        "availability": {
+          "const": "closed"
+        }
+      }
+    },
+    "else": {
+      "properties": {
+        "availability": {
+          "enum": [
+            "scheduled",
+            "active",
+            "expired"
+          ]
+        }
+      }
+    }
+  }
+]
+```
 
 内嵌字段 `questions[]`（该对象存在时）：
 
@@ -989,16 +1120,17 @@ title可省略，默认原名前196字符加（副本）；总长最多200字符
 
 ## TeacherDashboard
 
-只汇总当前发布教师的任务；一次读取计数和最近任务，不让前端逐任务请求完整分析。
+只汇总当前发布教师全部历史任务（含已结束任务），不受当前班级名单或任教关系影响。一次一致读取计数与两组有界摘要，不逐任务请求分析、不保存统计缓存。
 
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
-| `openTasks` | integer | 是 | 最小 `0` |
-| `pendingSubmissions` | integer | 是 | 最小 `0` |
-| `submittedSubmissions` | integer | 是 | 最小 `0` |
-| `gradedSubmissions` | integer | 是 | 最小 `0` |
-| `recentTasks` | 数组＜[TeacherTaskSummary](api-models.md#teachertasksummary)＞ | 是 | 最少项 `0` |
-| `asOf` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `openTasks` | integer | 是 | 最小 `0`；本人全部历史任务中status=open的任务数，包括待开始、开放中、已截止；界面称未结束任务。 |
+| `pendingSubmissions` | integer | 是 | 最小 `0`；本人全部历史任务中已提交但未整卷正式阅完的答卷份数，等于submittedSubmissions减gradedSubmissions。 |
+| `submittedSubmissions` | integer | 是 | 最小 `0`；本人全部历史任务中已正式提交的答卷份数；同一学生参加不同任务分别计数，尚未自动交卷的草稿不计入。 |
+| `gradedSubmissions` | integer | 是 | 最小 `0`；本人全部历史任务中已提交且每道冻结卷内题均有正式得分的答卷份数；正式0分有效，NULL未评，评分草稿不参与。 |
+| `recentTasks` | 数组＜[TeacherTaskSummary](api-models.md#teachertasksummary)＞ | 是 | 最少项 `0`；最多项 `20`；本人最近发布任务，按publishedAt倒序、taskId升序，最多recentLimit项。 |
+| `asOf` | [Timestamp](api-models.md#timestamp) | 是 | 四项指标、两组列表及任务时间阶段共同使用的一致读取计算时点；不代表跨请求快照版本。 |
+| `pendingTasks` | 数组＜[TeacherTaskSummary](api-models.md#teachertasksummary)＞ | 是 | 最少项 `0`；最多项 `20`；本人待阅份数大于0的任务，按publishedAt正序、taskId升序，最多pendingLimit项；与recentTasks独立，允许重叠。 |
 
 未知字段：拒绝。
 
@@ -1010,12 +1142,13 @@ title可省略，默认原名前196字符加（副本）；总长最多200字符
 | `page` | integer | 是 | 最小 `1` |
 | `pageSize` | integer | 是 | 最小 `1`；最大 `100` |
 | `total` | integer | 是 | 最小 `0` |
+| `serverNow` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
 
 未知字段：拒绝。
 
 ## PublishTaskRequest
 
-不能指定发布者、名单快照或分数；均由后端按当前身份和试卷生成。
+不能指定发布者、名单快照或分数，均由服务器生成。expectedPaperUpdatedAt保护首次发布内容与预览一致；requestId第一次发出后冻结业务参数，结果不明只能同编号同参数核对或重试。 三项时限可省略或为NULL，规范为无时限；时间按UTC同一时刻比较，并与paperId/title/instructions/classIds一起冻结和参与成功重放比较。是否已过截止仅在首发管理锁和请求锁内判断，不在通用模型校验中判断。
 
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
@@ -1024,8 +1157,19 @@ title可省略，默认原名前196字符加（副本）；总长最多200字符
 | `classIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `100`；接收班级输入集合；后端将UUID规范化后去重排序，并用于重放比较。 |
 | `title` | string | 是 | 最短 `1`；最长 `200` |
 | `instructions` | string | 否 | 默认 `""`；最短 `0`；最长 `10000` |
+| `expectedPaperUpdatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 发布预览A14返回的原样试卷updatedAt，首次发布锁卷后比较；成功请求重放先识别原任务，不再校验该前置令牌，也不将令牌加入业务参数去重比较。 |
+| `opensAt` | [Timestamp](api-models.md#timestamp) 或 null | 否 | 默认 `null`；计划开放时间；省略或NULL表示从publishedAt立即开放。允许过去时间，不能因此在发布前作答。 |
+| `closesAt` | [Timestamp](api-models.md#timestamp) 或 null | 否 | 默认 `null`；任务统一硬截止；省略或NULL表示无自动截止。两项均非空时必须晚于opensAt，首发时还须晚于锁内实际发布时间。与closedAt不同。 |
+| `timeLimitMinutes` | [TaskTimeLimitMinutes](api-models.md#tasktimelimitminutes) | 否 | 默认 `null` |
 
 未知字段：拒绝。
+
+额外业务校验：
+
+- 时间采用Timestamp格式，必须是有效有限UTC时刻；closesAt与opensAt同时非空时，closesAt必须严格晚于opensAt。
+- timeLimitMinutes为NULL或1—2147483647的严格整数，不能使用布尔、小数或0。
+- 已成功请求先识别原任务；当前时间是否已过截止不影响成功重放。
+- 首发在等待管理锁/请求锁后重新取服务器时间，closesAt必须晚于该时刻；三项配置发布后不可修改。
 
 ## PublishTaskResult
 
@@ -1116,7 +1260,7 @@ title可省略，默认原名前196字符加（副本）；总长最多200字符
 | `paperItemId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
 | `student` | [StudentSnapshot](api-models.md#studentsnapshot) | 是 | 见引用模型及业务规则 |
 | `order` | integer | 是 | 最小 `1` |
-| `question` | [QuestionContent](api-models.md#questioncontent) | 是 | 见引用模型及业务规则 |
+| `question` | [PaperQuestionContent](api-models.md#paperquestioncontent) | 是 | 见引用模型及业务规则 |
 | `fullScore` | [PositiveScore](api-models.md#positivescore) | 是 | 见引用模型及业务规则 |
 | `answerContent` | [AnswerValue](api-models.md#answervalue) | 是 | 见引用模型及业务规则 |
 | `version` | integer | 是 | 最小 `1` |
@@ -1298,7 +1442,7 @@ title可省略，默认原名前196字符加（副本）；总长最多200字符
 
 ## GradeSaveResult
 
-事务提交后返回新版本；前端使用answer.version更新本地版本，再继续操作。
+同事务成功返回新TeacherAnswer及整项任务TaskProgress。progress始终是整个任务，不随班级/题目筛选变化；当前班级/题目范围counts另由A41读取。A44/A45不改变正式评分或已阅数量；A45即使草稿已NULL仍version+1。
 
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
@@ -1415,7 +1559,7 @@ title可省略，默认原名前196字符加（副本）；总长最多200字符
 
 ## QuestionAnalysis
 
-rate=已评分得分总和/(gradedCount*fullScore)*100；correctRate仅客观题，沿用当前前端“已评分中获得满分份数比例”，主观题null；两者不混为知识掌握度。
+rate=正式得分总和/(gradedCount*fullScore)*100；correctRate仅客观题，为该题已评分中获得满分份数比例（界面称客观题满分率），主观题null。均值和百分率用十进制四舍五入至两位；未作答仅指已交整题空白，部分填空和判断false算已作答。optionCounts按全部已提交答案统计，多选每个选项分别计数。
 
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
@@ -1435,7 +1579,7 @@ rate=已评分得分总和/(gradedCount*fullScore)*100；correctRate仅客观题
 
 ## DistributionBand
 
-按满分得分率划分0/20/40/60/80/100五段，左闭右开，最后一段含100%；label按本卷满分换算。
+按满分得分率划分0/20/40/60/80/100五段，左闭右开，最后一段含100%；比较使用未舍入分数，label按本卷满分换算并保留必要精度（极小满分也不合并边界）。
 
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
@@ -1573,7 +1717,7 @@ asOf为计算时间而非跨请求快照令牌；同一次返回内统计使用�
 
 ## TaskResultsPage
 
-以固定接收学生为分页单位；列为锁定试卷题目。待阅不填0，单元格用answerId进入A43核查。
+按固定学生快照学号及taskStudentId稳定分页，题列按冻结题序。每项接口响应内一次一致读取；asOf是计算时间，不是跨请求版本。只为当前页构造单元格，未交不公开草稿。
 
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
@@ -1604,8 +1748,51 @@ asOf为计算时间而非跨请求快照令牌；同一次返回内统计使用�
 | `questionCount` | integer | 是 | 最小 `1` |
 | `fullScore` | [TotalScore](api-models.md#totalscore) | 是 | 见引用模型及业务规则 |
 | `submittedAt` | [Timestamp](api-models.md#timestamp) 或 null | 是 | 见引用模型及业务规则 |
+| `opensAt` | [Timestamp](api-models.md#timestamp) 或 null | 是 | 计划开放时间；省略或NULL表示从publishedAt立即开放。允许过去时间，不能因此在发布前作答。 |
+| `closesAt` | [Timestamp](api-models.md#timestamp) 或 null | 是 | 任务统一硬截止；省略或NULL表示无自动截止。两项均非空时必须晚于opensAt，首发时还须晚于锁内实际发布时间。与closedAt不同。 |
+| `timeLimitMinutes` | [TaskTimeLimitMinutes](api-models.md#tasktimelimitminutes) | 是 | 见引用模型及业务规则 |
+| `availability` | [TaskAvailability](api-models.md#taskavailability) | 是 | 见引用模型及业务规则 |
+| `effectiveDeadlineAt` | [Timestamp](api-models.md#timestamp) 或 null | 是 | 首次开始固定的个人有效截止；统一截止与开始加个人时长中的较早者，未开始或不限时为空。 |
+| `autoSubmitPending` | boolean | 是 | 自然到期且已开始未完成收卷。仅表示等待服务器收卷，不能视作提交回执；教师提前结束草稿为false。 |
 
 未知字段：拒绝。
+
+条件约束：
+
+```json
+[
+  {
+    "if": {
+      "properties": {
+        "taskStatus": {
+          "const": "closed"
+        }
+      },
+      "required": [
+        "taskStatus"
+      ]
+    },
+    "then": {
+      "properties": {
+        "availability": {
+          "const": "closed"
+        }
+      }
+    },
+    "else": {
+      "properties": {
+        "availability": {
+          "enum": [
+            "scheduled",
+            "active",
+            "expired"
+          ]
+        }
+      }
+    }
+  }
+]
+```
 
 ## StudentTaskPage
 
@@ -1615,6 +1802,7 @@ asOf为计算时间而非跨请求快照令牌；同一次返回内统计使用�
 | `page` | integer | 是 | 最小 `1` |
 | `pageSize` | integer | 是 | 最小 `1`；最大 `100` |
 | `total` | integer | 是 | 最小 `0` |
+| `serverNow` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
 
 未知字段：拒绝。
 
@@ -1682,7 +1870,7 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 
 ## StudentReceipt
 
-回执不包含成绩、教师评语、参考答案或评分草稿；重复提交返回同一记录和submittedAt。
+回执不包含成绩、教师评语、参考答案或评分草稿。重复提交返回原回执；submittedAt为实际执行收卷的服务器时间，不倒写截止时间。
 
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
@@ -1691,12 +1879,13 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | `title` | string | 是 | 最短 `1`；最长 `200` |
 | `status` | string | 是 | 固定 `"submitted"` |
 | `submittedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `submissionSource` | string / null | 是 | 取值 `["student","timeout",null]`；student为主动提交，timeout为自然到期提交；历史来源未知为NULL。由服务器确定，不接受客户端指定。 |
 
 未知字段：拒绝。
 
 ## StudentTaskNotStarted
 
-发布已生成taskStudentId；未开始仍有各题虚拟空答案和版本0，读取不创建答案记录。
+开始前始终只读；未开放、已截止、已结束或设置个人限时时只返回说明/时间摘要，questions与answers均为空数组，不能先读题再启动计时。开放且无个人限时可读取题面和版本0；读取不创建作答记录。
 
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
@@ -1710,15 +1899,22 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | `taskStatus` | string | 是 | 取值 `["open","closed"]` |
 | `questionCount` | integer | 是 | 最小 `1` |
 | `fullScore` | [TotalScore](api-models.md#totalscore) | 是 | 见引用模型及业务规则 |
-| `questions` | 数组＜[StudentQuestion](api-models.md#studentquestion)＞ | 是 | 最少项 `1` |
-| `answers` | 数组＜[EmptyStudentAnswerView](api-models.md#emptystudentanswerview)＞ | 是 | 最少项 `1` |
+| `questions` | 数组＜[StudentQuestion](api-models.md#studentquestion)＞ | 是 | 最少项 `0` |
+| `answers` | 数组＜[EmptyStudentAnswerView](api-models.md#emptystudentanswerview)＞ | 是 | 最少项 `0` |
 | `canStart` | boolean | 是 | 见引用模型及业务规则 |
-| `canSave` | boolean | 是 | 见引用模型及业务规则 |
-| `canSubmit` | boolean | 是 | 见引用模型及业务规则 |
-| `readOnly` | boolean | 是 | 见引用模型及业务规则 |
+| `canSave` | boolean | 是 | 固定 `false` |
+| `canSubmit` | boolean | 是 | 固定 `false` |
+| `readOnly` | boolean | 是 | 固定 `true` |
 | `answerStatus` | string | 是 | 固定 `"not_started"` |
 | `startedAt` | null | 是 | 见引用模型及业务规则 |
 | `savedAt` | null | 是 | 见引用模型及业务规则 |
+| `opensAt` | [Timestamp](api-models.md#timestamp) 或 null | 是 | 计划开放时间；省略或NULL表示从publishedAt立即开放。允许过去时间，不能因此在发布前作答。 |
+| `closesAt` | [Timestamp](api-models.md#timestamp) 或 null | 是 | 任务统一硬截止；省略或NULL表示无自动截止。两项均非空时必须晚于opensAt，首发时还须晚于锁内实际发布时间。与closedAt不同。 |
+| `timeLimitMinutes` | [TaskTimeLimitMinutes](api-models.md#tasktimelimitminutes) | 是 | 见引用模型及业务规则 |
+| `availability` | [TaskAvailability](api-models.md#taskavailability) | 是 | 见引用模型及业务规则 |
+| `serverNow` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `effectiveDeadlineAt` | null | 是 | 未开始尚未计算个人有效截止。 |
+| `autoSubmitPending` | boolean | 是 | 固定 `false`；自然到期且已开始未完成收卷。仅表示等待服务器收卷，不能视作提交回执；教师提前结束草稿为false。 |
 
 未知字段：拒绝。
 
@@ -1729,26 +1925,17 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
   {
     "if": {
       "properties": {
-        "taskStatus": {
-          "const": "open"
+        "availability": {
+          "const": "active"
         }
       },
       "required": [
-        "taskStatus"
+        "availability"
       ]
     },
     "then": {
       "properties": {
         "canStart": {
-          "const": true
-        },
-        "canSave": {
-          "const": false
-        },
-        "canSubmit": {
-          "const": false
-        },
-        "readOnly": {
           "const": true
         }
       }
@@ -1757,15 +1944,86 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
       "properties": {
         "canStart": {
           "const": false
+        }
+      }
+    }
+  },
+  {
+    "if": {
+      "anyOf": [
+        {
+          "properties": {
+            "availability": {
+              "enum": [
+                "scheduled",
+                "expired",
+                "closed"
+              ]
+            }
+          },
+          "required": [
+            "availability"
+          ]
         },
-        "canSave": {
-          "const": false
+        {
+          "properties": {
+            "timeLimitMinutes": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "timeLimitMinutes"
+          ]
+        }
+      ]
+    },
+    "then": {
+      "properties": {
+        "questions": {
+          "maxItems": 0
         },
-        "canSubmit": {
-          "const": false
+        "answers": {
+          "maxItems": 0
+        }
+      }
+    },
+    "else": {
+      "properties": {
+        "questions": {
+          "minItems": 1
         },
-        "readOnly": {
-          "const": true
+        "answers": {
+          "minItems": 1
+        }
+      }
+    }
+  },
+  {
+    "if": {
+      "properties": {
+        "taskStatus": {
+          "const": "closed"
+        }
+      },
+      "required": [
+        "taskStatus"
+      ]
+    },
+    "then": {
+      "properties": {
+        "availability": {
+          "const": "closed"
+        }
+      }
+    },
+    "else": {
+      "properties": {
+        "availability": {
+          "enum": [
+            "scheduled",
+            "active",
+            "expired"
+          ]
         }
       }
     }
@@ -1775,7 +2033,7 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 
 ## StudentTaskDraft
 
-开放时可写，关闭后仍返回本人草稿，只读并显示尚未提交。
+首次开始时间与有效截止由服务器固定；重进不重新计时。自然到期只读且可能autoSubmitPending，按库内已保存答案自动最终化；手动提前结束仍保留未提交草稿。
 
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
@@ -1791,13 +2049,20 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | `fullScore` | [TotalScore](api-models.md#totalscore) | 是 | 见引用模型及业务规则 |
 | `questions` | 数组＜[StudentQuestion](api-models.md#studentquestion)＞ | 是 | 最少项 `1` |
 | `answers` | 数组＜[StudentAnswerView](api-models.md#studentanswerview)＞ | 是 | 最少项 `1` |
-| `canStart` | boolean | 是 | 见引用模型及业务规则 |
+| `canStart` | boolean | 是 | 固定 `false` |
 | `canSave` | boolean | 是 | 见引用模型及业务规则 |
 | `canSubmit` | boolean | 是 | 见引用模型及业务规则 |
 | `readOnly` | boolean | 是 | 见引用模型及业务规则 |
 | `answerStatus` | string | 是 | 固定 `"draft"` |
 | `startedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
 | `savedAt` | [Timestamp](api-models.md#timestamp) 或 null | 是 | 见引用模型及业务规则 |
+| `opensAt` | [Timestamp](api-models.md#timestamp) 或 null | 是 | 计划开放时间；省略或NULL表示从publishedAt立即开放。允许过去时间，不能因此在发布前作答。 |
+| `closesAt` | [Timestamp](api-models.md#timestamp) 或 null | 是 | 任务统一硬截止；省略或NULL表示无自动截止。两项均非空时必须晚于opensAt，首发时还须晚于锁内实际发布时间。与closedAt不同。 |
+| `timeLimitMinutes` | [TaskTimeLimitMinutes](api-models.md#tasktimelimitminutes) | 是 | 见引用模型及业务规则 |
+| `availability` | [TaskAvailability](api-models.md#taskavailability) | 是 | 见引用模型及业务规则 |
+| `serverNow` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `effectiveDeadlineAt` | [Timestamp](api-models.md#timestamp) 或 null | 是 | 首次开始固定的个人有效截止；统一截止与开始加个人时长中的较早者，未开始或不限时为空。 |
+| `autoSubmitPending` | boolean | 是 | 自然到期且已开始未完成收卷。仅表示等待服务器收卷，不能视作提交回执；教师提前结束草稿为false。 |
 
 未知字段：拒绝。
 
@@ -1807,9 +2072,65 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 [
   {
     "if": {
+      "anyOf": [
+        {
+          "properties": {
+            "availability": {
+              "enum": [
+                "scheduled",
+                "expired",
+                "closed"
+              ]
+            }
+          },
+          "required": [
+            "availability"
+          ]
+        },
+        {
+          "properties": {
+            "autoSubmitPending": {
+              "const": true
+            }
+          },
+          "required": [
+            "autoSubmitPending"
+          ]
+        }
+      ]
+    },
+    "then": {
+      "properties": {
+        "canSave": {
+          "const": false
+        },
+        "canSubmit": {
+          "const": false
+        },
+        "readOnly": {
+          "const": true
+        }
+      }
+    },
+    "else": {
+      "properties": {
+        "canSave": {
+          "const": true
+        },
+        "canSubmit": {
+          "const": true
+        },
+        "readOnly": {
+          "const": false
+        }
+      }
+    }
+  },
+  {
+    "if": {
       "properties": {
         "taskStatus": {
-          "const": "open"
+          "const": "closed"
         }
       },
       "required": [
@@ -1818,39 +2139,31 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
     },
     "then": {
       "properties": {
-        "canStart": {
-          "const": false
-        },
-        "canSave": {
-          "const": true
-        },
-        "canSubmit": {
-          "const": true
-        },
-        "readOnly": {
-          "const": false
+        "availability": {
+          "const": "closed"
         }
       }
     },
     "else": {
       "properties": {
-        "canStart": {
-          "const": false
-        },
-        "canSave": {
-          "const": false
-        },
-        "canSubmit": {
-          "const": false
-        },
-        "readOnly": {
-          "const": true
+        "availability": {
+          "enum": [
+            "scheduled",
+            "active",
+            "expired"
+          ]
         }
       }
     }
   }
 ]
 ```
+
+额外业务校验：
+
+- 服务器检查任务开放状态和个人有效截止，不能只看taskStatus=open；当前时间达到个人截止时禁止新的学生答案写入。
+- availability是整项任务的阶段，个人限时到期不会使其他学生过期。
+- 手动关闭未交草稿只读且不代交，autoSubmitPending=false；自然到期处理中只读且autoSubmitPending=true。
 
 ## StudentTaskSubmitted
 
@@ -1868,8 +2181,49 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | `canSave` | boolean | 是 | 固定 `false` |
 | `canSubmit` | boolean | 是 | 固定 `false` |
 | `readOnly` | boolean | 是 | 固定 `true` |
+| `serverNow` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `availability` | [TaskAvailability](api-models.md#taskavailability) | 是 | 见引用模型及业务规则 |
+| `effectiveDeadlineAt` | [Timestamp](api-models.md#timestamp) 或 null | 是 | 首次开始固定的个人有效截止；统一截止与开始加个人时长中的较早者，未开始或不限时为空。 |
+| `autoSubmitPending` | boolean | 是 | 固定 `false`；自然到期且已开始未完成收卷。仅表示等待服务器收卷，不能视作提交回执；教师提前结束草稿为false。 |
 
 未知字段：拒绝。
+
+条件约束：
+
+```json
+[
+  {
+    "if": {
+      "properties": {
+        "taskStatus": {
+          "const": "closed"
+        }
+      },
+      "required": [
+        "taskStatus"
+      ]
+    },
+    "then": {
+      "properties": {
+        "availability": {
+          "const": "closed"
+        }
+      }
+    },
+    "else": {
+      "properties": {
+        "availability": {
+          "enum": [
+            "scheduled",
+            "active",
+            "expired"
+          ]
+        }
+      }
+    }
+  }
+]
+```
 
 ## StudentTaskView
 
@@ -1906,7 +2260,7 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
-| `answerVersions` | 数组＜object＞ | 是 | 最少项 `1` |
+| `answerVersions` | 数组＜object＞ | 是 | 最少项 `1`；最多项 `999` |
 
 未知字段：拒绝。
 
@@ -1978,6 +2332,1593 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | --- | --- | --- | --- |
 | `task` | [TeacherTaskDetail](api-models.md#teachertaskdetail) | 是 | 见引用模型及业务规则 |
 | `replayed` | boolean | 是 | 固定 `true` |
+
+未知字段：拒绝。
+
+## ImportContentBlock
+
+类型：[TextBlock](api-models.md#textblock) 或 [ImportImageBlock](api-models.md#importimageblock)。
+
+分支依据：`type`。
+
+## ImportContentBlocks
+
+类型：数组＜[ImportContentBlock](api-models.md#importcontentblock)＞。最少项 `1`；最多项 `200`。
+
+## ImportImageBlock
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `type` | string | 是 | 固定 `"image"` |
+| `assetPath` | string | 是 | 最长 `255`；格式规则 `"^assets/[^/\\\\:]+\\.([pP][nN][gG]\|[jJ][pP][gG]\|[jJ][pP][eE][gG]\|[wW][eE][bB][pP])$"` |
+| `alt` | string | 否 | 最长 `300` |
+
+未知字段：拒绝。
+
+## ImportOption
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `id` | string | 是 | 最短 `1`；最长 `16`；格式规则 `"^[A-Za-z0-9_-]+$"` |
+| `content` | [ImportContentBlocks](api-models.md#importcontentblocks) | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## QuestionImportMapping
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `importKey` | string | 是 | 最短 `1`；最长 `100`；格式规则 `"^(?=.*\\S)[^\\u0000-\\u001F\\u007F]+$"` |
+| `sourceNumber` | string | 否 | 最短 `1`；最长 `100`；格式规则 `"^(?=.*\\S)[^\\u0000-\\u001F\\u007F]+$"` |
+| `questionId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## QuestionImportResult
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `importId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `packageId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `replayed` | boolean | 是 | 固定 `true` |
+| `questionCount` | integer | 是 | 最小 `1`；最大 `100` |
+| `mediaCount` | integer | 是 | 最小 `0`；最大 `400` |
+| `createdQuestionCount` | integer | 是 | 固定 `0`；最小 `0`；最大 `100` |
+| `createdMediaCount` | integer | 是 | 固定 `0`；最小 `0`；最大 `400` |
+| `items` | 数组＜[QuestionImportMapping](api-models.md#questionimportmapping)＞ | 是 | 最少项 `1`；最多项 `100` |
+| `createdAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## QuestionImportUploadRequest
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `file` | string | 是 | 格式 `"binary"`；标准 ZIP，最多50 MiB；只接受这一个字段。 |
+
+未知字段：拒绝。
+
+## TaskAvailability
+
+服务器以同一次serverNow计算：closed优先，其后closesAt<=now为expired、opensAt>now为scheduled，其余active。与持久status=open/closed不同；个人时长到期不使整项任务expired。
+
+类型：string。取值 `["scheduled","active","expired","closed"]`。
+
+## TaskTimeLimitMinutes
+
+可空正整数分钟，NULL表示不限个人时长；本轮只保存配置，个人实际计时随A49—A54接入。
+
+类型：integer / null。最小 `1`；最大 `2147483647`。
+
+## KnowledgeSourceRef
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `title` | string | 是 | 最短 `1`；最长 `200` |
+| `url` | string | 是 | 最短 `1`；最长 `2000`；格式规则 `"^https?://[^\\s]+$"` |
+| `location` | string | 是 | 最长 `200` |
+
+未知字段：拒绝。
+
+## KnowledgeBookNode
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `id` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `nodeType` | string | 是 | 固定 `"book"` |
+| `parentId` | null | 是 | 见引用模型及业务规则 |
+| `name` | string | 是 | 最短 `1`；最长 `50`；格式规则 `"^[^\\s/\\\\]+$"` |
+| `sortOrder` | integer | 是 | 最小 `1`；最大 `2147483647` |
+| `status` | string | 是 | 取值 `["active","inactive"]` |
+| `effectiveActive` | boolean | 是 | 自身和全部祖先均启用。 |
+| `selectable` | boolean | 是 | 第四级且整条链启用，才允许新增选择。 |
+| `createdAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `updatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `subject` | string | 是 | 最短 `1`；最长 `50` |
+| `publisher` | string | 是 | 最短 `1`；最长 `100` |
+| `edition` | string | 是 | 最短 `1`；最长 `100` |
+| `gradeLevel` | integer | 是 | 最小 `1`；最大 `12` |
+| `volume` | string | 是 | 取值 `["上册","下册","全一册"]` |
+
+未知字段：拒绝。
+
+## KnowledgeUnitNode
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `id` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `nodeType` | string | 是 | 固定 `"unit"` |
+| `parentId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `name` | string | 是 | 最短 `1`；最长 `50`；格式规则 `"^[^\\s/\\\\]+$"` |
+| `sortOrder` | integer | 是 | 最小 `1`；最大 `2147483647` |
+| `status` | string | 是 | 取值 `["active","inactive"]` |
+| `effectiveActive` | boolean | 是 | 自身和全部祖先均启用。 |
+| `selectable` | boolean | 是 | 第四级且整条链启用，才允许新增选择。 |
+| `createdAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `updatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## KnowledgeLessonNode
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `id` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `nodeType` | string | 是 | 固定 `"lesson"` |
+| `parentId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `name` | string | 是 | 最短 `1`；最长 `50`；格式规则 `"^[^\\s/\\\\]+$"` |
+| `sortOrder` | integer | 是 | 最小 `1`；最大 `2147483647` |
+| `status` | string | 是 | 取值 `["active","inactive"]` |
+| `effectiveActive` | boolean | 是 | 自身和全部祖先均启用。 |
+| `selectable` | boolean | 是 | 第四级且整条链启用，才允许新增选择。 |
+| `createdAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `updatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## KnowledgePointNode
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `id` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `nodeType` | string | 是 | 固定 `"point"` |
+| `parentId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `name` | string | 是 | 最短 `1`；最长 `50`；格式规则 `"^[^\\s/\\\\]+$"` |
+| `sortOrder` | integer | 是 | 最小 `1`；最大 `2147483647` |
+| `status` | string | 是 | 取值 `["active","inactive"]` |
+| `effectiveActive` | boolean | 是 | 自身和全部祖先均启用。 |
+| `selectable` | boolean | 是 | 第四级且整条链启用，才允许新增选择。 |
+| `createdAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `updatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `contentScope` | string | 是 | 取值 `["textbook","textbook_extension","project_extension"]` |
+| `description` | string | 是 | 最短 `1`；最长 `2000` |
+| `boundary` | string / null | 是 | 最长 `2000` |
+| `sourceRefs` | 数组＜[KnowledgeSourceRef](api-models.md#knowledgesourceref)＞ | 是 | 最多项 `20` |
+
+未知字段：拒绝。
+
+## KnowledgeNode
+
+类型：[KnowledgeBookNode](api-models.md#knowledgebooknode) 或 [KnowledgeUnitNode](api-models.md#knowledgeunitnode) 或 [KnowledgeLessonNode](api-models.md#knowledgelessonnode) 或 [KnowledgePointNode](api-models.md#knowledgepointnode)。
+
+## KnowledgeNodeList
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `items` | 数组＜[KnowledgeNode](api-models.md#knowledgenode)＞ | 是 | 见引用模型及业务规则 |
+| `permissions` | [KnowledgePermissions](api-models.md#knowledgepermissions) | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## KnowledgeGroups
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `books` | 数组＜[KnowledgeBookNode](api-models.md#knowledgebooknode)＞ | 是 | 项目不可重复 |
+| `units` | 数组＜[KnowledgeUnitNode](api-models.md#knowledgeunitnode)＞ | 是 | 项目不可重复 |
+| `lessons` | 数组＜[KnowledgeLessonNode](api-models.md#knowledgelessonnode)＞ | 是 | 项目不可重复 |
+| `points` | 数组＜[KnowledgePointNode](api-models.md#knowledgepointnode)＞ | 是 | 项目不可重复 |
+
+未知字段：拒绝。
+
+## KnowledgeNodeCreateRequest
+
+册书必须提供全部身份字段；非册书禁止身份字段。具体点必须提供contentScope和description，其余层禁止具体点字段。教师和编号由服务器确定。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `nodeType` | string | 是 | 取值 `["book","unit","lesson","point"]` |
+| `parentId` | [UUID](api-models.md#uuid) 或 null | 是 | 见引用模型及业务规则 |
+| `name` | string | 是 | 最短 `1`；最长 `50`；格式规则 `"^[^\\s/\\\\]+$"` |
+| `sortOrder` | integer | 否 | 默认 `1`；最小 `1`；最大 `2147483647` |
+| `status` | string | 否 | 取值 `["active","inactive"]`；默认 `"active"` |
+| `contentScope` | string 或 null | 否 | 见引用模型及业务规则 |
+| `description` | string 或 null | 否 | 见引用模型及业务规则 |
+| `boundary` | string / null 或 null | 否 | 见引用模型及业务规则 |
+| `sourceRefs` | 数组＜[KnowledgeSourceRef](api-models.md#knowledgesourceref)＞ 或 null | 否 | 见引用模型及业务规则 |
+| `subject` | string 或 null | 否 | 见引用模型及业务规则 |
+| `publisher` | string 或 null | 否 | 见引用模型及业务规则 |
+| `edition` | string 或 null | 否 | 见引用模型及业务规则 |
+| `gradeLevel` | integer 或 null | 否 | 见引用模型及业务规则 |
+| `volume` | string 或 null | 否 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+条件约束：
+
+```json
+[
+  {
+    "if": {
+      "properties": {
+        "nodeType": {
+          "const": "book"
+        }
+      },
+      "required": [
+        "nodeType"
+      ]
+    },
+    "then": {
+      "required": [
+        "subject",
+        "publisher",
+        "edition",
+        "gradeLevel",
+        "volume"
+      ],
+      "properties": {
+        "parentId": {
+          "type": "null"
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "publisher": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "edition": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "gradeLevel": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12
+        },
+        "volume": {
+          "type": "string",
+          "enum": [
+            "上册",
+            "下册",
+            "全一册"
+          ]
+        }
+      }
+    },
+    "else": {
+      "properties": {
+        "parentId": {
+          "$ref": "#/components/schemas/UUID"
+        },
+        "subject": {
+          "type": "null"
+        },
+        "publisher": {
+          "type": "null"
+        },
+        "edition": {
+          "type": "null"
+        },
+        "gradeLevel": {
+          "type": "null"
+        },
+        "volume": {
+          "type": "null"
+        }
+      }
+    }
+  },
+  {
+    "if": {
+      "properties": {
+        "nodeType": {
+          "const": "point"
+        }
+      },
+      "required": [
+        "nodeType"
+      ]
+    },
+    "then": {
+      "required": [
+        "contentScope",
+        "description"
+      ],
+      "properties": {
+        "contentScope": {
+          "type": "string",
+          "enum": [
+            "textbook",
+            "textbook_extension",
+            "project_extension"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      }
+    },
+    "else": {
+      "properties": {
+        "contentScope": {
+          "type": "null"
+        },
+        "description": {
+          "type": "null"
+        },
+        "boundary": {
+          "type": "null"
+        },
+        "sourceRefs": {
+          "type": "null"
+        }
+      }
+    }
+  }
+]
+```
+
+## KnowledgeNodePatchRequest
+
+完整保存可变字段；点必须带contentScope和description。身份、类型、上级不可修改。停用不释放名称，目录不提供删除。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `name` | string | 是 | 最短 `1`；最长 `50`；格式规则 `"^[^\\s/\\\\]+$"` |
+| `sortOrder` | integer | 否 | 默认 `1`；最小 `1`；最大 `2147483647` |
+| `status` | string | 否 | 取值 `["active","inactive"]`；默认 `"active"` |
+| `contentScope` | string 或 null | 否 | 见引用模型及业务规则 |
+| `description` | string 或 null | 否 | 见引用模型及业务规则 |
+| `boundary` | string / null 或 null | 否 | 见引用模型及业务规则 |
+| `sourceRefs` | 数组＜[KnowledgeSourceRef](api-models.md#knowledgesourceref)＞ 或 null | 否 | 见引用模型及业务规则 |
+| `expectedUpdatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## SingleQuestionWriteContent
+
+题型内容；纯文本块和图片块必须有可显示内容。选项编号唯一，参考答案引用有效选项；填空参考数组长度等于blankCount；题干和选项不同图片合计不超过4张。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `questionType` | string | 是 | 固定 `"single"` |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `stem` | [ContentBlocks](api-models.md#contentblocks) | 是 | 见引用模型及业务规则 |
+| `options` | 数组＜[Option](api-models.md#option)＞ | 是 | 最少项 `2`；最多项 `20` |
+| `blankCount` | integer | 是 | 固定 `0` |
+| `referenceAnswer` | string | 是 | 最短 `1`；最长 `16` |
+| `rubric` | string | 是 | 最短 `0`；最长 `10000` |
+| `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
+
+未知字段：拒绝。
+
+## SinglePaperQuestionWriteContent
+
+仅已有legacy卷内项可传空编号并保留自身旧快照；新增项或更换选择必须1—20点。只写本卷快照，不回写题库。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `questionType` | string | 是 | 固定 `"single"` |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `stem` | [ContentBlocks](api-models.md#contentblocks) | 是 | 见引用模型及业务规则 |
+| `options` | 数组＜[Option](api-models.md#option)＞ | 是 | 最少项 `2`；最多项 `20` |
+| `blankCount` | integer | 是 | 固定 `0` |
+| `referenceAnswer` | string | 是 | 最短 `1`；最长 `16` |
+| `rubric` | string | 是 | 最短 `0`；最长 `10000` |
+| `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `0`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
+
+未知字段：拒绝。
+
+## SinglePaperQuestionContent
+
+题型内容；纯文本块和图片块必须有可显示内容。选项编号唯一，参考答案引用有效选项；填空参考数组长度等于blankCount；题干和选项不同图片合计不超过4张。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `questionType` | string | 是 | 固定 `"single"` |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `stem` | [ContentBlocks](api-models.md#contentblocks) | 是 | 见引用模型及业务规则 |
+| `options` | 数组＜[Option](api-models.md#option)＞ | 是 | 最少项 `2`；最多项 `20` |
+| `blankCount` | integer | 是 | 固定 `0` |
+| `referenceAnswer` | string | 是 | 最短 `1`；最长 `16` |
+| `rubric` | string | 是 | 最短 `0`；最长 `10000` |
+| `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `0`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
+| `knowledgeGroups` | [KnowledgeGroups](api-models.md#knowledgegroups) | 是 | 仅返回 |
+| `knowledgeTags` | 数组＜string＞ | 是 | 项目不可重复；仅返回；冻结快照标签；旧无编号快照允许保留原名称中的空白，前端只在显示时去空白，不改写历史数据。新目录名称严格无空白。 |
+
+未知字段：拒绝。
+
+## MultipleQuestionWriteContent
+
+题型内容；纯文本块和图片块必须有可显示内容。选项编号唯一，参考答案引用有效选项；填空参考数组长度等于blankCount；题干和选项不同图片合计不超过4张。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `questionType` | string | 是 | 固定 `"multiple"` |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `stem` | [ContentBlocks](api-models.md#contentblocks) | 是 | 见引用模型及业务规则 |
+| `options` | 数组＜[Option](api-models.md#option)＞ | 是 | 最少项 `2`；最多项 `20` |
+| `blankCount` | integer | 是 | 固定 `0` |
+| `referenceAnswer` | 数组＜string＞ | 是 | 最少项 `1`；最多项 `20`；项目不可重复 |
+| `rubric` | string | 是 | 最短 `0`；最长 `10000` |
+| `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
+
+未知字段：拒绝。
+
+## MultiplePaperQuestionWriteContent
+
+仅已有legacy卷内项可传空编号并保留自身旧快照；新增项或更换选择必须1—20点。只写本卷快照，不回写题库。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `questionType` | string | 是 | 固定 `"multiple"` |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `stem` | [ContentBlocks](api-models.md#contentblocks) | 是 | 见引用模型及业务规则 |
+| `options` | 数组＜[Option](api-models.md#option)＞ | 是 | 最少项 `2`；最多项 `20` |
+| `blankCount` | integer | 是 | 固定 `0` |
+| `referenceAnswer` | 数组＜string＞ | 是 | 最少项 `1`；最多项 `20`；项目不可重复 |
+| `rubric` | string | 是 | 最短 `0`；最长 `10000` |
+| `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `0`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
+
+未知字段：拒绝。
+
+## MultiplePaperQuestionContent
+
+题型内容；纯文本块和图片块必须有可显示内容。选项编号唯一，参考答案引用有效选项；填空参考数组长度等于blankCount；题干和选项不同图片合计不超过4张。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `questionType` | string | 是 | 固定 `"multiple"` |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `stem` | [ContentBlocks](api-models.md#contentblocks) | 是 | 见引用模型及业务规则 |
+| `options` | 数组＜[Option](api-models.md#option)＞ | 是 | 最少项 `2`；最多项 `20` |
+| `blankCount` | integer | 是 | 固定 `0` |
+| `referenceAnswer` | 数组＜string＞ | 是 | 最少项 `1`；最多项 `20`；项目不可重复 |
+| `rubric` | string | 是 | 最短 `0`；最长 `10000` |
+| `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `0`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
+| `knowledgeGroups` | [KnowledgeGroups](api-models.md#knowledgegroups) | 是 | 仅返回 |
+| `knowledgeTags` | 数组＜string＞ | 是 | 项目不可重复；仅返回；冻结快照标签；旧无编号快照允许保留原名称中的空白，前端只在显示时去空白，不改写历史数据。新目录名称严格无空白。 |
+
+未知字段：拒绝。
+
+## JudgeQuestionWriteContent
+
+题型内容；纯文本块和图片块必须有可显示内容。选项编号唯一，参考答案引用有效选项；填空参考数组长度等于blankCount；题干和选项不同图片合计不超过4张。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `questionType` | string | 是 | 固定 `"judge"` |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `stem` | [ContentBlocks](api-models.md#contentblocks) | 是 | 见引用模型及业务规则 |
+| `options` | 数组＜[Option](api-models.md#option)＞ | 是 | 默认 `[]`；最多项 `0` |
+| `blankCount` | integer | 是 | 固定 `0` |
+| `referenceAnswer` | string | 是 | 取值 `["true","false"]` |
+| `rubric` | string | 是 | 最短 `0`；最长 `10000` |
+| `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
+
+未知字段：拒绝。
+
+## JudgePaperQuestionWriteContent
+
+仅已有legacy卷内项可传空编号并保留自身旧快照；新增项或更换选择必须1—20点。只写本卷快照，不回写题库。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `questionType` | string | 是 | 固定 `"judge"` |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `stem` | [ContentBlocks](api-models.md#contentblocks) | 是 | 见引用模型及业务规则 |
+| `options` | 数组＜[Option](api-models.md#option)＞ | 是 | 默认 `[]`；最多项 `0` |
+| `blankCount` | integer | 是 | 固定 `0` |
+| `referenceAnswer` | string | 是 | 取值 `["true","false"]` |
+| `rubric` | string | 是 | 最短 `0`；最长 `10000` |
+| `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `0`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
+
+未知字段：拒绝。
+
+## JudgePaperQuestionContent
+
+题型内容；纯文本块和图片块必须有可显示内容。选项编号唯一，参考答案引用有效选项；填空参考数组长度等于blankCount；题干和选项不同图片合计不超过4张。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `questionType` | string | 是 | 固定 `"judge"` |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `stem` | [ContentBlocks](api-models.md#contentblocks) | 是 | 见引用模型及业务规则 |
+| `options` | 数组＜[Option](api-models.md#option)＞ | 是 | 默认 `[]`；最多项 `0` |
+| `blankCount` | integer | 是 | 固定 `0` |
+| `referenceAnswer` | string | 是 | 取值 `["true","false"]` |
+| `rubric` | string | 是 | 最短 `0`；最长 `10000` |
+| `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `0`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
+| `knowledgeGroups` | [KnowledgeGroups](api-models.md#knowledgegroups) | 是 | 仅返回 |
+| `knowledgeTags` | 数组＜string＞ | 是 | 项目不可重复；仅返回；冻结快照标签；旧无编号快照允许保留原名称中的空白，前端只在显示时去空白，不改写历史数据。新目录名称严格无空白。 |
+
+未知字段：拒绝。
+
+## BlankQuestionWriteContent
+
+题型内容；纯文本块和图片块必须有可显示内容。选项编号唯一，参考答案引用有效选项；填空参考数组长度等于blankCount；题干和选项不同图片合计不超过4张。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `questionType` | string | 是 | 固定 `"blank"` |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `stem` | [ContentBlocks](api-models.md#contentblocks) | 是 | 见引用模型及业务规则 |
+| `options` | 数组＜[Option](api-models.md#option)＞ | 是 | 默认 `[]`；最多项 `0` |
+| `blankCount` | integer | 是 | 最小 `1`；最大 `999` |
+| `referenceAnswer` | 数组＜string＞ | 是 | 最少项 `1`；最多项 `999` |
+| `rubric` | string | 是 | 最短 `0`；最长 `10000` |
+| `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
+
+未知字段：拒绝。
+
+## BlankPaperQuestionWriteContent
+
+仅已有legacy卷内项可传空编号并保留自身旧快照；新增项或更换选择必须1—20点。只写本卷快照，不回写题库。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `questionType` | string | 是 | 固定 `"blank"` |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `stem` | [ContentBlocks](api-models.md#contentblocks) | 是 | 见引用模型及业务规则 |
+| `options` | 数组＜[Option](api-models.md#option)＞ | 是 | 默认 `[]`；最多项 `0` |
+| `blankCount` | integer | 是 | 最小 `1`；最大 `999` |
+| `referenceAnswer` | 数组＜string＞ | 是 | 最少项 `1`；最多项 `999` |
+| `rubric` | string | 是 | 最短 `0`；最长 `10000` |
+| `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `0`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
+
+未知字段：拒绝。
+
+## BlankPaperQuestionContent
+
+题型内容；纯文本块和图片块必须有可显示内容。选项编号唯一，参考答案引用有效选项；填空参考数组长度等于blankCount；题干和选项不同图片合计不超过4张。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `questionType` | string | 是 | 固定 `"blank"` |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `stem` | [ContentBlocks](api-models.md#contentblocks) | 是 | 见引用模型及业务规则 |
+| `options` | 数组＜[Option](api-models.md#option)＞ | 是 | 默认 `[]`；最多项 `0` |
+| `blankCount` | integer | 是 | 最小 `1`；最大 `999` |
+| `referenceAnswer` | 数组＜string＞ | 是 | 最少项 `1`；最多项 `999` |
+| `rubric` | string | 是 | 最短 `0`；最长 `10000` |
+| `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `0`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
+| `knowledgeGroups` | [KnowledgeGroups](api-models.md#knowledgegroups) | 是 | 仅返回 |
+| `knowledgeTags` | 数组＜string＞ | 是 | 项目不可重复；仅返回；冻结快照标签；旧无编号快照允许保留原名称中的空白，前端只在显示时去空白，不改写历史数据。新目录名称严格无空白。 |
+
+未知字段：拒绝。
+
+## EssayQuestionWriteContent
+
+题型内容；纯文本块和图片块必须有可显示内容。选项编号唯一，参考答案引用有效选项；填空参考数组长度等于blankCount；题干和选项不同图片合计不超过4张。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `questionType` | string | 是 | 固定 `"essay"` |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `stem` | [ContentBlocks](api-models.md#contentblocks) | 是 | 见引用模型及业务规则 |
+| `options` | 数组＜[Option](api-models.md#option)＞ | 是 | 默认 `[]`；最多项 `0` |
+| `blankCount` | integer | 是 | 固定 `0` |
+| `referenceAnswer` | string | 是 | 最短 `0`；最长 `20000` |
+| `rubric` | string | 是 | 最短 `0`；最长 `10000` |
+| `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
+
+未知字段：拒绝。
+
+## EssayPaperQuestionWriteContent
+
+仅已有legacy卷内项可传空编号并保留自身旧快照；新增项或更换选择必须1—20点。只写本卷快照，不回写题库。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `questionType` | string | 是 | 固定 `"essay"` |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `stem` | [ContentBlocks](api-models.md#contentblocks) | 是 | 见引用模型及业务规则 |
+| `options` | 数组＜[Option](api-models.md#option)＞ | 是 | 默认 `[]`；最多项 `0` |
+| `blankCount` | integer | 是 | 固定 `0` |
+| `referenceAnswer` | string | 是 | 最短 `0`；最长 `20000` |
+| `rubric` | string | 是 | 最短 `0`；最长 `10000` |
+| `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `0`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
+
+未知字段：拒绝。
+
+## EssayPaperQuestionContent
+
+题型内容；纯文本块和图片块必须有可显示内容。选项编号唯一，参考答案引用有效选项；填空参考数组长度等于blankCount；题干和选项不同图片合计不超过4张。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `questionType` | string | 是 | 固定 `"essay"` |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `stem` | [ContentBlocks](api-models.md#contentblocks) | 是 | 见引用模型及业务规则 |
+| `options` | 数组＜[Option](api-models.md#option)＞ | 是 | 默认 `[]`；最多项 `0` |
+| `blankCount` | integer | 是 | 固定 `0` |
+| `referenceAnswer` | string | 是 | 最短 `0`；最长 `20000` |
+| `rubric` | string | 是 | 最短 `0`；最长 `10000` |
+| `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `0`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
+| `knowledgeGroups` | [KnowledgeGroups](api-models.md#knowledgegroups) | 是 | 仅返回 |
+| `knowledgeTags` | 数组＜string＞ | 是 | 项目不可重复；仅返回；冻结快照标签；旧无编号快照允许保留原名称中的空白，前端只在显示时去空白，不改写历史数据。新目录名称严格无空白。 |
+
+未知字段：拒绝。
+
+## QuestionWriteContent
+
+类型：[SingleQuestionWriteContent](api-models.md#singlequestionwritecontent) 或 [MultipleQuestionWriteContent](api-models.md#multiplequestionwritecontent) 或 [JudgeQuestionWriteContent](api-models.md#judgequestionwritecontent) 或 [BlankQuestionWriteContent](api-models.md#blankquestionwritecontent) 或 [EssayQuestionWriteContent](api-models.md#essayquestionwritecontent)。
+
+分支依据：`questionType`。
+
+## PaperQuestionWriteContent
+
+类型：[SinglePaperQuestionWriteContent](api-models.md#singlepaperquestionwritecontent) 或 [MultiplePaperQuestionWriteContent](api-models.md#multiplepaperquestionwritecontent) 或 [JudgePaperQuestionWriteContent](api-models.md#judgepaperquestionwritecontent) 或 [BlankPaperQuestionWriteContent](api-models.md#blankpaperquestionwritecontent) 或 [EssayPaperQuestionWriteContent](api-models.md#essaypaperquestionwritecontent)。
+
+分支依据：`questionType`。
+
+## PaperQuestionContent
+
+类型：[SinglePaperQuestionContent](api-models.md#singlepaperquestioncontent) 或 [MultiplePaperQuestionContent](api-models.md#multiplepaperquestioncontent) 或 [JudgePaperQuestionContent](api-models.md#judgepaperquestioncontent) 或 [BlankPaperQuestionContent](api-models.md#blankpaperquestioncontent) 或 [EssayPaperQuestionContent](api-models.md#essaypaperquestioncontent)。
+
+分支依据：`questionType`。
+
+## KnowledgePermissions
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `canManage` | boolean | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## KnowledgeQuestionCounts
+
+题库题目按编号去重；total等于active与archived之和，不含卷内历史副本。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `active` | integer | 是 | 最小 `0` |
+| `archived` | integer | 是 | 最小 `0` |
+| `total` | integer | 是 | 最小 `0` |
+
+未知字段：拒绝。
+
+## KnowledgeNodeUsage
+
+所有字段来自同一读取快照。asOf是查看时统计，不是冻结关联数量的令牌；nodeUpdatedAt仅用于目录编辑并发保护。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `nodeId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `nodeUpdatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `asOf` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `coveredPointCount` | integer | 是 | 最小 `0`；本点自身或该节点的全部后代具体点，含停用。 |
+| `selectablePointCount` | integer | 是 | 最小 `0`；覆盖点中自身及全部祖先启用的数量。 |
+| `myQuestions` | [KnowledgeQuestionCounts](api-models.md#knowledgequestioncounts) | 是 | 见引用模型及业务规则 |
+| `catalogQuestions` | [KnowledgeQuestionCounts](api-models.md#knowledgequestioncounts) 或 null | 是 | 仅维护教师返回全库汇总；普通教师固定null。不返回其他教师题目编号或内容。 |
+
+未知字段：拒绝。
+
+## DraftQuestionOption
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `id` | string | 是 | 最短 `1`；最长 `16`；格式规则 `"^[A-Za-z0-9_-]+$"` |
+| `content` | 数组＜[ContentBlock](api-models.md#contentblock)＞ | 否 | 最多项 `200` |
+
+未知字段：拒绝。
+
+## DraftQuestionWriteContent
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `questionType` | [QuestionType](api-models.md#questiontype) 或 null | 否 | 见引用模型及业务规则 |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `stem` | 数组＜[ContentBlock](api-models.md#contentblock)＞ | 否 | 最多项 `200` |
+| `options` | 数组＜[DraftQuestionOption](api-models.md#draftquestionoption)＞ | 否 | 最多项 `20` |
+| `blankCount` | integer / null | 否 | 最小 `0`；最大 `999` |
+| `referenceAnswer` | string 或 数组＜string＞ 或 null | 否 | 见引用模型及业务规则 |
+| `rubric` | string | 否 | 最长 `10000` |
+| `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 否 | 最少项 `0`；最多项 `20`；项目不可重复 |
+
+未知字段：拒绝。
+
+## DraftQuestionContent
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `questionType` | [QuestionType](api-models.md#questiontype) 或 null | 是 | 见引用模型及业务规则 |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `stem` | 数组＜[ContentBlock](api-models.md#contentblock)＞ | 是 | 最多项 `200` |
+| `options` | 数组＜[DraftQuestionOption](api-models.md#draftquestionoption)＞ | 是 | 最多项 `20` |
+| `blankCount` | integer / null | 是 | 最小 `0`；最大 `999` |
+| `referenceAnswer` | string 或 数组＜string＞ 或 null | 是 | 见引用模型及业务规则 |
+| `rubric` | string | 是 | 最长 `10000` |
+| `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `0`；最多项 `20`；项目不可重复 |
+| `knowledgeGroups` | [KnowledgeGroups](api-models.md#knowledgegroups) | 是 | 见引用模型及业务规则 |
+| `knowledgeTags` | 数组＜string＞ | 是 | 项目不可重复；仅返回；服务器按四层生成的独立名称列表；同名仅兼容显示去重，不用于保存、筛选或统计。无空白，不拼接路径，不设旧的20标签总数上限。 |
+
+未知字段：拒绝。
+
+## DraftQuestionCreateRequest
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `status` | string | 是 | 固定 `"draft"` |
+| `content` | [DraftQuestionWriteContent](api-models.md#draftquestionwritecontent) | 是 | 见引用模型及业务规则 |
+| `defaultScore` | [PositiveScore](api-models.md#positivescore) 或 null | 否 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## ActiveQuestionCreateRequest
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `content` | [QuestionWriteContent](api-models.md#questionwritecontent) | 是 | 见引用模型及业务规则 |
+| `defaultScore` | [PositiveScore](api-models.md#positivescore) | 是 | 见引用模型及业务规则 |
+| `status` | string | 否 | 固定 `"active"`；默认 `"active"` |
+
+未知字段：拒绝。
+
+## QuestionCreateCommand
+
+类型：[ActiveQuestionCreateRequest](api-models.md#activequestioncreaterequest) 或 [DraftQuestionCreateRequest](api-models.md#draftquestioncreaterequest)。
+
+## DraftQuestionUpdateRequest
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `content` | [DraftQuestionWriteContent](api-models.md#draftquestionwritecontent) | 是 | 见引用模型及业务规则 |
+| `defaultScore` | [PositiveScore](api-models.md#positivescore) 或 null | 否 | 见引用模型及业务规则 |
+| `expectedUpdatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `qualityReview` | [RecognitionQualityReviewRequest](api-models.md#recognitionqualityreviewrequest) 或 null | 否 | 历史识题质量核对命令，当前归档。提交非空核对命令返回503 RECOGNITION_ARCHIVED。手工编辑草稿时省略此字段。 |
+| `knowledgeMatchingReview` | [QuestionKnowledgeMatchingReview](api-models.md#questionknowledgematchingreview) | 否 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## QuestionSaveCommand
+
+服务器读取实际状态后选用校验；草稿可不完整，active仍须完整。客户端不得在更新中改变状态。
+
+类型：[QuestionUpdateRequest](api-models.md#questionupdaterequest) 或 [DraftQuestionUpdateRequest](api-models.md#draftquestionupdaterequest)。
+
+## DraftQuestionDetail
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `id` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `content` | [DraftQuestionContent](api-models.md#draftquestioncontent) | 是 | 见引用模型及业务规则 |
+| `defaultScore` | [PositiveScore](api-models.md#positivescore) 或 null | 是 | 见引用模型及业务规则 |
+| `status` | string | 是 | 固定 `"draft"` |
+| `createdBy` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `createdAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `updatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `allowedActions` | 数组＜string＞ | 是 | 项目不可重复 |
+| `recognition` | [QuestionRecognitionContext](api-models.md#questionrecognitioncontext) | 否 | 历史识题来源模型，归档期间A07省略此可选字段；数据库中的来源和历史质量记录仍保留。 |
+| `confirmedBy` | [UUID](api-models.md#uuid) | 否 | 见引用模型及业务规则 |
+| `confirmedAt` | [Timestamp](api-models.md#timestamp) | 否 | 见引用模型及业务规则 |
+| `importMatching` | [QuestionImportMatchingContext](api-models.md#questionimportmatchingcontext) | 否 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## QuestionReadDetail
+
+类型：[QuestionDetail](api-models.md#questiondetail) 或 [DraftQuestionDetail](api-models.md#draftquestiondetail)。
+
+## QuestionDeleteResult
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `id` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `deleted` | boolean | 是 | 固定 `true` |
+
+未知字段：拒绝。
+
+## KnowledgeSuggestion
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `pointId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `name` | string | 是 | 最短 `1`；最长 `100` |
+| `reason` | string | 是 | 见引用模型及业务规则 |
+| `evidence` | string | 是 | 见引用模型及业务规则 |
+| `evidenceSource` | string | 否 | 取值 `["printed_text","visual_observation"]` |
+| `observationId` | string | 否 | 见引用模型及业务规则 |
+| `evidenceId` | string | 否 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## RecognizedQuestionResult
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `content` | [DraftQuestionWriteContent](api-models.md#draftquestionwritecontent) | 是 | 见引用模型及业务规则 |
+| `defaultScore` | [PositiveScore](api-models.md#positivescore) 或 null | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## RecognitionItem
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `itemKey` | string | 是 | 最短 `1`；最长 `100` |
+| `fileId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `fileName` | string | 是 | 最短 `1`；最长 `255` |
+| `status` | string | 是 | 取值 `["pending","running","succeeded","failed","discarded"]` |
+| `questionId` | [UUID](api-models.md#uuid) 或 null | 是 | 见引用模型及业务规则 |
+| `sourceUrl` | string | 是 | 见引用模型及业务规则 |
+| `originalResult` | object 或 null | 是 | 见引用模型及业务规则 |
+| `latestResult` | [RecognizedQuestionResult](api-models.md#recognizedquestionresult) 或 null | 是 | 见引用模型及业务规则 |
+| `suggestions` | 数组＜[KnowledgeSuggestion](api-models.md#knowledgesuggestion)＞ | 是 | 最多项 `20` |
+| `warnings` | 数组＜string＞ | 是 | 见引用模型及业务规则 |
+| `error` | object 或 null | 是 | 见引用模型及业务规则 |
+| `answerSource` | string 或 null | 是 | 见引用模型及业务规则 |
+| `basedOnUpdatedAt` | [Timestamp](api-models.md#timestamp) 或 null | 是 | 见引用模型及业务规则 |
+| `visualObservations` | 数组＜[RecognitionVisualObservation](api-models.md#recognitionvisualobservation)＞ | 是 | 最多项 `20` |
+| `knowledgeDiagnostics` | [RecognitionKnowledgeDiagnostics](api-models.md#recognitionknowledgediagnostics) 或 null | 是 | 见引用模型及业务规则 |
+| `lastRecognitionResult` | object 或 null | 是 | 见引用模型及业务规则 |
+| `quality` | [RecognitionQuality](api-models.md#recognitionquality) 或 null | 否 | 见引用模型及业务规则 |
+| `suggestedQuality` | [RecognitionQuality](api-models.md#recognitionquality) 或 null | 否 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## QuestionRecognitionContext
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `itemKey` | string | 是 | 最短 `1`；最长 `100` |
+| `fileId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `fileName` | string | 是 | 最短 `1`；最长 `255` |
+| `status` | string | 是 | 取值 `["pending","running","succeeded","failed","discarded"]` |
+| `questionId` | [UUID](api-models.md#uuid) 或 null | 是 | 见引用模型及业务规则 |
+| `sourceUrl` | string | 是 | 见引用模型及业务规则 |
+| `originalResult` | object 或 null | 是 | 见引用模型及业务规则 |
+| `latestResult` | [RecognizedQuestionResult](api-models.md#recognizedquestionresult) 或 null | 是 | 见引用模型及业务规则 |
+| `suggestions` | 数组＜[KnowledgeSuggestion](api-models.md#knowledgesuggestion)＞ | 是 | 最多项 `20` |
+| `warnings` | 数组＜string＞ | 是 | 见引用模型及业务规则 |
+| `error` | object 或 null | 是 | 见引用模型及业务规则 |
+| `answerSource` | string 或 null | 是 | 见引用模型及业务规则 |
+| `basedOnUpdatedAt` | [Timestamp](api-models.md#timestamp) 或 null | 是 | 见引用模型及业务规则 |
+| `visualObservations` | 数组＜[RecognitionVisualObservation](api-models.md#recognitionvisualobservation)＞ | 是 | 最多项 `20` |
+| `knowledgeDiagnostics` | [RecognitionKnowledgeDiagnostics](api-models.md#recognitionknowledgediagnostics) 或 null | 是 | 见引用模型及业务规则 |
+| `lastRecognitionResult` | object 或 null | 是 | 见引用模型及业务规则 |
+| `quality` | [RecognitionQuality](api-models.md#recognitionquality) 或 null | 否 | 见引用模型及业务规则 |
+| `suggestedQuality` | [RecognitionQuality](api-models.md#recognitionquality) 或 null | 否 | 见引用模型及业务规则 |
+| `jobId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## RecognitionJobSummary
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `id` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `requestId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `bookId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `status` | string | 是 | 取值 `["queued","running","completed","partially_failed","failed"]` |
+| `totalImages` | integer | 是 | 最小 `0` |
+| `succeededImages` | integer | 是 | 最小 `0` |
+| `failedImages` | integer | 是 | 最小 `0` |
+| `discardedImages` | integer | 是 | 最小 `0` |
+| `draftCount` | integer | 是 | 最小 `0` |
+| `activeCount` | integer | 是 | 最小 `0` |
+| `createdAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `updatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## RecognitionServiceState
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `configured` | boolean | 是 | 见引用模型及业务规则 |
+| `model` | string | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## RecognitionJobDetail
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `id` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `requestId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `bookId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `status` | string | 是 | 取值 `["queued","running","completed","partially_failed","failed"]` |
+| `totalImages` | integer | 是 | 最小 `0` |
+| `succeededImages` | integer | 是 | 最小 `0` |
+| `failedImages` | integer | 是 | 最小 `0` |
+| `discardedImages` | integer | 是 | 最小 `0` |
+| `draftCount` | integer | 是 | 最小 `0` |
+| `activeCount` | integer | 是 | 最小 `0` |
+| `createdAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `updatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `runId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `runKind` | string | 是 | 取值 `["initial","retry_failed","recognize","knowledge","quality"]` |
+| `service` | [RecognitionServiceState](api-models.md#recognitionservicestate) | 是 | 见引用模型及业务规则 |
+| `items` | 数组＜[RecognitionItem](api-models.md#recognitionitem)＞ | 是 | 最少项 `1`；最多项 `10` |
+
+未知字段：拒绝。
+
+## RecognitionJobPage
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `items` | 数组＜[RecognitionJobSummary](api-models.md#recognitionjobsummary)＞ | 是 | 见引用模型及业务规则 |
+| `page` | integer | 是 | 最小 `1` |
+| `pageSize` | integer | 是 | 最小 `1`；最大 `100` |
+| `total` | integer | 是 | 最小 `0` |
+| `service` | [RecognitionServiceState](api-models.md#recognitionservicestate) | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## RecognitionUploadRequest
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `requestId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `bookId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `files` | 数组＜string＞ | 是 | 最少项 `1`；最多项 `10` |
+
+未知字段：拒绝。
+
+## RecognitionRunRequest
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `requestId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `mode` | string | 是 | 取值 `["retry_failed","recognize","knowledge","quality"]` |
+| `itemKeys` | array / null | 否 | 最少项 `1`；最多项 `10`；项目不可重复；省略时retry_failed选失败项，其他模式选全部非丢弃项；knowledge要求已有题目。 |
+| `expectedUpdatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## RecognitionVisualObservation
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `id` | string | 是 | 最短 `1`；最长 `64` |
+| `location` | string | 是 | 格式规则 `"^(stem\|option:[A-Za-z0-9_-]{1,16})$"` |
+| `text` | string | 是 | 最短 `1`；最长 `2000` |
+| `mediaIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `4` |
+
+未知字段：拒绝。
+
+## RecognitionKnowledgeDiagnostics
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `candidateCount` | integer | 是 | 最小 `0`；最大 `20` |
+| `candidates` | 数组＜object＞ | 是 | 最多项 `20` |
+| `rawResult` | 结构约束 或 null | 是 | 见引用模型及业务规则 |
+| `status` | string | 是 | 取值 `["completed","no_candidates","unavailable","invalid_response"]` |
+| `rejected` | 数组＜object＞ | 是 | 最多项 `20` |
+| `anchors` | 数组＜object＞ | 否 | 最多项 `60` |
+
+未知字段：拒绝。
+
+内嵌字段 `candidates[]`（该对象存在时）：
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `pointId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `name` | string | 是 | 最短 `1`；最长 `100` |
+| `lesson` | string | 是 | 最短 `1`；最长 `100` |
+
+内嵌字段 `rejected[]`（该对象存在时）：
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `index` | integer | 是 | 最小 `0`；最大 `19` |
+| `code` | string | 是 | 见引用模型及业务规则 |
+| `message` | string | 是 | 见引用模型及业务规则 |
+
+内嵌字段 `anchors[]`（该对象存在时）：
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `id` | string | 是 | 见引用模型及业务规则 |
+| `source` | string | 是 | 取值 `["printed_text","visual_observation"]` |
+| `text` | string | 是 | 最长 `1000` |
+| `observationId` | string | 否 | 见引用模型及业务规则 |
+
+## RecognitionQualityResolution
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `actorId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `at` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `note` | string | 是 | 最长 `1000` |
+| `kind` | string | 是 | 取值 `["teacher_verified"]` |
+| `contentHash` | string | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## RecognitionQualityIssue
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `id` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `code` | string | 是 | 见引用模型及业务规则 |
+| `field` | string | 是 | 最长 `250` |
+| `location` | string | 是 | 见引用模型及业务规则 |
+| `message` | string | 是 | 最长 `1500` |
+| `severity` | string | 是 | 取值 `["blocking","warning"]` |
+| `requiresEdit` | boolean | 是 | 见引用模型及业务规则 |
+| `state` | string | 是 | 取值 `["open","resolved","acknowledged"]` |
+| `source` | string | 是 | 取值 `["rule","model","system"]` |
+| `regionIds` | 数组＜string＞ | 是 | 最多项 `8` |
+| `resolution` | [RecognitionQualityResolution](api-models.md#recognitionqualityresolution) 或 null | 否 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## RecognitionQualityRegion
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `id` | string | 是 | 见引用模型及业务规则 |
+| `label` | string | 是 | 见引用模型及业务规则 |
+| `location` | string | 是 | 见引用模型及业务规则 |
+| `kind` | string | 是 | 取值 `["image","text","candidate"]` |
+| `field` | string | 否 | 见引用模型及业务规则 |
+| `blockIndex` | integer | 否 | 最小 `0`；最大 `199` |
+| `bbox` | 数组＜number＞ | 否 | 最少项 `4`；最多项 `4` |
+| `mediaIds` | 数组＜[UUID](api-models.md#uuid)＞ | 否 | 最多项 `4` |
+
+未知字段：拒绝。
+
+## RecognitionQualityAttempt
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `attempt` | integer | 是 | 最小 `0`；最大 `2` |
+| `stage` | string | 是 | 取值 `["review","repair"]` |
+| `outcome` | string | 是 | 取值 `["passed","issues","invalid","unavailable"]` |
+| `changes` | 数组＜string＞ | 否 | 最多项 `20` |
+| `message` | string | 否 | 最长 `1500` |
+
+未知字段：拒绝。
+
+## RecognitionQuality
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `version` | integer | 是 | 固定 `1` |
+| `revision` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `status` | string | 是 | 取值 `["pending","needs_review","checked"]` |
+| `contentHash` | string | 是 | 格式规则 `"^[0-9a-f]{64}$"` |
+| `reviewedContentHash` | string 或 null | 是 | 见引用模型及业务规则 |
+| `issues` | 数组＜[RecognitionQualityIssue](api-models.md#recognitionqualityissue)＞ | 是 | 最多项 `60` |
+| `regions` | 数组＜[RecognitionQualityRegion](api-models.md#recognitionqualityregion)＞ | 是 | 最多项 `60` |
+| `attempts` | 数组＜[RecognitionQualityAttempt](api-models.md#recognitionqualityattempt)＞ | 是 | 最多项 `6` |
+| `reviewedAt` | [Timestamp](api-models.md#timestamp) 或 null | 是 | 见引用模型及业务规则 |
+| `sourceResolution` | object | 否 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+内嵌字段 `sourceResolution`（该对象存在时）：
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `actorId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `at` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `note` | string | 是 | 见引用模型及业务规则 |
+| `contentHash` | string | 是 | 见引用模型及业务规则 |
+
+## RecognitionQualityReviewRequest
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `expectedRevision` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `issueIds` | 数组＜[UUID](api-models.md#uuid)＞ | 否 | 最多项 `60`；项目不可重复 |
+| `confirmSource` | boolean | 否 | 见引用模型及业务规则 |
+| `note` | string | 否 | 最长 `1000` |
+
+未知字段：拒绝。
+
+## LearningClass
+
+授权范围内当前班级，或本人发布任务中的历史班级。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `classId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `name` | string | 是 | 最短 `1`；最长 `80` |
+| `schoolYear` | string | 是 | 最短 `9`；最长 `9`；格式规则 `"^\\d{4}-\\d{4}$"` |
+| `gradeLevel` | integer | 是 | 最小 `1`；最大 `12` |
+
+未知字段：拒绝。
+
+## LearningClassOption
+
+授权范围内当前班级，或本人发布任务中的历史班级。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `classId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `name` | string | 是 | 最短 `1`；最长 `80` |
+| `schoolYear` | string | 是 | 最短 `9`；最长 `9`；格式规则 `"^\\d{4}-\\d{4}$"` |
+| `gradeLevel` | integer | 是 | 最小 `1`；最大 `12` |
+| `current` | boolean | 是 | 见引用模型及业务规则 |
+| `historical` | boolean | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## LearningStudent
+
+同一studentId去重。当前资料仅在现行可见关系成立时读取；否则显示最近一次本人任务的身份快照。历史班级、最近任务时间和学科始终来自本人发布记录，不公开登录名或维护字段。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `studentId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `name` | string | 是 | 最短 `1`；最长 `80` |
+| `number` | string | 是 | 最短 `1`；最长 `32` |
+| `identitySource` | string | 是 | 取值 `["current","history"]` |
+| `currentClass` | [LearningClass](api-models.md#learningclass) 或 null | 是 | 见引用模型及业务规则 |
+| `historicalClass` | [LearningClass](api-models.md#learningclass) 或 null | 是 | 见引用模型及业务规则 |
+| `lastTaskAt` | [Timestamp](api-models.md#timestamp) 或 null | 是 | 见引用模型及业务规则 |
+| `lastSubject` | string 或 null | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## LearningStudentPage
+
+列表按展示学号COLLATE C、studentId升序。班级选项不受关键词、班级筛选和分页缩小；学科选项来自本人全部历史发布试卷。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `items` | 数组＜[LearningStudent](api-models.md#learningstudent)＞ | 是 | 最多项 `100` |
+| `classes` | 数组＜[LearningClassOption](api-models.md#learningclassoption)＞ | 是 | 见引用模型及业务规则 |
+| `subjects` | 数组＜string＞ | 是 | 项目不可重复 |
+| `page` | integer | 是 | 最小 `1` |
+| `pageSize` | integer | 是 | 最小 `1`；最大 `100` |
+| `total` | integer | 是 | 最小 `0` |
+| `asOf` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## StudentLearningScope
+
+只汇总本人发布任务，按学科精确匹配与任务发布时间[from,to)限定。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `studentId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `from` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `to` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## StudentLearningStats
+
+全筛选范围而非当前明细页。assigned=total；pending=submitted-graded。平均每次得分率按完整正式已阅任务等权，先Decimal计算再四舍五入到两位小数；无人完整已阅则为空。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `assigned` | integer | 是 | 最小 `0` |
+| `submitted` | integer | 是 | 最小 `0` |
+| `pending` | integer | 是 | 最小 `0` |
+| `graded` | integer | 是 | 最小 `0` |
+| `averageRate` | number 或 null | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## StudentKnowledgeCoverage
+
+以已提交且有正式分数的逐题作答去重统计；旧无完整标准编号及四层快照者计入未归类，不从当前题库回填。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `gradedAnswers` | integer | 是 | 最小 `0` |
+| `classifiedAnswers` | integer | 是 | 最小 `0` |
+| `unclassifiedAnswers` | integer | 是 | 最小 `0` |
+| `unclassifiedTasks` | integer | 是 | 最小 `0` |
+
+未知字段：拒绝。
+
+## StudentKnowledgePerformance
+
+按冻结节点编号聚合。多知识点题分别进入各点；祖先按answerId去重。名称采用范围内最近任务的冻结节点；不查询当前目录替代历史。rate=scoreSum/fullScoreSum*100，先十进制计算后四舍五入到两位。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `nodeId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `nodeType` | string | 是 | 取值 `["book","unit","lesson","point"]` |
+| `parentId` | [UUID](api-models.md#uuid) 或 null | 是 | 见引用模型及业务规则 |
+| `name` | string | 是 | 最短 `1`；最长 `80` |
+| `sortOrder` | integer | 是 | 最小 `1` |
+| `scoreSum` | [TotalScore](api-models.md#totalscore) | 是 | 见引用模型及业务规则 |
+| `fullScoreSum` | number | 是 | 大于 `0`；步长 `0.01` |
+| `rate` | number | 是 | 最小 `0`；最大 `100`；步长 `0.01` |
+| `answerCount` | integer | 是 | 最小 `1` |
+| `taskCount` | integer | 是 | 最小 `1` |
+
+未知字段：拒绝。
+
+## StudentLearningTask
+
+仅整卷完整正式已阅时返回totalScore与scoreRate；未交或部分阅卷保持空值，不能将待阅当0。不会返回未提交答案、answerId或评分草稿；已交核查另用A42/A43。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `taskId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `taskStudentId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `title` | string | 是 | 最短 `1`；最长 `200` |
+| `paperId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `paperTitle` | string | 是 | 最短 `1`；最长 `200` |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `publishedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `student` | [StudentSnapshot](api-models.md#studentsnapshot) | 是 | 见引用模型及业务规则 |
+| `answerStatus` | string | 是 | 取值 `["not_started","draft","submitted"]` |
+| `gradingStatus` | string | 是 | 取值 `["not_submitted","pending","graded"]` |
+| `submittedAt` | [Timestamp](api-models.md#timestamp) 或 null | 是 | 见引用模型及业务规则 |
+| `questionCount` | integer | 是 | 最小 `1` |
+| `gradedCount` | integer | 是 | 最小 `0` |
+| `fullScore` | number | 是 | 大于 `0`；步长 `0.01` |
+| `totalScore` | [TotalScore](api-models.md#totalscore) 或 null | 是 | 见引用模型及业务规则 |
+| `scoreRate` | number 或 null | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## StudentLearningAnalysis
+
+汇总和知识点覆盖完整筛选范围，items按发布时间倒序、taskId升序分页；趋势展示当前明细页并按时间正序绘制，未交或待阅为空值断点。所有业务数据共用一次读取快照，GET不生成答案、评分或交卷；asOf不是跨请求版本。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `student` | [LearningStudent](api-models.md#learningstudent) | 是 | 见引用模型及业务规则 |
+| `scope` | [StudentLearningScope](api-models.md#studentlearningscope) | 是 | 见引用模型及业务规则 |
+| `asOf` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `stats` | [StudentLearningStats](api-models.md#studentlearningstats) | 是 | 见引用模型及业务规则 |
+| `knowledgeCoverage` | [StudentKnowledgeCoverage](api-models.md#studentknowledgecoverage) | 是 | 见引用模型及业务规则 |
+| `knowledge` | 数组＜[StudentKnowledgePerformance](api-models.md#studentknowledgeperformance)＞ | 是 | 见引用模型及业务规则 |
+| `items` | 数组＜[StudentLearningTask](api-models.md#studentlearningtask)＞ | 是 | 最多项 `100` |
+| `page` | integer | 是 | 最小 `1` |
+| `pageSize` | integer | 是 | 最小 `1`；最大 `100` |
+| `total` | integer | 是 | 最小 `0` |
+
+未知字段：拒绝。
+
+## MatchingQuestionCreateRequest
+
+题面、答案及分值完整；不接受status或knowledgePointIds，服务器创建普通draft。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `content` | [MatchingQuestionWriteContent](api-models.md#matchingquestionwritecontent) | 是 | 见引用模型及业务规则 |
+| `defaultScore` | [PositiveScore](api-models.md#positivescore) | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## MatchingJudgeQuestionWriteContent
+
+题型内容；纯文本块和图片块必须有可显示内容。选项编号唯一，参考答案引用有效选项；填空参考数组长度等于blankCount；题干和选项不同图片合计不超过4张。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `questionType` | string | 是 | 固定 `"judge"` |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `stem` | [ImportContentBlocks](api-models.md#importcontentblocks) | 是 | 见引用模型及业务规则 |
+| `options` | 数组＜[ImportOption](api-models.md#importoption)＞ | 是 | 默认 `[]`；最多项 `0` |
+| `blankCount` | integer | 是 | 固定 `0` |
+| `referenceAnswer` | string | 是 | 取值 `["true","false"]` |
+| `rubric` | string | 是 | 最短 `0`；最长 `10000` |
+
+未知字段：拒绝。
+
+## MatchingQuestionWriteContent
+
+类型：[MatchingSingleQuestionWriteContent](api-models.md#matchingsinglequestionwritecontent) 或 [MatchingMultipleQuestionWriteContent](api-models.md#matchingmultiplequestionwritecontent) 或 [MatchingJudgeQuestionWriteContent](api-models.md#matchingjudgequestionwritecontent) 或 [MatchingBlankQuestionWriteContent](api-models.md#matchingblankquestionwritecontent) 或 [MatchingEssayQuestionWriteContent](api-models.md#matchingessayquestionwritecontent)。
+
+分支依据：`questionType`。
+
+## MatchingSingleQuestionWriteContent
+
+题型内容；纯文本块和图片块必须有可显示内容。选项编号唯一，参考答案引用有效选项；填空参考数组长度等于blankCount；题干和选项不同图片合计不超过4张。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `questionType` | string | 是 | 固定 `"single"` |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `stem` | [ImportContentBlocks](api-models.md#importcontentblocks) | 是 | 见引用模型及业务规则 |
+| `options` | 数组＜[ImportOption](api-models.md#importoption)＞ | 是 | 最少项 `2`；最多项 `20` |
+| `blankCount` | integer | 是 | 固定 `0` |
+| `referenceAnswer` | string | 是 | 最短 `1`；最长 `16` |
+| `rubric` | string | 是 | 最短 `0`；最长 `10000` |
+
+未知字段：拒绝。
+
+## MatchingPackageQuestion
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `importKey` | string | 是 | 最短 `1`；最长 `100`；格式规则 `"^(?=.*\\S)[^\\u0000-\\u001F\\u007F]+$"` |
+| `sourceNumber` | string | 否 | 最短 `1`；最长 `100`；格式规则 `"^(?=.*\\S)[^\\u0000-\\u001F\\u007F]+$"` |
+| `request` | [MatchingQuestionCreateRequest](api-models.md#matchingquestioncreaterequest) | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## MatchingEssayQuestionWriteContent
+
+题型内容；纯文本块和图片块必须有可显示内容。选项编号唯一，参考答案引用有效选项；填空参考数组长度等于blankCount；题干和选项不同图片合计不超过4张。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `questionType` | string | 是 | 固定 `"essay"` |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `stem` | [ImportContentBlocks](api-models.md#importcontentblocks) | 是 | 见引用模型及业务规则 |
+| `options` | 数组＜[ImportOption](api-models.md#importoption)＞ | 是 | 默认 `[]`；最多项 `0` |
+| `blankCount` | integer | 是 | 固定 `0` |
+| `referenceAnswer` | string | 是 | 最短 `0`；最长 `20000` |
+| `rubric` | string | 是 | 最短 `0`；最长 `10000` |
+
+未知字段：拒绝。
+
+## MatchingMultipleQuestionWriteContent
+
+题型内容；纯文本块和图片块必须有可显示内容。选项编号唯一，参考答案引用有效选项；填空参考数组长度等于blankCount；题干和选项不同图片合计不超过4张。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `questionType` | string | 是 | 固定 `"multiple"` |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `stem` | [ImportContentBlocks](api-models.md#importcontentblocks) | 是 | 见引用模型及业务规则 |
+| `options` | 数组＜[ImportOption](api-models.md#importoption)＞ | 是 | 最少项 `2`；最多项 `20` |
+| `blankCount` | integer | 是 | 固定 `0` |
+| `referenceAnswer` | 数组＜string＞ | 是 | 最少项 `1`；最多项 `20`；项目不可重复 |
+| `rubric` | string | 是 | 最短 `0`；最长 `10000` |
+
+未知字段：拒绝。
+
+## MatchingBlankQuestionWriteContent
+
+题型内容；纯文本块和图片块必须有可显示内容。选项编号唯一，参考答案引用有效选项；填空参考数组长度等于blankCount；题干和选项不同图片合计不超过4张。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `questionType` | string | 是 | 固定 `"blank"` |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `stem` | [ImportContentBlocks](api-models.md#importcontentblocks) | 是 | 见引用模型及业务规则 |
+| `options` | 数组＜[ImportOption](api-models.md#importoption)＞ | 是 | 默认 `[]`；最多项 `0` |
+| `blankCount` | integer | 是 | 最小 `1`；最大 `999` |
+| `referenceAnswer` | 数组＜string＞ | 是 | 最少项 `1`；最多项 `999` |
+| `rubric` | string | 是 | 最短 `0`；最长 `10000` |
+
+未知字段：拒绝。
+
+## QuestionMatchingImportPackage
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `version` | integer | 是 | 固定 `3` |
+| `packageId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `questions` | 数组＜[MatchingPackageQuestion](api-models.md#matchingpackagequestion)＞ | 是 | 最少项 `1`；最多项 `100` |
+
+未知字段：拒绝。
+
+## QuestionImportMatchingError
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `code` | string | 是 | 最短 `1`；最长 `100` |
+| `message` | string | 是 | 最短 `1`；最长 `2000` |
+
+未知字段：拒绝。
+
+## QuestionImportMatchingSuggestion
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `knowledgePointId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `path` | 数组＜string＞ | 是 | 见引用模型及业务规则 |
+| `reason` | string | 是 | 见引用模型及业务规则 |
+| `evidence` | string | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## QuestionImportMatchingBook
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `id` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `name` | string | 是 | 见引用模型及业务规则 |
+| `subject` | string | 是 | 见引用模型及业务规则 |
+| `gradeLevel` | integer | 是 | 最小 `1`；最大 `12` |
+| `volume` | string | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## QuestionImportJobSummary
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `id` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `packageId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `bookId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `book` | [QuestionImportMatchingBook](api-models.md#questionimportmatchingbook) | 是 | 见引用模型及业务规则 |
+| `status` | string | 是 | 取值 `["queued","running","completed","partially_failed","failed"]` |
+| `runId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `runKind` | string | 是 | 取值 `["initial","retry_failed","rematch"]` |
+| `questionCount` | integer | 是 | 最小 `0` |
+| `mediaCount` | integer | 是 | 最小 `0` |
+| `matchedCount` | integer | 是 | 最小 `0`；AI已正常处理的题数，包含返回疑点且无可靠建议的结果；教师确认后仍保留此事实。 |
+| `failedCount` | integer | 是 | 最小 `0`；当前匹配运行失败项；教师手动确认不抹除AI失败事实。 |
+| `draftCount` | integer | 是 | 最小 `0` |
+| `activeCount` | integer | 是 | 最小 `0` |
+| `discardedCount` | integer | 是 | 最小 `0` |
+| `createdAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `updatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `error` | [QuestionImportMatchingError](api-models.md#questionimportmatchingerror) 或 null | 是 | 见引用模型及业务规则 |
+| `matchingAvailable` | boolean | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## QuestionImportMatchingItem
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `id` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `importKey` | string | 是 | 最短 `1`；最长 `100` |
+| `sourceNumber` | string 或 null | 是 | 见引用模型及业务规则 |
+| `questionId` | [UUID](api-models.md#uuid) 或 null | 是 | 见引用模型及业务规则 |
+| `questionStatus` | string / null | 是 | 取值 `["draft","active","archived",null]` |
+| `status` | string | 是 | 取值 `["queued","running","matched","failed","discarded","confirmed"]` |
+| `runId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `basedOnUpdatedAt` | [Timestamp](api-models.md#timestamp) 或 null | 是 | 见引用模型及业务规则 |
+| `suggestions` | 数组＜[QuestionImportMatchingSuggestion](api-models.md#questionimportmatchingsuggestion)＞ | 是 | 最多项 `20` |
+| `warnings` | 数组＜string＞ | 是 | 见引用模型及业务规则 |
+| `error` | [QuestionImportMatchingError](api-models.md#questionimportmatchingerror) 或 null | 是 | 见引用模型及业务规则 |
+| `usage` | object | 是 | 顶层为当前轮已知用量；runs按runId保存最多101轮去重账本，totalCallCount/totalKnownTokens/hasUncertainUsage聚合历史，未知计费不伪造为0。 |
+| `attemptCount` | integer | 是 | 最小 `0` |
+
+未知字段：拒绝。
+
+## QuestionImportJobDetail
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `id` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `packageId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `bookId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `book` | [QuestionImportMatchingBook](api-models.md#questionimportmatchingbook) | 是 | 见引用模型及业务规则 |
+| `status` | string | 是 | 取值 `["queued","running","completed","partially_failed","failed"]` |
+| `runId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `runKind` | string | 是 | 取值 `["initial","retry_failed","rematch"]` |
+| `questionCount` | integer | 是 | 最小 `0` |
+| `mediaCount` | integer | 是 | 最小 `0` |
+| `matchedCount` | integer | 是 | 最小 `0`；AI已正常处理的题数，包含返回疑点且无可靠建议的结果；教师确认后仍保留此事实。 |
+| `failedCount` | integer | 是 | 最小 `0`；当前匹配运行失败项；教师手动确认不抹除AI失败事实。 |
+| `draftCount` | integer | 是 | 最小 `0` |
+| `activeCount` | integer | 是 | 最小 `0` |
+| `discardedCount` | integer | 是 | 最小 `0` |
+| `createdAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `updatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `error` | [QuestionImportMatchingError](api-models.md#questionimportmatchingerror) 或 null | 是 | 见引用模型及业务规则 |
+| `matchingAvailable` | boolean | 是 | 见引用模型及业务规则 |
+| `items` | 数组＜[QuestionImportMatchingItem](api-models.md#questionimportmatchingitem)＞ | 是 | 最少项 `1`；最多项 `100` |
+| `model` | string | 是 | 见引用模型及业务规则 |
+| `promptVersion` | string | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## QuestionImportMatchingContext
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `jobId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `importKey` | string | 是 | 最短 `1`；最长 `100` |
+| `sourceNumber` | string 或 null | 是 | 见引用模型及业务规则 |
+| `bookId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `runId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `basedOnUpdatedAt` | [Timestamp](api-models.md#timestamp) 或 null | 是 | 见引用模型及业务规则 |
+| `status` | string | 是 | 取值 `["queued","running","matched","failed","discarded","confirmed"]` |
+| `suggestions` | 数组＜[QuestionImportMatchingSuggestion](api-models.md#questionimportmatchingsuggestion)＞ | 是 | 最多项 `20` |
+| `warnings` | 数组＜string＞ | 是 | 见引用模型及业务规则 |
+| `error` | [QuestionImportMatchingError](api-models.md#questionimportmatchingerror) 或 null | 是 | 见引用模型及业务规则 |
+| `stale` | boolean | 是 | 见引用模型及业务规则 |
+| `matchingAvailable` | boolean | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## QuestionKnowledgeMatchingReview
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `runId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `basedOnUpdatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## QuestionImportJobCreated
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `job` | [QuestionImportJobDetail](api-models.md#questionimportjobdetail) | 是 | 见引用模型及业务规则 |
+| `replayed` | boolean | 是 | 见引用模型及业务规则 |
+| `createdQuestionCount` | integer | 是 | 最小 `0` |
+| `createdMediaCount` | integer | 是 | 最小 `0` |
+
+未知字段：拒绝。
+
+条件约束：
+
+```json
+[
+  {
+    "if": {
+      "properties": {
+        "replayed": {
+          "const": true
+        }
+      }
+    },
+    "then": {
+      "properties": {
+        "createdQuestionCount": {
+          "const": 0
+        },
+        "createdMediaCount": {
+          "const": 0
+        }
+      }
+    }
+  }
+]
+```
+
+## QuestionImportJobRunResult
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `job` | [QuestionImportJobDetail](api-models.md#questionimportjobdetail) | 是 | 见引用模型及业务规则 |
+| `replayed` | boolean | 是 | 见引用模型及业务规则 |
+| `acceptedRunId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## QuestionImportJobPage
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `items` | 数组＜[QuestionImportJobSummary](api-models.md#questionimportjobsummary)＞ | 是 | 最多项 `100` |
+| `page` | integer | 是 | 最小 `1` |
+| `pageSize` | integer | 是 | 最小 `1`；最大 `100` |
+| `total` | integer | 是 | 最小 `0` |
+
+未知字段：拒绝。
+
+## QuestionImportJobUploadRequest
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `file` | string | 是 | 格式 `"binary"` |
+| `bookId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## QuestionImportJobRunRequest
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `requestId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `action` | string | 是 | 取值 `["retry_failed","rematch"]` |
+| `importKeys` | 数组＜string＞ | 否 | 默认 `[]`；最少项 `0`；最多项 `100`；项目不可重复；省略或空数组表示全部当前可处理项；显式选中的题必须全部符合条件。 |
 
 未知字段：拒绝。
 

@@ -12,6 +12,12 @@ from ...security import (
     verify_password,
 )
 from . import repository as repo
+from .credentials import (
+    PI_COOKIE_SECONDS,
+    credential_channel,
+    session_matches,
+    token_value,
+)
 
 
 def utcnow():
@@ -38,17 +44,34 @@ class AuthService:
 
     @staticmethod
     def alive(session, now):
-        return bool(
-            session
-            and session["revoked_at"] is None
-            and now < session["idle_expires_at"]
-            and now < session["absolute_expires_at"]
+        if not session or session["revoked_at"] is not None:
+            return False
+        if session.get("policy", "web") == "pi_remembered":
+            # Both browser and server enforce the rolling 365-day idle limit.
+            # Check before _renew so replaying an expired token cannot revive it.
+            return bool(
+                session["user_id"]
+                and now < session["last_seen_at"] + timedelta(seconds=PI_COOKIE_SECONDS)
+            )
+        return bool(now < session["idle_expires_at"] and now < session["absolute_expires_at"])
+
+    def _renew(self, conn, session, now):
+        expires = (
+            None
+            if session.get("policy", "web") == "pi_remembered"
+            else min(
+                now + timedelta(seconds=self.settings.idle_seconds),
+                session["absolute_expires_at"],
+            )
         )
+        return repo.renew_session(conn, session["id"], now, expires)
 
     def _locked_identity(self, conn, raw):
         peek = repo.find_session(conn, raw)
-        if not peek or not peek["user_id"]:
-            return None, None, ApiError("SESSION_REQUIRED", clear_cookie=not bool(peek))
+        if not session_matches(raw, peek):
+            return None, None, ApiError("SESSION_REQUIRED", clear_cookie=True)
+        if not peek["user_id"]:
+            return None, None, ApiError("SESSION_REQUIRED")
         user = repo.find_user(conn, peek["user_id"], lock=True)
         session = repo.find_session(conn, raw, lock=True)
         now = utcnow()
@@ -58,6 +81,9 @@ class AuthService:
             repo.revoke_user_sessions(conn, user["id"], "disabled", now)
             return session, user, ApiError("ACCOUNT_DISABLED", clear_cookie=True)
         if session["revoked_at"] is not None:
+            return session, user, ApiError("SESSION_REVOKED", clear_cookie=True)
+        if session.get("policy", "web") == "pi_remembered" and user["role"] != "student":
+            repo.revoke_session(conn, session["id"], "replaced", now)
             return session, user, ApiError("SESSION_REVOKED", clear_cookie=True)
         if not self.alive(session, now):
             return session, user, ApiError("SESSION_EXPIRED", clear_cookie=True)
@@ -71,6 +97,7 @@ class AuthService:
         *,
         check_write=False,
         teacher=False,
+        student=False,
         touch=True,
         management_write=False,
     ):
@@ -87,24 +114,20 @@ class AuthService:
                     check_csrf(session, csrf)
                 if teacher and user["role"] != "teacher":
                     raise ApiError("FORBIDDEN")
+                if student and user["role"] != "student":
+                    raise ApiError("FORBIDDEN")
                 if touch:
                     now = utcnow()
-                    session = repo.renew_session(
-                        conn,
-                        session["id"],
-                        now,
-                        min(
-                            now + timedelta(seconds=self.settings.idle_seconds),
-                            session["absolute_expires_at"],
-                        ),
-                    )
+                    session = self._renew(conn, session, now)
                 yield conn, user, session
         # Disabled-account revocation must commit before returning its public error.
         if pending:
             raise pending
 
-    def precheck(self, raw, csrf=None, *, check_write=False, teacher=False):
-        with self.authorized(raw, csrf, check_write=check_write, teacher=teacher, touch=False):
+    def precheck(self, raw, csrf=None, *, check_write=False, teacher=False, student=False):
+        with self.authorized(
+            raw, csrf, check_write=check_write, teacher=teacher, student=student, touch=False
+        ):
             pass
 
     @staticmethod
@@ -142,6 +165,22 @@ class AuthService:
             "serverTime": timestamp(utcnow()),
         }
 
+    def pi_authenticated_body(self, conn, user, session):
+        # Kept separate: the existing web AuthState retains non-null string deadlines.
+        return {
+            "authenticated": True,
+            "user": self.public_user(conn, user),
+            "session": {
+                "policy": "pi_remembered",
+                "authenticatedAt": timestamp(session["authenticated_at"]),
+                "lastSeenAt": timestamp(session["last_seen_at"]),
+                "idleExpiresAt": None,
+                "absoluteExpiresAt": None,
+            },
+            "csrfToken": session["csrf_token"],
+            "serverTime": timestamp(utcnow()),
+        }
+
     @staticmethod
     def anonymous_body(session):
         return {
@@ -155,20 +194,21 @@ class AuthService:
     def me(self, raw):
         with self.db.transaction() as conn:
             peek = repo.find_session(conn, raw)
+            if not session_matches(raw, peek):
+                peek = None
+            pi = credential_channel(raw) == "pi"
             now = utcnow()
             if peek and peek["user_id"]:
                 session, user, error = self._locked_identity(conn, raw)
                 if error is None:
                     now = utcnow()
-                    session = repo.renew_session(
-                        conn,
-                        session["id"],
-                        now,
-                        min(
-                            now + timedelta(seconds=self.settings.idle_seconds),
-                            session["absolute_expires_at"],
-                        ),
-                    )
+                    session = self._renew(conn, session, now)
+                    if pi:
+                        return AuthResult(
+                            self.pi_authenticated_body(conn, user, session),
+                            token_value(raw),
+                            PI_COOKIE_SECONDS,
+                        )
                     return AuthResult(self.authenticated_body(conn, user, session))
                 if session and session["revoked_at"] is None:
                     repo.revoke_session(conn, session["id"], "expired", now)
@@ -179,14 +219,23 @@ class AuthService:
             raw, csrf = new_token(), new_token()
             now = utcnow()
             expires = now + timedelta(seconds=self.settings.anon_seconds)
-            session = repo.insert_session(conn, raw, csrf, None, now, expires, expires)
+            session = repo.insert_session(
+                conn,
+                raw,
+                csrf,
+                None,
+                now,
+                expires,
+                expires,
+                policy="pi_anonymous" if pi else "web",
+            )
             return AuthResult(self.anonymous_body(session), raw, self.settings.anon_seconds)
 
     def login(self, raw, csrf, model, ip):
         # Validate the anonymous capability before password work or enumeration checks.
         with self.db.transaction() as conn:
             peek = repo.find_session(conn, raw)
-            if not self.alive(peek, utcnow()):
+            if not session_matches(raw, peek) or not self.alive(peek, utcnow()):
                 raise ApiError("CSRF_INVALID")
             check_csrf(peek, csrf)
             if peek["user_id"]:
@@ -211,35 +260,53 @@ class AuthService:
         with self.db.transaction() as conn:
             user = repo.find_login_user(conn, account, lock=True)
             session = repo.find_session(conn, raw, lock=True)
-            if not self.alive(session, utcnow()) or session["user_id"]:
+            if (
+                not session_matches(raw, session)
+                or not self.alive(session, utcnow())
+                or session["user_id"]
+            ):
                 raise ApiError("CSRF_INVALID")
             check_csrf(session, csrf)
             correct = verify_password(user["password_hash"] if user else DUMMY_HASH, model.password)
-            if not user or not correct or user["status"] != "active":
+            pi = credential_channel(raw) == "pi"
+            if (
+                not user
+                or not correct
+                or user["status"] != "active"
+                or pi
+                and user["role"] != "student"
+            ):
                 return None
             else:
                 now = utcnow()
                 repo.revoke_session(conn, session["id"], "replaced", now)
                 new_raw, new_csrf = new_token(), new_token()
-                absolute = now + timedelta(seconds=self.settings.absolute_seconds)
+                absolute = None if pi else now + timedelta(seconds=self.settings.absolute_seconds)
                 authenticated = repo.insert_session(
                     conn,
                     new_raw,
                     new_csrf,
                     user["id"],
                     now,
-                    min(now + timedelta(seconds=self.settings.idle_seconds), absolute),
+                    None
+                    if pi
+                    else min(now + timedelta(seconds=self.settings.idle_seconds), absolute),
                     absolute,
+                    policy="pi_remembered" if pi else "web",
                 )
                 return AuthResult(
-                    self.authenticated_body(conn, user, authenticated),
+                    self.pi_authenticated_body(conn, user, authenticated)
+                    if pi
+                    else self.authenticated_body(conn, user, authenticated),
                     new_raw,
-                    self.settings.absolute_seconds,
+                    PI_COOKIE_SECONDS if pi else self.settings.absolute_seconds,
                 )
 
     def logout(self, raw, csrf):
         with self.db.transaction() as conn:
             peek = repo.find_session(conn, raw)
+            if not session_matches(raw, peek):
+                peek = None
             if peek and peek["user_id"]:
                 session, _, error = self._locked_identity(conn, raw)
                 if error is None:

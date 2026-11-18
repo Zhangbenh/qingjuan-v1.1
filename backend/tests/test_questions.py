@@ -32,7 +32,11 @@ def test_five_question_types_round_trip_without_changing_answer_text(
     created = create_question(client, payload)
     assert created["createdBy"] == str(records["teacher_empty"])
     assert created["status"] == "active"
-    assert created["content"] == payload["content"]
+    assert {
+        key: value
+        for key, value in created["content"].items()
+        if key not in {"knowledgeTags", "knowledgeGroups"}
+    } == payload["content"]
     assert isinstance(created["defaultScore"], int | float)
     assert read_ok(client, f"/teacher/questions/{created['id']}", "QuestionDetail") == created
     saved = request_write(
@@ -159,7 +163,7 @@ def test_question_list_filters_literal_keywords_and_excludes_other_teachers(clie
             "QuestionPage",
             subject="科学",
             questionType="single",
-            knowledgeTag="观察",
+            knowledgeNodeIds=question_payload()["content"]["knowledgePointIds"][0],
         )["total"]
         == 2
     )

@@ -1,0 +1,86 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import { test, expect, type BrowserContext, type Page } from '@playwright/test';
+const baseURL=process.env.QINGJUAN_E2E_BASE_URL||'http://127.0.0.1:5180';
+const teacher={login:process.env.QINGJUAN_E2E_TEACHER_A_LOGIN,password:process.env.QINGJUAN_E2E_TEACHER_A_PASSWORD};
+const student={login:process.env.QINGJUAN_E2E_STUDENT_LOGIN,password:process.env.QINGJUAN_E2E_STUDENT_PASSWORD};
+const studentB={login:process.env.QINGJUAN_E2E_STUDENT_B_LOGIN,password:process.env.QINGJUAN_E2E_STUDENT_B_PASSWORD};
+const serialized=process.env.QINGJUAN_E2E_STUDENT_FIXTURE;
+test.skip(process.env.QINGJUAN_E2E_DISPOSABLE!=='1'||!serialized||![teacher,student,studentB].every(c=>c.login&&c.password),'只使用临时库和注入的学生夹具');
+test.setTimeout(90_000);const fixture=serialized?JSON.parse(serialized):{},suffix=randomBytes(4).toString('hex');
+async function login(page:Page,credentials=student){await page.goto('/live/login');await page.getByLabel('账号',{exact:true}).fill(credentials.login!);await page.getByLabel('密码',{exact:true}).fill(credentials.password!);await page.getByRole('button',{name:'登录',exact:true}).click();await expect(page.getByTestId('live-identity')).toBeVisible();}
+async function headers(context:BrowserContext){const me=await context.request.get('/api/v1/me');expect(me.status()).toBe(200);return{'X-CSRF-Token':(await me.json()).csrfToken,Origin:baseURL,Referer:`${baseURL}/live/teacher/tasks`};}
+async function publish(context:BrowserContext,title:string,timing:Record<string,unknown>={},paperId=fixture.paperId){const response=await context.request.get(`/api/v1/teacher/papers/${paperId}`);expect(response.status()).toBe(200);const paper=await response.json();const result=await context.request.post('/api/v1/teacher/tasks',{headers:await headers(context),data:{requestId:randomUUID(),paperId:paper.id,expectedPaperUpdatedAt:paper.updatedAt,classIds:[fixture.classId],title,instructions:'独立完成五题型验证',...timing}});expect(result.status()).toBe(201);return(await result.json()).task;}
+async function privatePaper(context:BrowserContext){
+ const original=await context.request.get(`/api/v1/teacher/papers/${fixture.paperId}`);expect(original.status()).toBe(200);const paper=await original.json();const image=await context.request.get(`/api/v1/media/${fixture.mediaId}/content`);expect(image.status()).toBe(200);const upload=await context.request.post('/api/v1/teacher/media',{headers:await headers(context),multipart:{file:{name:'private-student-image.png',mimeType:'image/png',buffer:await image.body()}}});expect(upload.status()).toBe(201);const mediaId=(await upload.json()).mediaId;
+ const blocks=(value:any[])=>value.map(block=>block.type==='image'?{...block,mediaId}:block);const items=paper.items.map((item:any,index:number)=>({paperItemId:null,clientItemKey:`own-${index}`,sourceQuestionId:null,order:index+1,score:item.score,content:{questionType:item.content.questionType,subject:paper.subject,stem:blocks(item.content.stem),options:item.content.options.map((option:any)=>({id:option.id,content:blocks(option.content)})),blankCount:item.content.blankCount,referenceAnswer:item.content.referenceAnswer,rubric:item.content.rubric,knowledgePointIds:item.content.knowledgePointIds}}));const created=await context.request.post('/api/v1/teacher/papers',{headers:await headers(context),data:{title:`独立题图卷-${randomUUID()}`,subject:paper.subject,description:'每个权限用例单独图片，不依赖其他任务',items}});expect(created.status(),await created.text()).toBe(201);return{paperId:(await created.json()).paper.id,mediaId};
+}
+async function begin(page:Page,id:string){await page.goto(`/live/student/tasks/${id}`);await page.getByRole('button',{name:'开始答题',exact:true}).click();await expect(page).toHaveURL(new RegExp(`/student/tasks/${id}/answer\\?q=`));await expect(page.locator('.student-question-meta')).toBeVisible();}
+async function choose(page:Page,order:number){await page.getByTestId(`student-question-${order}`).click();await expect(page.locator('.student-question-meta')).toContainText(`第${order}题`);}
+async function saved(page:Page){await expect(page.locator('.student-answer-bar')).toContainText('已保存至服务器');}
+async function studentView(page:Page,id:string){const r=await page.request.get(`/api/v1/student/tasks/${id}`);expect(r.status()).toBe(200);return r.json();}
+let teacherContext:BrowserContext;
+test.beforeEach(async({browser})=>{teacherContext=await browser.newContext({baseURL});await login(await teacherContext.newPage(),teacher);});
+test.afterEach(async()=>{await teacherContext.close();});
+
+test('五题型图文真实答题、刷新位置、提交回执与教师收卷，三个桌面尺寸',async({page})=>{
+ const asset=await privatePaper(teacherContext),task=await publish(teacherContext,`学生闭环-${suffix}`,{},asset.paperId);await login(page);await expect(page).toHaveURL(/\/live\/student\/tasks$/);await expect(page.getByTestId('live-sidebar')).toHaveCount(0);await begin(page,task.taskId);await expect(page.locator('.student-question img')).toHaveCount(2);await page.getByRole('radio',{name:'选项A',exact:true}).press('Space');await choose(page,2);await page.getByRole('checkbox',{name:'选项A',exact:true}).press('Space');await page.getByRole('checkbox',{name:'选项C',exact:true}).press('Space');await choose(page,3);await page.getByRole('radio',{name:'正确',exact:true}).press('Space');await choose(page,4);await page.getByLabel('第1空答案',{exact:true}).fill('水');await page.getByLabel('第2空答案',{exact:true}).fill('温度');await choose(page,5);await page.getByLabel('简答题答案',{exact:true}).fill('依据实验说明');await saved(page);await page.reload();await expect(page.locator('.student-question-meta')).toContainText('第5题');await expect(page.getByLabel('简答题答案',{exact:true})).toHaveValue('依据实验说明');
+ for(const[width,height]of[[1280,720],[1440,900],[1920,1080]]){await page.setViewportSize({width:width!,height:height!});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await expect(page.getByRole('button',{name:'检查并交卷',exact:true})).toBeInViewport();await page.screenshot({path:`test-results/live-student-answer-${width}.png`,fullPage:true,animations:'disabled'});}
+ const detail=await studentView(page,task.taskId);expect(JSON.stringify(detail)).not.toMatch(/referenceAnswer|rubric|gradingDraft|knowledgePointIds/);expect(detail.answers).toHaveLength(5);await page.getByRole('button',{name:'检查并交卷',exact:true}).click();await expect(page.getByRole('dialog',{name:'交卷检查',exact:true})).toContainText('还有0题');await page.getByRole('button',{name:'确认交卷',exact:true}).click();await expect(page).toHaveURL(new RegExp(`/student/tasks/${task.taskId}/receipt$`));await expect(page.getByTestId('live-student-receipt')).toContainText('本人主动交卷');const submitted=await studentView(page,task.taskId);expect(submitted.questions).toBeUndefined();expect(submitted.answers).toBeUndefined();const image=await page.request.get(`/api/v1/media/${asset.mediaId}/content`);expect([403,404]).toContain(image.status());const collect=await teacherContext.request.get(`/api/v1/teacher/tasks/${task.taskId}/collection`);expect(collect.status()).toBe(200);const row=(await collect.json()).items.find((r:any)=>r.student.studentId===fixture.studentAId);expect(row.answerStatus).toBe('submitted');expect(row.gradedCount).toBe(3);expect(row.totalScore).toBeNull();
+});
+
+test('限时开始前不发题，关闭网页后服务器自动收卷，未开始同学不交零分',async({page,context})=>{
+ const asset=await privatePaper(teacherContext);const me=await teacherContext.request.get('/api/v1/me'),now=Date.parse((await me.json()).serverTime);const task=await publish(teacherContext,`后台自动交卷-${suffix}`,{timeLimitMinutes:30,closesAt:new Date(now+12_000).toISOString()},asset.paperId);await login(page);await page.goto(`/live/student/tasks/${task.taskId}`);const before=await studentView(page,task.taskId);expect(before.questions).toEqual([]);expect(before.answers).toEqual([]);expect(before.questionCount).toBe(5);expect((await page.request.get(`/api/v1/media/${asset.mediaId}/content`)).status()).toBe(404);await page.getByRole('button',{name:'开始答题',exact:true}).click();await expect(page).toHaveURL(/\/answer\?q=/);const first=await studentView(page,task.taskId);const again=await context.request.post(`/api/v1/student/tasks/${task.taskId}/start`,{headers:await headers(context)});expect(again.status()).toBe(200);expect((await again.json()).startedAt).toBe(first.startedAt);await page.getByRole('radio',{name:'选项A',exact:true}).press('Space');await saved(page);await page.close();
+ await expect.poll(async()=>{const r=await teacherContext.request.get(`/api/v1/teacher/tasks/${task.taskId}/collection`);const items=(await r.json()).items;return items.find((v:any)=>v.student.studentId===fixture.studentAId).answerStatus;},{timeout:25_000}).toBe('submitted');const next=await context.newPage();await next.goto(`/live/student/tasks/${task.taskId}/receipt`);await expect(next.getByTestId('live-student-receipt')).toContainText('到时由系统自动交卷');const collection=await teacherContext.request.get(`/api/v1/teacher/tasks/${task.taskId}/collection`);expect((await collection.json()).items.find((v:any)=>v.student.studentId===fixture.studentBId).answerStatus).toBe('not_started');
+});
+
+test('未开放任务不可开始，教师路由和学生路由按身份隔离',async({page})=>{
+ const task=await publish(teacherContext,`未开放-${suffix}`,{opensAt:new Date(Date.now()+3_600_000).toISOString(),timeLimitMinutes:1});await login(page);await page.goto(`/live/student/tasks/${task.taskId}`);await expect(page.getByRole('button',{name:'开始答题',exact:true})).toBeDisabled();expect((await studentView(page,task.taskId)).questions).toEqual([]);await page.goto('/live/teacher/papers');await expect(page).toHaveURL(/\/live\/student\/tasks$/);await expect(page.getByTestId('live-sidebar')).toHaveCount(0);const other=teacherContext.pages()[0]!;await other.goto(`/live/student/tasks/${task.taskId}`);await expect(other).toHaveURL(/\/live\/teacher\/workbench$/);
+});
+
+test('个人时长在说明页到期后自动核对并更新入口，不轮询或补交（受控服务器读回）',async({page})=>{
+ const task=await publish(teacherContext,`说明页个人截止-${suffix}`,{timeLimitMinutes:1});
+ await login(page);await begin(page,task.taskId);
+ let reads=0,writes=0;
+ const path=`/api/v1/student/tasks/${task.taskId}`;
+ page.on('request',request=>{if(new URL(request.url()).pathname.startsWith(path+'/')&&request.method()!=='GET')writes++;});
+ await page.route(url=>url.pathname===path,async route=>{
+  if(route.request().method()!=='GET')return route.continue();
+  const response=await route.fetch();expect(response.status()).toBe(200);
+  const value=await response.json();expect(value.answerStatus).toBe('draft');expect(value.closesAt).toBeNull();
+  reads++;
+  // Keep the real task/assignment and contract. Rebase the read-only server
+  // response near its fixed personal deadline so this display check does not
+  // need to wait a full minute or change database timing protections.
+  const deadline=Date.parse(value.effectiveDeadlineAt);
+  value.serverNow=new Date(deadline-(reads===1?2000:0)).toISOString();
+  if(reads>1)Object.assign(value,{readOnly:true,canSave:false,canSubmit:false,autoSubmitPending:true});
+  await route.fulfill({response,json:value});
+ });
+ await page.goto(`/live/student/tasks/${task.taskId}`);
+ await expect(page.getByRole('button',{name:'继续答题',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'查看作答状态',exact:true})).toBeVisible();
+ expect(reads).toBe(2);
+ await page.waitForTimeout(3300);
+ expect(reads).toBe(2);expect(writes).toBe(0);
+});
+
+test('后台保存真实提交后503只核对不重写，输入保留',async({page})=>{
+ const task=await publish(teacherContext,`保存未知-${suffix}`);await login(page);await begin(page,task.taskId);await choose(page,5);let writes=0;await page.route('**/api/v1/student/tasks/*/answers/*',async route=>{if(route.request().method()!=='PUT')return route.continue();writes++;const response=await route.fetch();if(writes===1)await route.fulfill({status:503,json:{error:{code:'DEPENDENCY_UNAVAILABLE',message:'unknown'}}});else await route.fulfill({response});});await page.getByLabel('简答题答案',{exact:true}).fill('已实际保存但回执未知');await expect(page.getByText(/保存结果尚未确认/).first()).toBeVisible();expect(writes).toBe(1);await page.getByRole('button',{name:'只核对服务器',exact:true}).click();await saved(page);expect(writes).toBe(1);await expect(page.getByLabel('简答题答案',{exact:true})).toHaveValue('已实际保存但回执未知');
+});
+
+test('多标签同题冲突保留两份内容，人工选择后再保存',async({page,context})=>{
+ const task=await publish(teacherContext,`双页冲突-${suffix}`);await login(page);await begin(page,task.taskId);await choose(page,5);const other=await context.newPage();await other.goto(page.url());await expect(other.getByLabel('简答题答案',{exact:true})).toBeVisible();let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve;});let captured!:()=>void;const seen=new Promise<void>(resolve=>{captured=resolve;});await other.route('**/api/v1/student/tasks/*/answers/*',async route=>{captured();await gate;await route.continue();});await other.getByLabel('简答题答案',{exact:true}).fill('另一页面答案');await seen;await page.getByLabel('简答题答案',{exact:true}).fill('先保存页面答案');await saved(page);release();await expect(other.locator('.answer-conflict')).toContainText('先保存页面答案');await expect(other.locator('.answer-conflict')).toContainText('另一页面答案');await other.getByRole('button',{name:'确认保存本页答案',exact:true}).click();await saved(other);expect((await studentView(other,task.taskId)).answers.find((a:any)=>a.paperItemId===task.questions[4].paperItemId).answerContent).toBe('另一页面答案');
+});
+
+test('交卷回执未知保持只读，读取原回执后不重复交卷',async({page})=>{
+ const task=await publish(teacherContext,`交卷未知-${suffix}`);await login(page);await begin(page,task.taskId);let submits=0;await page.route('**/api/v1/student/tasks/*/submit',async route=>{submits++;await route.fetch();await route.fulfill({status:503,json:{error:{code:'DEPENDENCY_UNAVAILABLE',message:'unknown'}}});});await page.getByRole('button',{name:'检查并交卷',exact:true}).click();await expect(page.getByRole('dialog',{name:'交卷检查',exact:true})).toContainText('还有5题');await page.getByRole('button',{name:'确认交卷',exact:true}).click();await expect(page.getByText(/提交结果尚未确认/).first()).toBeVisible();await expect(page.getByRole('dialog',{name:'交卷检查',exact:true})).toBeHidden();await page.getByRole('button',{name:'核对提交回执',exact:true}).click();await expect(page.getByTestId('live-student-receipt')).toBeVisible();expect(submits).toBe(1);
+});
+
+test('断网答案仅当前页面保留，离开三选取消不丢，重连核对后保存',async({page,context})=>{
+ const task=await publish(teacherContext,`断网保存-${suffix}`);await login(page);await begin(page,task.taskId);await choose(page,5);await context.setOffline(true);await page.getByLabel('简答题答案',{exact:true}).fill('断网当前页答案');await expect(page.getByText(/保存结果尚未确认/).first()).toBeVisible();await page.getByRole('link',{name:'账户',exact:true}).click();const decision=page.getByRole('dialog',{name:'还有未保存的答案',exact:true});await expect(decision).toBeVisible();await decision.getByRole('button',{name:'取消',exact:true}).click();await expect(page.getByLabel('简答题答案',{exact:true})).toHaveValue('断网当前页答案');await context.setOffline(false);await page.getByRole('button',{name:'核对并重试保存',exact:true}).click();await saved(page);await page.reload();await expect(page.getByLabel('简答题答案',{exact:true})).toHaveValue('断网当前页答案');
+});
+
+test('手动提前结束保草稿，换学生后不显示旧作答或教师菜单',async({page,context})=>{
+ const task=await publish(teacherContext,`手动结束-${suffix}`);await login(page);await begin(page,task.taskId);await choose(page,5);await page.getByLabel('简答题答案',{exact:true}).fill('已保存的本人草稿');await saved(page);const closed=await teacherContext.request.post(`/api/v1/teacher/tasks/${task.taskId}/close`,{headers:await headers(teacherContext)});expect(closed.status()).toBe(200);await page.getByRole('button',{name:'核对服务器状态',exact:true}).count().then(async count=>{if(count)await page.getByRole('button',{name:'核对服务器状态',exact:true}).click();else await page.evaluate(()=>window.dispatchEvent(new Event('focus')));});await expect(page.getByLabel('简答题答案',{exact:true})).toBeDisabled();const read=await studentView(page,task.taskId);expect(read.answerStatus).toBe('draft');expect(read.autoSubmitPending).toBe(false);const rec=await page.request.get(`/api/v1/student/tasks/${task.taskId}/receipt`);expect(rec.status()).toBe(409);
+ const other=await context.newPage();await other.goto('/live/account');await other.getByRole('button',{name:'退出登录',exact:true}).click();await expect(other).toHaveURL(/\/live\/login/);await login(other,studentB);await page.bringToFront();await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await expect(page.getByTestId('live-identity')).toContainText('学生');await expect(page.getByLabel('简答题答案',{exact:true})).toHaveCount(0);await expect(page.getByTestId('live-sidebar')).toHaveCount(0);const personal=await studentView(page,task.taskId);expect(personal.taskStudentId).not.toBe(read.taskStudentId);expect(JSON.stringify(personal)).not.toContain('已保存的本人草稿');
+});

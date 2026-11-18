@@ -8,6 +8,7 @@ from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException
 
 from ...errors import ApiError
+from ..auth.credentials import resolve_credential
 from .images import MAX_FILE_BYTES
 
 
@@ -53,7 +54,7 @@ def build_router(service, settings):
 
     @router.get("/media/{mediaId}/content", operation_id="A12")
     def content(request: Request, mediaId: UUID):
-        result = service.read(request.cookies.get(settings.cookie_name), mediaId)
+        result = service.read(resolve_credential(request, settings), mediaId)
         return Response(
             result.data,
             media_type=result.mime_type,

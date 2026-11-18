@@ -1,0 +1,135 @@
+"""One SQL statement per packet: every count and cell shares one MVCC snapshot.
+
+Decimals inside JSON packets travel as text so the JSON decoder cannot round them
+through a binary float before the service performs its decimal arithmetic.
+"""
+
+from ..tasks.repository import page_offset
+
+SCOPE = """
+WITH visible AS (
+ SELECT id,paper_id FROM public.tasks WHERE id=%s AND published_by=%s
+), items AS (
+ SELECT i.* FROM public.paper_items i JOIN visible v ON v.paper_id=i.paper_id
+), scoped AS (
+ SELECT s.* FROM public.task_students s JOIN visible v ON v.id=s.task_id
+ WHERE (%s::uuid IS NULL OR s.class_id=%s)
+)
+"""
+
+
+def score_ctes(scope):
+    # Scope is one of our fixed CTE names, never request input.
+    return f""", answers AS (
+ SELECT a.id,a.task_student_id,a.paper_item_id,a.answer_content,a.score
+ FROM public.answer_records a JOIN {scope} s ON s.id=a.task_student_id
+ JOIN items i ON i.id=a.paper_item_id WHERE s.status='submitted'
+), totals AS (
+ SELECT s.id,s.status,count(a.id) AS answer_count,count(a.score) AS graded_count,
+ sum(a.score) AS total_score
+ FROM {scope} s LEFT JOIN answers a ON a.task_student_id=s.id GROUP BY s.id,s.status
+), complete AS (
+ SELECT * FROM totals WHERE status='submitted' AND
+ answer_count=(SELECT count(*) FROM items) AND graded_count=(SELECT count(*) FROM items)
+)
+"""
+
+
+# The answer contract contains strings or arrays of strings. Empty/whitespace
+# arrays are unanswered; a partial fill and the string "false" are answered.
+WHITESPACE = "U&'" + "".join(f"\\{code:04X}" for code in range(0x3001) if chr(code).isspace()) + "'"
+UNANSWERED = f"""(CASE WHEN jsonb_typeof(a.answer_content)='array' THEN
+ NOT EXISTS(SELECT 1 FROM jsonb_array_elements_text(a.answer_content) e(value)
+   WHERE btrim(e.value, {WHITESPACE})<>'')
+ ELSE coalesce(btrim(a.answer_content #>> '{{}}', {WHITESPACE}),'')='' END)"""
+
+
+def parameters(actor_id, task_id, filters):
+    return [task_id, actor_id, filters.classId, filters.classId]
+
+
+def analysis(conn, actor_id, task_id, filters):
+    return conn.execute(
+        SCOPE
+        + score_ctes("scoped")
+        + ", question_stats AS (SELECT i.id,i.sort_order,i.score,i.question_snapshot,"
+        + "count(a.id) AS submitted_count,count(a.score) AS graded_count,"
+        + "sum(a.score) AS score_sum,"
+        + "count(a.id) FILTER(WHERE a.score=i.score) AS full_count,"
+        + "count(a.id) FILTER(WHERE "
+        + UNANSWERED
+        + ") AS unanswered "
+        + "FROM items i LEFT JOIN answers a ON a.paper_item_id=i.id GROUP BY i.id,"
+        + """i.sort_order,i.score,i.question_snapshot), option_counts AS (
+          SELECT a.paper_item_id,e.option_id,count(*) AS count
+          FROM answers a JOIN items i ON i.id=a.paper_item_id
+          CROSS JOIN LATERAL jsonb_array_elements_text(CASE i.question_snapshot->>'question_type'
+            WHEN 'single' THEN jsonb_build_array(a.answer_content)
+            WHEN 'judge' THEN jsonb_build_array(a.answer_content)
+            WHEN 'multiple' THEN a.answer_content ELSE '[]'::jsonb END) e(option_id)
+          GROUP BY a.paper_item_id,e.option_id
+        ), option_packets AS (
+          SELECT i.id,jsonb_object_agg(o.value->>'id',coalesce(c.count,0)) AS counts
+          FROM items i CROSS JOIN LATERAL jsonb_array_elements(
+            CASE WHEN i.question_snapshot->>'question_type'='judge'
+              THEN '[{"id":"true"},{"id":"false"}]'::jsonb
+              ELSE i.question_snapshot->'options' END) o
+          LEFT JOIN option_counts c ON c.paper_item_id=i.id AND c.option_id=o.value->>'id'
+          GROUP BY i.id
+        ) """
+        + """SELECT (SELECT id FROM visible) AS visible_task_id,
+        EXISTS(SELECT 1 FROM scoped) AS scope_exists,statement_timestamp() AS as_of,
+        (SELECT sum(score) FROM items) AS full_score,
+        (SELECT count(*) FROM scoped) AS expected,
+        (SELECT count(*) FROM scoped WHERE status='submitted') AS submitted,
+        (SELECT count(*) FROM complete) AS graded,
+        (SELECT avg(total_score) FROM complete) AS average,
+        (SELECT min(total_score) FROM complete) AS minimum,
+        (SELECT max(total_score) FROM complete) AS maximum,
+        coalesce((SELECT jsonb_agg(jsonb_build_object(
+          'id',q.id,'order',q.sort_order,'fullScore',q.score::text,
+          'snapshot',q.question_snapshot,'gradedCount',q.graded_count,
+          'scoreSum',q.score_sum::text,'fullCount',q.full_count,'unanswered',q.unanswered,
+          'optionCounts',coalesce(o.counts,'{}'::jsonb)
+        ) ORDER BY q.sort_order,q.id) FROM question_stats q LEFT JOIN option_packets o ON o.id=q.id),
+        '[]'::jsonb) AS questions,
+        ARRAY(SELECT (SELECT count(*) FROM complete c
+          WHERE c.total_score*5>=(SELECT sum(score) FROM items)*band
+            AND (band=4 OR c.total_score*5<(SELECT sum(score) FROM items)*(band+1)))
+          FROM generate_series(0,4) band ORDER BY band) AS distribution""",
+        parameters(actor_id, task_id, filters),
+    ).fetchone()
+
+
+def results(conn, actor_id, task_id, filters):
+    return conn.execute(
+        SCOPE
+        + ', page AS (SELECT * FROM scoped ORDER BY student_number_snapshot COLLATE "C",id LIMIT %s OFFSET %s)'
+        + score_ctes("page")
+        + """ SELECT (SELECT id FROM visible) AS visible_task_id,
+        EXISTS(SELECT 1 FROM scoped) AS scope_exists,statement_timestamp() AS as_of,
+        (SELECT count(*) FROM scoped) AS total,
+        coalesce((SELECT jsonb_agg(jsonb_build_object(
+          'paperItemId',i.id,'order',i.sort_order,'questionType',i.question_snapshot->>'question_type',
+          'fullScore',i.score::text) ORDER BY i.sort_order,i.id) FROM items i),'[]'::jsonb) AS questions,
+        coalesce((SELECT jsonb_agg(jsonb_build_object(
+          'taskStudentId',s.id,'student',jsonb_build_object(
+            'studentId',s.student_id,'name',s.student_name_snapshot,'number',s.student_number_snapshot,
+            'classId',s.class_id,'className',s.class_name_snapshot,
+            'schoolYear',s.school_year_snapshot,'gradeLevel',s.grade_level_snapshot),
+          'answerStatus',s.status,'gradingStatus',CASE WHEN s.status<>'submitted' THEN 'not_submitted'
+            WHEN c.id IS NOT NULL THEN 'graded' ELSE 'pending' END,
+          'totalScore',c.total_score::text,
+          'cells',(SELECT jsonb_agg(jsonb_build_object(
+            'paperItemId',i.id,'answerId',a.id,'answerState',CASE
+              WHEN s.status<>'submitted' THEN 'not_submitted' WHEN """
+        + UNANSWERED
+        + """ THEN 'unanswered' ELSE 'answered' END,
+            'gradingState',CASE WHEN s.status<>'submitted' THEN 'not_applicable'
+              WHEN a.score IS NULL THEN 'pending' ELSE 'graded' END,
+            'score',a.score::text) ORDER BY i.sort_order,i.id)
+            FROM items i LEFT JOIN answers a ON a.paper_item_id=i.id AND a.task_student_id=s.id)
+        ) ORDER BY s.student_number_snapshot COLLATE "C",s.id) FROM page s LEFT JOIN complete c ON c.id=s.id),
+        '[]'::jsonb) AS students""",
+        [*parameters(actor_id, task_id, filters), filters.pageSize, page_offset(filters)],
+    ).fetchone()

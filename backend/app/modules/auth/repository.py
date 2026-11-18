@@ -4,9 +4,11 @@ import re
 from uuid import uuid4
 
 from ...security import token_hash
+from .credentials import token_value
 
 
 def find_session(conn, raw, *, lock=False):
+    raw = token_value(raw)
     if not raw or not re.fullmatch(r"[A-Za-z0-9_-]{43}", raw):
         return None
     suffix = " FOR UPDATE" if lock else ""
@@ -27,12 +29,12 @@ def find_login_user(conn, login_name, *, lock=False):
     ).fetchone()
 
 
-def insert_session(conn, raw, csrf, user_id, now, idle_expires, absolute_expires):
+def insert_session(conn, raw, csrf, user_id, now, idle_expires, absolute_expires, *, policy="web"):
     return conn.execute(
         """
         INSERT INTO auth.sessions(id,token_hash,user_id,csrf_token,created_at,authenticated_at,
-          last_seen_at,idle_expires_at,absolute_expires_at)
-        VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *
+          last_seen_at,idle_expires_at,absolute_expires_at,policy)
+        VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *
     """,
         (
             uuid4(),
@@ -44,6 +46,7 @@ def insert_session(conn, raw, csrf, user_id, now, idle_expires, absolute_expires
             now,
             idle_expires,
             absolute_expires,
+            policy,
         ),
     ).fetchone()
 

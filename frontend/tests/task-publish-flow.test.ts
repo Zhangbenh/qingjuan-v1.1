@@ -1,0 +1,74 @@
+import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
+import { effectScope, nextTick, reactive, type EffectScope } from "vue";
+import { LiveApiError } from "../src/live/http";
+import { readPending, writePending } from "../src/live/tasks/pending";
+import { body, newer, paper, task, time, uuid } from "./task-support";
+const ctx = vi.hoisted(() => ({ route:{} as any,session:{} as any,api:{} as any,papers:{} as any,roster:{} as any,replace:vi.fn(),push:vi.fn(),confirm:vi.fn(),leave:undefined as undefined | (()=>Promise<boolean>) }));
+vi.mock("vue-router", () => ({ useRoute:()=>ctx.route,useRouter:()=>({ replace:ctx.replace,push:ctx.push,currentRoute:{ value:ctx.route } }),onBeforeRouteLeave:(callback:()=>Promise<boolean>)=>{ctx.leave=callback;} }));
+vi.mock("element-plus",()=>({ ElMessageBox:{ confirm:ctx.confirm } }));
+vi.mock("../src/live/session",()=>({ useLiveSession:()=>ctx.session }));
+vi.mock("../src/live/tasks/api",()=>({ useTaskApi:()=>ctx.api }));
+vi.mock("../src/live/papers/api",()=>({ usePaperApi:()=>ctx.papers }));
+vi.mock("../src/live/roster/api",()=>({ useRosterApi:()=>ctx.roster }));
+import { usePublishTask } from "../src/live/tasks/publish-flow";
+let scope: EffectScope, store: Map<string,string>;
+beforeEach(()=>{
+  vi.spyOn(console,"warn").mockImplementation(()=>{}); store=new Map(); vi.stubGlobal("sessionStorage",{ getItem:(k:string)=>store.get(k)??null,setItem:(k:string,v:string)=>store.set(k,v),removeItem:(k:string)=>store.delete(k) });
+  ctx.route=reactive({ params:{},query:{ paperId:uuid(10) },path:"/live/teacher/tasks/new",fullPath:"/live/teacher/tasks/new" }); ctx.session=reactive({ principalKey:`${uuid(1)}:teacher`,user:{ id:uuid(1) },scopeEpoch:1,checking:false,busy:false,error:"",state:{ authenticated:true },ensureSession:vi.fn() });
+  ctx.api={ get:vi.fn(),publish:vi.fn() }; ctx.papers={ get:vi.fn().mockResolvedValue(paper()),list:vi.fn().mockResolvedValue({ items:[paper()],total:1,page:1,pageSize:20 }) }; ctx.roster={ listClasses:vi.fn().mockResolvedValue({ items:[],total:0,page:1,pageSize:20 }),getTeachers:vi.fn() };
+  ctx.confirm.mockReset().mockResolvedValue(true); ctx.replace.mockReset().mockResolvedValue(undefined); ctx.push.mockReset().mockImplementation(async(path:string)=>{ ctx.route.path=path; }); scope=effectScope();
+});
+afterEach(()=>{ scope.stop();vi.unstubAllGlobals();vi.restoreAllMocks(); });
+async function flush(){ for(let n=0;n<5;n++){ await Promise.resolve();await nextTick(); } }
+function use(){ return scope.run(usePublishTask)!; }
+function classroom(){ return { id:uuid(30),name:"验证1班",schoolYear:"2026-2027",gradeLevel:5,classNumber:1,managedBy:uuid(1),status:"active" as const,studentCount:3,eligibleStudentCount:2,updatedAt:time,allowedActions:["read" as const,"publish" as const],subjectEligible:true }; }
+async function ready(){ const f=use();await flush();f.form.title="科学周练";f.form.instructions="独立作答";f.toggleClass(classroom(),true);return f; }
+describe("发布确认、原请求与跨刷新恢复",()=>{
+  it("发出前持久化；成功只建一次，任务已确认后导航失败仍可打开",async()=>{
+    const f=await ready();ctx.push.mockRejectedValueOnce(new Error("navigation failed"));ctx.api.publish.mockImplementation(async(b:any)=>{expect(readPending(uuid(1))?.body.requestId).toBe(b.requestId);return {task:task(b),replayed:false};});
+    await f.publish();expect(ctx.api.publish).toHaveBeenCalledTimes(1);expect(f.confirmed.value?.taskId).toBe(f.pending.value?.body.requestId);expect(readPending(uuid(1))?.phase).toBe("confirmed");await f.publish();expect(ctx.api.publish).toHaveBeenCalledTimes(1);await f.openTask();expect(readPending(uuid(1))).toBeNull();
+  });
+  it("存储失败绝不先发POST",async()=>{const f=await ready();vi.stubGlobal("sessionStorage",{getItem:()=>null,setItem:()=>{throw new Error("blocked");}});await f.publish();expect(ctx.api.publish).not.toHaveBeenCalled();expect(f.storageError.value).toBe(true);});
+  it("503未知后刷新保持ID；重试遇401或CSRF错误也不丢原请求",async()=>{
+    const f=await ready();ctx.api.publish.mockRejectedValue(new LiveApiError(503,"DEPENDENCY_UNAVAILABLE","unknown"));await f.publish();const original=f.pending.value!.body;scope.stop();scope=effectScope();ctx.api.get.mockRejectedValue(new LiveApiError(404,"RESOURCE_NOT_FOUND","missing"));const restored=use();await flush();expect(restored.pending.value?.body).toEqual(original);
+    ctx.api.publish.mockRejectedValue(new LiveApiError(403,"CSRF_INVALID","csrf"));await restored.retry();expect(restored.pending.value?.body).toEqual(original);expect(readPending(uuid(1))?.body.requestId).toBe(original.requestId);expect(ctx.api.publish.mock.calls.at(-1)?.[0]).toEqual(original);
+  });
+  it("重读404不能换新编号，也不能自动POST",async()=>{writePending({version:2,ownerId:uuid(1),phase:"pending",body:body()});ctx.api.get.mockRejectedValue(new LiveApiError(404,"RESOURCE_NOT_FOUND","missing"));const f=use();await flush();expect(f.error.value).toContain("仍可能");expect(ctx.api.publish).not.toHaveBeenCalled();await f.publish();expect(ctx.api.publish).not.toHaveBeenCalled();expect(f.pending.value?.body.requestId).toBe(uuid(20));});
+  it("已经确认的恢复记录遇GET503只允许读和打开，不退回POST",async()=>{writePending({version:2,ownerId:uuid(1),phase:"confirmed",taskId:uuid(20),body:body()});ctx.api.get.mockRejectedValue(new LiveApiError(503,"DEPENDENCY_UNAVAILABLE","temporary"));const f=use();await flush();await f.retry();expect(ctx.api.publish).not.toHaveBeenCalled();expect(readPending(uuid(1))?.taskId).toBe(uuid(20));await f.openTask();expect(ctx.push).toHaveBeenCalledWith(`/live/teacher/tasks/${uuid(20)}/overview`);});
+  it("守卫重定向账户不是进入任务，已知taskId继续保留",async()=>{const f=await ready();ctx.api.publish.mockImplementation((b:any)=>({task:task(b),replayed:false}));ctx.push.mockImplementation(async()=>{ctx.route.path="/live/account";});await f.publish();expect(readPending(uuid(1))?.phase).toBe("confirmed");expect(f.confirmed.value).not.toBeNull();});
+  it("首发409冻结原预览；显式重读后才采用新版本，不自动发",async()=>{const f=await ready();ctx.api.publish.mockRejectedValue(new LiveApiError(409,"UPDATE_CONFLICT","stale"));await f.publish();expect(f.conflict.value).toBe(true);expect(f.paper.value?.updatedAt).toBe(time);expect(f.pending.value).toBeNull();ctx.papers.get.mockResolvedValue({...paper(),updatedAt:newer});await f.rereadPaper();expect(f.paper.value?.updatedAt).toBe(newer);expect(f.conflict.value).toBe(false);expect(ctx.api.publish).toHaveBeenCalledTimes(1);});
+  it("未知请求重试409可重确认版本，原ID及业务参数不变",async()=>{writePending({version:2,ownerId:uuid(1),phase:"pending",body:body()});ctx.api.get.mockRejectedValue(new LiveApiError(404,"RESOURCE_NOT_FOUND","missing"));const f=use();await flush();ctx.api.publish.mockRejectedValue(new LiveApiError(409,"UPDATE_CONFLICT","stale"));await f.retry();expect(f.conflict.value).toBe(true);ctx.papers.get.mockResolvedValue({...paper(),updatedAt:newer});await f.recheckPendingVersion();expect(f.pending.value?.body).toEqual({...body(),expectedPaperUpdatedAt:newer});expect(ctx.api.publish).toHaveBeenCalledTimes(1);});
+  it("同用户核验只重核班级，不推进预览时间令牌",async()=>{const f=await ready();ctx.papers.get.mockResolvedValue({...paper(),updatedAt:newer});ctx.session.scopeEpoch++;await flush();expect(f.paper.value?.updatedAt).toBe(time);expect(ctx.papers.get).toHaveBeenCalledTimes(1);});
+  it("双击发布只弹一个确认且只发一次请求",async()=>{const f=await ready();let resolve!: (v:boolean)=>void;ctx.confirm.mockImplementationOnce(()=>new Promise((r)=>{resolve=r;}));const first=f.publish(),second=f.publish();expect(ctx.confirm).toHaveBeenCalledTimes(1);ctx.api.publish.mockImplementation((b:any)=>({task:task(b),replayed:false}));resolve(true);await Promise.all([first,second]);expect(ctx.api.publish).toHaveBeenCalledTimes(1);});
+  it("普通表单离开只有继续或放弃，不会自动发布",async()=>{const f=await ready();ctx.confirm.mockRejectedValueOnce(new Error("cancel"));expect(await ctx.leave!()).toBe(false);expect(f.form.title).toBe("科学周练");ctx.confirm.mockResolvedValueOnce(true);expect(await ctx.leave!()).toBe(true);expect(ctx.api.publish).not.toHaveBeenCalled();});
+  it("503后到期明确拒绝只释放原未确认请求，保留时间设置，下一编号须再次主动确认",async()=>{
+    const f=await ready();f.form.opensAt="2026-11-11 09:10:00";f.form.closesAt="2026-11-11 10:00:00";f.form.timeLimitMinutes="30";
+    ctx.api.publish.mockRejectedValueOnce(new LiveApiError(503,"DEPENDENCY_UNAVAILABLE","unknown"));await f.publish();const original=f.pending.value!.body;
+    expect(original).toMatchObject({opensAt:"2026-11-11T01:10:00.000000Z",closesAt:"2026-11-11T02:00:00.000000Z",timeLimitMinutes:30});
+    ctx.api.publish.mockRejectedValueOnce(new LiveApiError(409,"PUBLISH_WINDOW_EXPIRED","expired"));await f.retry();
+    expect(f.pending.value).toBeNull();expect(readPending(uuid(1))).toBeNull();expect(f.form.closesAt).toBe("2026-11-11 10:00:00");expect(f.error.value).toContain("主动确认新发布");
+    f.form.closesAt="2026-11-12 10:00:00";expect(ctx.api.publish).toHaveBeenCalledTimes(2);
+    ctx.api.publish.mockImplementation(async(b:any)=>({task:task(b),replayed:false}));await f.publish();
+    expect(ctx.api.publish).toHaveBeenCalledTimes(3);expect(ctx.api.publish.mock.calls[2][0].requestId).not.toBe(original.requestId);
+  });
+  it("迟到到期拒绝不能删除换人后的旧owner恢复记录",async()=>{
+    const f=await ready();ctx.api.publish.mockImplementation(async()=>{ctx.session.user={id:uuid(2)};ctx.session.principalKey=`${uuid(2)}:teacher`;throw new LiveApiError(409,"PUBLISH_WINDOW_EXPIRED","expired");});
+    await f.publish();expect(readPending(uuid(1))?.phase).toBe("pending");expect(readPending(uuid(2))).toBeNull();
+  });
+  it("原请求CAS重核只换卷令牌，时限和业务参数完全保留",async()=>{
+    const b={...body(),opensAt:"2026-11-11T01:10:00Z",closesAt:"2026-11-11T02:00:00Z",timeLimitMinutes:30};
+    writePending({version:2,ownerId:uuid(1),phase:"pending",body:b});ctx.api.get.mockRejectedValue(new LiveApiError(404,"RESOURCE_NOT_FOUND","missing"));const f=use();await flush();
+    ctx.api.publish.mockRejectedValue(new LiveApiError(409,"UPDATE_CONFLICT","stale"));await f.retry();ctx.papers.get.mockResolvedValue({...paper(),updatedAt:newer});await f.recheckPendingVersion();
+    expect(f.pending.value?.body).toEqual({...b,expectedPaperUpdatedAt:newer});expect(f.form.timeLimitMinutes).toBe("30");expect(f.form.opensAt).toBe("2026-11-11 09:10:00");
+  });
+  it("刷新恢复未知请求后到期可恢复同一试卷与选班能力，调整后主动发布新ID",async()=>{
+    const b={...body(),closesAt:"2026-11-11T02:00:00Z",timeLimitMinutes:30};writePending({version:2,ownerId:uuid(1),phase:"pending",body:b});
+    ctx.api.get.mockRejectedValue(new LiveApiError(404,"RESOURCE_NOT_FOUND","missing"));const f=use();await flush();expect(f.paper.value).toBeNull();
+    ctx.roster.listClasses.mockResolvedValue({items:[classroom()],total:1,page:1,pageSize:20});ctx.roster.getTeachers.mockResolvedValue({classId:uuid(30),teachers:[{teacherId:uuid(1),subject:"科学"}]});
+    ctx.api.publish.mockRejectedValueOnce(new LiveApiError(409,"PUBLISH_WINDOW_EXPIRED","expired"));await f.retry();
+    expect(f.pending.value).toBeNull();expect(f.paper.value?.id).toBe(b.paperId);expect(f.classes.value).toHaveLength(1);expect(f.form.timeLimitMinutes).toBe("30");expect(f.notice.value).toContain("选择班级");
+    f.form.closesAt="2026-11-12 10:00:00";f.toggleClass(f.classes.value[0]!,true);expect(ctx.api.publish).toHaveBeenCalledTimes(1);
+    ctx.api.publish.mockImplementation(async(value:any)=>({task:task(value),replayed:false}));await f.publish();
+    expect(ctx.api.publish).toHaveBeenCalledTimes(2);expect(ctx.api.publish.mock.calls[1][0].requestId).not.toBe(b.requestId);expect(f.confirmed.value).not.toBeNull();
+  });
+});

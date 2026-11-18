@@ -1,3 +1,4 @@
+import { pointFor } from "./knowledge-support";
 import { randomBytes } from "node:crypto";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
@@ -46,7 +47,7 @@ function currentPage(page: Page, expected: number, pageSize = 20) {
 test("38道真实题库题在加载中保持分页，支持前后翻页、页码、刷新、每页数量和筛选归位", async ({ page }) => {
   await login(page);
   const suffix = randomBytes(6).toString("hex");
-  const tag = `分页回归-${suffix}`;
+  const tag = `分页回归-${suffix}`, point = await pointFor(page, "科学", tag);
   const origin = new URL(page.url()).origin;
   const me = await page.request.get("/api/v1/me");
   expect(me.status()).toBe(200);
@@ -60,7 +61,7 @@ test("38道真实题库题在加载中保持分页，支持前后翻页、页码
         defaultScore: 2,
         content: {
           questionType: "essay", subject: "科学", stem: [{ type: "text", text: stem }],
-          options: [], blankCount: 0, referenceAnswer: "", rubric: "", knowledgeTags: [tag],
+          options: [], blankCount: 0, referenceAnswer: "", rubric: "", knowledgePointIds: [point.id],
         },
       },
     });
@@ -69,7 +70,7 @@ test("38道真实题库题在加载中保持分页，支持前后翻页、页码
     created.set(stem, body.id);
   }
 
-  const query = new URLSearchParams({ page: "1", pageSize: "20", knowledgeTag: tag, status: "active" });
+  const query = new URLSearchParams({ page: "1", pageSize: "20", knowledgeNodeIds: point.id, status: "active" });
   await page.goto(`/live/teacher/questions?${query}`);
   const pagination = page.locator(".question-pagination");
   const rows = page.locator(".el-table__body-wrapper tbody tr");
@@ -104,7 +105,7 @@ test("38道真实题库题在加载中保持分页，支持前后翻页、页码
   let held = false;
   let fetched: QuestionPage | undefined;
   const requestedPages: string[] = [];
-  const isTaggedList = (url: URL) => url.pathname === "/api/v1/teacher/questions" && url.searchParams.get("knowledgeTag") === tag;
+  const isTaggedList = (url: URL) => url.pathname === "/api/v1/teacher/questions" && url.searchParams.get("knowledgeNodeIds") === point.id;
   const handler = async (route: Route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -172,7 +173,7 @@ test("38道真实题库题在加载中保持分页，支持前后翻页、页码
   await page.getByRole("textbox", { name: "题库关键词", exact: true }).fill(firstStem);
   await page.getByRole("button", { name: "查询题目", exact: true }).click();
   expect(await expectPage(1, 1, 20, 1)).toEqual([created.get(firstStem)]);
-  expect(new URL(page.url()).searchParams.get("knowledgeTag")).toBe(tag);
+  expect(new URL(page.url()).searchParams.get("knowledgeNodeIds")).toBe(point.id);
 
   await page.getByRole("textbox", { name: "题库关键词", exact: true }).fill(`无匹配-${suffix}`);
   await page.getByRole("button", { name: "查询题目", exact: true }).click();

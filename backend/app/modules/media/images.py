@@ -34,10 +34,10 @@ def original_name(filename):
     return name
 
 
-def inspect_image(data):
+def inspect_image(data, *, max_bytes=MAX_FILE_BYTES):
     if not data:
         raise ApiError("INVALID_IMAGE")
-    if len(data) > MAX_FILE_BYTES:
+    if len(data) > max_bytes:
         raise ApiError("FILE_TOO_LARGE")
     try:
         with warnings.catch_warnings():

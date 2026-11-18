@@ -23,7 +23,15 @@ from psycopg.conninfo import conninfo_to_dict
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from tests.analytics_browser_support import seed_analytics_browser_fixture
+from tests.dashboard_browser_support import seed_dashboard_browser_fixture
+from tests.grading_browser_support import seed_grading_browser_fixture
+from tests.import_review_browser_support import seed_import_review_browser_fixture
+from tests.knowledge_support import seed_legacy_browser_paper
+from tests.student_analysis_browser_support import seed_student_analysis_browser_fixture
+from tests.student_browser_support import seed_student_browser_fixture
 from tests.support import PASSWORD, ROOT, seed_records, verification_database
+from tests.task_support import seed_browser_collection_fixture
 
 
 def free_port():
@@ -77,25 +85,131 @@ def run_environment(playwright_arguments):
     with (
         verification_database() as database,
         tempfile.TemporaryDirectory(prefix="qingjuan-e2e-media-") as media_directory,
+        tempfile.TemporaryDirectory(prefix="qingjuan-e2e-recognition-") as recognition_directory,
     ):
-        seed_records(database)
+        records = seed_records(database)
+        import_review_group = bool(playwright_arguments) and any(
+            Path(value).name == "import-job-review.spec.ts" for value in playwright_arguments
+        )
+        import_review_fixture = (
+            seed_import_review_browser_fixture(database, records, Path(media_directory))
+            if import_review_group
+            else None
+        )
+        dashboard_group = bool(playwright_arguments) and any(
+            Path(value).name == "workbench.spec.ts" for value in playwright_arguments
+        )
+        dashboard_fixture = (
+            seed_dashboard_browser_fixture(database, records, Path(media_directory))
+            if dashboard_group
+            else None
+        )
+        grading_group = bool(playwright_arguments) and any(
+            Path(value).name == "grading.spec.ts" for value in playwright_arguments
+        )
+        grading_fixture = (
+            seed_grading_browser_fixture(database, records, Path(media_directory))
+            if grading_group
+            else None
+        )
+        analytics_group = bool(playwright_arguments) and any(
+            Path(value).name in {"analytics.spec.ts", "learning.spec.ts"}
+            for value in playwright_arguments
+        )
+        analytics_fixture = (
+            seed_analytics_browser_fixture(database, records, Path(media_directory))
+            if analytics_group
+            else None
+        )
+        student_analysis_group = bool(playwright_arguments) and any(
+            Path(value).name == "student-analysis.spec.ts" for value in playwright_arguments
+        )
+        student_analysis_fixture = (
+            seed_student_analysis_browser_fixture(database, records, Path(media_directory))
+            if student_analysis_group
+            else None
+        )
+        student_group = bool(playwright_arguments) and any(
+            Path(value).name in {"student.spec.ts", "student-navigation.spec.ts"}
+            for value in playwright_arguments
+        )
+        student_fixture = (
+            seed_student_browser_fixture(database, records, Path(media_directory))
+            if student_group
+            else None
+        )
+        collection_fixture = None
+        if playwright_arguments and (
+            any(Path(value).name == "tasks.spec.ts" for value in playwright_arguments)
+            or os.getenv("QINGJUAN_E2E_SEED_COLLECTION") == "1"
+        ):
+            collection_fixture = seed_browser_collection_fixture(
+                database, records, Path(media_directory)
+            )
+        legacy_knowledge = None
+        if playwright_arguments and any(
+            Path(value).name == "knowledge.spec.ts" for value in playwright_arguments
+        ):
+            legacy_knowledge = seed_legacy_browser_paper(database, records)
         port = free_port()
         backend_url = f"http://127.0.0.1:{port}"
         environment = dict(
             os.environ,
             QINGJUAN_DATABASE_URL=database.app_dsn,
+            QINGJUAN_KNOWLEDGE_MAINTAINER_IDS=str(records["teacher_a"]),
             QINGJUAN_ALLOWED_ORIGINS=origin,
             QINGJUAN_BACKEND_URL=backend_url,
             QINGJUAN_E2E_BASE_URL=origin,
             QINGJUAN_E2E_DISPOSABLE="1",
             QINGJUAN_MEDIA_ROOT=media_directory,
+            QINGJUAN_RECOGNITION_ROOT=recognition_directory,
+            QINGJUAN_RECOGNITION_INTERVAL_SECONDS="2",
+            QINGJUAN_RECOGNITION_ENABLED="false",
+            QINGJUAN_MATCHING_ENABLED="false",
             QINGJUAN_E2E_TEACHER_A_LOGIN="fixture.teacher.a",
             QINGJUAN_E2E_TEACHER_A_PASSWORD=PASSWORD,
             QINGJUAN_E2E_TEACHER_B_LOGIN="fixture.teacher.b",
             QINGJUAN_E2E_TEACHER_B_PASSWORD=PASSWORD,
             QINGJUAN_E2E_STUDENT_LOGIN="fixture.student",
             QINGJUAN_E2E_STUDENT_PASSWORD=PASSWORD,
+            QINGJUAN_E2E_STUDENT_B_LOGIN="fixture.student.b",
+            QINGJUAN_E2E_STUDENT_B_PASSWORD=PASSWORD,
+            QINGJUAN_AUTO_SUBMIT_ENABLED="true" if student_group else "false",
         )
+        if dashboard_fixture:
+            environment["QINGJUAN_E2E_DASHBOARD_FIXTURE"] = json.dumps(
+                dashboard_fixture, ensure_ascii=False
+            )
+        if import_review_fixture:
+            environment["QINGJUAN_E2E_IMPORT_REVIEW_FIXTURE"] = json.dumps(
+                import_review_fixture, ensure_ascii=False
+            )
+        if student_fixture:
+            environment["QINGJUAN_E2E_STUDENT_FIXTURE"] = json.dumps(
+                student_fixture, ensure_ascii=False
+            )
+        if grading_fixture:
+            environment["QINGJUAN_E2E_GRADING_FIXTURE"] = json.dumps(
+                grading_fixture, ensure_ascii=False
+            )
+        if analytics_fixture:
+            environment["QINGJUAN_E2E_ANALYTICS_FIXTURE"] = json.dumps(
+                analytics_fixture, ensure_ascii=False
+            )
+        if student_analysis_fixture:
+            environment["QINGJUAN_E2E_STUDENT_ANALYSIS_FIXTURE"] = json.dumps(
+                student_analysis_fixture, ensure_ascii=False
+            )
+        if legacy_knowledge:
+            environment.update(
+                QINGJUAN_E2E_LEGACY_PAPER_ID=legacy_knowledge["paperId"],
+                QINGJUAN_E2E_LEGACY_ITEM_ID=legacy_knowledge["itemId"],
+            )
+        if collection_fixture:
+            environment.update(
+                QINGJUAN_E2E_COLLECTION_TASK_ID=collection_fixture["taskId"],
+                QINGJUAN_E2E_COLLECTION_FIXTURE=json.dumps(collection_fixture, ensure_ascii=False),
+            )
         with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as service_log:
             process = subprocess.Popen(
                 [
@@ -148,6 +262,16 @@ def run_environment(playwright_arguments):
                     env=environment,
                     check=False,
                 )
+                if result.returncode == 0 and legacy_knowledge:
+                    with database.connect() as conn:
+                        row = conn.execute(
+                            "SELECT question_snapshot FROM public.paper_items WHERE id=%s",
+                            (legacy_knowledge["itemId"],),
+                        ).fetchone()
+                    if row is None or row["question_snapshot"] != legacy_knowledge["snapshot"]:
+                        raise RuntimeError(
+                            "Legacy browser acceptance changed the frozen original snapshot"
+                        )
                 return result.returncode
             except Exception:
                 service_log.seek(0)

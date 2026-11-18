@@ -4,12 +4,12 @@ import { useLiveSession } from "../src/live/session";
 import { usePaperApi } from "../src/live/papers/api";
 import { assertPaperDetail, assertPaperSave, draftFromPaper, itemFromQuestion, newPaper, paperFilters, paperQuery, paperTotal, serializePaper, validatePaper } from "../src/live/papers/model";
 import { newQuestion } from "../src/live/questions/model";
-import type { QuestionDetail } from "../src/live/questions/types";
+import type { CompleteQuestionDetail as QuestionDetail } from "../src/live/questions/types";
 import type { PaperBody, PaperDetail, PaperDraft, PaperSaveResult } from "../src/live/papers/types";
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const timestamp = "2026-11-10T10:00:00.123456Z";
 function question(): QuestionDetail {
-  const q = newQuestion("科学"); q.content.questionType = "essay"; q.content.options = []; q.content.stem = [{ type: "text", text: "题干" }]; q.content.referenceAnswer = "";
+  const q = newQuestion("科学"); q.content.knowledgePointIds = [uuid(900)]; q.content.questionType = "essay"; q.content.options = []; q.content.stem = [{ type: "text", text: "题干" }]; q.content.referenceAnswer = "";
   return { ...q, id: uuid(1), status: "active", createdBy: uuid(2), createdAt: timestamp, updatedAt: timestamp, allowedActions: ["read", "edit", "archive"] };
 }
 function draft(): PaperDraft { return { title: "手工组卷", subject: "科学", description: "原样说明", items: [itemFromQuestion(question(), "client-1"), itemFromQuestion(question(), "client-2")] }; }

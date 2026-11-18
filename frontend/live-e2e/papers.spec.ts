@@ -1,3 +1,4 @@
+import { pointFor, inputContent } from "./knowledge-support";
 import { randomBytes } from "node:crypto";
 import { test, expect, type Page, type Request } from "@playwright/test";
 const baseURL = process.env.QINGJUAN_E2E_BASE_URL || "http://127.0.0.1:5180";
@@ -16,9 +17,9 @@ async function headers(page: Page) { const response = await page.request.get("/a
 async function confirm(page: Page, title: string) { await page.getByRole("dialog", { name: title, exact: true }).getByRole("button", { name: "确认", exact: true }).click(); }
 async function read(page: Page, id: string) { const response = await page.request.get(`/api/v1/teacher/papers/${id}`); expect(response.status()).toBe(200); return response.json(); }
 async function sources(page: Page, subject: string, types = ["single", "multiple", "judge", "blank", "essay"]) {
-  const result = [];
+  const result = [], point = await pointFor(page, subject);
   for (const type of types) {
-    const response = await page.request.post("/api/v1/teacher/questions", { headers: await headers(page), data: { defaultScore: 5, content: { questionType: type, subject, stem: [{ type: "text", text: `${subject}-${type}` }], options: ["single", "multiple"].includes(type) ? ["A", "B", "C", "D"].map((id) => ({ id, content: [{ type: "text", text: `选项${id}` }] })) : [], blankCount: type === "blank" ? 21 : 0, referenceAnswer: type === "multiple" ? ["A", "C"] : type === "single" ? "A" : type === "judge" ? "false" : type === "blank" ? Array.from({ length: 21 }, (_, i) => `答案${i + 1}`) : "简答参考", rubric: "依据证据评分", knowledgeTags: ["手工组卷"] } } });
+    const response = await page.request.post("/api/v1/teacher/questions", { headers: await headers(page), data: { defaultScore: 5, content: { questionType: type, subject, stem: [{ type: "text", text: `${subject}-${type}` }], options: ["single", "multiple"].includes(type) ? ["A", "B", "C", "D"].map((id) => ({ id, content: [{ type: "text", text: `选项${id}` }] })) : [], blankCount: type === "blank" ? 21 : 0, referenceAnswer: type === "multiple" ? ["A", "C"] : type === "single" ? "A" : type === "judge" ? "false" : type === "blank" ? Array.from({ length: 21 }, (_, i) => `答案${i + 1}`) : "简答参考", rubric: "依据证据评分", knowledgePointIds: [point.id] } } });
     expect(response.status()).toBe(201); result.push(await response.json());
   }
   return result;
@@ -82,8 +83,8 @@ test("批量读取失败不部分加入、换科取消保稿、确认清本地�
   await picker.getByRole("button", { name: "加入选中题目（2）", exact: true }).click(); await expect(picker.getByRole("alert")).toBeVisible(); await expect(picker.getByText("本卷已有 0 题", { exact: true })).toBeVisible(); await expect(picker.getByRole("checkbox").first()).toBeChecked(); await picker.getByRole("button", { name: "加入选中题目（2）", exact: true }).click(); await expect(picker.getByText("本卷已有 2 题", { exact: true })).toBeVisible(); await picker.getByRole("button", { name: "完成选题", exact: true }).click();
   const id = await save(page); await page.getByRole("textbox", { name: "试卷学科", exact: true }).fill("数学"); await page.getByRole("textbox", { name: "试卷学科", exact: true }).press("Tab"); const change = page.getByRole("dialog", { name: "更换试卷学科", exact: true }); await change.getByRole("button", { name: "取消", exact: true }).click(); await expect(change).toBeHidden(); await expect(page.getByRole("textbox", { name: "试卷学科", exact: true })).toHaveValue(subject); await expect(page.locator(".paper-queue-row")).toHaveCount(2);
   await page.getByRole("textbox", { name: "试卷学科", exact: true }).fill("数学"); await page.getByRole("textbox", { name: "试卷学科", exact: true }).press("Tab"); await confirm(page, "更换试卷学科"); await expect(page.locator(".paper-queue-row")).toHaveCount(0); expect((await read(page, id)).items).toHaveLength(2);
-  await page.getByRole("link", { name: "我的试卷", exact: true }).click(); await page.getByRole("button", { name: "取消切换", exact: true }).click(); await expect(page.getByRole("textbox", { name: "试卷学科", exact: true })).toHaveValue("数学");
-  await page.getByRole("link", { name: "我的试卷", exact: true }).click(); await page.getByRole("button", { name: "保存后切换", exact: true }).click(); await expect(page).toHaveURL((url) => url.pathname === "/live/teacher/papers"); const updated = await read(page, id); expect(updated.subject).toBe("数学"); expect(updated.items).toHaveLength(0);
+  await page.getByRole("navigation", { name: "真实服务导航", exact: true }).getByRole("link", { name: "我的试卷", exact: true }).click(); await page.getByRole("button", { name: "取消切换", exact: true }).click(); await expect(page.getByRole("textbox", { name: "试卷学科", exact: true })).toHaveValue("数学");
+  await page.getByRole("navigation", { name: "真实服务导航", exact: true }).getByRole("link", { name: "我的试卷", exact: true }).click(); await page.getByRole("button", { name: "保存后切换", exact: true }).click(); await expect(page).toHaveURL((url) => url.pathname === "/live/teacher/papers"); const updated = await read(page, id); expect(updated.subject).toBe("数学"); expect(updated.items).toHaveLength(0);
 });
 
 test("焦点保稿与409旧基线，写成功读失败只重读，503整卷不重复写", async ({ page, context }) => {
@@ -112,7 +113,7 @@ test("真实试卷按创建者隔离，学生不显示教师试卷入口", async
   await login(page); await start(page, `隔离-${suffix}`, `隔离科-${suffix}`); const id = await save(page);
   for (const credentials of [teacherB, student]) {
     const context = await browser.newContext({ baseURL });
-    try { const other = await context.newPage(); await login(other, credentials); const response = await context.request.get(`/api/v1/teacher/papers/${id}`); expect([403, 404]).toContain(response.status()); await other.goto(`/live/teacher/papers/${id}/edit`); if (credentials === student) { await expect(other).toHaveURL(/\/live\/account$/); await expect(other.getByRole("link", { name: "我的试卷", exact: true })).toHaveCount(0); } else { await expect(other.getByRole("textbox", { name: "试卷名称", exact: true })).toHaveCount(0); await expect(other.getByRole("button", { name: "保存整卷", exact: true })).toHaveCount(0); } }
+    try { const other = await context.newPage(); await login(other, credentials); const response = await context.request.get(`/api/v1/teacher/papers/${id}`); expect([403, 404]).toContain(response.status()); await other.goto(`/live/teacher/papers/${id}/edit`); if (credentials === student) { await expect(other).toHaveURL(/\/live\/student\/tasks$/); await expect(other.getByTestId("live-sidebar")).toHaveCount(0); } else { await expect(other.getByRole("textbox", { name: "试卷名称", exact: true })).toHaveCount(0); await expect(other.getByRole("button", { name: "保存整卷", exact: true })).toHaveCount(0); } }
     finally { await context.close(); }
   }
 });

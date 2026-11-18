@@ -27,9 +27,9 @@ from app.modules.media import repository as media_repository
 from app.modules.media import storage
 from app.modules.media.images import inspect_image, original_name
 from app.modules.media.service import confirmed_abort
+from app.modules.question_imports.legacy import QuestionCreateRequest
 from app.modules.questions import repository as question_repository
 from app.modules.questions.content import to_database, to_public, validate_content
-from app.modules.questions.schemas import QuestionCreateRequest
 from app.modules.questions.service import authorize_references
 from verify_package import local_path, sha, verify
 
@@ -331,7 +331,9 @@ def check_existing(conn, media_root, plan, *, lock):
         if (
             row["created_by"] != plan.teacher["id"]
             or row["default_score"] != item.model.defaultScore
-            or to_public(row) != item.model.content.model_dump(mode="json")
+            or {key: value for key, value in to_public(row).items()
+                if key in item.model.content.__class__.model_fields}
+            != item.model.content.model_dump(mode="json")
         ):
             raise LocalImportError(
                 "IMPORT_CONFLICT", "本批次既有题目已变化或归属不匹配，绝不覆盖"

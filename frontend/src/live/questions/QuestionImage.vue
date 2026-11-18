@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { showImageCaption } from "../recognitions/quality";
 import { useLiveSession } from "../session";
 import { StaleSessionError, liveErrorMessage } from "../http";
 import { useQuestionApi } from "./api";
@@ -35,7 +36,7 @@ onUnmounted(() => { revision++; observer?.disconnect(); controller?.abort(); cle
   <figure ref="figure" class="question-image">
     <img v-if="source" :src="source" :alt="alt || '题目配图'" @error="error = '图片加载失败，请重试读取。'" />
     <div v-else class="image-placeholder" role="status">{{ !active ? '滚动至此处时读取图片' : loading ? '正在读取图片…' : asset?.status === 'validating' ? '正在验证图片…' : error || asset?.error || '图片尚未上传' }}</div>
-    <figcaption v-if="alt">{{ alt }}</figcaption>
+    <figcaption v-if="showImageCaption(alt)">{{ alt }}</figcaption>
     <div v-if="error" class="image-error" role="alert">{{ error }} <el-button link type="primary" @click="load">重试读取图片</el-button></div>
   </figure>
 </template>

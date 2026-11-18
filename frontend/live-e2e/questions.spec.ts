@@ -1,3 +1,4 @@
+import { pointFor, selectPoint } from "./knowledge-support";
 import { randomBytes } from "node:crypto";
 import { test, expect, type Page, type Request } from "@playwright/test";
 const baseURL = process.env.QINGJUAN_E2E_BASE_URL || "http://127.0.0.1:5180";
@@ -10,7 +11,7 @@ const suffix = randomBytes(4).toString("hex");
 const isList = (url: URL) => url.pathname === "/api/v1/teacher/questions";
 const isDetail = (url: URL) => /^\/api\/v1\/teacher\/questions\/[0-9a-f-]+$/.test(url.pathname);
 async function login(page: Page, credentials = teacher) {
-  await page.goto("/live/login"); await page.getByLabel("账号", { exact: true }).fill(credentials.login!); await page.getByLabel("密码", { exact: true }).fill(credentials.password!); await page.getByRole("button", { name: "登录", exact: true }).click(); await expect(page.getByTestId("live-identity")).toBeVisible();
+  await page.goto("/live/login"); await page.getByLabel("账号", { exact: true }).fill(credentials.login!); await page.getByLabel("密码", { exact: true }).fill(credentials.password!); await page.getByRole("button", { name: "登录", exact: true }).click(); await expect(page.getByTestId("live-identity")).toBeVisible(); if (credentials === teacher) await pointFor(page);
 }
 async function confirm(page: Page, title: string) { await page.getByRole("dialog", { name: title, exact: true }).getByRole("button", { name: "确认", exact: true }).click(); }
 async function chooseType(page: Page, label: string) {
@@ -22,6 +23,7 @@ async function start(page: Page, stem: string, type = "简答题") {
   await page.getByRole("textbox", { name: "题目学科", exact: true }).fill("科学");
   if (type !== "单选题") await chooseType(page, type);
   await page.getByRole("textbox", { name: "题干文字 1", exact: true }).fill(stem);
+  await selectPoint(page);
 }
 async function fillOptions(page: Page) { for (const id of ["A", "B", "C", "D"]) await page.getByRole("textbox", { name: `选项${id}文字 1`, exact: true }).fill(`选项${id}`); }
 async function save(page: Page) {
@@ -48,7 +50,7 @@ test("题库五型与图文闭环、归档恢复、筛选预览和三个桌面�
   await page.locator(".question-form > .el-card").nth(1).getByRole("button", { name: "添加文字", exact: true }).click();
   await page.getByRole("textbox", { name: "题干文字 3", exact: true }).fill("图片之后的文字");
   await uploadSelection(page, "选项A", { ...file, name: "option.png" });
-  await page.getByRole("textbox", { name: "题目知识点", exact: true }).fill(`实验、题库-${suffix}`);
+  await expect(page.locator(".knowledge-group .el-tag")).toHaveCount(4);
   const id = await save(page), q = await read(page, id);
   expect(q.content.stem.map((block: { type: string }) => block.type)).toEqual(["text", "image", "text"]);
   expect(q.content.options[0].content.map((block: { type: string }) => block.type)).toEqual(["text", "image"]);
@@ -99,7 +101,7 @@ test("题库和图片按教师归属隔离，学生无题库或未分配图片�
       const response = await context.request.get(`/api/v1/teacher/questions/${id}`); expect([403, 404]).toContain(response.status());
       const image = await context.request.get(`/api/v1/media/${mediaId}/content`); expect([403, 404]).toContain(image.status()); expect(image.headers()["content-type"]).toContain("application/json");
       await other.goto(`/live/teacher/questions/${id}/edit`);
-      if (credentials === student) { await expect(other).toHaveURL(/\/live\/account$/); await expect(other.getByRole("link", { name: "我的题库", exact: true })).toHaveCount(0); }
+      if (credentials === student) { await expect(other).toHaveURL(/\/live\/student\/tasks$/); await expect(other.getByRole("link", { name: "我的题库", exact: true })).toHaveCount(0); }
       else { await expect(other.getByRole("button", { name: "保存题目", exact: true })).toHaveCount(0); await expect(other.getByText(stem, { exact: true })).toHaveCount(0); }
     } finally { await context.close(); }
   }
@@ -167,7 +169,7 @@ test("503写结果不明不自动重发，分值原文及图片校验在上传�
   });
   await page.getByRole("button", { name: "保存题目", exact: true }).click(); await expect(page.getByText(/保存结果尚未确认/)).toBeVisible();
   await expect(page.getByRole("button", { name: "保存题目", exact: true })).toBeDisabled(); expect(posts).toBe(1);
-  await page.getByRole("link", { name: "我的题库", exact: true }).click(); await page.getByRole("button", { name: "放弃修改", exact: true }).click();
+  await page.getByRole("navigation", { name: "真实服务导航", exact: true }).getByRole("link", { name: "我的题库", exact: true }).click(); await page.getByRole("button", { name: "放弃修改", exact: true }).click();
   await expect(page.getByText(`结果不明-${suffix}`, { exact: true })).toBeVisible(); expect(posts).toBe(1);
   const confirmed = await page.request.get(`/api/v1/teacher/questions?keyword=${encodeURIComponent(`结果不明-${suffix}`)}`); expect((await confirmed.json()).items[0].defaultScore).toBe(0.29);
   await start(page, `上传不明-${suffix}`); await uploadSelection(page, "题干", await pngFile(page));

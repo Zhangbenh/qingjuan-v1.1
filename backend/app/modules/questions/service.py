@@ -2,28 +2,48 @@
 
 from datetime import datetime
 
+from pydantic import ValidationError
+
 from ...errors import ApiError
-from ..auth.service import timestamp
+from ..auth.service import timestamp, utcnow
+from ..knowledge import repository as knowledge
 from ..media import repository as media_repository
+from ..question_recognitions import quality_state
+from ..question_recognitions import repository as recognitions
 from . import repository
-from .content import media_ids, to_database, to_public, validate_content
+from .content import media_ids, to_database, to_public, validate_content, writable
+from .drafts import DraftQuestionCreateRequest, validate_draft_content
+from .schemas import QuestionCreateRequest
 
 
 def allowed_actions(status):
-    return ["read", "edit", "archive"] if status == "active" else ["read", "restore"]
+    return {
+        "draft": ["read", "edit", "activate", "delete"],
+        "active": ["read", "edit", "archive"],
+        "archived": ["read", "restore"],
+    }[status]
 
 
 def detail(record):
-    return {
+    result = {
         "id": str(record["id"]),
         "content": to_public(record),
-        "defaultScore": float(record["default_score"]),
+        "defaultScore": None if record["default_score"] is None else float(record["default_score"]),
         "status": record["status"],
         "createdBy": str(record["created_by"]),
         "createdAt": timestamp(record["created_at"]),
         "updatedAt": timestamp(record["updated_at"]),
         "allowedActions": allowed_actions(record["status"]),
     }
+    if record.get("recognition_context") is not None:
+        result["recognition"] = record["recognition_context"]
+    if record.get("import_matching") is not None:
+        result["importMatching"] = record["import_matching"]
+    if record.get("confirmed_at") is not None:
+        result.update(
+            confirmedBy=str(record["confirmed_by"]), confirmedAt=timestamp(record["confirmed_at"])
+        )
+    return result
 
 
 def summary(record):
@@ -35,8 +55,8 @@ def summary(record):
         "questionType": record["question_type"],
         "subject": record["subject"],
         "stemPreview": preview[:240],
-        "knowledgeTags": record["knowledge_tags"],
-        "defaultScore": float(record["default_score"]),
+        **record["knowledge_projection"],
+        "defaultScore": None if record["default_score"] is None else float(record["default_score"]),
         "status": record["status"],
         "updatedAt": timestamp(record["updated_at"]),
         "allowedActions": allowed_actions(record["status"]),
@@ -54,6 +74,21 @@ def require_question(record):
     return record
 
 
+def question_detail(
+    conn, record, external_path_prefix="", *, recognition_archived=True, matching_available=False
+):
+    from ..question_import_jobs.service import question_context
+
+    record["import_matching"] = question_context(
+        conn, record, matching_available=matching_available
+    )
+    if record.get("recognition_job_id") and not recognition_archived:
+        from ..question_recognitions.repository import question_context
+
+        record["recognition_context"] = question_context(conn, record, external_path_prefix)
+    return detail(knowledge.attach(conn, [record])[0])
+
+
 def authorize_references(conn, actor_id, content, previous_ids=frozenset()):
     requested = media_ids(content)
     records = media_repository.lock_references(conn, requested)
@@ -64,6 +99,78 @@ def authorize_references(conn, actor_id, content, previous_ids=frozenset()):
         raise ApiError("RESOURCE_NOT_FOUND")
 
 
+def draft_projection(conn, point_ids, subject, retained=frozenset()):
+    return (
+        knowledge.validate_selection(conn, point_ids, subject, retained)
+        if point_ids
+        else knowledge.projection([], [])
+    )
+
+
+def create_draft_record(
+    conn, actor_id, content, default_score, *, recognition_job_id=None, source_item_key=None
+):
+    model = DraftQuestionCreateRequest.model_validate(
+        {"content": content, "defaultScore": default_score}
+    )
+    content = model.content.model_dump(mode="json")
+    validate_draft_content(content)
+    authorize_references(conn, actor_id, content)
+    draft_projection(conn, content["knowledgePointIds"], content["subject"])
+    record = repository.create_draft(
+        conn,
+        to_database(content),
+        model.defaultScore,
+        actor_id,
+        recognition_job_id,
+        source_item_key,
+    )
+    knowledge.replace_links(conn, record["id"], content["knowledgePointIds"], actor_id)
+    return repository.find_question(conn, record["id"], actor_id)
+
+
+def complete_model(model):
+    # Preserve required-field validation for complete requests, even though the draft DTO has defaults.
+    values = model.model_dump(exclude_unset=True)
+    return QuestionCreateRequest.model_validate(
+        {
+            key: value
+            for key, value in values.items()
+            if key
+            not in {"status", "expectedUpdatedAt", "qualityReview", "knowledgeMatchingReview"}
+        }
+    )
+
+
+def lock_question_context(conn, question_id, actor_id, *, recognition_archived=True):
+    from ..question_import_jobs.repository import lock_linked
+
+    lock_linked(conn, question_id, actor_id)
+    initial = require_question(repository.find_question(conn, question_id, actor_id))
+    job = None
+    if initial.get("recognition_job_id"):
+        job = recognitions.lock_job(conn, initial["recognition_job_id"], actor_id)
+    record = require_question(repository.find_question(conn, question_id, actor_id, lock=True))
+    item = (
+        next((i for i in job["items"] if i["itemKey"] == record["source_item_key"]), None)
+        if job
+        else None
+    )
+    if (
+        not recognition_archived
+        and record.get("recognition_job_id")
+        and (
+            item is None
+            or item.get("questionId") != str(record["id"])
+            or item.get("status") == "discarded"
+        )
+    ):
+        # A broken source mapping must never turn an AI draft into an unguarded
+        # manual draft. Keep both content and confirmation unchanged for repair.
+        raise ApiError("DEPENDENCY_UNAVAILABLE")
+    return record, job, item
+
+
 class QuestionService:
     def __init__(self, auth):
         self.auth = auth
@@ -72,7 +179,7 @@ class QuestionService:
         with self.auth.authorized(raw, teacher=True) as (conn, user, _):
             total, records = repository.list_questions(conn, user["id"], filters)
             return {
-                "items": [summary(record) for record in records],
+                "items": [summary(record) for record in knowledge.attach(conn, records)],
                 "page": filters.page,
                 "pageSize": filters.pageSize,
                 "total": total,
@@ -80,45 +187,261 @@ class QuestionService:
 
     def read(self, raw, question_id):
         with self.auth.authorized(raw, teacher=True) as (conn, user, _):
-            return detail(require_question(repository.find_question(conn, question_id, user["id"])))
+            record = require_question(repository.find_question(conn, question_id, user["id"]))
+            return question_detail(
+                conn,
+                record,
+                self.auth.settings.external_path_prefix,
+                recognition_archived=self.auth.settings.recognition_archived,
+                matching_available=self.auth.settings.matching_enabled
+                and bool(self.auth.settings.matching_api_key),
+            )
 
     def create(self, raw, csrf, model):
+        if getattr(model, "status", "active") == "draft":
+            with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (conn, user, _):
+                record = create_draft_record(
+                    conn, user["id"], model.content.model_dump(mode="json"), model.defaultScore
+                )
+                return question_detail(
+                    conn,
+                    record,
+                    self.auth.settings.external_path_prefix,
+                    recognition_archived=self.auth.settings.recognition_archived,
+                    matching_available=self.auth.settings.matching_enabled
+                    and bool(self.auth.settings.matching_api_key),
+                )
+        model = complete_model(model)
         content = model.content.model_dump(mode="json")
         validate_content(content)
         with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (conn, user, _):
             authorize_references(conn, user["id"], content)
-            return detail(
-                repository.create_question(
-                    conn, to_database(content), model.defaultScore, user["id"]
-                )
+            projection = knowledge.validate_selection(
+                conn, content["knowledgePointIds"], content["subject"]
             )
+            record = repository.create_question(
+                conn, to_database(content), model.defaultScore, user["id"]
+            )
+            knowledge.replace_links(conn, record["id"], content["knowledgePointIds"], user["id"])
+            record = repository.find_question(conn, record["id"], user["id"])
+            return detail({**record, "knowledge_projection": projection})
 
     def update(self, raw, csrf, question_id, model):
-        content = model.content.model_dump(mode="json")
-        validate_content(content)
         with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (conn, user, _):
-            record = require_question(
-                repository.find_question(conn, question_id, user["id"], lock=True)
+            record, job, item = lock_question_context(
+                conn,
+                question_id,
+                user["id"],
+                recognition_archived=self.auth.settings.recognition_archived,
             )
             check_updated(record, model.expectedUpdatedAt)
-            if record["status"] != "active":
+            if record["status"] == "archived":
                 raise ApiError("STATE_CONFLICT")
-            # Only the server's locked old question can grandfather an existing reference.
+            review_request = getattr(model, "qualityReview", None)
+            if review_request and self.auth.settings.recognition_archived:
+                raise ApiError("RECOGNITION_ARCHIVED")
+            is_draft = record["status"] == "draft"
+            matching_review = getattr(model, "knowledgeMatchingReview", None)
+            if matching_review is not None and not is_draft:
+                raise ApiError("MATCHING_REVIEW_CONFLICT")
+            if review_request and (not is_draft or item is None):
+                raise ApiError("STATE_CONFLICT")
+            if not is_draft:
+                model = complete_model(model)
+            content = model.content.model_dump(mode="json")
+            (validate_draft_content if is_draft else validate_content)(content)
+            from ..question_import_jobs.service import check_draft_scope
+
+            if is_draft:
+                check_draft_scope(conn, record, content, matching_review)
             authorize_references(conn, user["id"], content, media_ids(to_public(record)))
-            if to_public(record) == content and record["default_score"] == model.defaultScore:
-                return detail(record)
-            return detail(
+            previous = knowledge.point_ids(conn, question_id)
+            projection = (draft_projection if is_draft else knowledge.validate_selection)(
+                conn, content["knowledgePointIds"], content["subject"], previous
+            )
+            record["knowledge_projection"] = projection
+            old_content = writable(to_public(knowledge.attach(conn, [record])[0]))
+            changed = old_content != content or record["default_score"] != model.defaultScore
+            quality_changed = False
+            if is_draft and item is not None and not self.auth.settings.recognition_archived:
+                old_quality = quality_state.project(
+                    old_content,
+                    item.get("quality"),
+                    observations=item.get("visualObservations"),
+                    suggestions=item.get("suggestions"),
+                    seed=f"{job['id']}:{item['itemKey']}",
+                )
+                candidate = item.get("suggestedQuality")
+                if (
+                    not isinstance(candidate, dict)
+                    or candidate.get("contentHash") != quality_state.content_hash(content)
+                    or item.get("basedOnUpdatedAt") != timestamp(record["updated_at"])
+                ):
+                    candidate = old_quality
+                new_quality = quality_state.project(
+                    content,
+                    candidate,
+                    observations=item.get("visualObservations"),
+                    suggestions=item.get("suggestions"),
+                )
+                if review_request:
+                    if item["status"] in {"pending", "running"}:
+                        raise ApiError("STATE_CONFLICT")
+                    new_quality = quality_state.record_resolution(
+                        old_quality,
+                        new_quality,
+                        review_request,
+                        actor_id=user["id"],
+                        at=timestamp(utcnow()),
+                    )
+                quality_changed = changed or review_request is not None
+                if quality_changed:
+                    item["quality"] = new_quality
+                    recognitions.update_items(conn, job["id"], job["items"])
+            if not changed and not quality_changed:
+                return question_detail(
+                    conn,
+                    record,
+                    self.auth.settings.external_path_prefix,
+                    recognition_archived=self.auth.settings.recognition_archived,
+                    matching_available=self.auth.settings.matching_enabled
+                    and bool(self.auth.settings.matching_api_key),
+                )
+            if {key: value for key, value in old_content.items() if key != "knowledgePointIds"} != {
+                key: value for key, value in content.items() if key != "knowledgePointIds"
+            } or record["default_score"] != model.defaultScore:
                 repository.update_question(
                     conn, question_id, to_database(content), model.defaultScore
                 )
+            elif quality_changed:
+                repository.touch_question(conn, question_id)
+            knowledge.replace_links(
+                conn, question_id, content["knowledgePointIds"], user["id"], previous
+            )
+            return question_detail(
+                conn,
+                repository.find_question(conn, question_id, user["id"]),
+                self.auth.settings.external_path_prefix,
+                recognition_archived=self.auth.settings.recognition_archived,
+                matching_available=self.auth.settings.matching_enabled
+                and bool(self.auth.settings.matching_api_key),
             )
 
     def change_status(self, raw, csrf, question_id, model):
         with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (conn, user, _):
+            record, job, item = lock_question_context(
+                conn,
+                question_id,
+                user["id"],
+                recognition_archived=self.auth.settings.recognition_archived,
+            )
+            check_updated(record, model.expectedUpdatedAt)
+            confirming_draft = record["status"] == "draft"
+            if record["status"] == "draft":
+                if model.status != "active":
+                    raise ApiError("STATE_CONFLICT")
+                content = writable(to_public(knowledge.attach(conn, [record])[0]))
+                try:
+                    complete = QuestionCreateRequest.model_validate(
+                        {"content": content, "defaultScore": record["default_score"]}
+                    )
+                except ValidationError as failure:
+                    raise ApiError(
+                        "INVALID_QUESTION",
+                        fields=[
+                            {
+                                "field": ".".join(str(part) for part in issue["loc"])[:200],
+                                "code": "draft_incomplete",
+                                "message": "请补齐此字段并核对题型规则后再确认为可用",
+                            }
+                            for issue in failure.errors(include_input=False, include_context=False)[
+                                :100
+                            ]
+                        ],
+                    ) from failure
+                validate_content(complete.content.model_dump(mode="json"))
+                authorize_references(conn, user["id"], content, media_ids(content))
+                # Draft selections never receive the inactive historic-reference exemption.
+                knowledge.validate_selection(conn, content["knowledgePointIds"], content["subject"])
+                from ..question_import_jobs.service import check_draft_scope
+
+                check_draft_scope(conn, record, content)
+                if item is not None and not self.auth.settings.recognition_archived:
+                    if item["status"] in {"pending", "running"}:
+                        raise ApiError(
+                            "QUESTION_REVIEW_REQUIRED",
+                            fields=[
+                                {
+                                    "field": "recognition.quality",
+                                    "code": "REVIEW_RUNNING",
+                                    "message": "原图复核正在进行，请等待结果后确认。",
+                                }
+                            ],
+                        )
+                    current_quality = quality_state.project(
+                        content,
+                        item.get("quality"),
+                        observations=item.get("visualObservations"),
+                        suggestions=item.get("suggestions"),
+                        seed=f"{job['id']}:{item['itemKey']}",
+                    )
+                    quality_state.require_confirmable(current_quality)
+            if record["status"] != model.status:
+                record = repository.change_status(conn, question_id, model.status)
+                from ..question_import_jobs import repository as import_jobs
+
+                linked = import_jobs.linked(conn, question_id)
+                if linked is not None and confirming_draft and model.status == "active":
+                    # Preserve AI matching facts after teacher confirmation. A pending
+                    # item is marked skipped, while matched/failed history remains visible.
+                    if linked["status"] in {"queued", "running"}:
+                        import_jobs.set_item(conn, linked["id"], status="confirmed")
+                    from ..question_import_jobs.service import settle_job
+
+                    matching_job = import_jobs.find_job(conn, linked["job_id"], user["id"])
+                    # Do not clear an unrelated item in flight's lease.
+                    if not any(
+                        i["status"] in {"queued", "running"}
+                        for i in import_jobs.items(conn, linked["job_id"])
+                    ):
+                        settle_job(conn, matching_job)
+            return question_detail(
+                conn,
+                record,
+                self.auth.settings.external_path_prefix,
+                recognition_archived=self.auth.settings.recognition_archived,
+                matching_available=self.auth.settings.matching_enabled
+                and bool(self.auth.settings.matching_api_key),
+            )
+
+    def delete(self, raw, csrf, question_id, token):
+        with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (conn, user, _):
+            from ..question_import_jobs.repository import lock_linked
+
+            matching_job, _matching_item = lock_linked(conn, question_id, user["id"])
+            initial = require_question(repository.find_question(conn, question_id, user["id"]))
+            job_id = initial.get("recognition_job_id")
+            if job_id:
+                from ..question_recognitions.repository import lock_job
+
+                lock_job(conn, job_id, user["id"])
             record = require_question(
                 repository.find_question(conn, question_id, user["id"], lock=True)
             )
-            check_updated(record, model.expectedUpdatedAt)
-            if record["status"] != model.status:
-                record = repository.change_status(conn, question_id, model.status)
-            return detail(record)
+            check_updated(record, token)
+            if record["status"] != "draft":
+                raise ApiError("STATE_CONFLICT")
+            if job_id:
+                from ..question_recognitions.repository import discard_item
+
+                discard_item(conn, job_id, record["source_item_key"], question_id)
+            repository.delete_draft(conn, question_id)
+            from ..question_import_jobs import repository as import_jobs
+            from ..question_import_jobs.service import settle_job
+
+            if matching_job and not any(
+                i["status"] in {"queued", "running"}
+                for i in import_jobs.items(conn, matching_job["id"])
+            ):
+                settle_job(conn, matching_job)
+            return {"id": str(question_id), "deleted": True}

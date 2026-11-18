@@ -1,0 +1,2 @@
+import { defineConfig } from '@playwright/test';
+export default defineConfig({testDir:'./e2e',workers:1,fullyParallel:false,timeout:35_000,expect:{timeout:8_000},reporter:'list',outputDir:'test-results',use:{baseURL:'http://127.0.0.1:5187/qingjuan/pi/',viewport:{width:480,height:800},browserName:'chromium',serviceWorkers:'allow',screenshot:'only-on-failure',trace:'off'},webServer:{command:'npm run build && npm run preview -- --port 5187',url:'http://127.0.0.1:5187/qingjuan/pi/',reuseExistingServer:false,timeout:40_000}});

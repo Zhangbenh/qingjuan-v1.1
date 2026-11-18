@@ -1,16 +1,18 @@
 <script setup lang="ts">
+import KnowledgeTags from "../knowledge/KnowledgeTags.vue";
 import BlocksView from "./BlocksView.vue";
-import { questionLabels, type DraftQuestion, type MediaAsset } from "./types";
-defineProps<{ question: DraftQuestion; assets?: Record<string, MediaAsset>; showReference?: boolean; scoreText?: string; lazyImages?: boolean }>();
+import { questionLabels, type IncompleteQuestion, type MediaAsset } from "./types";
+defineProps<{ question: IncompleteQuestion; assets?: Record<string, MediaAsset>; showReference?: boolean; hideKnowledge?: boolean; scoreText?: string; lazyImages?: boolean }>();
 </script>
 <template>
   <article class="real-question-preview">
-    <div class="preview-heading"><el-tag effect="plain">{{ questionLabels[question.content.questionType] }}</el-tag><span>{{ question.content.subject || '未填学科' }} · {{ scoreText ?? question.defaultScore }}分</span></div>
+    <div class="preview-heading"><el-tag effect="plain">{{ question.content.questionType ? questionLabels[question.content.questionType] : '题型待确定' }}</el-tag><span>{{ question.content.subject || '未填学科' }} · {{ (scoreText ?? question.defaultScore) === null || (scoreText ?? question.defaultScore) === '' ? '分值待填写' : `${scoreText ?? question.defaultScore}分` }}</span></div>
     <BlocksView :blocks="question.content.stem" :assets="assets" :lazy-images="lazyImages" />
     <div v-for="option in question.content.options" :key="option.id" class="preview-option"><strong>{{ option.id }}.</strong><BlocksView :blocks="option.content" :assets="assets" :lazy-images="lazyImages" /></div>
     <p v-if="question.content.questionType === 'judge'" class="muted">○ 正确　○ 错误</p>
     <p v-if="question.content.questionType === 'blank'" class="muted">共 {{ question.content.blankCount }} 个空位</p>
-    <section v-if="showReference" class="reference-panel"><h3>参考答案</h3><p v-if="question.content.questionType === 'judge'">{{ question.content.referenceAnswer === 'true' ? '正确' : '错误' }}</p><p v-else-if="Array.isArray(question.content.referenceAnswer)">{{ question.content.questionType === 'blank' ? question.content.referenceAnswer.map((value, index) => `第${index + 1}空：${value || '（留空）'}`).join('\n') : question.content.referenceAnswer.join('、') }}</p><p v-else>{{ question.content.referenceAnswer || '（留空）' }}</p><h3>评分说明</h3><p>{{ question.content.rubric || '未填写' }}</p></section>
+    <KnowledgeTags v-if="showReference && !hideKnowledge" :groups="question.content.knowledgeGroups" :tags="question.content.knowledgeTags" />
+    <section v-if="showReference" class="reference-panel"><h3>参考答案</h3><p v-if="question.content.referenceAnswer === null">答案待核对</p><p v-else-if="question.content.questionType === 'judge'">{{ question.content.referenceAnswer === 'true' ? '正确' : '错误' }}</p><p v-else-if="Array.isArray(question.content.referenceAnswer)">{{ question.content.questionType === 'blank' ? question.content.referenceAnswer.map((value, index) => `第${index + 1}空：${value || '（留空）'}`).join('\n') : question.content.referenceAnswer.join('、') }}</p><p v-else>{{ question.content.referenceAnswer || '（留空）' }}</p><h3>评分说明</h3><p>{{ question.content.rubric || '未填写' }}</p></section>
   </article>
 </template>
 <style scoped>

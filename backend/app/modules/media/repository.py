@@ -1,5 +1,8 @@
 """Media metadata and legal-use lookups. No metadata mutation or deletion API."""
 
+from ..auth.service import utcnow
+from ..student_tasks.policies import can_read_questions
+
 
 def insert_media(conn, record):
     return conn.execute(
@@ -44,13 +47,25 @@ def can_read(conn, media, user):
               WHERE p.created_by=%s AND %s=ANY(public.qj_media_ids(pi.question_snapshot))) AS allowed""",
             (user["id"], media["id"], user["id"], media["id"]),
         ).fetchone()["allowed"]
-    return conn.execute(
-        """SELECT EXISTS(SELECT 1 FROM public.task_students ts
-          JOIN public.tasks t ON t.id=ts.task_id JOIN public.paper_items pi ON pi.paper_id=t.paper_id
-          WHERE ts.student_id=%s AND ts.status IN ('not_started','draft')
-            AND %s=ANY(public.qj_media_ids(pi.question_snapshot))) AS allowed""",
+    now = utcnow()
+    records = conn.execute(
+        """SELECT DISTINCT t.id,t.status,t.published_at,t.opens_at,t.closes_at,
+          t.time_limit_minutes,ts.status AS answer_status,ts.started_at
+          FROM public.task_students ts
+          JOIN public.tasks t ON t.id=ts.task_id
+          JOIN public.paper_items pi ON pi.paper_id=t.paper_id
+          WHERE ts.student_id=%s
+            AND %s=ANY(public.qj_media_ids(pi.question_snapshot))""",
         (user["id"], media["id"]),
-    ).fetchone()["allowed"]
+    ).fetchall()
+    return any(
+        can_read_questions(
+            record,
+            {"status": record["answer_status"], "started_at": record["started_at"]},
+            now,
+        )
+        for record in records
+    )
 
 
 def audit_rows(conn):

@@ -1,6 +1,6 @@
 # API 第一阶段 GitHub 对照检查
 
-本文件保留第一阶段纯设计检查的证据与取舍。此后账号、班级名单、题库图片及试卷的34个接口已实施，当前运行结果另见 [后端验收](../backend/ACCEPTANCE.md)；下文“没有实现／测试后端”限定于当时的对照检查，不是当前工程状态。
+本文件保留第一阶段纯设计检查的证据与取舍。此后账号、班级名单、题库图片、试卷及发布任务的39个接口已实施，当前运行结果另见 [后端验收](../backend/ACCEPTANCE.md)；下文“没有实现／测试后端”限定于当时的对照检查，不是当前工程状态。
 
 日期：2026-11-10。检查对象是已经完成的 [API 契约](api-contract.md)、[字段定义](openapi.json) 与 [会话规则](auth-session.md)。本次直接阅读上游源码；没有运行这些项目，也没有实现或测试我们的 HTTP 后端。
 
@@ -75,3 +75,18 @@ PrairieLearn 提供了另一组有用参照，但其支持的业务比本轮范�
 | Cookie 登录后的写请求没有 CSRF，或访问他人的对象 | 按契约拒绝，不因路径含 `api` 或已通过角色检查而放行 |
 
 本次仅补充来源、设计取舍和后续验收依据。54 个接口、126 个字段模型、10 张业务表及既有单版本规则不变；不编写后端、不执行迁移、不修改前端演示。
+
+## 6. 任务时限对照与第一阶段取舍（2026-11-11）
+
+上节结尾保留的是初次设计审查时的状态。当前A55后为55项目标／40项已实现，任务时限不增加API路径；本阶段实际检查另见后端验收。
+
+| 上游源码观察 | 本项目采用的原则 |
+| --- | --- |
+| Moodle将开始后时长与统一关闭取较早值。[个人时限](https://github.com/moodle/moodle/blob/main/public/mod/quiz/accessrule/timelimit/rule.php#L47-L52) | 分开定义任务开放、统一截止与个人时长；个人时长不等于整任务剩余时间。 |
+| Moodle另有后台扫描过期作答，并调用过期处理。[后台任务](https://github.com/moodle/moodle/blob/main/public/mod/quiz/classes/task/update_overdue_attempts.php) | 学生阶段需要持久、可重试的后台最终化；教师时间基础阶段没有后台进程，不把配置保存称为自动交卷。 |
+| Canvas从实际开始计算个人结束，并受统一lock_at约束。[时限计算](https://github.com/instructure/canvas-lms/blob/master/app/models/quizzes/quiz.rb#L720-L750) | 时间属于某次发布和个人开始；同一模板可以重复使用不同时间，不修改试卷内容。 |
+| PrairieLearn创建个人date_limit，并在服务器拒绝超时保存／评分。[创建](https://github.com/PrairieLearn/PrairieLearn/blob/c9d390531518401345043febddcae87723c4e8f9/apps/prairielearn/src/lib/assessment.sql#L21-L47)、[服务端检查](https://github.com/PrairieLearn/PrairieLearn/blob/c9d390531518401345043febddcae87723c4e8f9/apps/prairielearn/src/pages/studentInstanceQuestion/studentInstanceQuestion.ts#L203-L243) | 浏览器计时只是提示，未来每次学生写入都必须在服务器检查时间。 |
+| PrairieLearn的autoClose扫描按modified_at判断不活动，并非按个人到期即时扫描。[后台SQL](https://github.com/PrairieLearn/PrairieLearn/blob/c9d390531518401345043febddcae87723c4e8f9/apps/prairielearn/src/cron/autoFinishExams.sql#L10-L38) | 不把“不活动清理”和“到期自动收卷”混为同一能力。 |
+| 原OES使用页面倒计时触发表单提交。[学生页面](https://github.com/chachae/Online-Testing-Platform/blob/master/oes-core/src/main/resources/templates/student/exam/api/api.html#L3-L14) | 可参考显示方式；新系统时间判断与后续最终化均由服务器承担。 |
+
+本轮选择先做三项NULL兼容字段、A38及查询扩展、availability和教师页面。保留status=open/closed与手动结束不代交；计时开始前题面和题图授权边界同步进入契约，A12新时间任务的图片读取已经按该边界实施。下一阶段才实施学生开始／保存／提交、个人有效截止和自动收卷，详见[任务说明](tasks.md)。

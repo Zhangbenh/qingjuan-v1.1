@@ -18,7 +18,7 @@ function record(body: PaperBody, id = uuid(50)): PaperSaveResult {
   const items = body.items.map((item, i) => ({ ...item, paperItemId: item.paperItemId ?? uuid(100 + i) }));
   return { paper: { ...body, items, id, createdBy: uuid(2), status: "draft", questionCount: items.length, fullScore: items.reduce((s, i) => s + Math.round(i.score * 100), 0) / 100, createdAt: time, updatedAt: time, allowedActions: ["read", "edit", "copy", "archive", "delete"] }, itemIdMap: body.items.flatMap((item, i) => item.paperItemId === null ? [{ clientItemKey: item.clientItemKey, paperItemId: items[i]!.paperItemId }] : []) };
 }
-function question(n = 1) { const q = newQuestion("科学"); q.content.questionType = "essay"; q.content.options = []; q.content.stem = [{ type: "text", text: "来源题" }]; return { ...q, id: uuid(n), status: "active" as const, createdBy: uuid(2), createdAt: time, updatedAt: time, allowedActions: ["read" as const] }; }
+function question(n = 1) { const q = newQuestion("科学"); q.content.knowledgePointIds = [uuid(900)]; q.content.questionType = "essay"; q.content.options = []; q.content.stem = [{ type: "text", text: "来源题" }]; return { ...q, id: uuid(n), status: "active" as const, createdBy: uuid(2), createdAt: time, updatedAt: time, allowedActions: ["read" as const] }; }
 const emptyBody = (): PaperBody => ({ title: "试卷", subject: "科学", description: "", items: [] });
 let scope: EffectScope;
 beforeEach(() => {

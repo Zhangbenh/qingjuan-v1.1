@@ -1,6 +1,14 @@
 # 五年级试卷导入预览工具
 
-这是针对指定五年级A3图文对齐版的离线整理工具，没有数据库或HTTP写入功能。题干、选项、表格和图片以原Word为准，旧JSON只补充出处、标签和解析。
+本目录包含指定五年级A3图文对齐版的离线整理和后续本机维护工具。题干、选项、表格和图片以原Word为准，旧JSON只补充出处、标签和解析。
+
+日常在题库“批量导入”使用版本3 ZIP。可将审定目录中的题面、答案与引用图片制成新的版本3包，上传后由所选册书范围内的AI生成知识点建议。完整格式见[ZIP知识点匹配](../../docs/question-import-matching.md)。
+
+```sh
+uv run --project backend python tools/exam_import/build_upload_package.py --source REVIEWED_DIRECTORY --package-id NEW_UUID --output NEW_PACKAGE.zip
+```
+
+`--legacy-receipt-only`用于复现已成功导入的版本1原包。`register_legacy_import.py`默认只读核验，`--apply`只登记旧37题成功回执。具体命令见[历史回执说明](../../docs/question-import.md)。
 
 ## 当前使用：独立题预览版
 

@@ -1,0 +1,8 @@
+<script setup lang="ts">
+import { onBeforeUnmount,ref,watch } from "vue";
+import { api,session } from "../services/session";
+const props=defineProps<{mediaId:string;alt?:string}>(),url=ref(""),error=ref(""),zoom=ref(false),scale=ref(1);let abort:AbortController|undefined,revision=0;
+async function load(){abort?.abort();const c=new AbortController();abort=c;const ticket=++revision;error.value="";if(url.value){URL.revokeObjectURL(url.value);url.value="";}try{const b=await api.image(props.mediaId,c.signal);if(ticket===revision&&!c.signal.aborted)url.value=URL.createObjectURL(b);}catch(e){if(!c.signal.aborted)error.value=e instanceof Error?e.message:"图片读取失败。";}}
+watch(()=>[props.mediaId,session.networkReady],()=>{if(session.networkReady)void load();},{immediate:true});onBeforeUnmount(()=>{revision++;abort?.abort();if(url.value)URL.revokeObjectURL(url.value);});
+</script>
+<template><div class="question-image" @click.stop><button v-if="url" class="image-button" type="button" aria-label="放大题图" @click="zoom=true;scale=1"><img :src="url" :alt="alt||'题目图片'" decoding="async"><span class="hint">点图片放大</span></button><div v-else class="image-placeholder"><span>{{error||'正在读取图片…'}}</span><button v-if="error" type="button" class="quiet" @click="load">重读图片</button></div><div v-if="zoom" class="image-overlay" role="dialog" aria-label="题图放大"><div class="zoom-controls"><button type="button" @click="scale=Math.max(1,scale-.5)">缩小</button><button type="button" @click="scale=Math.min(4,scale+.5)">放大</button><button type="button" @click="zoom=false">关闭</button></div><div class="zoom-scroll"><img :src="url" :alt="alt||'题目图片'" :style="{width:`${scale*100}%`,maxWidth:'none'}"></div></div></div></template>

@@ -2,12 +2,13 @@
 
 from datetime import datetime, timedelta
 from decimal import Decimal
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from ...errors import ApiError
 from ..auth.service import timestamp, utcnow
+from ..knowledge import repository as knowledge
 from ..media import repository as media_repository
-from ..questions.content import media_ids, to_database, to_public, validate_content
+from ..questions.content import media_ids, to_database, to_public, validate_content, writable
 from . import repository
 
 
@@ -112,6 +113,14 @@ def authorize_inputs(conn, actor_id, subject, items, old_items):
             raise ApiError("STATE_CONFLICT")
         if source["subject"] != subject:
             raise ApiError("INVALID_QUESTION")
+    snapshots = {}
+    old_by_id = {row["id"]: row for row in old_items}
+    for item in items:
+        content = item.content.model_dump(mode="json")
+        old = old_by_id.get(item.paperItemId)
+        previous = old["question_snapshot"] if old else None
+        source = sources.get(item.sourceQuestionId) if old is None else None
+        snapshots[id(item)] = knowledge_snapshot(conn, content, previous, source)
     old_pool = (
         set().union(*(media_ids(row["question_snapshot"]) for row in old_items))
         if old_items
@@ -131,6 +140,28 @@ def authorize_inputs(conn, actor_id, subject, items, old_items):
         for media_id in media_ids(item.content.model_dump(mode="json")):
             if files[media_id]["uploaded_by"] != actor_id and media_id not in allowed:
                 raise ApiError("RESOURCE_NOT_FOUND")
+    return snapshots
+
+
+def knowledge_snapshot(conn, content, previous=None, source=None):
+    ids = content["knowledgePointIds"]
+    old_knowledge = previous.get("knowledge_snapshot") if previous else None
+    old_ids = set(old_knowledge["knowledgePointIds"]) if old_knowledge else set()
+    if previous and set(ids) == old_ids and content["subject"] == previous["subject"]:
+        result = to_database(content)
+        result["knowledge_tags"] = previous["knowledge_tags"]
+        if old_knowledge is not None:
+            result["knowledge_snapshot"] = old_knowledge
+        return result
+    retained = {UUID(value) for value in old_ids}
+    if source is not None:
+        retained = knowledge.point_ids(conn, source["id"])
+    projected = knowledge.validate_selection(conn, ids, content["subject"], retained)
+    snapshot = {"version": 1, **projected, "capturedAt": timestamp(utcnow())}
+    result = to_database(content)
+    result["knowledge_tags"] = projected["knowledgeTags"]
+    result["knowledge_snapshot"] = snapshot
+    return result
 
 
 def same_item(item, old):
@@ -138,7 +169,7 @@ def same_item(item, old):
         item.order == old["sort_order"]
         and item.score == old["score"]
         and item.sourceQuestionId == old["source_question_id"]
-        and item.content.model_dump(mode="json") == to_public(old["question_snapshot"])
+        and item.content.model_dump(mode="json") == writable(to_public(old["question_snapshot"]))
     )
 
 
@@ -168,7 +199,7 @@ class PaperService:
     def create(self, raw, csrf, model):
         with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (conn, user, _):
             validate_items(model.items, model.subject, {})
-            authorize_inputs(conn, user["id"], model.subject, model.items, [])
+            snapshots = authorize_inputs(conn, user["id"], model.subject, model.items, [])
             paper = repository.create_paper(
                 conn, model.title, model.subject, model.description, user["id"]
             )
@@ -181,7 +212,7 @@ class PaperService:
                     item.sourceQuestionId,
                     item.order,
                     item.score,
-                    to_database(item.content.model_dump(mode="json")),
+                    snapshots[id(item)],
                 )
                 rows.append(row)
                 mapping.append({"clientItemKey": item.clientItemKey, "paperItemId": str(row["id"])})
@@ -196,7 +227,7 @@ class PaperService:
             old_items = repository.list_items(conn, paper_id, lock=True)
             old_by_id = {row["id"]: row for row in old_items}
             validate_items(model.items, model.subject, old_by_id)
-            authorize_inputs(conn, user["id"], model.subject, model.items, old_items)
+            snapshots = authorize_inputs(conn, user["id"], model.subject, model.items, old_items)
             metadata_same = (paper["title"], paper["subject"], paper["description"]) == (
                 model.title,
                 model.subject,
@@ -226,7 +257,7 @@ class PaperService:
                 repository.change_subject(conn, paper_id, model.subject)
             mapping = []
             for item in sorted(model.items, key=lambda value: value.order):
-                content = to_database(item.content.model_dump(mode="json"))
+                content = snapshots[id(item)]
                 if item.paperItemId is None:
                     row = repository.create_item(
                         conn,

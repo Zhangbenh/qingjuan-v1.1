@@ -1,4 +1,4 @@
-"""Implemented request boundaries for identity, roster, questions, media and papers.
+"""Implemented request boundaries for identity, roster, questions, media, papers and tasks.
 
 The target OpenAPI has additional future operations. Only deployed routes belong here.
 """
@@ -23,11 +23,15 @@ class OperationPolicy:
 
     @property
     def authenticated(self):
-        return self.operation_id not in {"A01", "A02", "A03"}
+        return self.operation_id not in {"A01", "A02", "A03", "P01", "P02", "P03"}
 
     @property
     def teacher(self):
         return self.path.startswith("/api/v1/teacher/")
+
+    @property
+    def student(self):
+        return self.path.startswith("/api/v1/student/")
 
 
 def policy(operation_id, method, path, *, body=False, query=""):
@@ -47,20 +51,73 @@ def policy(operation_id, method, path, *, body=False, query=""):
 
 
 POLICIES = (
+    policy("A69", "POST", "/teacher/question-import-jobs", body="multipart"),
+    policy("A70", "GET", "/teacher/question-import-jobs", query="page pageSize bookId status"),
+    policy("A71", "GET", "/teacher/question-import-jobs/{jobId}"),
+    policy("A72", "POST", "/teacher/question-import-jobs/{jobId}/runs", body=True),
+    policy("A67", "GET", "/teacher/learning/students", query="keyword classId page pageSize"),
+    policy(
+        "A68",
+        "GET",
+        "/teacher/learning/students/{studentId}",
+        query="subject from to page pageSize",
+    ),
+    policy("P01", "POST", "/pi/auth/login", body=True),
+    policy("P02", "POST", "/pi/auth/logout"),
+    policy("P03", "GET", "/pi/me"),
+    policy(
+        "A41",
+        "GET",
+        "/teacher/tasks/{taskId}/grading-queue",
+        query="mode classId paperItemId reviewStatus pageSize cursor after",
+    ),
+    policy("A42", "GET", "/teacher/tasks/{taskId}/submissions/{taskStudentId}"),
+    policy("A43", "GET", "/teacher/tasks/{taskId}/answers/{answerId}"),
+    policy("A44", "PUT", "/teacher/tasks/{taskId}/answers/{answerId}/grading-draft", body=True),
+    policy(
+        "A45",
+        "DELETE",
+        "/teacher/tasks/{taskId}/answers/{answerId}/grading-draft",
+        query="expectedVersion",
+    ),
+    policy("A46", "PUT", "/teacher/tasks/{taskId}/answers/{answerId}/grade", body=True),
+    policy("A47", "GET", "/teacher/tasks/{taskId}/analysis", query="classId"),
+    policy("A48", "GET", "/teacher/tasks/{taskId}/results", query="classId page pageSize"),
+    policy("A49", "GET", "/student/tasks", query="page pageSize keyword taskStatus answerStatus"),
+    policy("A50", "GET", "/student/tasks/{taskId}"),
+    policy("A51", "POST", "/student/tasks/{taskId}/start"),
+    policy("A52", "PUT", "/student/tasks/{taskId}/answers/{paperItemId}", body=True),
+    policy("A53", "POST", "/student/tasks/{taskId}/submit", body=True),
+    policy("A54", "GET", "/student/tasks/{taskId}/receipt"),
+    policy(
+        "A56", "GET", "/teacher/knowledge-nodes", query="parentId nodeType bookId keyword status"
+    ),
+    policy("A57", "GET", "/teacher/knowledge-nodes/{nodeId}"),
+    policy("A58", "POST", "/teacher/knowledge-nodes", body=True),
+    policy("A59", "PATCH", "/teacher/knowledge-nodes/{nodeId}", body=True),
+    policy("A60", "GET", "/teacher/knowledge-nodes/{nodeId}/usage"),
     policy("A01", "POST", "/auth/login", body=True),
     policy("A02", "POST", "/auth/logout"),
     policy("A03", "GET", "/me"),
     policy("A04", "PUT", "/me/password", body=True),
+    policy("A05", "GET", "/teacher/dashboard", query="recentLimit pendingLimit"),
     policy(
         "A06",
         "GET",
         "/teacher/questions",
-        query="page pageSize keyword questionType subject status knowledgeTag",
+        query="page pageSize keyword questionType subject status knowledgeNodeIds knowledgeMatch",
     ),
+    policy("A55", "POST", "/teacher/questions/import", body="multipart"),
     policy("A07", "GET", "/teacher/questions/{questionId}"),
     policy("A08", "POST", "/teacher/questions", body=True),
     policy("A09", "PUT", "/teacher/questions/{questionId}", body=True),
     policy("A10", "PATCH", "/teacher/questions/{questionId}/status", body=True),
+    policy("A61", "DELETE", "/teacher/questions/{questionId}", query="expectedUpdatedAt"),
+    policy("A62", "POST", "/teacher/question-recognitions", body="multipart"),
+    policy("A63", "GET", "/teacher/question-recognitions", query="page pageSize status requestId"),
+    policy("A64", "GET", "/teacher/question-recognitions/{jobId}"),
+    policy("A65", "POST", "/teacher/question-recognitions/{jobId}/runs", body=True),
+    policy("A66", "GET", "/teacher/question-recognitions/{jobId}/files/{fileId}"),
     policy("A11", "POST", "/teacher/media", body="multipart"),
     policy("A12", "GET", "/media/{mediaId}/content"),
     policy("A13", "GET", "/teacher/papers", query="page pageSize keyword subject status"),
@@ -96,6 +153,21 @@ POLICIES = (
     policy("A34", "POST", "/teacher/classes/{classId}/students/{studentId}/leave", body=True),
     policy(
         "A35", "POST", "/teacher/classes/{classId}/students/{studentId}/reset-password", body=True
+    ),
+    policy(
+        "A36",
+        "GET",
+        "/teacher/tasks",
+        query="page pageSize keyword status subject schoolYear gradeLevel classId from to",
+    ),
+    policy("A37", "GET", "/teacher/tasks/{taskId}"),
+    policy("A38", "POST", "/teacher/tasks", body=True),
+    policy("A39", "POST", "/teacher/tasks/{taskId}/close"),
+    policy(
+        "A40",
+        "GET",
+        "/teacher/tasks/{taskId}/collection",
+        query="page pageSize classId answerStatus gradingStatus keyword",
     ),
 )
 

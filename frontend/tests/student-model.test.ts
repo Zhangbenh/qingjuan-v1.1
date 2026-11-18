@@ -1,0 +1,19 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assertAnswer, assertPage, assertReceipt, assertView, blankAnswer, complete } from '../src/live/student/model';
+import { clearStudentMemory, forgetRecovery, memoryGeneration, readRecovery, retainRecovery, studentIdentity } from '../src/live/student/memory';
+import { draft, receipt, sid, studentNow, studentPage } from './student-support';
+import type { StudentQuestion } from '../src/live/student/types';
+const owner=`${sid(10)}:student`;
+beforeEach(()=>{clearStudentMemory();studentIdentity(owner);});afterEach(()=>vi.unstubAllGlobals());
+describe('真实学生数据边界',()=>{
+ it('题面仅接收学生白名单，隐藏教师字段同样拒绝',()=>{const d=draft();expect(()=>assertView(d,d.taskId)).not.toThrow();(d.questions[0] as any).referenceAnswer='不可传给学生';expect(()=>assertView(d,d.taskId)).toThrow();});
+ it('开始前个人限时只给摘要，不按questions.length显示为零题',()=>{const d=draft();Object.assign(d,{answerStatus:'not_started',timeLimitMinutes:30,startedAt:null,readOnly:true,canStart:true,canSave:false,canSubmit:false,questions:[],answers:[]});expect(()=>assertView(d,d.taskId)).not.toThrow();expect(d.questionCount).toBe(2);d.questions=draft().questions;expect(()=>assertView(d,d.taskId)).toThrow();});
+ it('五题型答案结构、稳定选项和多空完整性分别校验',()=>{const base=draft().questions[0]!;for(const type of ['single','multiple','judge','blank','essay']as const){const q:StudentQuestion={...base,questionType:type,blankCount:type==='blank'?2:0,options:['single','multiple'].includes(type)?draft().questions[1]!.options:[]};const value=blankAnswer(q);expect(()=>assertAnswer({paperItemId:q.paperItemId,answerId:null,version:0,answerContent:value},q)).not.toThrow();expect(complete(q,value)).toBe(false);}const q={...base,questionType:'blank' as const,blankCount:2};expect(complete(q,['水',''])).toBe(false);expect(complete(q,['水','温度'])).toBe(true);expect(()=>assertAnswer({paperItemId:q.paperItemId,answerId:null,version:0,answerContent:['水']},q)).toThrow();});
+ it('提交分支只含正式回执，不能继续携带题目答案或伪来源',()=>{const d=draft();const v={taskId:d.taskId,taskStudentId:d.taskStudentId,title:d.title,taskStatus:'open',answerStatus:'submitted',serverNow:studentNow,availability:'active',effectiveDeadlineAt:null,autoSubmitPending:false,canStart:false,canSave:false,canSubmit:false,readOnly:true,receipt:receipt()};expect(()=>assertView(v,d.taskId)).not.toThrow();expect(()=>assertView({...v,questions:[]},d.taskId)).toThrow();expect(()=>assertReceipt({...receipt(),submissionSource:'teacher'},d.taskId)).toThrow();});
+ it('列表必须有个人有效截止和待自动收卷，服务端阶段不能按浏览器时间猜',()=>{const p=studentPage();expect(()=>assertPage(p,{page:1,pageSize:20,keyword:''})).not.toThrow();p.items[0]!.effectiveDeadlineAt=undefined as any;expect(()=>assertPage(p,{page:1,pageSize:20,keyword:''})).toThrow();});
+ it('回执和嵌套题面拒绝白名单之外字段，不能藏入其他答案',()=>{expect(()=>assertReceipt({...receipt(),answers:['其他人的答案']},sid(1))).toThrow();const d=draft();(d.questions[0] as any).createdBy=sid(99);expect(()=>assertView(d,d.taskId)).toThrow();});
+});
+describe('当前页面内存恢复仓',()=>{
+ it('不读取或写入任何浏览器持久化答案，核验失效后仅同人同任务可恢复',()=>{vi.stubGlobal('localStorage',{setItem:()=>{throw Error('forbidden');}});vi.stubGlobal('sessionStorage',{setItem:()=>{throw Error('forbidden');}});const value={taskStudentId:sid(2),entries:{},pendingSubmit:null};retainRecovery(owner,sid(1),value,memoryGeneration());studentIdentity(null);studentIdentity(owner);expect(readRecovery(owner,sid(1))).toEqual(value);expect(readRecovery(owner,sid(88))).toBeNull();forgetRecovery(owner,sid(1));expect(readRecovery(owner,sid(1))).toBeNull();});
+ it('换人后清除旧仓，迟到旧响应不得重新写回',()=>{const old=memoryGeneration();studentIdentity(`${sid(11)}:student`);retainRecovery(owner,sid(1),{taskStudentId:sid(2),entries:{},pendingSubmit:null},old);expect(readRecovery(owner,sid(1))).toBeNull();});
+});

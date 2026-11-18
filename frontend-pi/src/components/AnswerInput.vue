@@ -1,0 +1,10 @@
+<script setup lang="ts">
+import { computed } from "vue";
+import type { AnswerValue,Question } from "../domain/types";
+import BlocksView from "./BlocksView.vue";
+const props=defineProps<{question:Question;value:AnswerValue;disabled:boolean}>(),emit=defineEmits<{change:[v:AnswerValue]}>();
+const array=computed(()=>Array.isArray(props.value)?props.value:[]);
+function toggle(id:string){emit('change',array.value.includes(id)?array.value.filter(x=>x!==id):[...array.value,id]);}
+function blank(index:number,event:Event){const result=Array.from({length:props.question.blankCount},(_,i)=>array.value[i]??"");result[index]=(event.target as HTMLInputElement).value;emit('change',result);}
+</script>
+<template><fieldset :disabled="disabled" class="answer-input"><legend class="sr-only">填写答案</legend><template v-if="question.questionType==='single'||question.questionType==='multiple'"><button v-for="o in question.options" :key="o.id" type="button" class="option" :class="{selected:question.questionType==='single'?value===o.id:array.includes(o.id)}" :aria-pressed="question.questionType==='single'?value===o.id:array.includes(o.id)" :aria-label="`选项${o.id}`" @click="question.questionType==='single'?emit('change',o.id):toggle(o.id)"><span class="option-marker">{{o.id}}</span><BlocksView :blocks="o.content"/></button></template><div v-else-if="question.questionType==='judge'" class="judge-options"><button v-for="o in [{id:'true',label:'正确'},{id:'false',label:'错误'}]" :key="o.id" type="button" class="option" :class="{selected:value===o.id}" :aria-pressed="value===o.id" @click="emit('change',o.id)">{{o.label}}</button></div><div v-else-if="question.questionType==='blank'" class="blanks"><label v-for="n in question.blankCount" :key="n">第{{n}}空<input :value="array[n-1]??''" :aria-label="`第${n}空答案`" autocomplete="off" @input="blank(n-1,$event)"></label></div><label v-else>你的回答<textarea :value="typeof value==='string'?value:''" rows="6" aria-label="简答题答案" autocomplete="off" placeholder="写下你的想法…" @input="emit('change',($event.target as HTMLTextAreaElement).value)"/></label></fieldset></template>

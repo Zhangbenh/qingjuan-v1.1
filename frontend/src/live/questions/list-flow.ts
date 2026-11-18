@@ -9,12 +9,12 @@ import type { QuestionDetail, QuestionPage, QuestionSummary } from "./types";
 export function useQuestionList() {
   const api = useQuestionApi(), session = useLiveSession(), route = useRoute(), router = useRouter();
   const filters = computed(() => filtersFromQuery(route.query));
-  const form = reactive({ keyword: "", questionType: "", subject: "", status: "active", knowledgeTag: "" });
-  watch(filters, (f) => Object.assign(form, { keyword: f.keyword, questionType: f.questionType ?? "", subject: f.subject ?? "", status: f.status, knowledgeTag: f.knowledgeTag ?? "" }), { immediate: true });
+  const form = reactive({ keyword: "", questionType: "", subject: "", status: "active", knowledgeNodeIds: [] as string[], knowledgeMatch: "any" as "any" | "all" });
+  watch(filters, (f) => Object.assign(form, { keyword: f.keyword, questionType: f.questionType ?? "", subject: f.subject ?? "", status: f.status, knowledgeNodeIds: f.knowledgeNodeIds ?? [], knowledgeMatch: f.knowledgeMatch ?? "any" }), { immediate: true });
   const data = shallowRef<QuestionPage | null>(null), preview = shallowRef<QuestionDetail | null>(null);
   // An unloaded list is not an empty list: retain the last confirmed total while paging.
   const paginationTotal = ref<number | null>(null);
-  const loading = ref(false), previewLoading = ref(false), saving = ref(false), error = ref(""), previewError = ref(""), notice = ref("");
+  const loading = ref(false), previewLoading = ref(false), saving = ref(false), error = ref(""), previewError = ref(""), notice = ref(typeof route.query.knowledgeTag === "string" ? "旧知识点名称筛选已停用，请从标准目录重新选择。" : "");
   let sequence = 0, previewSequence = 0, controller: AbortController | undefined, previewController: AbortController | undefined;
   watch(() => JSON.stringify([session.user?.id, session.scopeEpoch]), () => {
     sequence++; controller?.abort(); data.value = null; paginationTotal.value = null; loading.value = false;
@@ -55,6 +55,7 @@ export function useQuestionList() {
   function closePreview() { previewSequence++; previewController?.abort(); preview.value = null; return router.replace({ query: { ...route.query, previewId: undefined } }); }
   function edit(id?: string) { return router.push({ path: id ? `/live/teacher/questions/${id}/edit` : "/live/teacher/questions/new", query: filterQuery(filters.value) }); }
   async function setStatus(row: QuestionSummary | QuestionDetail) {
+    if (row.status === "draft") return;
     const next = row.status === "active" ? "archived" : "active";
     try { await ElMessageBox.confirm(next === "archived" ? "归档后只读，已有试卷副本和图片引用保留。" : "恢复后可继续编辑这道题。", next === "archived" ? "归档题目" : "恢复题目", { confirmButtonText: "确认", cancelButtonText: "取消", type: "warning" }); }
     catch { return; }

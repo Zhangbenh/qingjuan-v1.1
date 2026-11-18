@@ -114,9 +114,15 @@ def test_new_sources_require_current_own_active_same_subject_and_content_agreeme
     elif case == "wrong-subject":
         payload = question_payload()
         payload["content"]["subject"] = "数学"
+        from .knowledge_support import MATH_POINT
+
+        payload["content"]["knowledgePointIds"] = [str(MATH_POINT)]
         item["sourceQuestionId"] = create_question(client, payload)["id"]
     else:
         item["content"]["subject"] = "数学"
+        from .knowledge_support import MATH_POINT
+
+        item["content"]["knowledgePointIds"] = [str(MATH_POINT)]
     response = request_write(
         client,
         "POST",
@@ -144,6 +150,9 @@ def test_existing_source_changes_and_archive_do_not_replace_or_block_paper_snaps
     payload = question_payload()
     payload["content"]["stem"] = [{"type": "text", "text": "题库已改变且不再属于科学"}]
     payload["content"]["subject"] = "数学"
+    from .knowledge_support import MATH_POINT
+
+    payload["content"]["knowledgePointIds"] = [str(MATH_POINT)]
     changed = request_write(
         client,
         "PUT",
@@ -165,10 +174,13 @@ def test_existing_source_changes_and_archive_do_not_replace_or_block_paper_snaps
     )
     assert saved.status_code == 200, saved.text
     assert saved.json()["paper"]["items"] == paper["items"]
-    assert (
-        read_ok(client, f"/teacher/questions/{source['id']}", "QuestionDetail")["content"]
-        == payload["content"]
-    )
+    assert {
+        key: value
+        for key, value in read_ok(client, f"/teacher/questions/{source['id']}", "QuestionDetail")[
+            "content"
+        ].items()
+        if key not in {"knowledgeTags", "knowledgeGroups"}
+    } == payload["content"]
 
 
 def test_paper_dynamic_request_policies_cover_origin_csrf_format_and_no_body_delete(

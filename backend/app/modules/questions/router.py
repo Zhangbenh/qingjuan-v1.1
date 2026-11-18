@@ -7,11 +7,10 @@ from starlette.concurrency import run_in_threadpool
 
 from ...errors import ApiError
 from ...request_body import body_model
+from .drafts import DraftQuestionUpdateRequest, QuestionCreateCommand
 from .schemas import (
-    QuestionCreateRequest,
     QuestionFilters,
     QuestionStatusRequest,
-    QuestionUpdateRequest,
 )
 
 
@@ -33,7 +32,7 @@ def build_router(service, settings):
 
     @router.post("/questions", operation_id="A08", status_code=201)
     async def create_question(request: Request):
-        model = await body_model(request, QuestionCreateRequest)
+        model = await body_model(request, QuestionCreateCommand)
         return await run_in_threadpool(
             service.create,
             request.cookies.get(settings.cookie_name),
@@ -43,7 +42,7 @@ def build_router(service, settings):
 
     @router.put("/questions/{questionId}", operation_id="A09")
     async def update_question(request: Request, questionId: UUID):
-        model = await body_model(request, QuestionUpdateRequest)
+        model = await body_model(request, DraftQuestionUpdateRequest)
         return await run_in_threadpool(
             service.update,
             request.cookies.get(settings.cookie_name),
@@ -61,6 +60,18 @@ def build_router(service, settings):
             request.headers.get("x-csrf-token"),
             questionId,
             model,
+        )
+
+    @router.delete("/questions/{questionId}", operation_id="A61")
+    def delete_question(request: Request, questionId: UUID):
+        model = QuestionStatusRequest.model_validate(
+            {"status": "active", "expectedUpdatedAt": request.query_params.get("expectedUpdatedAt")}
+        )
+        return service.delete(
+            request.cookies.get(settings.cookie_name),
+            request.headers.get("x-csrf-token"),
+            questionId,
+            model.expectedUpdatedAt,
         )
 
     return router

@@ -18,8 +18,8 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
+from app.modules.question_imports.legacy import QuestionCreateRequest
 from app.modules.questions.content import validate_content
-from app.modules.questions.schemas import QuestionCreateRequest
 from PIL import Image
 
 NS = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}

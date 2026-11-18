@@ -3,12 +3,13 @@ import { computed, reactive, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useRosterApi } from "./api";
 import { validateClass } from "./validation";
-import { LiveApiError, liveErrorMessage } from "../http";
+import { liveErrorMessage, mayHaveWritten } from "../http";
+import { useLiveSession } from "../session";
 import { useDraftGuard } from "./draft-guard";
 import DraftDecision from "./DraftDecision.vue";
 const props = defineProps<{ modelValue: boolean }>();
 const emit = defineEmits<{ "update:modelValue": [value: boolean]; saved: [] }>();
-const api = useRosterApi(), router = useRouter();
+const api = useRosterApi(), router = useRouter(), session = useLiveSession();
 const form = reactive({ name: "", schoolYear: "", gradeLevel: 1, classNumber: 1 });
 const baseline = ref(""), saving = ref(false), error = ref("");
 const dirty = computed(() => props.modelValue && JSON.stringify(form) !== baseline.value);
@@ -18,15 +19,19 @@ watch(() => props.modelValue, (open) => { if (open) { Object.assign(form, { name
 async function save(navigate = true) {
   error.value = validateClass(form);
   if (error.value || saving.value) return false;
+  const owner = session.principalKey, workspace = session.workspaceEpoch;
+  const sameWorkspace = () => session.principalKey === owner && session.workspaceEpoch === workspace;
   saving.value = true;
   let createdId = "";
   try {
     const record = await api.createClass({ ...form, name: form.name.trim() });
+    if (!sameWorkspace()) return false;
     createdId = record.id;
     baseline.value = JSON.stringify(form);
     discard(); emit("saved");
   } catch (failure) {
-    error.value = failure instanceof LiveApiError && ["NETWORK_ERROR", "INVALID_RESPONSE"].includes(failure.code)
+    if (!sameWorkspace()) return false;
+    error.value = mayHaveWritten(failure)
       ? "新建结果尚未确认，输入已保留。请先刷新班级列表核对学年、年级和班号，再决定是否重试；不要重复新建。"
       : liveErrorMessage(failure);
     return false;

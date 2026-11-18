@@ -115,7 +115,7 @@ ALTER ROLE qingjuan_app PASSWORD :'app_password';
 """, "postgres", capture=True)
 
 
-def migrate(database: str = MAIN_DB) -> None:
+def migrate(database: str = MAIN_DB, *, through: str | None = None) -> None:
     sql("""
 BEGIN;
 CREATE SCHEMA IF NOT EXISTS infra;
@@ -131,6 +131,10 @@ COMMIT;
     files = sorted((BASE / "migrations").glob("[0-9]*.sql"))
     if not files:
         raise RuntimeError("No migrations found; database schema was not created.")
+    if through is not None:
+        if through not in {path.stem for path in files}:
+            raise RuntimeError("Unknown verification migration boundary")
+        files = [path for path in files if path.stem <= through]
     for path in files:
         version = path.stem
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -144,15 +148,37 @@ COMMIT;
         sql("BEGIN;\nSELECT pg_advisory_xact_lock(175033, 1);\n" + path.read_text() + f"\nINSERT INTO infra.schema_migrations(version, checksum) VALUES ('{version}', '{digest}');\nCOMMIT;\n", database, capture=True)
         print(f"Applied: {path.name}", flush=True)
     sql(f"""
+BEGIN;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 REVOKE ALL ON DATABASE {database} FROM PUBLIC;
 GRANT CONNECT ON DATABASE {database} TO {APP};
 GRANT USAGE ON SCHEMA public TO {APP};
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {APP};
+-- A successful import receipt is append-only, including permission reapplication
+-- after a repeated migrate or a --no-privileges verification restore.
+REVOKE ALL ON public.question_imports FROM PUBLIC;
+REVOKE ALL ON public.question_imports FROM {APP};
+GRANT SELECT, INSERT ON public.question_imports TO {APP};
+-- Directory entries are retained permanently; associations are replaced by
+-- insert/delete differences. Keep these limits on repeated grants/restores.
+DO $permissions$
+BEGIN
+  IF to_regclass('public.knowledge_nodes') IS NOT NULL THEN
+    REVOKE DELETE ON public.knowledge_nodes FROM {APP};
+    REVOKE UPDATE ON public.question_knowledge_links FROM {APP};
+  END IF;
+  IF to_regclass('public.question_recognition_jobs') IS NOT NULL THEN
+    REVOKE DELETE,TRUNCATE ON public.question_recognition_jobs FROM {APP};
+  END IF;
+  IF to_regclass('public.question_import_jobs') IS NOT NULL THEN
+    REVOKE DELETE,TRUNCATE ON public.question_import_jobs,public.question_import_items FROM {APP};
+  END IF;
+END $permissions$;
 REVOKE ALL ON SCHEMA auth FROM PUBLIC;
 GRANT USAGE ON SCHEMA auth TO {APP};
 GRANT SELECT, INSERT, UPDATE, DELETE ON auth.sessions TO {APP};
 REVOKE ALL ON SCHEMA infra FROM {APP};
+COMMIT;
 """, database, capture=True)
 
 
@@ -180,14 +206,48 @@ def verify_app_login(database: str) -> None:
       has_table_privilege(current_user,'auth.sessions','INSERT'),
       has_table_privilege(current_user,'auth.sessions','UPDATE'),
       has_table_privilege(current_user,'auth.sessions','DELETE'),
-      has_table_privilege(current_user,'auth.sessions','TRUNCATE');
+      has_table_privilege(current_user,'auth.sessions','TRUNCATE'),
+      has_table_privilege(current_user,'public.question_imports','SELECT'),
+      has_table_privilege(current_user,'public.question_imports','INSERT'),
+      has_table_privilege(current_user,'public.question_imports','UPDATE'),
+      has_table_privilege(current_user,'public.question_imports','DELETE'),
+      has_table_privilege(current_user,'public.question_imports','TRUNCATE');
       SELECT count(*) FROM auth.sessions;
+      SELECT count(*) FROM public.question_imports;
+      SELECT CASE WHEN to_regclass('public.knowledge_nodes') IS NULL THEN true ELSE
+        has_table_privilege(current_user,'public.knowledge_nodes','SELECT')
+        AND has_table_privilege(current_user,'public.knowledge_nodes','INSERT')
+        AND has_table_privilege(current_user,'public.knowledge_nodes','UPDATE')
+        AND NOT has_table_privilege(current_user,'public.knowledge_nodes','DELETE')
+        AND NOT has_table_privilege(current_user,'public.knowledge_nodes','TRUNCATE')
+        AND has_table_privilege(current_user,'public.question_knowledge_links','SELECT')
+        AND has_table_privilege(current_user,'public.question_knowledge_links','INSERT')
+        AND has_table_privilege(current_user,'public.question_knowledge_links','DELETE')
+        AND NOT has_table_privilege(current_user,'public.question_knowledge_links','UPDATE')
+        AND NOT has_table_privilege(current_user,'public.question_knowledge_links','TRUNCATE') END;
+      SELECT CASE WHEN to_regclass('public.question_recognition_jobs') IS NULL THEN true ELSE
+        has_table_privilege(current_user,'public.question_recognition_jobs','SELECT')
+        AND has_table_privilege(current_user,'public.question_recognition_jobs','INSERT')
+        AND has_table_privilege(current_user,'public.question_recognition_jobs','UPDATE')
+        AND NOT has_table_privilege(current_user,'public.question_recognition_jobs','DELETE')
+        AND NOT has_table_privilege(current_user,'public.question_recognition_jobs','TRUNCATE') END;
+      SELECT CASE WHEN to_regclass('public.question_import_jobs') IS NULL THEN true ELSE
+        has_table_privilege(current_user,'public.question_import_jobs','SELECT')
+        AND has_table_privilege(current_user,'public.question_import_jobs','INSERT')
+        AND has_table_privilege(current_user,'public.question_import_jobs','UPDATE')
+        AND NOT has_table_privilege(current_user,'public.question_import_jobs','DELETE')
+        AND NOT has_table_privilege(current_user,'public.question_import_jobs','TRUNCATE')
+        AND has_table_privilege(current_user,'public.question_import_items','SELECT')
+        AND has_table_privilege(current_user,'public.question_import_items','INSERT')
+        AND has_table_privilege(current_user,'public.question_import_items','UPDATE')
+        AND NOT has_table_privilege(current_user,'public.question_import_items','DELETE')
+        AND NOT has_table_privilege(current_user,'public.question_import_items','TRUNCATE') END;
 """
     output = run(COMPOSE + ["exec", "-T", "postgres", "sh", "-c", 'PGPASSWORD="$QINGJUAN_APP_PASSWORD" exec psql -X -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -U qingjuan_app -d "$1"', "sh", database], data=query, capture=True)
     lines = output.strip().splitlines()
     parts = lines[0].split("|") if lines else []
-    expected = ["f", "f", "f", "t", "f", "t", "t", "t", "t", "f"]
-    if len(lines) != 2 or len(parts) != 12 or parts[0] != APP or parts[2:] != expected or not lines[1].isdigit():
+    expected = ["f", "f", "f", "t", "f", "t", "t", "t", "t", "f", "t", "t", "f", "f", "f"]
+    if len(lines) != 6 or len(parts) != 17 or parts[0] != APP or parts[2:] != expected or not all(line.isdigit() for line in lines[1:3]) or lines[3:] != ['t','t','t']:
         raise RuntimeError("Application login or privilege verification failed")
     negative = subprocess.run(COMPOSE + ["exec", "-T", "postgres", "sh", "-c", 'PGPASSWORD="intentional-invalid-test-password" exec psql -X -qAt -h 127.0.0.1 -U qingjuan_app -d "$1" -c "SELECT 1"', "sh", database], capture_output=True, text=True)
     if negative.returncode == 0 or "password authentication failed" not in negative.stderr:
@@ -226,7 +286,7 @@ def verify_dump_restore(database: str) -> None:
         for table in tables:
             if not re.fullmatch(r"(?:public|auth)\.[a-z_]+", table):
                 raise RuntimeError("Unexpected test table name")
-            query = f"SELECT md5(coalesce(jsonb_agg(to_jsonb(t) ORDER BY id)::text, '[]')) FROM {table} t;"
+            query = f"SELECT md5(coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text)::text, '[]')) FROM {table} t;"
             if sql(query, database, capture=True) != sql(query, restored, capture=True):
                 raise RuntimeError(f"Restored records differ: {table}")
         if sql("SELECT version,checksum FROM infra.schema_migrations ORDER BY version;", database, capture=True) != sql("SELECT version,checksum FROM infra.schema_migrations ORDER BY version;", restored, capture=True):
@@ -250,9 +310,42 @@ def verify_dump_restore(database: str) -> None:
         revoke_restored_sessions(restored)
         if first_revocation != sql("SELECT id,revoked_at,revoked_reason FROM auth.sessions ORDER BY id;", restored, capture=True):
             raise RuntimeError("Repeated restore invalidation was not idempotent")
-        print("PASS backup restore preserves all business/session records and migration history, then revokes restored credentials", flush=True)
+        print("PASS backup restore preserves all business/session/import-receipt records and migration history, then revokes restored credentials", flush=True)
     finally:
         sql(f"DROP DATABASE {restored} WITH (FORCE);", "postgres", capture=True)
+
+
+def verify_student_attempt_upgrade_rejection(database: str) -> None:
+    """An inconsistent historic timed start must abort only its disposable clone."""
+    if not database.startswith("qingjuan_verify_"):
+        raise RuntimeError("Student attempt upgrade checks require a disposable database")
+    rejected = database + "_invalid_attempt"
+    sql(f"CREATE DATABASE {rejected} WITH TEMPLATE {database};", "postgres", capture=True)
+    try:
+        # 005 allowed this shape because real student opening was not implemented.
+        # 006 must report it instead of inventing a different historical start.
+        sql("""UPDATE public.task_students SET status='draft',started_at='2030-12-31T23:59:59Z'
+          WHERE id='60000000-0000-4000-8000-000000000901';""", rejected, capture=True)
+        before = sql("SELECT md5(jsonb_agg(to_jsonb(s) ORDER BY id)::text) FROM public.task_students s;", rejected, capture=True)
+        try:
+            migrate(rejected)
+        except RuntimeError as error:
+            if "historic timed attempt is inconsistent" not in str(error):
+                raise
+        else:
+            raise RuntimeError("Student attempt upgrade accepted an inconsistent historic start")
+        state = sql("""SELECT
+          (SELECT count(*) FROM information_schema.columns WHERE table_schema='public'
+            AND table_name='task_students' AND column_name IN('effective_deadline_at','submission_source')),
+          (SELECT count(*) FROM infra.schema_migrations WHERE version='006_student_attempts'),
+          (SELECT count(*) FROM pg_trigger WHERE tgrelid='public.task_students'::regclass
+            AND tgname IN('task_students_guard','z_touch') AND tgenabled='O');""", rejected, capture=True).strip()
+        after = sql("SELECT md5(jsonb_agg(to_jsonb(s) ORDER BY id)::text) FROM public.task_students s;", rejected, capture=True)
+        if state != "0|0|2" or after != before:
+            raise RuntimeError("Rejected student attempt upgrade did not roll back atomically")
+        print("PASS 006 rejects inconsistent history and rolls back columns, rows, guards and migration record", flush=True)
+    finally:
+        sql(f"DROP DATABASE {rejected} WITH (FORCE);", "postgres", capture=True)
 
 
 def test() -> None:
@@ -263,10 +356,152 @@ def test() -> None:
     sql(f"CREATE DATABASE {name};", "postgres", capture=True)
     try:
         print(f"Isolated verification database: {name}", flush=True)
-        migrate(name)
+        # Populate real pre-timing records, then prove the additive upgrade does
+        # not rewrite any publication, recipient, answer or profile timestamp.
+        # This boundary is used only in the randomly named verification database.
+        migrate(name, through="003_question_imports")
+        legacy_files = [path for path in test_files if path.stem < "004_task_timing"]
+        for path in legacy_files:
+            print(f"Running {path.name} before timing upgrade", flush=True)
+            sql(path.read_text(), name)
+        tables = sql("SELECT schemaname || '.' || tablename FROM pg_tables WHERE schemaname IN ('public','auth') ORDER BY schemaname,tablename;", name, capture=True).splitlines()
+        before = {}
+        for table in tables:
+            if not re.fullmatch(r"(?:public|auth)\.[a-z_]+", table):
+                raise RuntimeError("Unexpected verification table name")
+            before[table] = sql(f"SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id),'[]') FROM {table} t;", name, capture=True)
+        migrate(name, through="004_task_timing")
+        for table, previous in before.items():
+            value = "to_jsonb(t)-ARRAY['opens_at','closes_at','time_limit_minutes']" if table == "public.tasks" else "to_jsonb(t)"
+            current = sql(f"SELECT coalesce(jsonb_agg({value} ORDER BY id),'[]') FROM {table} t;", name, capture=True)
+            if current != previous:
+                raise RuntimeError(f"Timing upgrade changed pre-existing records: {table}")
+        if sql("SELECT count(*) FROM public.tasks WHERE opens_at IS NOT NULL OR closes_at IS NOT NULL OR time_limit_minutes IS NOT NULL;", name, capture=True).strip() != "0":
+            raise RuntimeError("Timing upgrade changed legacy manual timing")
+        print("PASS 004 preserves all pre-existing records and timestamps; legacy timing remains NULL", flush=True)
         for path in test_files:
+            if path in legacy_files or path.stem >= "005_knowledge":
+                continue
             print(f"Running {path.name}", flush=True)
             sql(path.read_text(), name)
+        # The legacy fixtures intentionally precede the new mandatory links.
+        # Prove 005 is additive before its test file backfills those fixtures.
+        before_knowledge = {
+            table: sql(f"SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id),'[]') FROM {table} t;", name, capture=True)
+            for table in tables
+        }
+        migrate(name, through="005_knowledge")
+        for table, previous in before_knowledge.items():
+            if sql(f"SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id),'[]') FROM {table} t;", name, capture=True) != previous:
+                raise RuntimeError(f"Knowledge upgrade changed pre-existing records: {table}")
+        print("PASS 005 preserves all pre-existing business data and historical snapshots", flush=True)
+        for path in test_files:
+            if path.stem < "005_knowledge" or path.stem >= "006_student_attempts":
+                continue
+            print(f"Running {path.name}", flush=True)
+            sql(path.read_text(), name)
+        attempt_tests = BASE / "tests" / "006_student_attempts.sql"
+        print("Preparing historic student attempts before 006", flush=True)
+        sql("\\set student_attempts_prepare 1\n" + attempt_tests.read_text(), name)
+        verify_student_attempt_upgrade_rejection(name)
+        attempt_tables = sql("SELECT schemaname || '.' || tablename FROM pg_tables WHERE schemaname IN ('public','auth') ORDER BY schemaname,tablename;", name, capture=True).splitlines()
+        before_attempts = {}
+        for table in attempt_tables:
+            if not re.fullmatch(r"(?:public|auth)\.[a-z_]+", table):
+                raise RuntimeError("Unexpected student attempt verification table name")
+            before_attempts[table] = sql(f"SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM {table} t;", name, capture=True)
+        migrate(name, through="006_student_attempts")
+        for table, previous in before_attempts.items():
+            value = "to_jsonb(t)-ARRAY['effective_deadline_at','submission_source']" if table == "public.task_students" else "to_jsonb(t)"
+            current = sql(f"SELECT coalesce(jsonb_agg({value} ORDER BY ({value})::text),'[]') FROM {table} t;", name, capture=True)
+            if current != previous:
+                raise RuntimeError(f"Student attempt upgrade changed historic fields or timestamps: {table}")
+        print("PASS 006 preserves every pre-existing field and timestamp while fixing only timed draft deadlines", flush=True)
+        for path in test_files:
+            if path.stem < "006_student_attempts" or path.stem >= "007_question_drafts_recognition":
+                continue
+            print(f"Running {path.name}", flush=True)
+            sql(path.read_text(), name)
+        before_drafts = {
+            table: sql(f"SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM {table} t;", name, capture=True)
+            for table in attempt_tables
+        }
+        migrate(name, through="007_question_drafts_recognition")
+        for table, previous in before_drafts.items():
+            value = "to_jsonb(t)-ARRAY['recognition_job_id','source_item_key','confirmed_by','confirmed_at']" if table == "public.questions" else "to_jsonb(t)"
+            current = sql(f"SELECT coalesce(jsonb_agg({value} ORDER BY ({value})::text),'[]') FROM {table} t;", name, capture=True)
+            if current != previous:
+                raise RuntimeError(f"Question draft upgrade changed historic fields or timestamps: {table}")
+        print("PASS 007 preserves all original business fields, timestamps and paper snapshots", flush=True)
+        for path in test_files:
+            if path.stem < "007_question_drafts_recognition" or path.stem >= "008_pi_sessions":
+                continue
+            print(f"Running {path.name}", flush=True)
+            sql(path.read_text(), name)
+        # Each preservation assertion must apply only its own migration. 008 adds
+        # a web policy to historic sessions; that addition must not be mistaken
+        # for a 007 rewrite, nor may it hide changes to any existing session field.
+        pi_tables = sql("SELECT schemaname || '.' || tablename FROM pg_tables WHERE schemaname IN ('public','auth') ORDER BY schemaname,tablename;", name, capture=True).splitlines()
+        before_pi = {}
+        for table in pi_tables:
+            if not re.fullmatch(r"(?:public|auth)\.[a-z_]+", table):
+                raise RuntimeError("Unexpected Pi session verification table name")
+            before_pi[table] = sql(f"SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM {table} t;", name, capture=True)
+        migrate(name, through="008_pi_sessions")
+        for table, previous in before_pi.items():
+            value = "to_jsonb(t)-'policy'" if table == "auth.sessions" else "to_jsonb(t)"
+            current = sql(f"SELECT coalesce(jsonb_agg({value} ORDER BY ({value})::text),'[]') FROM {table} t;", name, capture=True)
+            if current != previous:
+                raise RuntimeError(f"Pi session upgrade changed historic fields or timestamps: {table}")
+        if sql("SELECT count(*) FROM auth.sessions WHERE policy IS DISTINCT FROM 'web';", name, capture=True).strip() != "0":
+            raise RuntimeError("Pi session upgrade changed a historic session to a non-web policy")
+        print("PASS 008 adds only web policy while preserving all historic session fields, deadlines and business records", flush=True)
+        for path in test_files:
+            if path.stem < "008_pi_sessions" or path.stem >= "009_recognition_quality":
+                continue
+            print(f"Running {path.name}", flush=True)
+            sql(path.read_text(), name)
+        # 009 only widens the recognition run-kind check. Prove it does not
+        # rewrite any business/session row or timestamp before running fixtures.
+        quality_tables = sql("SELECT schemaname || '.' || tablename FROM pg_tables WHERE schemaname IN ('public','auth') ORDER BY schemaname,tablename;", name, capture=True).splitlines()
+        before_quality = {}
+        for table in quality_tables:
+            if not re.fullmatch(r"(?:public|auth)\.[a-z_]+", table):
+                raise RuntimeError("Unexpected recognition quality verification table name")
+            before_quality[table] = sql(f"SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM {table} t;", name, capture=True)
+        migrate(name, through="009_recognition_quality")
+        for table, previous in before_quality.items():
+            current = sql(f"SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM {table} t;", name, capture=True)
+            if current != previous:
+                raise RuntimeError(f"Recognition quality upgrade changed historic fields or timestamps: {table}")
+        print("PASS 009 widens only recognition run kind while preserving every historic business/session row and timestamp", flush=True)
+        for path in test_files:
+            if path.stem < "009_recognition_quality" or path.stem >= "010_question_import_matching":
+                continue
+            print(f"Running {path.name}", flush=True)
+            sql(path.read_text(), name)
+        # 010 adds only ZIP matching tables, preserving every existing field and timestamp.
+        matching_tables = sql("SELECT schemaname || '.' || tablename FROM pg_tables WHERE schemaname IN ('public','auth') ORDER BY schemaname,tablename;", name, capture=True).splitlines()
+        before_matching = {}
+        for table in matching_tables:
+            if not re.fullmatch(r"(?:public|auth)\.[a-z_]+", table):
+                raise RuntimeError("Unexpected import matching verification table name")
+            before_matching[table] = sql(f"SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM {table} t;", name, capture=True)
+        migrate(name, through="010_question_import_matching")
+        for table, previous in before_matching.items():
+            current = sql(f"SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]') FROM {table} t;", name, capture=True)
+            if current != previous:
+                raise RuntimeError(f"Import matching upgrade changed historic fields or timestamps: {table}")
+        print("PASS 010 preserves all historic business/session records and timestamps", flush=True)
+        for path in test_files:
+            if path.stem < "010_question_import_matching":
+                continue
+            print(f"Running {path.name}", flush=True)
+            sql(path.read_text(), name)
+        verify_app_login(name)
+        # Re-running migrate must not broaden append-only receipt privileges or
+        # replay an already applied schema change.
+        migrate(name)
         verify_app_login(name)
         import importlib.util
         concurrency_path = BASE / "concurrency_checks.py"
@@ -276,6 +511,14 @@ def test() -> None:
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         module.verify(name, sql, sql_command, redact)
+        knowledge_spec = importlib.util.spec_from_file_location("qingjuan_knowledge_concurrency", BASE / "knowledge_concurrency_checks.py")
+        knowledge_module = importlib.util.module_from_spec(knowledge_spec)
+        knowledge_spec.loader.exec_module(knowledge_module)
+        knowledge_module.verify(name, sql, sql_command, redact)
+        attempt_spec = importlib.util.spec_from_file_location("qingjuan_attempt_concurrency", BASE / "student_attempt_concurrency_checks.py")
+        attempt_module = importlib.util.module_from_spec(attempt_spec)
+        attempt_spec.loader.exec_module(attempt_module)
+        attempt_module.verify(name, sql, sql_command, redact)
         verify_dump_restore(name)
         print("PASS all database verification checks", flush=True)
     finally:

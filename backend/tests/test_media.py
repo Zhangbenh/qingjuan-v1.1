@@ -336,7 +336,7 @@ def test_image_limit_counts_distinct_ids_across_stem_and_options(client):
         ("not_started", "open", True),
         ("draft", "open", True),
         ("draft", "closed", True),
-        ("not_started", "closed", True),
+        ("not_started", "closed", False),
         ("submitted", "open", False),
         ("submitted", "closed", False),
     ],

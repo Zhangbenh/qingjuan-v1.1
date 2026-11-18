@@ -8,6 +8,7 @@ from uuid import uuid4
 from PIL import Image
 from psycopg.types.json import Jsonb
 
+from .knowledge_support import POINT_A, POINT_B
 from .roster_support import request_write, snapshot_rows
 from .test_foundation_api import API, assert_contract, bootstrap, headers
 
@@ -31,7 +32,7 @@ def question_payload(kind="single", **changes):
             "essay": "  原样参考答案\n继续记录。  ",
         }[kind],
         "rubric": "按实验条件与记录评分。",
-        "knowledgeTags": ["观察", "控制变量"],
+        "knowledgePointIds": sorted([str(POINT_A), str(POINT_B)]),
     }
     return {"content": content, "defaultScore": 3.5, **changes}
 
@@ -104,6 +105,7 @@ def seed_image_task(
     task_status="open",
     owner="teacher_a",
     source_question_id=None,
+    timing=None,
 ):
     paper, item, task, recipient = [uuid4() for _ in range(4)]
     with database.connect() as connection:
@@ -116,9 +118,18 @@ def seed_image_task(
             (item, paper, source_question_id, Jsonb(snapshot)),
         )
         connection.execute("UPDATE public.papers SET status='locked' WHERE id=%s", (paper,))
+        timing = timing or {}
         connection.execute(
-            "INSERT INTO public.tasks(id,paper_id,title,published_by) VALUES(%s,%s,'图片验证任务',%s)",
-            (task, paper, records[owner]),
+            """INSERT INTO public.tasks(id,paper_id,title,published_by,opens_at,closes_at,time_limit_minutes)
+            VALUES(%s,%s,'图片验证任务',%s,%s,%s,%s)""",
+            (
+                task,
+                paper,
+                records[owner],
+                timing.get("opens_at"),
+                timing.get("closes_at"),
+                timing.get("time_limit_minutes"),
+            ),
         )
         connection.execute(
             "INSERT INTO public.task_students(id,task_id,student_id,student_name_snapshot,student_number_snapshot,class_id,class_name_snapshot,school_year_snapshot,grade_level_snapshot) VALUES(%s,%s,%s,'验证学生','FIXTURE-001',%s,'验证一班','2026-2027',5)",
@@ -126,8 +137,18 @@ def seed_image_task(
         )
         if student_status in {"draft", "submitted"}:
             connection.execute(
-                "UPDATE public.task_students SET status='draft',started_at=clock_timestamp() WHERE id=%s",
-                (recipient,),
+                """WITH beginning AS MATERIALIZED (
+                  SELECT greatest(clock_timestamp(),published_at,opens_at) AS started,
+                         closes_at,time_limit_minutes
+                  FROM public.tasks WHERE id=%s
+                ) UPDATE public.task_students SET status='draft',started_at=beginning.started,
+                  effective_deadline_at=CASE
+                    WHEN closes_at IS NULL AND time_limit_minutes IS NULL THEN NULL
+                    WHEN time_limit_minutes IS NULL THEN closes_at
+                    WHEN closes_at IS NULL THEN beginning.started+make_interval(mins=>time_limit_minutes)
+                    ELSE least(closes_at,beginning.started+make_interval(mins=>time_limit_minutes))
+                  END FROM beginning WHERE public.task_students.id=%s""",
+                (task, recipient),
             )
             connection.execute(
                 "INSERT INTO public.answer_records(task_student_id,paper_item_id,answer_content) VALUES(%s,%s,%s)",
@@ -135,7 +156,7 @@ def seed_image_task(
             )
         if student_status == "submitted":
             connection.execute(
-                "UPDATE public.task_students SET status='submitted',submitted_at=clock_timestamp() WHERE id=%s",
+                "UPDATE public.task_students SET status='submitted',submitted_at=greatest(clock_timestamp(),started_at),submission_source='student' WHERE id=%s",
                 (recipient,),
             )
         if task_status == "closed":

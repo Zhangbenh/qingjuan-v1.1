@@ -43,7 +43,7 @@ export const useLiveSession = defineStore("live-session", () => {
     principalKey.value = null;
   }
 
-  function notifyOtherTabs() { channel?.postMessage({ type: "session-changed" }); }
+  function notifyOtherTabs(reason?: "logout") { channel?.postMessage({ type: "session-changed", ...(reason ? { reason } : {}) }); }
 
   async function refresh(): Promise<AuthState | null> {
     if (busy.value) { refreshAfterMutation = true; return state.value; }
@@ -124,7 +124,7 @@ export const useLiveSession = defineStore("live-session", () => {
   async function logout() {
     await mutate<{ authenticated: false }>("/auth/logout", "POST", undefined, () => {
       clear();
-      notifyOtherTabs();
+      notifyOtherTabs("logout");
     });
   }
   async function changePassword(currentPassword: string, newPassword: string) {
@@ -156,11 +156,17 @@ export const useLiveSession = defineStore("live-session", () => {
     }
   }
 
-  function beginBrowserSync() {
+  function beginBrowserSync(onExplicitLogout: () => void = () => {}) {
     const onFocus = () => { void refresh(); };
     const onVisible = () => { if (document.visibilityState === "visible") onFocus(); };
-    const onSessionChanged = () => {
-      invalidateCheck();
+    const onSessionChanged = (event: MessageEvent) => {
+      if (event.data?.type !== "session-changed") return;
+      if (event.data.reason === "logout") {
+        onExplicitLogout();
+        // A deliberate logout ends the old workspace, even if /me next sees
+        // a fresh login for the same person. Focus checks still preserve drafts.
+        clear();
+      } else invalidateCheck();
       if (busy.value) refreshAfterMutation = true;
       else void refresh();
     };

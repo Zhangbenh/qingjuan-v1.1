@@ -20,25 +20,28 @@ import import_local as importer
 from app.config import Settings
 from app.db import Database
 from app.main import create_app
+from app.modules.question_imports.legacy import QuestionCreateRequest
 from app.modules.questions import repository
 from app.modules.questions.content import to_database, to_public
-from app.modules.questions.schemas import QuestionCreateRequest
+from tests.knowledge_support import POINT_A, POINT_B, seed_knowledge
 from tests.question_support import question_payload
-from tests.support import ORIGIN, seed_records, verification_database
+from tests.support import ORIGIN, database_manager, seed_records, verification_database
 from tests.test_foundation_api import API, login
 
 PACKAGE = ROOT / "import-packages/grade5-science-a3-independent-v2"
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture
 def isolated_database():
-    with verification_database() as database:
+    # This maintenance tool reproduces the historical, pre-directory import.
+    # A fresh database per example lets the API round-trip upgrade independently.
+    with verification_database(through="004_task_timing") as database:
         yield database
 
 
 @pytest.fixture
 def environment(isolated_database, tmp_path):
-    records = seed_records(isolated_database)
+    records = seed_records(isolated_database, knowledge=False)
     settings = Settings(db_dsn=isolated_database.app_dsn, media_root=tmp_path / "media")
     database = Database(settings)
     database.pool.open(wait=False)
@@ -65,6 +68,27 @@ def snapshot(database):
         }
 
 
+def legacy_content(content):
+    """Compare every legacy field while excluding newly derived read-only fields."""
+    return {
+        key: value
+        for key, value in content.items()
+        if key not in {"knowledgePointIds", "knowledgeGroups"}
+    }
+
+
+def catalog_snapshot(database):
+    with database.transaction() as connection:
+        return {
+            "nodes": connection.execute(
+                "SELECT * FROM public.knowledge_nodes ORDER BY id"
+            ).fetchall(),
+            "links": connection.execute(
+                "SELECT * FROM public.question_knowledge_links ORDER BY question_id,point_id"
+            ).fetchall(),
+        }
+
+
 def test_dry_run_has_no_business_or_file_writes(environment):
     database, settings, _ = environment
     before = snapshot(database)
@@ -75,9 +99,14 @@ def test_dry_run_has_no_business_or_file_writes(environment):
     assert not settings.media_root.exists()
 
 
-def test_apply_round_trip_api_original_bytes_and_idempotence(environment):
+def test_apply_round_trip_api_original_bytes_and_idempotence(
+    environment, isolated_database
+):
     database, settings, records = environment
-    model = QuestionCreateRequest.model_validate(question_payload(defaultScore=2))
+    payload = question_payload(defaultScore=2)
+    payload["content"].pop("knowledgePointIds")
+    payload["content"]["knowledgeTags"] = ["既有虚构标签"]
+    model = QuestionCreateRequest.model_validate(payload)
     with database.transaction() as connection:
         existing = repository.create_question(
             connection,
@@ -108,9 +137,57 @@ def test_apply_round_trip_api_original_bytes_and_idempotence(environment):
     for record in rows["questions"]:
         if record["id"] == existing["id"]:
             continue
-        assert to_public(record) == expected_questions[str(record["id"])]
+        assert (
+            legacy_content(to_public(record)) == expected_questions[str(record["id"])]
+        )
         assert record["default_score"] == 2
         assert record["created_by"] == records["teacher_a"]
+
+    # Upgrade the actual imported records before using today's API. Synthetic
+    # point IDs prove the contract without treating fixtures as textbook facts.
+    database_manager().migrate(isolated_database.name)
+    with isolated_database.connect() as connection:
+        seed_knowledge(connection, records["teacher_a"])
+        for question in connection.execute(
+            "SELECT id FROM public.questions"
+        ).fetchall():
+            for point in (POINT_A, POINT_B):
+                connection.execute(
+                    "INSERT INTO public.question_knowledge_links(question_id,point_id,created_by) "
+                    "VALUES(%s,%s,%s)",
+                    (question["id"], point, records["teacher_a"]),
+                )
+    migrated_rows = snapshot(database)
+    assert migrated_rows["media_files"] == rows["media_files"]
+    assert migrated_rows["papers"] == rows["papers"]
+    # 007 adds nullable recognition/confirmation metadata without fabricating
+    # provenance for old questions. Keep every old-column comparison intact.
+    recognition_columns = {
+        "recognition_job_id",
+        "source_item_key",
+        "confirmed_by",
+        "confirmed_at",
+    }
+    assert all(
+        all(row[column] is None for column in recognition_columns)
+        for row in migrated_rows["questions"]
+    )
+    assert set(migrated_rows["questions"][0]) == (
+        set(rows["questions"][0]) | recognition_columns
+    )
+    assert [
+        {
+            key: value
+            for key, value in row.items()
+            if key != "updated_at" and key not in recognition_columns
+        }
+        for row in migrated_rows["questions"]
+    ] == [
+        {key: value for key, value in row.items() if key != "updated_at"}
+        for row in rows["questions"]
+    ]
+    catalog = catalog_snapshot(database)
+    assert len(catalog["nodes"]) == 10 and len(catalog["links"]) == 76
 
     with TestClient(create_app(settings), base_url=ORIGIN) as client:
         login(client)
@@ -119,7 +196,29 @@ def test_apply_round_trip_api_original_bytes_and_idempotence(environment):
         for question_id, expected in expected_questions.items():
             response = client.get(API + f"/teacher/questions/{question_id}")
             assert response.status_code == 200
-            assert response.json()["content"] == expected
+            content = response.json()["content"]
+            assert {
+                key: value
+                for key, value in content.items()
+                if key not in {"knowledgePointIds", "knowledgeGroups", "knowledgeTags"}
+            } == {
+                key: value for key, value in expected.items() if key != "knowledgeTags"
+            }
+            assert content["knowledgePointIds"] == sorted([str(POINT_A), str(POINT_B)])
+            assert content["knowledgeTags"][:3] == [
+                "五年级上册",
+                "验证单元",
+                "第1课验证课",
+            ]
+            assert len(content["knowledgeTags"]) == 5
+            assert set(content["knowledgeTags"][3:]) == {"观察", "控制变量"}
+            assert all(
+                "/" not in tag and not any(character.isspace() for character in tag)
+                for tag in content["knowledgeTags"]
+            )
+            assert {
+                key: len(value) for key, value in content["knowledgeGroups"].items()
+            } == {"books": 1, "units": 1, "lessons": 1, "points": 2}
         for media in result["media"]:
             response = client.get(API + f"/media/{media['mediaId']}/content")
             assert response.status_code == 200
@@ -143,7 +242,8 @@ def test_apply_round_trip_api_original_bytes_and_idempotence(environment):
     assert repeated["status"] == "already_imported"
     assert repeated["newQuestionCount"] == repeated["newMediaCount"] == 0
     assert repeated["questions"] == result["questions"]
-    assert snapshot(database) == rows
+    assert snapshot(database) == migrated_rows
+    assert catalog_snapshot(database) == catalog
 
 
 def test_failure_rolls_back_entire_batch_and_reuses_verified_files(

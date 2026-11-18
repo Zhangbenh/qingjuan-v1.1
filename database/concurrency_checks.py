@@ -48,7 +48,7 @@ UPDATE task_students SET status='draft',started_at=now(),saved_at=now() WHERE id
 INSERT INTO answer_records(id,task_student_id,paper_item_id,answer_content)
 VALUES('{answer}','{recipient}','{item}','"initial answer"');
 """
-    setup += f"UPDATE task_students SET status='submitted',submitted_at=now() WHERE id='{identifier(31)}';\nCOMMIT;"
+    setup += f"UPDATE task_students SET status='submitted',submitted_at=now(),submission_source='student' WHERE id='{identifier(31)}';\nCOMMIT;"
     sql(setup, database, capture=True)
 
     def guarded_process(text):
@@ -118,7 +118,7 @@ COMMIT;
 
     race_rejection(10, f"UPDATE tasks SET status='closed',closed_at=clock_timestamp() WHERE id='{identifier(10)}';",
                    "concurrent close rejects delayed autosave")
-    race_rejection(20, f"UPDATE task_students SET status='submitted',submitted_at=clock_timestamp() WHERE id='{identifier(21)}';",
+    race_rejection(20, f"UPDATE task_students SET status='submitted',submitted_at=clock_timestamp(),submission_source='student' WHERE id='{identifier(21)}';",
                    "concurrent submission rejects delayed autosave")
 
     task, answer = identifier(30), identifier(32)

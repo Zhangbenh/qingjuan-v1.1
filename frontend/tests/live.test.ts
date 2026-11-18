@@ -168,10 +168,62 @@ describe("真实服务会话与请求边界", () => {
     expect(session.user).toBeNull();
     expect(session.error).toContain("登录已失效");
   });
+  it("跨标签明确退出通知清理工作区恢复仓，普通核验不调用该清理", async () => {
+    class TestChannel extends EventTarget {
+      static current: TestChannel;
+      posts: unknown[] = [];
+      constructor(_name: string) { super(); TestChannel.current = this; }
+      postMessage(value: unknown) { this.posts.push(value); }
+      close() {}
+    }
+    vi.stubGlobal("window", new EventTarget());
+    vi.stubGlobal("document", Object.assign(new EventTarget(), { visibilityState: "visible" }));
+    vi.stubGlobal("BroadcastChannel", TestChannel);
+    fetchMock.mockImplementation(async () => ok(authenticated("student")));
+    const session = useLiveSession(); await session.refresh(); const clearRecovery = vi.fn(); const stop = session.beginBrowserSync(clearRecovery);
+    try {
+      TestChannel.current.dispatchEvent(new MessageEvent("message", { data: { type: "session-changed" } }));
+      await session.ensureSession(); expect(clearRecovery).not.toHaveBeenCalled();
+      TestChannel.current.dispatchEvent(new MessageEvent("message", { data: { type: "session-changed", reason: "logout" } }));
+      expect(clearRecovery).toHaveBeenCalledTimes(1); await session.ensureSession();
+      fetchMock.mockResolvedValueOnce(ok({ authenticated: false })); await session.logout();
+      expect(TestChannel.current.posts).toContainEqual({ type: "session-changed", reason: "logout" });
+    } finally { stop(); }
+  });
   it("保留服务错误码、追踪号和限流时间", async () => {
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ error: { code: "RATE_LIMITED", message: "请稍后", retryAfterSeconds: 45 }, traceId: "trace-test" }), { status: 429 }));
     await expect(liveRequest("/me")).rejects.toMatchObject({ status: 429, code: "RATE_LIMITED", traceId: "trace-test", retryAfterSeconds: 45 });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+  it("跨标签明确退出后即使核验仍是同一教师，也销毁旧工作区并拒绝迟到响应", async () => {
+    class TestChannel extends EventTarget {
+      static current: TestChannel;
+      constructor(_name: string) { super(); TestChannel.current = this; }
+      postMessage() {}
+      close() {}
+    }
+    vi.stubGlobal("window", new EventTarget());
+    vi.stubGlobal("document", Object.assign(new EventTarget(), { visibilityState: "visible" }));
+    vi.stubGlobal("BroadcastChannel", TestChannel);
+    const previousRead = deferred<Response>(), recheck = deferred<Response>();
+    fetchMock.mockResolvedValueOnce(ok(authenticated())).mockReturnValueOnce(previousRead.promise).mockReturnValueOnce(recheck.promise);
+    const session = useLiveSession(); await session.refresh();
+    const initialWorkspace = session.workspaceEpoch, owner = session.principalKey;
+    const oldRead = session.authorizedRequest("/teacher/tasks?page=1&pageSize=20");
+    const rejected = expect(oldRead).rejects.toBeInstanceOf(StaleSessionError);
+    const clearRecovery = vi.fn(), stop = session.beginBrowserSync(clearRecovery);
+    try {
+      TestChannel.current.dispatchEvent(new MessageEvent("message", { data: { type: "session-changed", reason: "logout" } }));
+      expect(clearRecovery).toHaveBeenCalledTimes(1);
+      expect(session.principalKey).toBeNull();
+      expect(session.workspaceEpoch).toBeGreaterThan(initialWorkspace);
+      expect(session.checking).toBe(true);
+      recheck.resolve(ok(authenticated())); await session.ensureSession();
+      expect(session.principalKey).toBe(owner);
+      expect(session.workspaceEpoch).toBeGreaterThan(initialWorkspace + 1);
+      previousRead.resolve(ok({ items: [{ title: "旧工作区任务" }] })); await rejected;
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    } finally { stop(); }
   });
 });
 

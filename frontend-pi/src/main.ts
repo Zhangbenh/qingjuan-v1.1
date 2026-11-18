@@ -1,0 +1,10 @@
+import { createApp } from "vue";
+import { createRouter,createWebHistory } from "vue-router";
+import App from "./App.vue";
+import LoginPage from "./pages/LoginPage.vue";
+import TasksPage from "./pages/TasksPage.vue";
+import TaskPage from "./pages/TaskPage.vue";
+import AnswerPage from "./pages/AnswerPage.vue";
+import "./style.css";
+const router=createRouter({history:createWebHistory(import.meta.env.BASE_URL),scrollBehavior:()=>({top:0}),routes:[{path:"/",redirect:"/tasks"},{path:"/login",component:LoginPage},{path:"/tasks",component:TasksPage},{path:"/tasks/:id",component:TaskPage},{path:"/tasks/:id/answer",component:AnswerPage},{path:"/tasks/:id/receipt",component:TaskPage,props:{receiptOnly:true}},{path:"/:pathMatch(.*)*",redirect:"/tasks"}]});
+createApp(App).use(router).mount("#app");

@@ -1,0 +1,6 @@
+{
+  "name":"qingjuan-pi","version":"1.0.0","private":true,"type":"module",
+  "scripts":{"dev":"vite --host 127.0.0.1 --port 5186","build":"vue-tsc --noEmit && vite build","preview":"vite preview --host 127.0.0.1 --port 5186 --strictPort","typecheck":"vue-tsc --noEmit","test":"vitest run","test:e2e":"playwright test"},
+  "dependencies":{"vue":"3.5.45","vue-router":"4.6.4"},
+  "devDependencies":{"@playwright/test":"1.65.0","@types/node":"24.19.2","@vitejs/plugin-vue":"6.0.10","fake-indexeddb":"6.2.7","typescript":"5.9.3","vite":"7.3.7","vitest":"4.1.12","vue-tsc":"3.3.14"}
+}

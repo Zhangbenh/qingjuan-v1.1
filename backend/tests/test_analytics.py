@@ -1,0 +1,344 @@
+"""A47/A48: immutable scopes, exact decimals and sparse/current-page matrices."""
+
+from copy import deepcopy
+from decimal import Decimal
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import create_app
+
+from .grading_support import answer_detail, confirm_grade, discard_draft, save_draft
+from .paper_support import create_paper, new_item
+from .question_support import create_question, question_payload
+from .roster_support import request_write, snapshot_rows
+from .support import ORIGIN
+from .task_support import add_students, publish_ok, seed_recipient_answers
+from .test_foundation_api import API, assert_contract, assert_error, bootstrap, headers, login
+from .test_student_tasks import save, start, student_client, submit, versions
+
+
+def read(client, task, endpoint="analysis", **params):
+    response = client.get(API + f"/teacher/tasks/{task['taskId']}/{endpoint}", params=params)
+    assert response.status_code == 200, response.text
+    assert_contract(response, "TaskAnalysis" if endpoint == "analysis" else "TaskResultsPage")
+    return response.json()
+
+
+def published(client, records, *, scores=(5, 5, 5, 5, 5), both=True):
+    login(client)
+    kinds = ["single", "multiple", "judge", "blank", "essay"]
+    paper = create_paper(
+        client,
+        [
+            new_item(kind, order=i, score=score)
+            for i, (kind, score) in enumerate(zip(kinds, scores, strict=True), 1)
+        ],
+    )["paper"]
+    task, _ = publish_ok(
+        client, paper, [records["class_a"], records["class_b"]] if both else [records["class_a"]]
+    )
+    return task, paper
+
+
+def stable(data):
+    return {key: value for key, value in data.items() if key != "asOf"}
+
+
+def test_empty_packets_are_read_only_and_preserve_all_frozen_columns(client, records, database):
+    task, paper = published(client, records)
+    before = snapshot_rows(database, "SELECT * FROM public.task_students ORDER BY id")
+    analysis = read(client, task)
+    assert analysis["stats"] == {
+        "expected": 2,
+        "submitted": 0,
+        "pending": 0,
+        "graded": 0,
+        "average": None,
+        "min": None,
+        "max": None,
+        "fullScore": 25,
+    }
+    assert [band["count"] for band in analysis["distribution"]] == [0] * 5
+    assert all(
+        q["rate"] is None and q["average"] is None and q["gradedCount"] == 0
+        for q in analysis["questions"]
+    )
+    assert analysis["questions"][0]["optionCounts"] == {"A": 0, "B": 0}
+    matrix = read(client, task, "results")
+    assert [q["paperItemId"] for q in matrix["questions"]] == [
+        q["paperItemId"] for q in paper["items"]
+    ]
+    assert len(matrix["items"]) == 2
+    for row in matrix["items"]:
+        assert row["totalScore"] is None and row["gradingStatus"] == "not_submitted"
+        assert all(
+            cell["answerId"] is None
+            and cell["score"] is None
+            and cell["answerState"] == "not_submitted"
+            for cell in row["cells"]
+        )
+    assert snapshot_rows(database, "SELECT * FROM public.task_students ORDER BY id") == before
+    assert snapshot_rows(database, "SELECT * FROM public.answer_records") == []
+
+
+def test_partial_zero_and_full_grades_have_independent_denominators(client, records, database):
+    extra = add_students(database, records["class_a"], count=3)
+    task, paper = published(client, records)
+    seed_recipient_answers(
+        database,
+        task,
+        paper,
+        draft_ids=[records["student_b"]],
+        submitted_scores={
+            records["student"]: [0, 5, 5, None, None],
+            extra[0]: [0] * 5,
+            extra[1]: [5] * 5,
+        },
+    )
+    analysis = read(client, task)
+    assert analysis["stats"] == {
+        "expected": 5,
+        "submitted": 3,
+        "pending": 1,
+        "graded": 2,
+        "average": 12.5,
+        "min": 0,
+        "max": 25,
+        "fullScore": 25,
+    }
+    question = analysis["questions"][0]
+    assert (
+        question["average"] == 1.67
+        and question["rate"] == 33.33
+        and question["correctRate"] == 33.33
+    )
+    assert question["gradedCount"] == 3 and question["optionCounts"] == {
+        "A": 3,
+        "B": 0,
+    }
+    assert analysis["questions"][1]["optionCounts"] == {"A": 3, "B": 3}
+    assert analysis["questions"][2]["optionCounts"] == {"true": 0, "false": 3}
+    assert analysis["questions"][3]["correctRate"] is None
+    assert [band["count"] for band in analysis["distribution"]] == [1, 0, 0, 0, 1]
+    matrix = read(client, task, "results")
+    students = {row["student"]["studentId"]: row for row in matrix["items"]}
+    assert students[str(extra[0])]["totalScore"] == 0
+    assert students[str(records["student"])]["totalScore"] is None
+    draft = students[str(records["student_b"])]
+    assert draft["answerStatus"] == "draft" and all(
+        cell["answerId"] is None for cell in draft["cells"]
+    )
+    scoped = read(client, task, classId=str(records["class_b"]))
+    assert scoped["stats"]["expected"] == 1 and scoped["stats"]["submitted"] == 0
+    scoped_matrix = read(client, task, "results", classId=str(records["class_b"]))
+    assert scoped_matrix["total"] == 1 and len(scoped_matrix["items"]) == 1
+
+
+def test_drafts_do_not_change_statistics_and_formal_regrade_does(client, records, database):
+    task, paper = published(client, records, both=False)
+    seed_recipient_answers(
+        database, task, paper, submitted_scores={records["student"]: [5, 5, 5, 0, 0]}
+    )
+    before = read(client, task)
+    matrix = read(client, task, "results")
+    answer_id = matrix["items"][0]["cells"][4]["answerId"]
+    answer = answer_detail(client, task, answer_id)
+    saved = save_draft(client, task, answer_id, 5, "草稿不得影响统计", version=answer["version"])
+    assert saved.status_code == 200, saved.text
+    assert stable(read(client, task)) == stable(before)
+    discarded = discard_draft(client, task, answer_id, version=saved.json()["answer"]["version"])
+    assert discarded.status_code == 200, discarded.text
+    assert stable(read(client, task)) == stable(before)
+    response = confirm_grade(
+        client, task, answer_id, 5, "正式复核", version=discarded.json()["answer"]["version"]
+    )
+    assert response.status_code == 200, response.text
+    assert read(client, task)["stats"]["average"] == 20
+    assert read(client, task, "results")["items"][0]["totalScore"] == 20
+    closed = client.post(
+        API + f"/teacher/tasks/{task['taskId']}/close",
+        headers=headers(bootstrap(client)["csrfToken"]),
+    )
+    assert closed.status_code == 200, closed.text
+    assert read(client, task)["stats"]["average"] == 20
+
+
+def test_unanswered_partial_blank_and_false_use_answer_content_only(
+    client, records, database, settings
+):
+    task, paper = published(client, records, both=False)
+    with student_client(settings) as student:
+        start(student, task)
+        current = {}
+        for item, value in zip(
+            paper["items"], ["", [], "false", ["", "部分"], " \n\t\u3000\u00a0"], strict=True
+        ):
+            response = save(student, task, item, value)
+            assert response.status_code == 201, response.text
+            current[item["paperItemId"]] = response.json()["version"]
+        response = submit(student, task, versions(paper, current))
+        assert response.status_code == 200, response.text
+    analysis = read(client, task)
+    assert [q["unanswered"] for q in analysis["questions"]] == [1, 1, 0, 0, 1]
+    cells = read(client, task, "results")["items"][0]["cells"]
+    assert [cell["answerState"] for cell in cells] == [
+        "unanswered",
+        "unanswered",
+        "answered",
+        "answered",
+        "unanswered",
+    ]
+    assert cells[0]["gradingState"] == "graded" and cells[0]["score"] == 0
+    assert cells[4]["gradingState"] == "pending" and cells[4]["score"] is None
+
+
+def test_five_bands_use_unrounded_rates_and_include_full_score(client, records, database):
+    extra = add_students(database, records["class_a"], count=4)
+    login(client)
+    paper = create_paper(client, [new_item("essay", score=10)])["paper"]
+    task, _ = publish_ok(client, paper, [records["class_a"], records["class_b"]])
+    students = [records["student"], records["student_b"], *extra]
+    seed_recipient_answers(
+        database,
+        task,
+        paper,
+        submitted_scores=dict(zip(students, [[v] for v in [0, 2, 4, 6, 8, 10]], strict=True)),
+    )
+    data = read(client, task)
+    assert [band["count"] for band in data["distribution"]] == [1, 1, 1, 1, 2]
+    assert data["stats"]["average"] == 5
+
+
+def test_tiny_score_labels_preserve_precision_and_half_up_average(client, records, database):
+    login(client)
+    paper = create_paper(client, [new_item("essay", score=0.01)])["paper"]
+    task, _ = publish_ok(client, paper, [records["class_a"], records["class_b"]])
+    seed_recipient_answers(
+        database,
+        task,
+        paper,
+        submitted_scores={records["student"]: [0], records["student_b"]: [Decimal(".01")]},
+    )
+    data = read(client, task)
+    assert data["stats"]["average"] == 0.01
+    assert "0.002" in data["distribution"][0]["label"]
+    assert [band["count"] for band in data["distribution"]] == [1, 0, 0, 0, 1]
+
+
+@pytest.mark.parametrize("endpoint", ["analysis", "results"])
+def test_scope_and_auth_do_not_expose_other_publisher_or_student(
+    client, records, database, settings, endpoint
+):
+    task, _paper = published(client, records)
+    path = API + f"/teacher/tasks/{task['taskId']}/{endpoint}"
+    assert_error(client.get(path, params={"classId": str(uuid4())}), 409, "SCOPE_CONFLICT")
+    assert_error(client.get(path, params={"classId": "invalid"}), 422, "VALIDATION_ERROR")
+    assert_error(client.get(path, params={"unexpected": "true"}), 422, "VALIDATION_ERROR")
+    with TestClient(create_app(settings), base_url=ORIGIN) as other:
+        assert_error(other.get(path), 401, "SESSION_REQUIRED")
+        login(other, "fixture.teacher.b")
+        assert_error(other.get(path), 404, "RESOURCE_NOT_FOUND")
+    with student_client(settings) as student:
+        assert_error(student.get(path), 403, "FORBIDDEN")
+
+
+@pytest.mark.parametrize(
+    "params", [{"page": 0}, {"page": "1.1"}, {"pageSize": 101}, {"pageSize": "2e1"}]
+)
+def test_matrix_rejects_invalid_pagination(client, records, params):
+    task, _paper = published(client, records)
+    assert_error(
+        client.get(API + f"/teacher/tasks/{task['taskId']}/results", params=params),
+        422,
+        "VALIDATION_ERROR",
+    )
+
+
+def test_matrix_stable_pages_and_history_ignore_current_identity(client, records, database):
+    add_students(database, records["class_a"], count=22)
+    task, _paper = published(client, records)
+    first = read(client, task, "results", pageSize=20)
+    second = read(client, task, "results", page=2, pageSize=20)
+    assert first["total"] == second["total"] == 24
+    assert len(first["items"]) == 20 and len(second["items"]) == 4
+    keys = [
+        (row["student"]["number"], row["taskStudentId"]) for row in first["items"] + second["items"]
+    ]
+    assert keys == sorted(keys) and len(set(keys)) == 24
+    before = deepcopy(stable(first))
+    with database.connect() as conn:
+        conn.execute(
+            "UPDATE public.users SET name='改名后',identity_number='CHANGED-1' WHERE id=%s",
+            (records["student"],),
+        )
+        conn.execute(
+            "UPDATE public.class_members SET left_at=clock_timestamp() WHERE user_id=%s AND subject IS NOT NULL",
+            (records["teacher_a"],),
+        )
+    assert stable(read(client, task, "results", pageSize=20)) == before
+    assert read(client, task, "results", page=999)["items"] == []
+
+
+def test_large_matrix_only_builds_current_page_with_all_999_headers(client, records, database):
+    add_students(database, records["class_a"], count=100)
+    login(client)
+    paper = create_paper(client, [new_item("essay", order=i, score=0.01) for i in range(1, 1000)])[
+        "paper"
+    ]
+    task, _ = publish_ok(client, paper, [records["class_a"]])
+    matrix = read(client, task, "results", pageSize=100)
+    assert matrix["total"] == 101 and len(matrix["items"]) == 100
+    assert len(matrix["questions"]) == 999
+    assert all(
+        len(row["cells"]) == 999 and all(cell["answerId"] is None for cell in row["cells"])
+        for row in matrix["items"]
+    )
+    last = read(client, task, "results", pageSize=100, page=2)
+    assert len(last["items"]) == 1
+
+
+def test_repeated_source_items_are_independent_and_bank_edits_do_not_change_analysis(
+    client, records, database
+):
+    login(client)
+    source = create_question(client)
+    paper = create_paper(
+        client,
+        [
+            new_item("single", order=1, score=5, source=source["id"]),
+            new_item("single", order=2, score=5, source=source["id"]),
+        ],
+    )["paper"]
+    task, _ = publish_ok(client, paper, [records["class_a"]])
+    seed_recipient_answers(database, task, paper, submitted_scores={records["student"]: [1, 5]})
+    before = read(client, task)
+    assert [q["average"] for q in before["questions"]] == [1, 5]
+    assert len({q["paperItemId"] for q in before["questions"]}) == 2
+    payload = question_payload()
+    payload["content"]["stem"] = [{"type": "text", "text": "新题库题面，不应影响历史分析"}]
+    payload["content"]["referenceAnswer"] = "B"
+    changed = request_write(
+        client,
+        "PUT",
+        f"/teacher/questions/{source['id']}",
+        {
+            **payload,
+            "expectedUpdatedAt": source["updatedAt"],
+        },
+    )
+    assert changed.status_code == 200, changed.text
+    archived = request_write(
+        client,
+        "PATCH",
+        f"/teacher/questions/{source['id']}/status",
+        {
+            "status": "archived",
+            "expectedUpdatedAt": changed.json()["updatedAt"],
+        },
+    )
+    assert archived.status_code == 200, archived.text
+    assert stable(read(client, task)) == stable(before)
+    matrix = read(client, task, "results")
+    assert [cell["score"] for cell in matrix["items"][0]["cells"]] == [1, 5]

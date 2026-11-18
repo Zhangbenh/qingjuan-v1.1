@@ -7,6 +7,9 @@ from uuid import uuid4
 
 from psycopg.types.json import Jsonb
 
+from app.modules.questions.content import writable
+
+from .knowledge_support import MATH_POINT
 from .question_support import question_payload
 from .roster_support import request_write, snapshot_rows
 from .test_foundation_api import API, assert_contract, bootstrap, headers
@@ -16,7 +19,10 @@ def new_item(
     kind="essay", *, order=1, key=None, score=0.29, source=None, subject="科学", content=None
 ):
     body = deepcopy(content if content is not None else question_payload(kind)["content"])
+    body = writable(body)
     body["subject"] = subject
+    if subject == "数学":
+        body["knowledgePointIds"] = [str(MATH_POINT)]
     return {
         "paperItemId": None,
         "clientItemKey": key or f"new-{order}",
@@ -47,7 +53,10 @@ def save_body(paper, *, items=None, **changes):
         "items": deepcopy(paper["items"] if items is None else items),
         "expectedUpdatedAt": paper["updatedAt"],
     }
-    return {**body, **changes}
+    result = {**body, **changes}
+    for item in result["items"]:
+        item["content"] = writable(item["content"])
+    return result
 
 
 def delete_paper(client, paper_id, expected_updated_at):
@@ -98,7 +107,7 @@ def publish_paper_history(database, records, paper, *, submitted=True):
             )
         if submitted:
             connection.execute(
-                "UPDATE public.task_students SET status='submitted',submitted_at=clock_timestamp() WHERE id=%s",
+                "UPDATE public.task_students SET status='submitted',submitted_at=clock_timestamp(),submission_source='student' WHERE id=%s",
                 (recipient,),
             )
     return {"task": task, "recipient": recipient}

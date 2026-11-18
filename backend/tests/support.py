@@ -52,7 +52,7 @@ def database_manager():
 
 
 @contextmanager
-def verification_database() -> Iterator[VerificationDatabase]:
+def verification_database(*, through=None) -> Iterator[VerificationDatabase]:
     manager = database_manager()
     config = manager.config()
     if not config.get("QINGJUAN_APP_PASSWORD") or not config.get("QINGJUAN_ADMIN_PASSWORD"):
@@ -81,14 +81,14 @@ def verification_database() -> Iterator[VerificationDatabase]:
     database.require_disposable()
     manager.sql(f"CREATE DATABASE {name};", "postgres", capture=True)
     try:
-        manager.migrate(name)
+        manager.migrate(name, through=through)
         yield database
     finally:
         database.require_disposable()
         manager.sql(f"DROP DATABASE {name} WITH (FORCE);", "postgres", capture=True)
 
 
-def seed_records(database: VerificationDatabase) -> dict[str, UUID]:
+def seed_records(database: VerificationDatabase, *, knowledge=True) -> dict[str, UUID]:
     """Reset this isolated database and seed teachers, classes and students."""
     database.require_disposable()
     ids = {
@@ -177,4 +177,8 @@ def seed_records(database: VerificationDatabase) -> dict[str, UUID]:
             "VALUES(%s,%s,'科学',%s,%s)",
             (ids["class_private"], ids["teacher_a"], joined, now - timedelta(days=1)),
         )
+        from .knowledge_support import seed_knowledge
+
+        if knowledge:
+            seed_knowledge(connection, ids["teacher_a"])
     return ids

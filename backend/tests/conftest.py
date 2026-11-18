@@ -24,11 +24,14 @@ def records(database):
 def settings(database, records, tmp_path):
     return Settings(
         db_dsn=database.app_dsn,
+        knowledge_maintainer_ids=(records["teacher_a"],),
         allowed_origins=(ORIGIN,),
         cookie_secure=False,
         pool_min_size=1,
         pool_max_size=5,
         media_root=tmp_path / "media",
+        recognition_root=tmp_path / "recognition",
+        auto_submit_enabled=False,
     )
 
 

@@ -8,9 +8,50 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from ..questions.schemas import Content, QuestionCreateRequest, StrictModel, TimeToken
+from ..questions.schemas import (
+    BlankContent,
+    EssayContent,
+    JudgeContent,
+    MultipleContent,
+    QuestionCreateRequest,
+    SingleContent,
+    StrictModel,
+    TimeToken,
+)
 
 Identifier = Annotated[UUID, Field(strict=False)]
+
+
+# Only persisted legacy paper items may retain an empty ID selection; service validation
+# checks this against that exact item's trusted server snapshot.
+class PaperSingleContent(SingleContent):
+    knowledgePointIds: list[Identifier] = Field(max_length=20)
+
+
+class PaperMultipleContent(MultipleContent):
+    knowledgePointIds: list[Identifier] = Field(max_length=20)
+
+
+class PaperJudgeContent(JudgeContent):
+    knowledgePointIds: list[Identifier] = Field(max_length=20)
+
+
+class PaperBlankContent(BlankContent):
+    knowledgePointIds: list[Identifier] = Field(max_length=20)
+
+
+class PaperEssayContent(EssayContent):
+    knowledgePointIds: list[Identifier] = Field(max_length=20)
+
+
+PaperContent = Annotated[
+    PaperSingleContent
+    | PaperMultipleContent
+    | PaperJudgeContent
+    | PaperBlankContent
+    | PaperEssayContent,
+    Field(discriminator="questionType"),
+]
 
 
 class Metadata(StrictModel):
@@ -28,7 +69,7 @@ class ItemFields(StrictModel):
     sourceQuestionId: Identifier | None
     order: int = Field(ge=1, le=999)
     score: Decimal
-    content: Content
+    content: PaperContent
 
     @field_validator("score", mode="before")
     @classmethod

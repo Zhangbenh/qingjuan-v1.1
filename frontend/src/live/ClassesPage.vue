@@ -7,6 +7,7 @@ import { classFiltersFromQuery, classFiltersQuery, validSchoolYear } from "./cla
 import type { ClassPage } from "./types";
 import { useRosterApi } from "./roster/api";
 import CreateClassDialog from "./roster/CreateClassDialog.vue";
+import PageHeading from "../shared/components/PageHeading.vue";
 
 const session = useLiveSession();
 const api = useRosterApi();
@@ -55,8 +56,8 @@ function sizeChange(pageSize: number) { void router.replace({ query: classFilter
 </script>
 
 <template>
-  <section>
-    <div class="classes-heading"><div><h1>我的班级</h1><p class="live-description">维护自己负责的班级，查看任教班级的学生与教师信息。</p></div><el-button type="primary" @click="creating = true">新建班级</el-button></div>
+  <section class="classes-page">
+    <PageHeading class="classes-heading" title="我的班级" description="维护自己负责的班级，查看任教班级的学生与教师信息。"><template #actions><el-button type="primary" @click="creating = true">新建班级</el-button></template></PageHeading>
     <el-card shadow="never" class="classes-panel">
       <form @submit.prevent="search" class="class-filters" aria-label="筛选班级">
         <el-input v-model="form.keyword" aria-label="班级关键词" placeholder="班级关键词" :maxlength="100" clearable />
@@ -85,10 +86,16 @@ function sizeChange(pageSize: number) { void router.replace({ query: classFilter
 </template>
 
 <style scoped>
-.live-description { color: #72868c; line-height: 1.7; }
-.classes-panel { margin-top: 24px; }
-.class-filters { display: grid; grid-template-columns: 1.2fr 1.2fr .9fr .9fr .9fr auto; gap: 12px; margin-bottom: 24px; }
+.classes-page { min-width: 0; }
+.classes-panel { min-width: 0; }
+.class-filters { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) repeat(3, minmax(0, .9fr)) auto; gap: 12px; margin-bottom: 24px; }
+.class-filters > * { min-width: 0; }
 .class-alert { margin-bottom: 20px; }
-.class-pagination { display: flex; justify-content: flex-end; margin-top: 24px; }
-.classes-heading { display: flex; justify-content: space-between; gap: 24px; }
+.class-pagination { display: flex; justify-content: flex-end; margin-top: 24px; overflow-x: auto; padding-bottom: 4px; }
+.classes-heading { flex-wrap: wrap; }
+.classes-heading :deep(.heading-actions) { padding-top: 4px; }
+@media (max-width: 1440px) {
+  .class-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .class-filters > .el-button { justify-self: start; margin-left: 0; }
+}
 </style>

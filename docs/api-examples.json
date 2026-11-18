@@ -184,7 +184,7 @@
   },
   {
     "name": "五题型内容_single",
-    "schema": "QuestionContent",
+    "schema": "QuestionWriteContent",
     "valid": true,
     "value": {
       "questionType": "single",
@@ -218,14 +218,14 @@
       "blankCount": 0,
       "referenceAnswer": "A",
       "rubric": "满分5分",
-      "knowledgeTags": [
-        "实验记录"
+      "knowledgePointIds": [
+        "1ce1030b-772d-5c48-b1f1-0248e01e758e"
       ]
     }
   },
   {
     "name": "五题型内容_multiple",
-    "schema": "QuestionContent",
+    "schema": "QuestionWriteContent",
     "valid": true,
     "value": {
       "questionType": "multiple",
@@ -262,14 +262,14 @@
         "B"
       ],
       "rubric": "满分5分",
-      "knowledgeTags": [
-        "实验记录"
+      "knowledgePointIds": [
+        "1ce1030b-772d-5c48-b1f1-0248e01e758e"
       ]
     }
   },
   {
     "name": "五题型内容_judge",
-    "schema": "QuestionContent",
+    "schema": "QuestionWriteContent",
     "valid": true,
     "value": {
       "questionType": "judge",
@@ -284,14 +284,14 @@
       "blankCount": 0,
       "referenceAnswer": "true",
       "rubric": "满分5分",
-      "knowledgeTags": [
-        "实验记录"
+      "knowledgePointIds": [
+        "1ce1030b-772d-5c48-b1f1-0248e01e758e"
       ]
     }
   },
   {
     "name": "五题型内容_blank",
-    "schema": "QuestionContent",
+    "schema": "QuestionWriteContent",
     "valid": true,
     "value": {
       "questionType": "blank",
@@ -309,14 +309,14 @@
         "凝结"
       ],
       "rubric": "满分5分",
-      "knowledgeTags": [
-        "实验记录"
+      "knowledgePointIds": [
+        "1ce1030b-772d-5c48-b1f1-0248e01e758e"
       ]
     }
   },
   {
     "name": "五题型内容_essay",
-    "schema": "QuestionContent",
+    "schema": "QuestionWriteContent",
     "valid": true,
     "value": {
       "questionType": "essay",
@@ -331,8 +331,8 @@
       "blankCount": 0,
       "referenceAnswer": "保持条件相同并记录",
       "rubric": "满分5分",
-      "knowledgeTags": [
-        "实验记录"
+      "knowledgePointIds": [
+        "1ce1030b-772d-5c48-b1f1-0248e01e758e"
       ]
     }
   },
@@ -420,7 +420,14 @@
       "readOnly": true,
       "answerStatus": "draft",
       "startedAt": "2026-11-10T01:00:00.123456Z",
-      "savedAt": "2026-11-10T01:00:00.123456Z"
+      "savedAt": "2026-11-10T01:00:00.123456Z",
+      "availability": "closed",
+      "serverNow": "2026-11-11T01:00:00Z",
+      "opensAt": null,
+      "closesAt": null,
+      "timeLimitMinutes": null,
+      "effectiveDeadlineAt": null,
+      "autoSubmitPending": false
     }
   },
   {
@@ -468,7 +475,14 @@
       "readOnly": true,
       "answerStatus": "draft",
       "startedAt": "2026-11-10T01:00:00.123456Z",
-      "savedAt": "2026-11-10T01:00:00.123456Z"
+      "savedAt": "2026-11-10T01:00:00.123456Z",
+      "availability": "closed",
+      "serverNow": "2026-11-11T01:00:00Z",
+      "opensAt": null,
+      "closesAt": null,
+      "timeLimitMinutes": null,
+      "effectiveDeadlineAt": null,
+      "autoSubmitPending": false
     }
   },
   {
@@ -486,12 +500,17 @@
         "taskStudentId": "00000000-0000-4000-8000-000000000801",
         "title": "科学周练",
         "status": "submitted",
-        "submittedAt": "2026-11-10T01:00:00.123456Z"
+        "submittedAt": "2026-11-10T01:00:00.123456Z",
+        "submissionSource": null
       },
       "canStart": false,
       "canSave": false,
       "canSubmit": false,
-      "readOnly": true
+      "readOnly": true,
+      "availability": "closed",
+      "serverNow": "2026-11-11T01:00:00Z",
+      "effectiveDeadlineAt": null,
+      "autoSubmitPending": false
     }
   },
   {
@@ -509,13 +528,18 @@
         "taskStudentId": "00000000-0000-4000-8000-000000000801",
         "title": "科学周练",
         "status": "submitted",
-        "submittedAt": "2026-11-10T01:00:00.123456Z"
+        "submittedAt": "2026-11-10T01:00:00.123456Z",
+        "submissionSource": null
       },
       "canStart": false,
       "canSave": false,
       "canSubmit": false,
       "readOnly": true,
-      "answers": []
+      "answers": [],
+      "availability": "closed",
+      "serverNow": "2026-11-11T01:00:00Z",
+      "effectiveDeadlineAt": null,
+      "autoSubmitPending": false
     }
   },
   {
@@ -533,13 +557,18 @@
         "taskStudentId": "00000000-0000-4000-8000-000000000801",
         "title": "科学周练",
         "status": "submitted",
-        "submittedAt": "2026-11-10T01:00:00.123456Z"
+        "submittedAt": "2026-11-10T01:00:00.123456Z",
+        "submissionSource": null
       },
       "canStart": false,
       "canSave": false,
       "canSubmit": false,
       "readOnly": true,
-      "score": 4
+      "score": 4,
+      "availability": "closed",
+      "serverNow": "2026-11-11T01:00:00Z",
+      "effectiveDeadlineAt": null,
+      "autoSubmitPending": false
     }
   },
   {
@@ -616,9 +645,14 @@
         "blankCount": 0,
         "referenceAnswer": "保持条件相同并记录",
         "rubric": "满分5分",
-        "knowledgeTags": [
-          "实验记录"
-        ]
+        "knowledgePointIds": [],
+        "knowledgeGroups": {
+          "books": [],
+          "units": [],
+          "lessons": [],
+          "points": []
+        },
+        "knowledgeTags": []
       },
       "fullScore": 5,
       "answerContent": "实验记录",
@@ -664,9 +698,14 @@
         "blankCount": 0,
         "referenceAnswer": "保持条件相同并记录",
         "rubric": "满分5分",
-        "knowledgeTags": [
-          "实验记录"
-        ]
+        "knowledgePointIds": [],
+        "knowledgeGroups": {
+          "books": [],
+          "units": [],
+          "lessons": [],
+          "points": []
+        },
+        "knowledgeTags": []
       },
       "fullScore": 5,
       "answerContent": "实验记录",
@@ -753,8 +792,8 @@
         "blankCount": 0,
         "referenceAnswer": "保持条件相同并记录",
         "rubric": "满分5分",
-        "knowledgeTags": [
-          "实验记录"
+        "knowledgePointIds": [
+          "1ce1030b-772d-5c48-b1f1-0248e01e758e"
         ]
       }
     }
@@ -781,8 +820,8 @@
         "blankCount": 0,
         "referenceAnswer": "保持条件相同并记录",
         "rubric": "满分5分",
-        "knowledgeTags": [
-          "实验记录"
+        "knowledgePointIds": [
+          "1ce1030b-772d-5c48-b1f1-0248e01e758e"
         ]
       }
     }
@@ -834,7 +873,8 @@
       "classIds": [
         "00000000-0000-4000-8000-000000000201"
       ],
-      "title": "科学周练"
+      "title": "科学周练",
+      "expectedPaperUpdatedAt": "2026-11-11T01:00:00.000001Z"
     }
   },
   {
@@ -848,7 +888,8 @@
         "00000000-0000-4000-8000-000000000201",
         "00000000-0000-4000-8000-000000000201"
       ],
-      "title": "科学周练"
+      "title": "科学周练",
+      "expectedPaperUpdatedAt": "2026-11-11T01:00:00.000001Z"
     }
   },
   {
@@ -862,7 +903,8 @@
         "00000000-0000-4000-8000-000000000201"
       ],
       "title": "科学周练",
-      "publishedBy": "00000000-0000-4000-8000-000000000002"
+      "publishedBy": "00000000-0000-4000-8000-000000000002",
+      "expectedPaperUpdatedAt": "2026-11-11T01:00:00.000001Z"
     }
   },
   {
@@ -913,8 +955,8 @@
         "blankCount": 0,
         "referenceAnswer": "保持条件相同并记录",
         "rubric": "满分5分",
-        "knowledgeTags": [
-          "实验记录"
+        "knowledgePointIds": [
+          "1ce1030b-772d-5c48-b1f1-0248e01e758e"
         ]
       }
     }
@@ -942,8 +984,8 @@
         "blankCount": 0,
         "referenceAnswer": "保持条件相同并记录",
         "rubric": "满分5分",
-        "knowledgeTags": [
-          "实验记录"
+        "knowledgePointIds": [
+          "1ce1030b-772d-5c48-b1f1-0248e01e758e"
         ]
       }
     }
@@ -971,8 +1013,8 @@
         "blankCount": 0,
         "referenceAnswer": "保持条件相同并记录",
         "rubric": "满分5分",
-        "knowledgeTags": [
-          "实验记录"
+        "knowledgePointIds": [
+          "1ce1030b-772d-5c48-b1f1-0248e01e758e"
         ]
       }
     }
@@ -1004,8 +1046,8 @@
             "blankCount": 0,
             "referenceAnswer": "保持条件相同并记录",
             "rubric": "满分5分",
-            "knowledgeTags": [
-              "实验记录"
+            "knowledgePointIds": [
+              "1ce1030b-772d-5c48-b1f1-0248e01e758e"
             ]
           }
         }
@@ -1035,8 +1077,8 @@
         "blankCount": 0,
         "referenceAnswer": "保持条件相同并记录",
         "rubric": "满分5分",
-        "knowledgeTags": [
-          "实验记录"
+        "knowledgePointIds": [
+          "1ce1030b-772d-5c48-b1f1-0248e01e758e"
         ]
       },
       "clientItemKey": "temporary"
@@ -1064,8 +1106,8 @@
         "blankCount": 0,
         "referenceAnswer": "保持条件相同并记录",
         "rubric": "满分5分",
-        "knowledgeTags": [
-          "实验记录"
+        "knowledgePointIds": [
+          "1ce1030b-772d-5c48-b1f1-0248e01e758e"
         ]
       }
     }
@@ -1118,6 +1160,3239 @@
     "value": {
       "paperId": "00000000-0000-4000-8000-000000000001",
       "deleted": false
+    }
+  },
+  {
+    "name": "发布必须带预览试卷令牌",
+    "schema": "PublishTaskRequest",
+    "valid": false,
+    "value": {
+      "requestId": "00000000-0000-4000-8000-000000000701",
+      "paperId": "00000000-0000-4000-8000-000000000501",
+      "classIds": [
+        "00000000-0000-4000-8000-000000000201"
+      ],
+      "title": "科学周练"
+    }
+  },
+  {
+    "name": "发布试卷令牌保留六位小数",
+    "schema": "PublishTaskRequest",
+    "valid": true,
+    "value": {
+      "requestId": "00000000-0000-4000-8000-000000000701",
+      "paperId": "00000000-0000-4000-8000-000000000501",
+      "classIds": [
+        "00000000-0000-4000-8000-000000000201"
+      ],
+      "title": "科学周练",
+      "expectedPaperUpdatedAt": "2026-11-11T01:00:00.000001Z"
+    }
+  },
+  {
+    "name": "发布试卷令牌不能用本地日期替代",
+    "schema": "PublishTaskRequest",
+    "valid": false,
+    "value": {
+      "requestId": "00000000-0000-4000-8000-000000000701",
+      "paperId": "00000000-0000-4000-8000-000000000501",
+      "classIds": [
+        "00000000-0000-4000-8000-000000000201"
+      ],
+      "title": "科学周练",
+      "expectedPaperUpdatedAt": "2026/11/11"
+    }
+  },
+  {
+    "name": "question-import-replayed-receipt",
+    "schema": "QuestionImportResult",
+    "valid": true,
+    "value": {
+      "importId": "a0d50e3b-7170-42d8-b785-24761ce1bf27",
+      "packageId": "c8e66e63-4ab5-4c0e-ad5d-91d201c41101",
+      "replayed": true,
+      "questionCount": 1,
+      "mediaCount": 0,
+      "createdQuestionCount": 0,
+      "createdMediaCount": 0,
+      "items": [
+        {
+          "importKey": "q001",
+          "questionId": "b0d50e3b-7170-42d8-b785-24761ce1bf27"
+        }
+      ],
+      "createdAt": "2026-11-11T00:00:00Z"
+    }
+  },
+  {
+    "name": "question-import-replay-cannot-add-questions",
+    "schema": "QuestionImportResult",
+    "valid": false,
+    "value": {
+      "importId": "a0d50e3b-7170-42d8-b785-24761ce1bf27",
+      "packageId": "c8e66e63-4ab5-4c0e-ad5d-91d201c41101",
+      "replayed": true,
+      "questionCount": 1,
+      "mediaCount": 0,
+      "createdQuestionCount": 1,
+      "createdMediaCount": 0,
+      "items": [
+        {
+          "importKey": "q001",
+          "questionId": "b0d50e3b-7170-42d8-b785-24761ce1bf27"
+        }
+      ],
+      "createdAt": "2026-11-11T00:00:00Z"
+    }
+  },
+  {
+    "name": "发布省略时限保持旧客户端兼容",
+    "schema": "PublishTaskRequest",
+    "valid": true,
+    "value": {
+      "requestId": "00000000-0000-4000-8000-000000000701",
+      "paperId": "00000000-0000-4000-8000-000000000501",
+      "classIds": [
+        "00000000-0000-4000-8000-000000000201"
+      ],
+      "title": "科学周练",
+      "expectedPaperUpdatedAt": "2026-11-11T01:00:00.000001Z"
+    }
+  },
+  {
+    "name": "发布显式空时限",
+    "schema": "PublishTaskRequest",
+    "valid": true,
+    "value": {
+      "requestId": "00000000-0000-4000-8000-000000000701",
+      "paperId": "00000000-0000-4000-8000-000000000501",
+      "classIds": [
+        "00000000-0000-4000-8000-000000000201"
+      ],
+      "title": "科学周练",
+      "expectedPaperUpdatedAt": "2026-11-11T01:00:00.000001Z",
+      "opensAt": null,
+      "closesAt": null,
+      "timeLimitMinutes": null
+    }
+  },
+  {
+    "name": "发布未来开放与40分钟",
+    "schema": "PublishTaskRequest",
+    "valid": true,
+    "value": {
+      "requestId": "00000000-0000-4000-8000-000000000701",
+      "paperId": "00000000-0000-4000-8000-000000000501",
+      "classIds": [
+        "00000000-0000-4000-8000-000000000201"
+      ],
+      "title": "科学周练",
+      "expectedPaperUpdatedAt": "2026-11-11T01:00:00.000001Z",
+      "opensAt": "2026-11-12T01:00:00Z",
+      "closesAt": "2026-11-12T02:00:00.000000Z",
+      "timeLimitMinutes": 40
+    }
+  },
+  {
+    "name": "时限不能为零",
+    "schema": "PublishTaskRequest",
+    "valid": false,
+    "value": {
+      "requestId": "00000000-0000-4000-8000-000000000701",
+      "paperId": "00000000-0000-4000-8000-000000000501",
+      "classIds": [
+        "00000000-0000-4000-8000-000000000201"
+      ],
+      "title": "科学周练",
+      "expectedPaperUpdatedAt": "2026-11-11T01:00:00.000001Z",
+      "timeLimitMinutes": 0
+    }
+  },
+  {
+    "name": "时限不能为布尔",
+    "schema": "PublishTaskRequest",
+    "valid": false,
+    "value": {
+      "requestId": "00000000-0000-4000-8000-000000000701",
+      "paperId": "00000000-0000-4000-8000-000000000501",
+      "classIds": [
+        "00000000-0000-4000-8000-000000000201"
+      ],
+      "title": "科学周练",
+      "expectedPaperUpdatedAt": "2026-11-11T01:00:00.000001Z",
+      "timeLimitMinutes": true
+    }
+  },
+  {
+    "name": "时限不能为小数",
+    "schema": "PublishTaskRequest",
+    "valid": false,
+    "value": {
+      "requestId": "00000000-0000-4000-8000-000000000701",
+      "paperId": "00000000-0000-4000-8000-000000000501",
+      "classIds": [
+        "00000000-0000-4000-8000-000000000201"
+      ],
+      "title": "科学周练",
+      "expectedPaperUpdatedAt": "2026-11-11T01:00:00.000001Z",
+      "timeLimitMinutes": 1.5
+    }
+  },
+  {
+    "name": "时限不能超出integer范围",
+    "schema": "PublishTaskRequest",
+    "valid": false,
+    "value": {
+      "requestId": "00000000-0000-4000-8000-000000000701",
+      "paperId": "00000000-0000-4000-8000-000000000501",
+      "classIds": [
+        "00000000-0000-4000-8000-000000000201"
+      ],
+      "title": "科学周练",
+      "expectedPaperUpdatedAt": "2026-11-11T01:00:00.000001Z",
+      "timeLimitMinutes": 2147483648
+    }
+  },
+  {
+    "name": "时间不能用无时区本地值",
+    "schema": "PublishTaskRequest",
+    "valid": false,
+    "value": {
+      "requestId": "00000000-0000-4000-8000-000000000701",
+      "paperId": "00000000-0000-4000-8000-000000000501",
+      "classIds": [
+        "00000000-0000-4000-8000-000000000201"
+      ],
+      "title": "科学周练",
+      "expectedPaperUpdatedAt": "2026-11-11T01:00:00.000001Z",
+      "opensAt": "2026-11-12T09:00:00"
+    }
+  },
+  {
+    "name": "任务派生状态枚举",
+    "schema": "TaskAvailability",
+    "valid": true,
+    "value": "expired"
+  },
+  {
+    "name": "个人时长不是任务状态",
+    "schema": "TaskAvailability",
+    "valid": false,
+    "value": "individual_expired"
+  },
+  {
+    "name": "锁内确认未创建且截止已过",
+    "schema": "ErrorResponse",
+    "valid": true,
+    "value": {
+      "error": {
+        "code": "PUBLISH_WINDOW_EXPIRED",
+        "message": "原发布截止时间已过，该次任务未创建"
+      },
+      "traceId": "00000000-0000-4000-8000-000000000999"
+    }
+  },
+  {
+    "name": "个人限时开始前只返回说明",
+    "schema": "StudentTaskView",
+    "valid": true,
+    "value": {
+      "taskId": "00000000-0000-4000-8000-000000000701",
+      "taskStudentId": "00000000-0000-4000-8000-000000000801",
+      "title": "科学周练",
+      "paperTitle": "科学探究",
+      "subject": "科学",
+      "instructions": "独立完成",
+      "publishedAt": "2026-11-10T01:00:00.123456Z",
+      "taskStatus": "open",
+      "questionCount": 1,
+      "fullScore": 5,
+      "questions": [],
+      "answers": [],
+      "canStart": true,
+      "canSave": false,
+      "canSubmit": false,
+      "readOnly": true,
+      "answerStatus": "not_started",
+      "startedAt": null,
+      "savedAt": null,
+      "availability": "active",
+      "serverNow": "2026-11-11T01:00:00Z",
+      "opensAt": null,
+      "closesAt": null,
+      "timeLimitMinutes": 40,
+      "effectiveDeadlineAt": null,
+      "autoSubmitPending": false
+    }
+  },
+  {
+    "name": "个人限时不能先读题后开始",
+    "schema": "StudentTaskView",
+    "valid": false,
+    "value": {
+      "taskId": "00000000-0000-4000-8000-000000000701",
+      "taskStudentId": "00000000-0000-4000-8000-000000000801",
+      "title": "科学周练",
+      "paperTitle": "科学探究",
+      "subject": "科学",
+      "instructions": "独立完成",
+      "publishedAt": "2026-11-10T01:00:00.123456Z",
+      "taskStatus": "open",
+      "questionCount": 1,
+      "fullScore": 5,
+      "questions": [
+        {
+          "paperItemId": "00000000-0000-4000-8000-000000000605",
+          "order": 1,
+          "questionType": "essay",
+          "stem": [
+            {
+              "type": "text",
+              "text": "怎样控制条件并记录实验？"
+            }
+          ],
+          "options": [],
+          "blankCount": 0,
+          "score": 5
+        }
+      ],
+      "answers": [
+        {
+          "paperItemId": "00000000-0000-4000-8000-000000000605",
+          "answerId": "00000000-0000-4000-8000-000000000905",
+          "answerContent": "实验记录",
+          "version": 3
+        }
+      ],
+      "canStart": true,
+      "canSave": false,
+      "canSubmit": false,
+      "readOnly": true,
+      "answerStatus": "not_started",
+      "startedAt": null,
+      "savedAt": null,
+      "availability": "active",
+      "serverNow": "2026-11-11T01:00:00Z",
+      "opensAt": null,
+      "closesAt": null,
+      "timeLimitMinutes": 40,
+      "effectiveDeadlineAt": null,
+      "autoSubmitPending": false
+    }
+  },
+  {
+    "name": "个人到期不改变整个任务阶段",
+    "schema": "StudentTaskView",
+    "valid": true,
+    "value": {
+      "taskId": "00000000-0000-4000-8000-000000000701",
+      "taskStudentId": "00000000-0000-4000-8000-000000000801",
+      "title": "科学周练",
+      "paperTitle": "科学探究",
+      "subject": "科学",
+      "instructions": "独立完成",
+      "publishedAt": "2026-11-10T01:00:00.123456Z",
+      "taskStatus": "open",
+      "questionCount": 1,
+      "fullScore": 5,
+      "questions": [
+        {
+          "paperItemId": "00000000-0000-4000-8000-000000000605",
+          "order": 1,
+          "questionType": "essay",
+          "stem": [
+            {
+              "type": "text",
+              "text": "怎样控制条件并记录实验？"
+            }
+          ],
+          "options": [],
+          "blankCount": 0,
+          "score": 5
+        }
+      ],
+      "answers": [
+        {
+          "paperItemId": "00000000-0000-4000-8000-000000000605",
+          "answerId": "00000000-0000-4000-8000-000000000905",
+          "answerContent": "实验记录",
+          "version": 3
+        }
+      ],
+      "canStart": false,
+      "canSave": false,
+      "canSubmit": false,
+      "readOnly": true,
+      "answerStatus": "draft",
+      "startedAt": "2026-11-10T01:00:00.123456Z",
+      "savedAt": "2026-11-10T01:00:00.123456Z",
+      "availability": "active",
+      "serverNow": "2026-11-11T01:00:00Z",
+      "opensAt": null,
+      "closesAt": null,
+      "timeLimitMinutes": 40,
+      "effectiveDeadlineAt": "2026-11-11T00:59:59Z",
+      "autoSubmitPending": true
+    }
+  },
+  {
+    "name": "预约开放前不得开始或取题",
+    "schema": "StudentTaskView",
+    "valid": true,
+    "value": {
+      "taskId": "00000000-0000-4000-8000-000000000701",
+      "taskStudentId": "00000000-0000-4000-8000-000000000801",
+      "title": "科学周练",
+      "paperTitle": "科学探究",
+      "subject": "科学",
+      "instructions": "独立完成",
+      "publishedAt": "2026-11-10T01:00:00.123456Z",
+      "taskStatus": "open",
+      "questionCount": 1,
+      "fullScore": 5,
+      "questions": [],
+      "answers": [],
+      "canStart": false,
+      "canSave": false,
+      "canSubmit": false,
+      "readOnly": true,
+      "answerStatus": "not_started",
+      "startedAt": null,
+      "savedAt": null,
+      "availability": "scheduled",
+      "serverNow": "2026-11-11T01:00:00Z",
+      "opensAt": "2026-11-12T01:00:00Z",
+      "closesAt": null,
+      "timeLimitMinutes": 40,
+      "effectiveDeadlineAt": null,
+      "autoSubmitPending": false
+    }
+  },
+  {
+    "name": "知识点不得为空",
+    "schema": "QuestionWriteContent",
+    "value": {
+      "questionType": "single",
+      "subject": "科学",
+      "stem": [
+        {
+          "type": "text",
+          "text": "怎样控制条件并记录实验？"
+        }
+      ],
+      "options": [
+        {
+          "id": "A",
+          "content": [
+            {
+              "type": "text",
+              "text": "甲"
+            }
+          ]
+        },
+        {
+          "id": "B",
+          "content": [
+            {
+              "type": "text",
+              "text": "乙"
+            }
+          ]
+        }
+      ],
+      "blankCount": 0,
+      "referenceAnswer": "A",
+      "rubric": "满分5分",
+      "knowledgePointIds": []
+    },
+    "valid": false
+  },
+  {
+    "name": "知识点不得重复",
+    "schema": "QuestionWriteContent",
+    "value": {
+      "questionType": "single",
+      "subject": "科学",
+      "stem": [
+        {
+          "type": "text",
+          "text": "怎样控制条件并记录实验？"
+        }
+      ],
+      "options": [
+        {
+          "id": "A",
+          "content": [
+            {
+              "type": "text",
+              "text": "甲"
+            }
+          ]
+        },
+        {
+          "id": "B",
+          "content": [
+            {
+              "type": "text",
+              "text": "乙"
+            }
+          ]
+        }
+      ],
+      "blankCount": 0,
+      "referenceAnswer": "A",
+      "rubric": "满分5分",
+      "knowledgePointIds": [
+        "1ce1030b-772d-5c48-b1f1-0248e01e758e",
+        "1ce1030b-772d-5c48-b1f1-0248e01e758e"
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "知识点不得超20",
+    "schema": "QuestionWriteContent",
+    "value": {
+      "questionType": "single",
+      "subject": "科学",
+      "stem": [
+        {
+          "type": "text",
+          "text": "怎样控制条件并记录实验？"
+        }
+      ],
+      "options": [
+        {
+          "id": "A",
+          "content": [
+            {
+              "type": "text",
+              "text": "甲"
+            }
+          ]
+        },
+        {
+          "id": "B",
+          "content": [
+            {
+              "type": "text",
+              "text": "乙"
+            }
+          ]
+        }
+      ],
+      "blankCount": 0,
+      "referenceAnswer": "A",
+      "rubric": "满分5分",
+      "knowledgePointIds": [
+        "00000000-0000-4000-8000-000000000000",
+        "00000000-0000-4000-8000-000000000001",
+        "00000000-0000-4000-8000-000000000002",
+        "00000000-0000-4000-8000-000000000003",
+        "00000000-0000-4000-8000-000000000004",
+        "00000000-0000-4000-8000-000000000005",
+        "00000000-0000-4000-8000-000000000006",
+        "00000000-0000-4000-8000-000000000007",
+        "00000000-0000-4000-8000-000000000008",
+        "00000000-0000-4000-8000-000000000009",
+        "00000000-0000-4000-8000-000000000010",
+        "00000000-0000-4000-8000-000000000011",
+        "00000000-0000-4000-8000-000000000012",
+        "00000000-0000-4000-8000-000000000013",
+        "00000000-0000-4000-8000-000000000014",
+        "00000000-0000-4000-8000-000000000015",
+        "00000000-0000-4000-8000-000000000016",
+        "00000000-0000-4000-8000-000000000017",
+        "00000000-0000-4000-8000-000000000018",
+        "00000000-0000-4000-8000-000000000019",
+        "00000000-0000-4000-8000-000000000020"
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "禁止客户端回写展示标签",
+    "schema": "QuestionWriteContent",
+    "value": {
+      "questionType": "single",
+      "subject": "科学",
+      "stem": [
+        {
+          "type": "text",
+          "text": "怎样控制条件并记录实验？"
+        }
+      ],
+      "options": [
+        {
+          "id": "A",
+          "content": [
+            {
+              "type": "text",
+              "text": "甲"
+            }
+          ]
+        },
+        {
+          "id": "B",
+          "content": [
+            {
+              "type": "text",
+              "text": "乙"
+            }
+          ]
+        }
+      ],
+      "blankCount": 0,
+      "referenceAnswer": "A",
+      "rubric": "满分5分",
+      "knowledgePointIds": [
+        "1ce1030b-772d-5c48-b1f1-0248e01e758e"
+      ],
+      "knowledgeTags": [
+        "伪造目录"
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "禁止客户端回写目录投影",
+    "schema": "QuestionWriteContent",
+    "value": {
+      "questionType": "single",
+      "subject": "科学",
+      "stem": [
+        {
+          "type": "text",
+          "text": "怎样控制条件并记录实验？"
+        }
+      ],
+      "options": [
+        {
+          "id": "A",
+          "content": [
+            {
+              "type": "text",
+              "text": "甲"
+            }
+          ]
+        },
+        {
+          "id": "B",
+          "content": [
+            {
+              "type": "text",
+              "text": "乙"
+            }
+          ]
+        }
+      ],
+      "blankCount": 0,
+      "referenceAnswer": "A",
+      "rubric": "满分5分",
+      "knowledgePointIds": [
+        "1ce1030b-772d-5c48-b1f1-0248e01e758e"
+      ],
+      "knowledgeGroups": {
+        "books": [],
+        "units": [],
+        "lessons": [],
+        "points": []
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "创建册书",
+    "schema": "KnowledgeNodeCreateRequest",
+    "value": {
+      "nodeType": "book",
+      "parentId": null,
+      "name": "五年级上册",
+      "subject": "科学",
+      "publisher": "教育科学出版社",
+      "edition": "2026年新编",
+      "gradeLevel": 5,
+      "volume": "上册"
+    },
+    "valid": true
+  },
+  {
+    "name": "目录名称禁止空白",
+    "schema": "KnowledgeNodeCreateRequest",
+    "value": {
+      "nodeType": "unit",
+      "parentId": "1ce1030b-772d-5c48-b1f1-0248e01e758e",
+      "name": "运动 和力"
+    },
+    "valid": false
+  },
+  {
+    "name": "目录名称禁止路径",
+    "schema": "KnowledgeNodeCreateRequest",
+    "value": {
+      "nodeType": "unit",
+      "parentId": "1ce1030b-772d-5c48-b1f1-0248e01e758e",
+      "name": "五年级上册/运动和力"
+    },
+    "valid": false
+  },
+  {
+    "name": "册书身份不得缺失",
+    "schema": "KnowledgeNodeCreateRequest",
+    "value": {
+      "nodeType": "book",
+      "parentId": null,
+      "name": "五年级上册"
+    },
+    "valid": false
+  },
+  {
+    "name": "非根必须有上级",
+    "schema": "KnowledgeNodeCreateRequest",
+    "value": {
+      "nodeType": "unit",
+      "parentId": null,
+      "name": "运动和力"
+    },
+    "valid": false
+  },
+  {
+    "name": "具体点须考查说明和范围",
+    "schema": "KnowledgeNodeCreateRequest",
+    "value": {
+      "nodeType": "point",
+      "parentId": "1ce1030b-772d-5c48-b1f1-0248e01e758e",
+      "name": "凸透镜的形状特征"
+    },
+    "valid": false
+  },
+  {
+    "name": "非册书不能带册书身份",
+    "schema": "KnowledgeNodeCreateRequest",
+    "value": {
+      "nodeType": "unit",
+      "parentId": "1ce1030b-772d-5c48-b1f1-0248e01e758e",
+      "name": "运动和力",
+      "subject": "科学"
+    },
+    "valid": false
+  },
+  {
+    "name": "具体点允许空边界和来源",
+    "schema": "KnowledgeNodeCreateRequest",
+    "value": {
+      "nodeType": "point",
+      "parentId": "1ce1030b-772d-5c48-b1f1-0248e01e758e",
+      "name": "凸透镜的形状特征",
+      "description": "识别中央厚边缘薄",
+      "contentScope": "textbook",
+      "boundary": null,
+      "sourceRefs": null
+    },
+    "valid": true
+  },
+  {
+    "name": "来源网址不能含空白",
+    "schema": "KnowledgeNodeCreateRequest",
+    "value": {
+      "nodeType": "point",
+      "parentId": "1ce1030b-772d-5c48-b1f1-0248e01e758e",
+      "name": "凸透镜的形状特征",
+      "description": "识别中央厚边缘薄",
+      "contentScope": "textbook",
+      "sourceRefs": [
+        {
+          "title": "教材",
+          "url": "https://has space",
+          "location": "第2页"
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "普通教师知识目录权限",
+    "schema": "KnowledgeNodeList",
+    "value": {
+      "items": [],
+      "permissions": {
+        "canManage": false
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "目录权限必须服务器明确返回",
+    "schema": "KnowledgeNodeList",
+    "value": {
+      "items": []
+    },
+    "valid": false
+  },
+  {
+    "name": "目录维护权限禁止字符串",
+    "schema": "KnowledgeNodeList",
+    "value": {
+      "items": [],
+      "permissions": {
+        "canManage": "true"
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "本人知识点使用统计",
+    "schema": "KnowledgeNodeUsage",
+    "value": {
+      "nodeId": "1ce1030b-772d-5c48-b1f1-0248e01e758e",
+      "nodeUpdatedAt": "2026-11-12T00:30:00.000001Z",
+      "asOf": "2026-11-12T00:31:00.000001Z",
+      "coveredPointCount": 3,
+      "selectablePointCount": 2,
+      "myQuestions": {
+        "active": 1,
+        "archived": 1,
+        "total": 2
+      },
+      "catalogQuestions": null
+    },
+    "valid": true
+  },
+  {
+    "name": "维护者只额外返回全库汇总",
+    "schema": "KnowledgeNodeUsage",
+    "value": {
+      "nodeId": "1ce1030b-772d-5c48-b1f1-0248e01e758e",
+      "nodeUpdatedAt": "2026-11-12T00:30:00.000001Z",
+      "asOf": "2026-11-12T00:31:00.000001Z",
+      "coveredPointCount": 3,
+      "selectablePointCount": 2,
+      "myQuestions": {
+        "active": 1,
+        "archived": 1,
+        "total": 2
+      },
+      "catalogQuestions": {
+        "active": 2,
+        "archived": 1,
+        "total": 3
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "使用统计不得夹带题面",
+    "schema": "KnowledgeNodeUsage",
+    "value": {
+      "nodeId": "1ce1030b-772d-5c48-b1f1-0248e01e758e",
+      "nodeUpdatedAt": "2026-11-12T00:30:00.000001Z",
+      "asOf": "2026-11-12T00:31:00.000001Z",
+      "coveredPointCount": 3,
+      "selectablePointCount": 2,
+      "myQuestions": {
+        "active": 1,
+        "archived": 1,
+        "total": 2
+      },
+      "catalogQuestions": null,
+      "questions": [
+        {
+          "stem": "不得泄露他人题面"
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "覆盖点数不可为负",
+    "schema": "KnowledgeNodeUsage",
+    "value": {
+      "nodeId": "1ce1030b-772d-5c48-b1f1-0248e01e758e",
+      "nodeUpdatedAt": "2026-11-12T00:30:00.000001Z",
+      "asOf": "2026-11-12T00:31:00.000001Z",
+      "coveredPointCount": -1,
+      "selectablePointCount": 2,
+      "myQuestions": {
+        "active": 1,
+        "archived": 1,
+        "total": 2
+      },
+      "catalogQuestions": null
+    },
+    "valid": false
+  },
+  {
+    "name": "全库统计不得返回题目编号",
+    "schema": "KnowledgeNodeUsage",
+    "value": {
+      "nodeId": "1ce1030b-772d-5c48-b1f1-0248e01e758e",
+      "nodeUpdatedAt": "2026-11-12T00:30:00.000001Z",
+      "asOf": "2026-11-12T00:31:00.000001Z",
+      "coveredPointCount": 3,
+      "selectablePointCount": 2,
+      "myQuestions": {
+        "active": 1,
+        "archived": 1,
+        "total": 2
+      },
+      "catalogQuestions": {
+        "active": 1,
+        "archived": 0,
+        "total": 1,
+        "questionIds": [
+          "1ce1030b-772d-5c48-b1f1-0248e01e758e"
+        ]
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "目录排序不能超出整数存储范围",
+    "schema": "KnowledgeNodeCreateRequest",
+    "value": {
+      "nodeType": "unit",
+      "parentId": "1ce1030b-772d-5c48-b1f1-0248e01e758e",
+      "name": "新增单元",
+      "sortOrder": 2147483648
+    },
+    "valid": false
+  },
+  {
+    "name": "未开始不得伪造个人截止",
+    "schema": "StudentTaskView",
+    "valid": false,
+    "value": {
+      "taskId": "00000000-0000-4000-8000-000000000701",
+      "taskStudentId": "00000000-0000-4000-8000-000000000801",
+      "title": "科学周练",
+      "paperTitle": "科学探究",
+      "subject": "科学",
+      "instructions": "独立完成",
+      "publishedAt": "2026-11-10T01:00:00.123456Z",
+      "taskStatus": "open",
+      "questionCount": 1,
+      "fullScore": 5,
+      "questions": [],
+      "answers": [],
+      "canStart": true,
+      "canSave": false,
+      "canSubmit": false,
+      "readOnly": true,
+      "answerStatus": "not_started",
+      "startedAt": null,
+      "savedAt": null,
+      "availability": "active",
+      "serverNow": "2026-11-11T01:00:00Z",
+      "opensAt": null,
+      "closesAt": null,
+      "timeLimitMinutes": 40,
+      "effectiveDeadlineAt": "2026-11-10T03:00:00Z",
+      "autoSubmitPending": false
+    }
+  },
+  {
+    "name": "已提交不得继续等待自动收卷",
+    "schema": "StudentTaskView",
+    "valid": false,
+    "value": {
+      "taskId": "00000000-0000-4000-8000-000000000701",
+      "taskStudentId": "00000000-0000-4000-8000-000000000801",
+      "title": "科学周练",
+      "taskStatus": "closed",
+      "answerStatus": "submitted",
+      "receipt": {
+        "taskId": "00000000-0000-4000-8000-000000000701",
+        "taskStudentId": "00000000-0000-4000-8000-000000000801",
+        "title": "科学周练",
+        "status": "submitted",
+        "submittedAt": "2026-11-10T01:00:00.123456Z",
+        "submissionSource": null
+      },
+      "canStart": false,
+      "canSave": false,
+      "canSubmit": false,
+      "readOnly": true,
+      "availability": "closed",
+      "serverNow": "2026-11-11T01:00:00Z",
+      "effectiveDeadlineAt": null,
+      "autoSubmitPending": true
+    }
+  },
+  {
+    "name": "正式评分允许零分",
+    "schema": "ConfirmGradeRequest",
+    "valid": true,
+    "value": {
+      "score": 0,
+      "comment": "复核确认",
+      "expectedVersion": 4
+    }
+  },
+  {
+    "name": "正式评分不得为空",
+    "schema": "ConfirmGradeRequest",
+    "valid": false,
+    "value": {
+      "score": null,
+      "comment": "复核确认",
+      "expectedVersion": 4
+    }
+  },
+  {
+    "name": "评分不得有第三位小数",
+    "schema": "ConfirmGradeRequest",
+    "valid": false,
+    "value": {
+      "score": 1.001,
+      "comment": "复核确认",
+      "expectedVersion": 4
+    }
+  },
+  {
+    "name": "评分草稿仅评语分数为空",
+    "schema": "SaveGradingDraftRequest",
+    "valid": true,
+    "value": {
+      "score": null,
+      "comment": "稍后确认分数",
+      "expectedVersion": 2
+    }
+  },
+  {
+    "name": "评分不得伪造来源",
+    "schema": "ConfirmGradeRequest",
+    "valid": false,
+    "value": {
+      "score": 4.5,
+      "comment": "复核确认",
+      "expectedVersion": 4,
+      "gradingSource": "auto"
+    }
+  },
+  {
+    "name": "草稿不得伪造作者",
+    "schema": "SaveGradingDraftRequest",
+    "valid": false,
+    "value": {
+      "score": null,
+      "comment": "",
+      "expectedVersion": 2,
+      "authorId": "00000000-0000-4000-8000-000000000001"
+    }
+  },
+  {
+    "name": "未知题型与分值的题库草稿",
+    "schema": "QuestionCreateCommand",
+    "valid": true,
+    "value": {
+      "status": "draft",
+      "content": {
+        "subject": "科学"
+      },
+      "defaultScore": null
+    }
+  },
+  {
+    "name": "旧新增请求仍必须完整",
+    "schema": "QuestionCreateCommand",
+    "valid": false,
+    "value": {
+      "content": {
+        "subject": "科学"
+      },
+      "defaultScore": null
+    }
+  },
+  {
+    "name": "草稿不允许自带知识点名称",
+    "schema": "QuestionCreateCommand",
+    "valid": false,
+    "value": {
+      "status": "draft",
+      "content": {
+        "subject": "科学",
+        "knowledgeTags": [
+          "凸透镜"
+        ]
+      }
+    }
+  },
+  {
+    "name": "草稿编号必须是有效UUID",
+    "schema": "QuestionCreateCommand",
+    "valid": false,
+    "value": {
+      "status": "draft",
+      "content": {
+        "subject": "科学",
+        "knowledgePointIds": [
+          "凸透镜"
+        ]
+      }
+    }
+  },
+  {
+    "name": "识别重试参数",
+    "schema": "RecognitionRunRequest",
+    "valid": true,
+    "value": {
+      "requestId": "61a6490b-fdfa-44a8-91b3-2493b600a016",
+      "mode": "retry_failed",
+      "expectedUpdatedAt": "2026-11-12T00:00:00.000001Z"
+    }
+  },
+  {
+    "name": "识别不接受自动确认选项",
+    "schema": "RecognitionRunRequest",
+    "valid": false,
+    "value": {
+      "requestId": "61a6490b-fdfa-44a8-91b3-2493b600a016",
+      "mode": "recognize",
+      "expectedUpdatedAt": "2026-11-12T00:00:00.000001Z",
+      "autoActivate": true
+    }
+  },
+  {
+    "name": "成绩矩阵未作答但正式零分",
+    "schema": "ResultCell",
+    "valid": true,
+    "value": {
+      "paperItemId": "00000000-0000-4000-8000-000000000047",
+      "answerId": "00000000-0000-4000-8000-000000000048",
+      "answerState": "unanswered",
+      "gradingState": "graded",
+      "score": 0
+    }
+  },
+  {
+    "name": "成绩矩阵已交待阅",
+    "schema": "ResultCell",
+    "valid": true,
+    "value": {
+      "paperItemId": "00000000-0000-4000-8000-000000000047",
+      "answerId": "00000000-0000-4000-8000-000000000048",
+      "answerState": "answered",
+      "gradingState": "pending",
+      "score": null
+    }
+  },
+  {
+    "name": "成绩矩阵未提交隐藏草稿",
+    "schema": "ResultCell",
+    "valid": true,
+    "value": {
+      "paperItemId": "00000000-0000-4000-8000-000000000047",
+      "answerId": null,
+      "answerState": "not_submitted",
+      "gradingState": "not_applicable",
+      "score": null
+    }
+  },
+  {
+    "name": "成绩矩阵未提交不得暴露草稿编号",
+    "schema": "ResultCell",
+    "valid": false,
+    "value": {
+      "paperItemId": "00000000-0000-4000-8000-000000000047",
+      "answerId": "00000000-0000-4000-8000-000000000048",
+      "answerState": "not_submitted",
+      "gradingState": "not_applicable",
+      "score": null
+    }
+  },
+  {
+    "name": "成绩矩阵待阅不得伪装零分",
+    "schema": "ResultCell",
+    "valid": false,
+    "value": {
+      "paperItemId": "00000000-0000-4000-8000-000000000047",
+      "answerId": "00000000-0000-4000-8000-000000000048",
+      "answerState": "unanswered",
+      "gradingState": "pending",
+      "score": 0
+    }
+  },
+  {
+    "name": "成绩矩阵已阅必须有正式得分",
+    "schema": "ResultCell",
+    "valid": false,
+    "value": {
+      "paperItemId": "00000000-0000-4000-8000-000000000047",
+      "answerId": "00000000-0000-4000-8000-000000000048",
+      "answerState": "unanswered",
+      "gradingState": "graded",
+      "score": null
+    }
+  },
+  {
+    "name": "单次分析暂无完整已阅且极小满分",
+    "schema": "TaskAnalysis",
+    "valid": true,
+    "value": {
+      "scope": {
+        "taskId": "00000000-0000-4000-8000-000000000049",
+        "classId": null
+      },
+      "asOf": "2026-11-13T02:00:00.000000Z",
+      "stats": {
+        "expected": 2,
+        "submitted": 0,
+        "pending": 0,
+        "graded": 0,
+        "average": null,
+        "max": null,
+        "min": null,
+        "fullScore": 0.01
+      },
+      "questions": [
+        {
+          "paperItemId": "00000000-0000-4000-8000-000000000047",
+          "order": 1,
+          "questionType": "single",
+          "stem": [
+            {
+              "type": "text",
+              "text": "选择实验条件"
+            }
+          ],
+          "fullScore": 0.01,
+          "gradedCount": 0,
+          "average": null,
+          "rate": null,
+          "correctRate": null,
+          "unanswered": 0,
+          "optionCounts": {
+            "A": 0,
+            "B": 0
+          }
+        }
+      ],
+      "distribution": [
+        {
+          "label": "0–0.002分",
+          "lowerRate": 0,
+          "upperRate": 20,
+          "upperInclusive": false,
+          "count": 0
+        },
+        {
+          "label": "0.002–0.004分",
+          "lowerRate": 20,
+          "upperRate": 40,
+          "upperInclusive": false,
+          "count": 0
+        },
+        {
+          "label": "0.004–0.006分",
+          "lowerRate": 40,
+          "upperRate": 60,
+          "upperInclusive": false,
+          "count": 0
+        },
+        {
+          "label": "0.006–0.008分",
+          "lowerRate": 60,
+          "upperRate": 80,
+          "upperInclusive": false,
+          "count": 0
+        },
+        {
+          "label": "0.008–0.01分",
+          "lowerRate": 80,
+          "upperRate": 100,
+          "upperInclusive": true,
+          "count": 0
+        }
+      ]
+    }
+  },
+  {
+    "name": "单次分析必须返回完整五分段",
+    "schema": "TaskAnalysis",
+    "valid": false,
+    "value": {
+      "scope": {
+        "taskId": "00000000-0000-4000-8000-000000000049",
+        "classId": null
+      },
+      "asOf": "2026-11-13T02:00:00.000000Z",
+      "stats": {
+        "expected": 2,
+        "submitted": 0,
+        "pending": 0,
+        "graded": 0,
+        "average": null,
+        "max": null,
+        "min": null,
+        "fullScore": 0.01
+      },
+      "questions": [
+        {
+          "paperItemId": "00000000-0000-4000-8000-000000000047",
+          "order": 1,
+          "questionType": "single",
+          "stem": [
+            {
+              "type": "text",
+              "text": "选择实验条件"
+            }
+          ],
+          "fullScore": 0.01,
+          "gradedCount": 0,
+          "average": null,
+          "rate": null,
+          "correctRate": null,
+          "unanswered": 0,
+          "optionCounts": {
+            "A": 0,
+            "B": 0
+          }
+        }
+      ],
+      "distribution": [
+        {
+          "label": "0–0.002分",
+          "lowerRate": 0,
+          "upperRate": 20,
+          "upperInclusive": false,
+          "count": 0
+        },
+        {
+          "label": "0.002–0.004分",
+          "lowerRate": 20,
+          "upperRate": 40,
+          "upperInclusive": false,
+          "count": 0
+        },
+        {
+          "label": "0.004–0.006分",
+          "lowerRate": 40,
+          "upperRate": 60,
+          "upperInclusive": false,
+          "count": 0
+        },
+        {
+          "label": "0.006–0.008分",
+          "lowerRate": 60,
+          "upperRate": 80,
+          "upperInclusive": false,
+          "count": 0
+        }
+      ]
+    }
+  },
+  {
+    "name": "主观题尚未评分的有效样本为空",
+    "schema": "QuestionAnalysis",
+    "valid": true,
+    "value": {
+      "paperItemId": "00000000-0000-4000-8000-000000000047",
+      "order": 1,
+      "questionType": "essay",
+      "stem": [
+        {
+          "type": "text",
+          "text": "选择实验条件"
+        }
+      ],
+      "fullScore": 0.01,
+      "gradedCount": 0,
+      "average": null,
+      "rate": null,
+      "correctRate": null,
+      "unanswered": 0,
+      "optionCounts": {}
+    }
+  },
+  {
+    "name": "客观题满分率不得超过百分之百",
+    "schema": "QuestionAnalysis",
+    "valid": false,
+    "value": {
+      "paperItemId": "00000000-0000-4000-8000-000000000047",
+      "order": 1,
+      "questionType": "single",
+      "stem": [
+        {
+          "type": "text",
+          "text": "选择实验条件"
+        }
+      ],
+      "fullScore": 0.01,
+      "gradedCount": 1,
+      "average": 0.01,
+      "rate": 100,
+      "correctRate": 101,
+      "unanswered": 0,
+      "optionCounts": {
+        "A": 0,
+        "B": 0
+      }
+    }
+  },
+  {
+    "name": "工作台空教师仍返回明确的两组空列表",
+    "schema": "TeacherDashboard",
+    "valid": true,
+    "value": {
+      "openTasks": 0,
+      "pendingSubmissions": 0,
+      "submittedSubmissions": 0,
+      "gradedSubmissions": 0,
+      "recentTasks": [],
+      "pendingTasks": [],
+      "asOf": "2026-11-13T01:00:00Z"
+    }
+  },
+  {
+    "name": "工作台必须返回独立待阅列表",
+    "schema": "TeacherDashboard",
+    "valid": false,
+    "value": {
+      "openTasks": 0,
+      "pendingSubmissions": 0,
+      "submittedSubmissions": 0,
+      "gradedSubmissions": 0,
+      "recentTasks": [],
+      "asOf": "2026-11-13T01:00:00Z"
+    }
+  },
+  {
+    "name": "学生分析候选不含账号维护字段",
+    "schema": "LearningStudentPage",
+    "valid": true,
+    "value": {
+      "items": [
+        {
+          "studentId": "10000000-0000-4000-8000-000000000001",
+          "name": "示例学生",
+          "number": "0001",
+          "identitySource": "current",
+          "currentClass": {
+            "classId": "10000000-0000-4000-8000-000000000002",
+            "name": "验证班",
+            "schoolYear": "2026-2027",
+            "gradeLevel": 5
+          },
+          "historicalClass": null,
+          "lastTaskAt": null,
+          "lastSubject": null
+        }
+      ],
+      "classes": [
+        {
+          "classId": "10000000-0000-4000-8000-000000000002",
+          "name": "验证班",
+          "schoolYear": "2026-2027",
+          "gradeLevel": 5,
+          "current": true,
+          "historical": false
+        }
+      ],
+      "subjects": [],
+      "page": 1,
+      "pageSize": 20,
+      "total": 1,
+      "asOf": "2026-11-17T01:00:00Z"
+    }
+  },
+  {
+    "name": "授权学生在当前范围无任务",
+    "schema": "StudentLearningAnalysis",
+    "valid": true,
+    "value": {
+      "student": {
+        "studentId": "10000000-0000-4000-8000-000000000001",
+        "name": "示例学生",
+        "number": "0001",
+        "identitySource": "current",
+        "currentClass": {
+          "classId": "10000000-0000-4000-8000-000000000002",
+          "name": "验证班",
+          "schoolYear": "2026-2027",
+          "gradeLevel": 5
+        },
+        "historicalClass": null,
+        "lastTaskAt": null,
+        "lastSubject": null
+      },
+      "scope": {
+        "studentId": "10000000-0000-4000-8000-000000000001",
+        "subject": "科学",
+        "from": "2026-08-20T16:00:00Z",
+        "to": "2026-11-17T16:00:00Z"
+      },
+      "asOf": "2026-11-17T01:00:00Z",
+      "stats": {
+        "assigned": 0,
+        "submitted": 0,
+        "pending": 0,
+        "graded": 0,
+        "averageRate": null
+      },
+      "knowledgeCoverage": {
+        "gradedAnswers": 0,
+        "classifiedAnswers": 0,
+        "unclassifiedAnswers": 0,
+        "unclassifiedTasks": 0
+      },
+      "knowledge": [],
+      "items": [],
+      "page": 1,
+      "pageSize": 20,
+      "total": 0
+    }
+  },
+  {
+    "name": "学生分析不能带登录名",
+    "schema": "LearningStudentPage",
+    "valid": false,
+    "value": {
+      "items": [
+        {
+          "studentId": "10000000-0000-4000-8000-000000000001",
+          "name": "示例学生",
+          "number": "0001",
+          "identitySource": "current",
+          "currentClass": {
+            "classId": "10000000-0000-4000-8000-000000000002",
+            "name": "验证班",
+            "schoolYear": "2026-2027",
+            "gradeLevel": 5
+          },
+          "historicalClass": null,
+          "lastTaskAt": null,
+          "lastSubject": null,
+          "loginName": "forbidden"
+        }
+      ],
+      "classes": [
+        {
+          "classId": "10000000-0000-4000-8000-000000000002",
+          "name": "验证班",
+          "schoolYear": "2026-2027",
+          "gradeLevel": 5,
+          "current": true,
+          "historical": false
+        }
+      ],
+      "subjects": [],
+      "page": 1,
+      "pageSize": 20,
+      "total": 1,
+      "asOf": "2026-11-17T01:00:00Z"
+    }
+  },
+  {
+    "name": "个人平均得分率不得超过100",
+    "schema": "StudentLearningAnalysis",
+    "valid": false,
+    "value": {
+      "student": {
+        "studentId": "10000000-0000-4000-8000-000000000001",
+        "name": "示例学生",
+        "number": "0001",
+        "identitySource": "current",
+        "currentClass": {
+          "classId": "10000000-0000-4000-8000-000000000002",
+          "name": "验证班",
+          "schoolYear": "2026-2027",
+          "gradeLevel": 5
+        },
+        "historicalClass": null,
+        "lastTaskAt": null,
+        "lastSubject": null
+      },
+      "scope": {
+        "studentId": "10000000-0000-4000-8000-000000000001",
+        "subject": "科学",
+        "from": "2026-08-20T16:00:00Z",
+        "to": "2026-11-17T16:00:00Z"
+      },
+      "asOf": "2026-11-17T01:00:00Z",
+      "stats": {
+        "assigned": 0,
+        "submitted": 0,
+        "pending": 0,
+        "graded": 0,
+        "averageRate": 101
+      },
+      "knowledgeCoverage": {
+        "gradedAnswers": 0,
+        "classifiedAnswers": 0,
+        "unclassifiedAnswers": 0,
+        "unclassifiedTasks": 0
+      },
+      "knowledge": [],
+      "items": [],
+      "page": 1,
+      "pageSize": 20,
+      "total": 0
+    }
+  },
+  {
+    "name": "学生分析分页最多100",
+    "schema": "StudentLearningAnalysis",
+    "valid": false,
+    "value": {
+      "student": {
+        "studentId": "10000000-0000-4000-8000-000000000001",
+        "name": "示例学生",
+        "number": "0001",
+        "identitySource": "current",
+        "currentClass": {
+          "classId": "10000000-0000-4000-8000-000000000002",
+          "name": "验证班",
+          "schoolYear": "2026-2027",
+          "gradeLevel": 5
+        },
+        "historicalClass": null,
+        "lastTaskAt": null,
+        "lastSubject": null
+      },
+      "scope": {
+        "studentId": "10000000-0000-4000-8000-000000000001",
+        "subject": "科学",
+        "from": "2026-08-20T16:00:00Z",
+        "to": "2026-11-17T16:00:00Z"
+      },
+      "asOf": "2026-11-17T01:00:00Z",
+      "stats": {
+        "assigned": 0,
+        "submitted": 0,
+        "pending": 0,
+        "graded": 0,
+        "averageRate": null
+      },
+      "knowledgeCoverage": {
+        "gradedAnswers": 0,
+        "classifiedAnswers": 0,
+        "unclassifiedAnswers": 0,
+        "unclassifiedTasks": 0
+      },
+      "knowledge": [],
+      "items": [],
+      "page": 1,
+      "pageSize": 101,
+      "total": 0
+    }
+  },
+  {
+    "name": "学生分析必须说明知识点覆盖范围",
+    "schema": "StudentLearningAnalysis",
+    "valid": false,
+    "value": {
+      "student": {
+        "studentId": "10000000-0000-4000-8000-000000000001",
+        "name": "示例学生",
+        "number": "0001",
+        "identitySource": "current",
+        "currentClass": {
+          "classId": "10000000-0000-4000-8000-000000000002",
+          "name": "验证班",
+          "schoolYear": "2026-2027",
+          "gradeLevel": 5
+        },
+        "historicalClass": null,
+        "lastTaskAt": null,
+        "lastSubject": null
+      },
+      "scope": {
+        "studentId": "10000000-0000-4000-8000-000000000001",
+        "subject": "科学",
+        "from": "2026-08-20T16:00:00Z",
+        "to": "2026-11-17T16:00:00Z"
+      },
+      "asOf": "2026-11-17T01:00:00Z",
+      "stats": {
+        "assigned": 0,
+        "submitted": 0,
+        "pending": 0,
+        "graded": 0,
+        "averageRate": null
+      },
+      "knowledge": [],
+      "items": [],
+      "page": 1,
+      "pageSize": 20,
+      "total": 0
+    }
+  },
+  {
+    "name": "v3-matching-complete-five-types-without-ids",
+    "schema": "QuestionMatchingImportPackage",
+    "valid": true,
+    "value": {
+      "version": 3,
+      "packageId": "71db6d6a-14be-43ce-b4bf-cebdf7038e5c",
+      "questions": [
+        {
+          "importKey": "example-single",
+          "sourceNumber": "001",
+          "request": {
+            "defaultScore": 2,
+            "content": {
+              "questionType": "single",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】观察下图所示镜片的侧面轮廓。"
+                },
+                {
+                  "type": "image",
+                  "assetPath": "assets/lens-convex.png",
+                  "alt": "镜片侧面轮廓示意图"
+                },
+                {
+                  "type": "text",
+                  "text": "这块镜片中央和边缘的厚度关系是怎样的？"
+                }
+              ],
+              "options": [
+                {
+                  "id": "A",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "中央厚，边缘薄。"
+                    }
+                  ]
+                },
+                {
+                  "id": "B",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "中央薄，边缘厚。"
+                    }
+                  ]
+                },
+                {
+                  "id": "C",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "中央与边缘一样厚。"
+                    }
+                  ]
+                },
+                {
+                  "id": "D",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "只有边缘是透明的。"
+                    }
+                  ]
+                }
+              ],
+              "blankCount": 0,
+              "referenceAnswer": "A",
+              "rubric": "选择A得2分。根据轮廓比较中央与边缘的厚度。"
+            }
+          }
+        },
+        {
+          "importKey": "example-multiple",
+          "sourceNumber": "002",
+          "request": {
+            "defaultScore": 4,
+            "content": {
+              "questionType": "multiple",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】下列各镜片的侧面轮廓中，中央比边缘厚的有哪些？"
+                }
+              ],
+              "options": [
+                {
+                  "id": "A",
+                  "content": [
+                    {
+                      "type": "image",
+                      "assetPath": "assets/lens-convex.png",
+                      "alt": "选项A配图"
+                    },
+                    {
+                      "type": "text",
+                      "text": "两面向外凸起的镜片。"
+                    }
+                  ]
+                },
+                {
+                  "id": "B",
+                  "content": [
+                    {
+                      "type": "image",
+                      "assetPath": "assets/lens-concave.png",
+                      "alt": "选项B配图"
+                    },
+                    {
+                      "type": "text",
+                      "text": "两面向内凹入的镜片。"
+                    }
+                  ]
+                },
+                {
+                  "id": "C",
+                  "content": [
+                    {
+                      "type": "image",
+                      "assetPath": "assets/lens-plano-convex.png",
+                      "alt": "选项C配图"
+                    },
+                    {
+                      "type": "text",
+                      "text": "一面平直、一面向外凸起的镜片。"
+                    }
+                  ]
+                },
+                {
+                  "id": "D",
+                  "content": [
+                    {
+                      "type": "image",
+                      "assetPath": "assets/lens-plano-concave.png",
+                      "alt": "选项D配图"
+                    },
+                    {
+                      "type": "text",
+                      "text": "一面平直、一面向内凹入的镜片。"
+                    }
+                  ]
+                }
+              ],
+              "blankCount": 0,
+              "referenceAnswer": [
+                "A",
+                "C"
+              ],
+              "rubric": "A、C均选且没有错选得4分。"
+            }
+          }
+        },
+        {
+          "importKey": "example-judge",
+          "sourceNumber": "003",
+          "request": {
+            "defaultScore": 2,
+            "content": {
+              "questionType": "judge",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】凸透镜的中央比边缘厚。"
+                }
+              ],
+              "options": [],
+              "blankCount": 0,
+              "referenceAnswer": "true",
+              "rubric": "判断正确得2分。"
+            }
+          }
+        },
+        {
+          "importKey": "example-blank",
+          "sourceNumber": "004",
+          "request": {
+            "defaultScore": 4,
+            "content": {
+              "questionType": "blank",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】凸透镜的中央较____，边缘较____。"
+                }
+              ],
+              "options": [],
+              "blankCount": 2,
+              "referenceAnswer": [
+                "厚",
+                "薄"
+              ],
+              "rubric": "每空2分，依次填写“厚”“薄”。"
+            }
+          }
+        },
+        {
+          "importKey": "example-essay",
+          "sourceNumber": "005",
+          "request": {
+            "defaultScore": 4,
+            "content": {
+              "questionType": "essay",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】怎样通过比较镜片中央和边缘的厚度，判断它是否具有凸透镜的形状特征？"
+                }
+              ],
+              "options": [],
+              "blankCount": 0,
+              "referenceAnswer": "比较镜片中央和边缘的厚度。如果中央厚、边缘薄，就具有凸透镜的形状特征。",
+              "rubric": "指出比较中央与边缘的厚度得2分，说明中央厚、边缘薄得2分。"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "v3-matching-forbid-empty-ids",
+    "schema": "QuestionMatchingImportPackage",
+    "valid": false,
+    "value": {
+      "version": 3,
+      "packageId": "71db6d6a-14be-43ce-b4bf-cebdf7038e5c",
+      "questions": [
+        {
+          "importKey": "example-single",
+          "sourceNumber": "001",
+          "request": {
+            "defaultScore": 2,
+            "content": {
+              "questionType": "single",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】观察下图所示镜片的侧面轮廓。"
+                },
+                {
+                  "type": "image",
+                  "assetPath": "assets/lens-convex.png",
+                  "alt": "镜片侧面轮廓示意图"
+                },
+                {
+                  "type": "text",
+                  "text": "这块镜片中央和边缘的厚度关系是怎样的？"
+                }
+              ],
+              "options": [
+                {
+                  "id": "A",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "中央厚，边缘薄。"
+                    }
+                  ]
+                },
+                {
+                  "id": "B",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "中央薄，边缘厚。"
+                    }
+                  ]
+                },
+                {
+                  "id": "C",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "中央与边缘一样厚。"
+                    }
+                  ]
+                },
+                {
+                  "id": "D",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "只有边缘是透明的。"
+                    }
+                  ]
+                }
+              ],
+              "blankCount": 0,
+              "referenceAnswer": "A",
+              "rubric": "选择A得2分。根据轮廓比较中央与边缘的厚度。",
+              "knowledgePointIds": []
+            }
+          }
+        },
+        {
+          "importKey": "example-multiple",
+          "sourceNumber": "002",
+          "request": {
+            "defaultScore": 4,
+            "content": {
+              "questionType": "multiple",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】下列各镜片的侧面轮廓中，中央比边缘厚的有哪些？"
+                }
+              ],
+              "options": [
+                {
+                  "id": "A",
+                  "content": [
+                    {
+                      "type": "image",
+                      "assetPath": "assets/lens-convex.png",
+                      "alt": "选项A配图"
+                    },
+                    {
+                      "type": "text",
+                      "text": "两面向外凸起的镜片。"
+                    }
+                  ]
+                },
+                {
+                  "id": "B",
+                  "content": [
+                    {
+                      "type": "image",
+                      "assetPath": "assets/lens-concave.png",
+                      "alt": "选项B配图"
+                    },
+                    {
+                      "type": "text",
+                      "text": "两面向内凹入的镜片。"
+                    }
+                  ]
+                },
+                {
+                  "id": "C",
+                  "content": [
+                    {
+                      "type": "image",
+                      "assetPath": "assets/lens-plano-convex.png",
+                      "alt": "选项C配图"
+                    },
+                    {
+                      "type": "text",
+                      "text": "一面平直、一面向外凸起的镜片。"
+                    }
+                  ]
+                },
+                {
+                  "id": "D",
+                  "content": [
+                    {
+                      "type": "image",
+                      "assetPath": "assets/lens-plano-concave.png",
+                      "alt": "选项D配图"
+                    },
+                    {
+                      "type": "text",
+                      "text": "一面平直、一面向内凹入的镜片。"
+                    }
+                  ]
+                }
+              ],
+              "blankCount": 0,
+              "referenceAnswer": [
+                "A",
+                "C"
+              ],
+              "rubric": "A、C均选且没有错选得4分。"
+            }
+          }
+        },
+        {
+          "importKey": "example-judge",
+          "sourceNumber": "003",
+          "request": {
+            "defaultScore": 2,
+            "content": {
+              "questionType": "judge",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】凸透镜的中央比边缘厚。"
+                }
+              ],
+              "options": [],
+              "blankCount": 0,
+              "referenceAnswer": "true",
+              "rubric": "判断正确得2分。"
+            }
+          }
+        },
+        {
+          "importKey": "example-blank",
+          "sourceNumber": "004",
+          "request": {
+            "defaultScore": 4,
+            "content": {
+              "questionType": "blank",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】凸透镜的中央较____，边缘较____。"
+                }
+              ],
+              "options": [],
+              "blankCount": 2,
+              "referenceAnswer": [
+                "厚",
+                "薄"
+              ],
+              "rubric": "每空2分，依次填写“厚”“薄”。"
+            }
+          }
+        },
+        {
+          "importKey": "example-essay",
+          "sourceNumber": "005",
+          "request": {
+            "defaultScore": 4,
+            "content": {
+              "questionType": "essay",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】怎样通过比较镜片中央和边缘的厚度，判断它是否具有凸透镜的形状特征？"
+                }
+              ],
+              "options": [],
+              "blankCount": 0,
+              "referenceAnswer": "比较镜片中央和边缘的厚度。如果中央厚、边缘薄，就具有凸透镜的形状特征。",
+              "rubric": "指出比较中央与边缘的厚度得2分，说明中央厚、边缘薄得2分。"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "v3-matching-forbid-null-type",
+    "schema": "QuestionMatchingImportPackage",
+    "valid": false,
+    "value": {
+      "version": 3,
+      "packageId": "71db6d6a-14be-43ce-b4bf-cebdf7038e5c",
+      "questions": [
+        {
+          "importKey": "example-single",
+          "sourceNumber": "001",
+          "request": {
+            "defaultScore": 2,
+            "content": {
+              "questionType": null,
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】观察下图所示镜片的侧面轮廓。"
+                },
+                {
+                  "type": "image",
+                  "assetPath": "assets/lens-convex.png",
+                  "alt": "镜片侧面轮廓示意图"
+                },
+                {
+                  "type": "text",
+                  "text": "这块镜片中央和边缘的厚度关系是怎样的？"
+                }
+              ],
+              "options": [
+                {
+                  "id": "A",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "中央厚，边缘薄。"
+                    }
+                  ]
+                },
+                {
+                  "id": "B",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "中央薄，边缘厚。"
+                    }
+                  ]
+                },
+                {
+                  "id": "C",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "中央与边缘一样厚。"
+                    }
+                  ]
+                },
+                {
+                  "id": "D",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "只有边缘是透明的。"
+                    }
+                  ]
+                }
+              ],
+              "blankCount": 0,
+              "referenceAnswer": "A",
+              "rubric": "选择A得2分。根据轮廓比较中央与边缘的厚度。"
+            }
+          }
+        },
+        {
+          "importKey": "example-multiple",
+          "sourceNumber": "002",
+          "request": {
+            "defaultScore": 4,
+            "content": {
+              "questionType": "multiple",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】下列各镜片的侧面轮廓中，中央比边缘厚的有哪些？"
+                }
+              ],
+              "options": [
+                {
+                  "id": "A",
+                  "content": [
+                    {
+                      "type": "image",
+                      "assetPath": "assets/lens-convex.png",
+                      "alt": "选项A配图"
+                    },
+                    {
+                      "type": "text",
+                      "text": "两面向外凸起的镜片。"
+                    }
+                  ]
+                },
+                {
+                  "id": "B",
+                  "content": [
+                    {
+                      "type": "image",
+                      "assetPath": "assets/lens-concave.png",
+                      "alt": "选项B配图"
+                    },
+                    {
+                      "type": "text",
+                      "text": "两面向内凹入的镜片。"
+                    }
+                  ]
+                },
+                {
+                  "id": "C",
+                  "content": [
+                    {
+                      "type": "image",
+                      "assetPath": "assets/lens-plano-convex.png",
+                      "alt": "选项C配图"
+                    },
+                    {
+                      "type": "text",
+                      "text": "一面平直、一面向外凸起的镜片。"
+                    }
+                  ]
+                },
+                {
+                  "id": "D",
+                  "content": [
+                    {
+                      "type": "image",
+                      "assetPath": "assets/lens-plano-concave.png",
+                      "alt": "选项D配图"
+                    },
+                    {
+                      "type": "text",
+                      "text": "一面平直、一面向内凹入的镜片。"
+                    }
+                  ]
+                }
+              ],
+              "blankCount": 0,
+              "referenceAnswer": [
+                "A",
+                "C"
+              ],
+              "rubric": "A、C均选且没有错选得4分。"
+            }
+          }
+        },
+        {
+          "importKey": "example-judge",
+          "sourceNumber": "003",
+          "request": {
+            "defaultScore": 2,
+            "content": {
+              "questionType": "judge",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】凸透镜的中央比边缘厚。"
+                }
+              ],
+              "options": [],
+              "blankCount": 0,
+              "referenceAnswer": "true",
+              "rubric": "判断正确得2分。"
+            }
+          }
+        },
+        {
+          "importKey": "example-blank",
+          "sourceNumber": "004",
+          "request": {
+            "defaultScore": 4,
+            "content": {
+              "questionType": "blank",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】凸透镜的中央较____，边缘较____。"
+                }
+              ],
+              "options": [],
+              "blankCount": 2,
+              "referenceAnswer": [
+                "厚",
+                "薄"
+              ],
+              "rubric": "每空2分，依次填写“厚”“薄”。"
+            }
+          }
+        },
+        {
+          "importKey": "example-essay",
+          "sourceNumber": "005",
+          "request": {
+            "defaultScore": 4,
+            "content": {
+              "questionType": "essay",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】怎样通过比较镜片中央和边缘的厚度，判断它是否具有凸透镜的形状特征？"
+                }
+              ],
+              "options": [],
+              "blankCount": 0,
+              "referenceAnswer": "比较镜片中央和边缘的厚度。如果中央厚、边缘薄，就具有凸透镜的形状特征。",
+              "rubric": "指出比较中央与边缘的厚度得2分，说明中央厚、边缘薄得2分。"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "v3-matching-forbid-null-answer",
+    "schema": "QuestionMatchingImportPackage",
+    "valid": false,
+    "value": {
+      "version": 3,
+      "packageId": "71db6d6a-14be-43ce-b4bf-cebdf7038e5c",
+      "questions": [
+        {
+          "importKey": "example-single",
+          "sourceNumber": "001",
+          "request": {
+            "defaultScore": 2,
+            "content": {
+              "questionType": "single",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】观察下图所示镜片的侧面轮廓。"
+                },
+                {
+                  "type": "image",
+                  "assetPath": "assets/lens-convex.png",
+                  "alt": "镜片侧面轮廓示意图"
+                },
+                {
+                  "type": "text",
+                  "text": "这块镜片中央和边缘的厚度关系是怎样的？"
+                }
+              ],
+              "options": [
+                {
+                  "id": "A",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "中央厚，边缘薄。"
+                    }
+                  ]
+                },
+                {
+                  "id": "B",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "中央薄，边缘厚。"
+                    }
+                  ]
+                },
+                {
+                  "id": "C",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "中央与边缘一样厚。"
+                    }
+                  ]
+                },
+                {
+                  "id": "D",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "只有边缘是透明的。"
+                    }
+                  ]
+                }
+              ],
+              "blankCount": 0,
+              "referenceAnswer": null,
+              "rubric": "选择A得2分。根据轮廓比较中央与边缘的厚度。"
+            }
+          }
+        },
+        {
+          "importKey": "example-multiple",
+          "sourceNumber": "002",
+          "request": {
+            "defaultScore": 4,
+            "content": {
+              "questionType": "multiple",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】下列各镜片的侧面轮廓中，中央比边缘厚的有哪些？"
+                }
+              ],
+              "options": [
+                {
+                  "id": "A",
+                  "content": [
+                    {
+                      "type": "image",
+                      "assetPath": "assets/lens-convex.png",
+                      "alt": "选项A配图"
+                    },
+                    {
+                      "type": "text",
+                      "text": "两面向外凸起的镜片。"
+                    }
+                  ]
+                },
+                {
+                  "id": "B",
+                  "content": [
+                    {
+                      "type": "image",
+                      "assetPath": "assets/lens-concave.png",
+                      "alt": "选项B配图"
+                    },
+                    {
+                      "type": "text",
+                      "text": "两面向内凹入的镜片。"
+                    }
+                  ]
+                },
+                {
+                  "id": "C",
+                  "content": [
+                    {
+                      "type": "image",
+                      "assetPath": "assets/lens-plano-convex.png",
+                      "alt": "选项C配图"
+                    },
+                    {
+                      "type": "text",
+                      "text": "一面平直、一面向外凸起的镜片。"
+                    }
+                  ]
+                },
+                {
+                  "id": "D",
+                  "content": [
+                    {
+                      "type": "image",
+                      "assetPath": "assets/lens-plano-concave.png",
+                      "alt": "选项D配图"
+                    },
+                    {
+                      "type": "text",
+                      "text": "一面平直、一面向内凹入的镜片。"
+                    }
+                  ]
+                }
+              ],
+              "blankCount": 0,
+              "referenceAnswer": [
+                "A",
+                "C"
+              ],
+              "rubric": "A、C均选且没有错选得4分。"
+            }
+          }
+        },
+        {
+          "importKey": "example-judge",
+          "sourceNumber": "003",
+          "request": {
+            "defaultScore": 2,
+            "content": {
+              "questionType": "judge",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】凸透镜的中央比边缘厚。"
+                }
+              ],
+              "options": [],
+              "blankCount": 0,
+              "referenceAnswer": "true",
+              "rubric": "判断正确得2分。"
+            }
+          }
+        },
+        {
+          "importKey": "example-blank",
+          "sourceNumber": "004",
+          "request": {
+            "defaultScore": 4,
+            "content": {
+              "questionType": "blank",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】凸透镜的中央较____，边缘较____。"
+                }
+              ],
+              "options": [],
+              "blankCount": 2,
+              "referenceAnswer": [
+                "厚",
+                "薄"
+              ],
+              "rubric": "每空2分，依次填写“厚”“薄”。"
+            }
+          }
+        },
+        {
+          "importKey": "example-essay",
+          "sourceNumber": "005",
+          "request": {
+            "defaultScore": 4,
+            "content": {
+              "questionType": "essay",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】怎样通过比较镜片中央和边缘的厚度，判断它是否具有凸透镜的形状特征？"
+                }
+              ],
+              "options": [],
+              "blankCount": 0,
+              "referenceAnswer": "比较镜片中央和边缘的厚度。如果中央厚、边缘薄，就具有凸透镜的形状特征。",
+              "rubric": "指出比较中央与边缘的厚度得2分，说明中央厚、边缘薄得2分。"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "v3-matching-forbid-null-score",
+    "schema": "QuestionMatchingImportPackage",
+    "valid": false,
+    "value": {
+      "version": 3,
+      "packageId": "71db6d6a-14be-43ce-b4bf-cebdf7038e5c",
+      "questions": [
+        {
+          "importKey": "example-single",
+          "sourceNumber": "001",
+          "request": {
+            "defaultScore": null,
+            "content": {
+              "questionType": "single",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】观察下图所示镜片的侧面轮廓。"
+                },
+                {
+                  "type": "image",
+                  "assetPath": "assets/lens-convex.png",
+                  "alt": "镜片侧面轮廓示意图"
+                },
+                {
+                  "type": "text",
+                  "text": "这块镜片中央和边缘的厚度关系是怎样的？"
+                }
+              ],
+              "options": [
+                {
+                  "id": "A",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "中央厚，边缘薄。"
+                    }
+                  ]
+                },
+                {
+                  "id": "B",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "中央薄，边缘厚。"
+                    }
+                  ]
+                },
+                {
+                  "id": "C",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "中央与边缘一样厚。"
+                    }
+                  ]
+                },
+                {
+                  "id": "D",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "只有边缘是透明的。"
+                    }
+                  ]
+                }
+              ],
+              "blankCount": 0,
+              "referenceAnswer": "A",
+              "rubric": "选择A得2分。根据轮廓比较中央与边缘的厚度。"
+            }
+          }
+        },
+        {
+          "importKey": "example-multiple",
+          "sourceNumber": "002",
+          "request": {
+            "defaultScore": 4,
+            "content": {
+              "questionType": "multiple",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】下列各镜片的侧面轮廓中，中央比边缘厚的有哪些？"
+                }
+              ],
+              "options": [
+                {
+                  "id": "A",
+                  "content": [
+                    {
+                      "type": "image",
+                      "assetPath": "assets/lens-convex.png",
+                      "alt": "选项A配图"
+                    },
+                    {
+                      "type": "text",
+                      "text": "两面向外凸起的镜片。"
+                    }
+                  ]
+                },
+                {
+                  "id": "B",
+                  "content": [
+                    {
+                      "type": "image",
+                      "assetPath": "assets/lens-concave.png",
+                      "alt": "选项B配图"
+                    },
+                    {
+                      "type": "text",
+                      "text": "两面向内凹入的镜片。"
+                    }
+                  ]
+                },
+                {
+                  "id": "C",
+                  "content": [
+                    {
+                      "type": "image",
+                      "assetPath": "assets/lens-plano-convex.png",
+                      "alt": "选项C配图"
+                    },
+                    {
+                      "type": "text",
+                      "text": "一面平直、一面向外凸起的镜片。"
+                    }
+                  ]
+                },
+                {
+                  "id": "D",
+                  "content": [
+                    {
+                      "type": "image",
+                      "assetPath": "assets/lens-plano-concave.png",
+                      "alt": "选项D配图"
+                    },
+                    {
+                      "type": "text",
+                      "text": "一面平直、一面向内凹入的镜片。"
+                    }
+                  ]
+                }
+              ],
+              "blankCount": 0,
+              "referenceAnswer": [
+                "A",
+                "C"
+              ],
+              "rubric": "A、C均选且没有错选得4分。"
+            }
+          }
+        },
+        {
+          "importKey": "example-judge",
+          "sourceNumber": "003",
+          "request": {
+            "defaultScore": 2,
+            "content": {
+              "questionType": "judge",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】凸透镜的中央比边缘厚。"
+                }
+              ],
+              "options": [],
+              "blankCount": 0,
+              "referenceAnswer": "true",
+              "rubric": "判断正确得2分。"
+            }
+          }
+        },
+        {
+          "importKey": "example-blank",
+          "sourceNumber": "004",
+          "request": {
+            "defaultScore": 4,
+            "content": {
+              "questionType": "blank",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】凸透镜的中央较____，边缘较____。"
+                }
+              ],
+              "options": [],
+              "blankCount": 2,
+              "referenceAnswer": [
+                "厚",
+                "薄"
+              ],
+              "rubric": "每空2分，依次填写“厚”“薄”。"
+            }
+          }
+        },
+        {
+          "importKey": "example-essay",
+          "sourceNumber": "005",
+          "request": {
+            "defaultScore": 4,
+            "content": {
+              "questionType": "essay",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】怎样通过比较镜片中央和边缘的厚度，判断它是否具有凸透镜的形状特征？"
+                }
+              ],
+              "options": [],
+              "blankCount": 0,
+              "referenceAnswer": "比较镜片中央和边缘的厚度。如果中央厚、边缘薄，就具有凸透镜的形状特征。",
+              "rubric": "指出比较中央与边缘的厚度得2分，说明中央厚、边缘薄得2分。"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "v3-matching-forbid-draft-mode",
+    "schema": "QuestionMatchingImportPackage",
+    "valid": false,
+    "value": {
+      "version": 3,
+      "packageId": "71db6d6a-14be-43ce-b4bf-cebdf7038e5c",
+      "questions": [
+        {
+          "importKey": "example-single",
+          "sourceNumber": "001",
+          "request": {
+            "defaultScore": 2,
+            "content": {
+              "questionType": "single",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】观察下图所示镜片的侧面轮廓。"
+                },
+                {
+                  "type": "image",
+                  "assetPath": "assets/lens-convex.png",
+                  "alt": "镜片侧面轮廓示意图"
+                },
+                {
+                  "type": "text",
+                  "text": "这块镜片中央和边缘的厚度关系是怎样的？"
+                }
+              ],
+              "options": [
+                {
+                  "id": "A",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "中央厚，边缘薄。"
+                    }
+                  ]
+                },
+                {
+                  "id": "B",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "中央薄，边缘厚。"
+                    }
+                  ]
+                },
+                {
+                  "id": "C",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "中央与边缘一样厚。"
+                    }
+                  ]
+                },
+                {
+                  "id": "D",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "只有边缘是透明的。"
+                    }
+                  ]
+                }
+              ],
+              "blankCount": 0,
+              "referenceAnswer": "A",
+              "rubric": "选择A得2分。根据轮廓比较中央与边缘的厚度。"
+            },
+            "status": "draft"
+          }
+        },
+        {
+          "importKey": "example-multiple",
+          "sourceNumber": "002",
+          "request": {
+            "defaultScore": 4,
+            "content": {
+              "questionType": "multiple",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】下列各镜片的侧面轮廓中，中央比边缘厚的有哪些？"
+                }
+              ],
+              "options": [
+                {
+                  "id": "A",
+                  "content": [
+                    {
+                      "type": "image",
+                      "assetPath": "assets/lens-convex.png",
+                      "alt": "选项A配图"
+                    },
+                    {
+                      "type": "text",
+                      "text": "两面向外凸起的镜片。"
+                    }
+                  ]
+                },
+                {
+                  "id": "B",
+                  "content": [
+                    {
+                      "type": "image",
+                      "assetPath": "assets/lens-concave.png",
+                      "alt": "选项B配图"
+                    },
+                    {
+                      "type": "text",
+                      "text": "两面向内凹入的镜片。"
+                    }
+                  ]
+                },
+                {
+                  "id": "C",
+                  "content": [
+                    {
+                      "type": "image",
+                      "assetPath": "assets/lens-plano-convex.png",
+                      "alt": "选项C配图"
+                    },
+                    {
+                      "type": "text",
+                      "text": "一面平直、一面向外凸起的镜片。"
+                    }
+                  ]
+                },
+                {
+                  "id": "D",
+                  "content": [
+                    {
+                      "type": "image",
+                      "assetPath": "assets/lens-plano-concave.png",
+                      "alt": "选项D配图"
+                    },
+                    {
+                      "type": "text",
+                      "text": "一面平直、一面向内凹入的镜片。"
+                    }
+                  ]
+                }
+              ],
+              "blankCount": 0,
+              "referenceAnswer": [
+                "A",
+                "C"
+              ],
+              "rubric": "A、C均选且没有错选得4分。"
+            }
+          }
+        },
+        {
+          "importKey": "example-judge",
+          "sourceNumber": "003",
+          "request": {
+            "defaultScore": 2,
+            "content": {
+              "questionType": "judge",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】凸透镜的中央比边缘厚。"
+                }
+              ],
+              "options": [],
+              "blankCount": 0,
+              "referenceAnswer": "true",
+              "rubric": "判断正确得2分。"
+            }
+          }
+        },
+        {
+          "importKey": "example-blank",
+          "sourceNumber": "004",
+          "request": {
+            "defaultScore": 4,
+            "content": {
+              "questionType": "blank",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】凸透镜的中央较____，边缘较____。"
+                }
+              ],
+              "options": [],
+              "blankCount": 2,
+              "referenceAnswer": [
+                "厚",
+                "薄"
+              ],
+              "rubric": "每空2分，依次填写“厚”“薄”。"
+            }
+          }
+        },
+        {
+          "importKey": "example-essay",
+          "sourceNumber": "005",
+          "request": {
+            "defaultScore": 4,
+            "content": {
+              "questionType": "essay",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】怎样通过比较镜片中央和边缘的厚度，判断它是否具有凸透镜的形状特征？"
+                }
+              ],
+              "options": [],
+              "blankCount": 0,
+              "referenceAnswer": "比较镜片中央和边缘的厚度。如果中央厚、边缘薄，就具有凸透镜的形状特征。",
+              "rubric": "指出比较中央与边缘的厚度得2分，说明中央厚、边缘薄得2分。"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "版本2文件不能通过版本3包校验",
+    "schema": "QuestionMatchingImportPackage",
+    "valid": false,
+    "value": {
+      "version": 2,
+      "packageId": "71db6d6a-14be-43ce-b4bf-cebdf7038e5c",
+      "questions": [
+        {
+          "importKey": "example-single",
+          "sourceNumber": "001",
+          "request": {
+            "defaultScore": 2,
+            "content": {
+              "questionType": "single",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】观察下图所示镜片的侧面轮廓。"
+                },
+                {
+                  "type": "image",
+                  "assetPath": "assets/lens-convex.png",
+                  "alt": "镜片侧面轮廓示意图"
+                },
+                {
+                  "type": "text",
+                  "text": "这块镜片中央和边缘的厚度关系是怎样的？"
+                }
+              ],
+              "options": [
+                {
+                  "id": "A",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "中央厚，边缘薄。"
+                    }
+                  ]
+                },
+                {
+                  "id": "B",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "中央薄，边缘厚。"
+                    }
+                  ]
+                },
+                {
+                  "id": "C",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "中央与边缘一样厚。"
+                    }
+                  ]
+                },
+                {
+                  "id": "D",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "只有边缘是透明的。"
+                    }
+                  ]
+                }
+              ],
+              "blankCount": 0,
+              "referenceAnswer": "A",
+              "rubric": "选择A得2分。根据轮廓比较中央与边缘的厚度。"
+            }
+          }
+        },
+        {
+          "importKey": "example-multiple",
+          "sourceNumber": "002",
+          "request": {
+            "defaultScore": 4,
+            "content": {
+              "questionType": "multiple",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】下列各镜片的侧面轮廓中，中央比边缘厚的有哪些？"
+                }
+              ],
+              "options": [
+                {
+                  "id": "A",
+                  "content": [
+                    {
+                      "type": "image",
+                      "assetPath": "assets/lens-convex.png",
+                      "alt": "选项A配图"
+                    },
+                    {
+                      "type": "text",
+                      "text": "两面向外凸起的镜片。"
+                    }
+                  ]
+                },
+                {
+                  "id": "B",
+                  "content": [
+                    {
+                      "type": "image",
+                      "assetPath": "assets/lens-concave.png",
+                      "alt": "选项B配图"
+                    },
+                    {
+                      "type": "text",
+                      "text": "两面向内凹入的镜片。"
+                    }
+                  ]
+                },
+                {
+                  "id": "C",
+                  "content": [
+                    {
+                      "type": "image",
+                      "assetPath": "assets/lens-plano-convex.png",
+                      "alt": "选项C配图"
+                    },
+                    {
+                      "type": "text",
+                      "text": "一面平直、一面向外凸起的镜片。"
+                    }
+                  ]
+                },
+                {
+                  "id": "D",
+                  "content": [
+                    {
+                      "type": "image",
+                      "assetPath": "assets/lens-plano-concave.png",
+                      "alt": "选项D配图"
+                    },
+                    {
+                      "type": "text",
+                      "text": "一面平直、一面向内凹入的镜片。"
+                    }
+                  ]
+                }
+              ],
+              "blankCount": 0,
+              "referenceAnswer": [
+                "A",
+                "C"
+              ],
+              "rubric": "A、C均选且没有错选得4分。"
+            }
+          }
+        },
+        {
+          "importKey": "example-judge",
+          "sourceNumber": "003",
+          "request": {
+            "defaultScore": 2,
+            "content": {
+              "questionType": "judge",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】凸透镜的中央比边缘厚。"
+                }
+              ],
+              "options": [],
+              "blankCount": 0,
+              "referenceAnswer": "true",
+              "rubric": "判断正确得2分。"
+            }
+          }
+        },
+        {
+          "importKey": "example-blank",
+          "sourceNumber": "004",
+          "request": {
+            "defaultScore": 4,
+            "content": {
+              "questionType": "blank",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】凸透镜的中央较____，边缘较____。"
+                }
+              ],
+              "options": [],
+              "blankCount": 2,
+              "referenceAnswer": [
+                "厚",
+                "薄"
+              ],
+              "rubric": "每空2分，依次填写“厚”“薄”。"
+            }
+          }
+        },
+        {
+          "importKey": "example-essay",
+          "sourceNumber": "005",
+          "request": {
+            "defaultScore": 4,
+            "content": {
+              "questionType": "essay",
+              "subject": "科学",
+              "stem": [
+                {
+                  "type": "text",
+                  "text": "【导入示例】怎样通过比较镜片中央和边缘的厚度，判断它是否具有凸透镜的形状特征？"
+                }
+              ],
+              "options": [],
+              "blankCount": 0,
+              "referenceAnswer": "比较镜片中央和边缘的厚度。如果中央厚、边缘薄，就具有凸透镜的形状特征。",
+              "rubric": "指出比较中央与边缘的厚度得2分，说明中央厚、边缘薄得2分。"
+            }
+          }
+        }
+      ]
     }
   }
 ]

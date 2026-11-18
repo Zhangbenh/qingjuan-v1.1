@@ -125,7 +125,8 @@ test("名单完整链：新建编辑、停用启用、重置、转班续班、�
   await checkStudentLayouts(page);
   const studentPage = await studentContext.newPage();
   await login(studentPage, { login: `roster-${suffix}`, password: initialPassword });
-  await expect(studentPage).toHaveURL(/\/live\/account$/);
+  await expect(studentPage).toHaveURL(/\/live\/student\/tasks$/);
+  await studentPage.goto("/live/account");
   await expect(studentPage.getByText(`2031-2032 · ${sourceName}-改名`, { exact: true })).toBeVisible();
   await page.bringToFront();
   await expect(page.getByRole("button", { name: "归档班级", exact: true })).toBeDisabled();
@@ -153,7 +154,7 @@ test("名单完整链：新建编辑、停用启用、重置、转班续班、�
   await expect(page.getByRole("cell", { name: `重置后编辑-${suffix}`, exact: true })).toBeVisible();
   await confirmRevokedSession(studentPage);
   await login(studentPage, { login: `roster-${suffix}`, password });
-  await expect(studentPage).toHaveURL(/\/live\/account$/);
+  await expect(studentPage).toHaveURL(/\/live\/student\/tasks$/);
   await page.bringToFront();
   await chooseTarget(page, targetName);
   await page.goto(`/live/teacher/classes/${targetId}?studentId=${studentId}`);
@@ -262,4 +263,101 @@ test("写入成功但名单读取失败，不把已完成的新建误报为失�
   await expect(page.getByRole("cell", { name: `保存成功学生-${suffix}`, exact: true })).toBeVisible();
   await expect(page.getByText("已保存，页面已重新加载。", { exact: true })).toBeVisible();
   expect(writes).toBe(1);
+});
+
+async function fillNewClass(page: Page, name: string, number: number) {
+  await page.goto("/live/teacher/classes");
+  await page.getByRole("button", { name: "新建班级", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "新建班级", exact: true });
+  await dialog.getByLabel("班级名称", { exact: true }).fill(name);
+  await dialog.getByLabel("新班级学年").fill("2040-2041");
+  await dialog.getByLabel("新班级年级").fill("5");
+  await dialog.getByLabel("新班级班号").fill(String(number));
+  return dialog;
+}
+async function fillNewStudent(page: Page, name: string, account: string) {
+  await page.getByRole("button", { name: "新增学生", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "新增学生", exact: true });
+  await dialog.getByLabel("学生姓名").fill(name);
+  await dialog.getByLabel("学生登录名").fill(account);
+  await dialog.getByLabel("学生学号").fill(`00${account}`);
+  await dialog.getByLabel("学生初始密码").fill(initialPassword!);
+  await dialog.getByLabel("确认学生密码").fill(initialPassword!);
+  return dialog;
+}
+async function duplicateCreation(page: Page, path: string, body: unknown, code: string) {
+  const me = await (await page.request.get("/api/v1/me")).json();
+  const response = await page.request.post(`/api/v1${path}`, { headers: { Origin: baseURL, "X-CSRF-Token": me.csrfToken }, data: body });
+  expect(response.status()).toBe(409); expect((await response.json()).error.code).toBe(code);
+}
+for (const [index, kind] of ["503", "network", "invalid"].entries()) {
+  test(`新建结果未知先核对，班级和学生响应${kind}不自动重建`, async ({ page }) => {
+    await login(page);
+    const className = `结果未知${kind}-${suffix}`, number = index + 1;
+    const classDialog = await fillNewClass(page, className, number);
+    let classWrites = 0, studentWrites = 0;
+    const unknown = async (route: import("@playwright/test").Route) => {
+      const response = await route.fetch(); expect(response.status()).toBe(201);
+      if (kind === "network") await route.abort("connectionreset");
+      else if (kind === "invalid") await route.fulfill({ status: 201, contentType: "application/json", body: "invalid-json" });
+      else await route.fulfill({ status: 503, json: { error: { code: "DEPENDENCY_UNAVAILABLE", message: "提交响应丢失" }, traceId: "00000000-0000-4000-8000-000000000033" } });
+    };
+    const classPath = "/api/v1/teacher/classes";
+    await page.route(url => url.pathname === classPath && !url.search, async route => {
+      if (route.request().method() !== "POST") return route.continue();
+      classWrites++; await unknown(route);
+    });
+    await classDialog.getByRole("button", { name: "创建班级", exact: true }).click();
+    await expect(classDialog.getByRole("alert")).toContainText("先刷新班级列表核对");
+    await expect(classDialog.getByLabel("班级名称", { exact: true })).toHaveValue(className);
+    expect(classWrites).toBe(1);
+    const classes = await (await page.request.get(`/api/v1/teacher/classes?page=1&pageSize=20&keyword=${encodeURIComponent(className)}`)).json();
+    expect(classes.total).toBe(1); const id = classes.items[0].id;
+    await duplicateCreation(page, "/teacher/classes", { name: className, schoolYear: "2040-2041", gradeLevel: 5, classNumber: number }, "DUPLICATE_CLASS");
+    expect(classWrites).toBe(1);
+    // Querying confirmed the creation. Explicitly discard the local form before opening it.
+    await classDialog.getByRole("button", { name: "取消", exact: true }).click();
+    await page.getByRole("button", { name: "放弃修改", exact: true }).click();
+    await page.goto(`/live/teacher/classes/${id}`);
+    const name = `待核对学生${kind}-${suffix}`, account = `unknown-${kind}-${suffix}`;
+    const studentDialog = await fillNewStudent(page, name, account);
+    const studentPath = `/api/v1/teacher/classes/${id}/students`;
+    await page.route(url => url.pathname === studentPath && !url.search, async route => {
+      if (route.request().method() !== "POST") return route.continue();
+      studentWrites++; await unknown(route);
+    });
+    await studentDialog.getByRole("button", { name: "保存", exact: true }).click();
+    await expect(studentDialog.getByRole("alert")).toContainText("先刷新名单核对");
+    await expect(studentDialog.getByLabel("学生姓名")).toHaveValue(name);
+    await expect(studentDialog.getByLabel("学生学号")).toHaveValue(`00${account}`);
+    await expect(studentDialog.getByLabel("学生初始密码")).toHaveValue(initialPassword!);
+    expect(studentWrites).toBe(1);
+    const students = await (await page.request.get(`${studentPath}?page=1&pageSize=20&status=all&keyword=${encodeURIComponent(name)}`)).json();
+    expect(students.total).toBe(1);
+    await duplicateCreation(page, `/teacher/classes/${id}/students`, { name, loginName: account, identityNumber: `01${account}`, initialPassword }, "DUPLICATE_LOGIN_NAME");
+    expect(studentWrites).toBe(1);
+    expect(new URL(page.url()).search).not.toContain(account);
+    expect(new URL(page.url()).search).not.toContain(initialPassword!);
+  });
+}
+
+test("新建结果未知同身份核验保留输入，迟到成功响应先核对不自动重建", async ({ page }) => {
+  await login(page);
+  const name = `同人核验新建-${suffix}`, dialog = await fillNewClass(page, name, 4);
+  let release!: () => void, completed!: () => void, writes = 0;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const written = new Promise<void>(resolve => { completed = resolve; });
+  await page.route(url => url.pathname === "/api/v1/teacher/classes" && !url.search, async route => {
+    if (route.request().method() !== "POST") return route.continue();
+    writes++; const response = await route.fetch(); expect(response.status()).toBe(201);
+    completed(); await gate; await route.fulfill({ response });
+  });
+  await dialog.getByRole("button", { name: "创建班级", exact: true }).click(); await written;
+  await page.evaluate(() => { const channel = new BroadcastChannel("qingjuan-live-session"); channel.postMessage({ type: "session-changed" }); channel.close(); });
+  await expect(page.getByTestId("live-identity")).toHaveCount(0); release();
+  await expect(page.getByTestId("live-identity")).toBeVisible();
+  await expect(dialog.getByLabel("班级名称", { exact: true })).toHaveValue(name);
+  await expect(dialog.getByRole("alert")).toContainText("先刷新班级列表核对");
+  const result = await (await page.request.get(`/api/v1/teacher/classes?page=1&pageSize=20&keyword=${encodeURIComponent(name)}`)).json();
+  expect(result.total).toBe(1); expect(writes).toBe(1);
 });

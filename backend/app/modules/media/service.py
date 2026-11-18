@@ -52,7 +52,7 @@ class MediaService:
                     "originalName": record["original_name"],
                     "mimeType": record["mime_type"],
                     "sizeBytes": record["size_bytes"],
-                    "contentUrl": f"/api/v1/media/{record['id']}/content",
+                    "contentUrl": f"{self.auth.settings.external_path_prefix}/api/v1/media/{record['id']}/content",
                     "createdAt": timestamp(record["created_at"]),
                 }
                 # No body-side operation follows this marker: the context now commits.

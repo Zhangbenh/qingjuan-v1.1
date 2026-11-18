@@ -10,10 +10,11 @@ dependencies = [
   "argon2-cffi>=23.1,<26",
   "python-multipart>=0.0.33",
   "pillow>=13.0.0",
+  "httpx>=0.28,<1",
 ]
 
 [dependency-groups]
-dev = ["pytest>=8,<10", "httpx>=0.28,<1", "jsonschema>=4.25,<5", "referencing>=0.36,<1", "ruff>=0.12,<1", "openapi-spec-validator==0.7.2"]
+dev = ["pytest>=8,<10", "jsonschema>=4.25,<5", "referencing>=0.36,<1", "ruff>=0.12,<1", "openapi-spec-validator==0.7.2"]
 
 [project.scripts]
 qingjuan = "app.cli:main"

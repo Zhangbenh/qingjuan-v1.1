@@ -17,6 +17,7 @@ export function usePaperEditor() {
   const owner = session.principalKey, draft = reactive(newPaper()), assets = reactive<Record<string, MediaAsset>>({});
   const detail = shallowRef<PaperDetail | null>(null), baseline = ref(""), baselineUpdatedAt = ref(""), confirmedId = ref("");
   const loading = ref(false), saving = ref(false), error = ref(""), errorCode = ref(""), notice = ref(""), readFailed = ref(false), committed = ref(false), unavailable = ref(false);
+  const leavingToPublish = ref(false);
   const uncertainAction = ref<"" | "save" | "copy" | "archive" | "delete">("");
   const confirmedCopyId = ref("");
   const id = computed(() => typeof route.params.paperId === "string" ? route.params.paperId : "");
@@ -76,10 +77,10 @@ export function usePaperEditor() {
     if (id.value !== confirmedId.value) skipRouteId = confirmedId.value;
     await router.replace({ path: `/live/teacher/papers/${confirmedId.value}/edit`, query: editorQuery() });
   }
-  watch(() => JSON.stringify([confirmedId.value, id.value, saving.value, session.busy, session.checking, guard.pending.value, session.principalKey, uncertain.value, dirty.value]), () => {
+  watch(() => JSON.stringify([confirmedId.value, id.value, saving.value, session.busy, session.checking, guard.pending.value, session.principalKey, uncertain.value, dirty.value, leavingToPublish.value]), () => {
     if (canonicalTimer) clearTimeout(canonicalTimer);
-    if (!confirmedId.value || confirmedId.value === id.value || saving.value || session.busy || session.checking || guard.pending.value || dirty.value || uncertain.value || session.principalKey !== owner) return;
-    canonicalTimer = setTimeout(() => { if (alive && !saving.value && !session.busy && !guard.pending.value && !dirty.value && !uncertain.value && session.user && session.principalKey === owner) void canonicalLocation(); }, 0);
+    if (!confirmedId.value || confirmedId.value === id.value || saving.value || session.busy || session.checking || guard.pending.value || dirty.value || uncertain.value || leavingToPublish.value || session.principalKey !== owner) return;
+    canonicalTimer = setTimeout(() => { if (alive && !saving.value && !session.busy && !guard.pending.value && !dirty.value && !uncertain.value && !leavingToPublish.value && session.user && session.principalKey === owner) void canonicalLocation(); }, 0);
   });
   watch(() => allPaperBlocks().filter((b) => b.type === "image" && "assetKey" in b).map((b) => (b as { assetKey: string }).assetKey).join("|"), () => {
     const used = new Set(allPaperBlocks().filter((b) => b.type === "image" && "assetKey" in b).map((b) => (b as { assetKey: string }).assetKey));
@@ -255,6 +256,17 @@ export function usePaperEditor() {
       } finally { saving.value = false; }
     } finally { actionPending = false; }
   }
+  async function publishPaper() {
+    if (leavingToPublish.value || saving.value || loading.value || readFailed.value || uncertain.value || detail.value?.status === "archived") return;
+    leavingToPublish.value = true;
+    try {
+      if (!(await guard.allow())) return;
+      // Save/discard decides the complete workspace first; publishing always uses the confirmed server paper.
+      const record = detail.value;
+      if (!record || !effectiveId.value || record.id !== effectiveId.value || !record.questionCount || record.status === "archived") { error.value = "请先保存一份非空且未归档的试卷，再发布任务。"; return; }
+      await router.push({ path: "/live/teacher/tasks/new", query: { paperId: record.id } });
+    } finally { leavingToPublish.value = false; }
+  }
   async function changeType(value: QuestionType) {
     const item = selected.value; if (!item || disabled.value || value === item.question.content.questionType || !(await confirm("切换题型会重置选项、空位与参考答案，题干保留，只影响本卷。", "切换卷内题型"))) return;
     if (disabled.value || !draft.items.includes(item)) return;
@@ -281,7 +293,7 @@ export function usePaperEditor() {
   function setPreviewPage(page: number) { return router.replace({ query: { ...route.query, previewPage: String(page) } }); }
 
   const pickerOpen = ref(false), pickerLoading = ref(false), pickerAdding = ref(false), pickerError = ref("");
-  const pickerForm = reactive({ keyword: "", questionType: "", knowledgeTag: "", page: 1 });
+  const pickerForm = reactive({ keyword: "", questionType: "", knowledgeNodeIds: [] as string[], knowledgeMatch: "any" as "any" | "all", page: 1 });
   const pickerData = shallowRef<QuestionPage | null>(null), pickerPreview = shallowRef<QuestionDetail | null>(null);
   const pickerSelectedIds = ref<string[]>([]);
   let pickerSequence = 0, pickerController: AbortController | undefined;
@@ -290,7 +302,7 @@ export function usePaperEditor() {
     pickerController?.abort(); const abort = new AbortController(); pickerController = abort; const ticket = ++pickerSequence, subject = draft.subject;
     pickerLoading.value = true; pickerError.value = ""; pickerPreview.value = null;
     try {
-      const result = await questions.list({ page: pickerForm.page, pageSize: 10, keyword: pickerForm.keyword.slice(0, 100), status: "active", subject, ...(pickerForm.questionType ? { questionType: pickerForm.questionType as QuestionType } : {}), ...(pickerForm.knowledgeTag.trim() ? { knowledgeTag: pickerForm.knowledgeTag.trim().slice(0, 50) } : {}) }, abort.signal);
+      const result = await questions.list({ page: pickerForm.page, pageSize: 10, keyword: pickerForm.keyword.slice(0, 100), status: "active", subject, ...(pickerForm.questionType ? { questionType: pickerForm.questionType as QuestionType } : {}), ...(pickerForm.knowledgeNodeIds.length ? { knowledgeNodeIds: pickerForm.knowledgeNodeIds, knowledgeMatch: pickerForm.knowledgeMatch } : {}) }, abort.signal);
       if (ticket === pickerSequence && draft.subject === subject) pickerData.value = result;
     } catch (failure) { if (ticket === pickerSequence && !abort.signal.aborted && !(failure instanceof StaleSessionError)) pickerError.value = liveErrorMessage(failure); }
     finally { if (ticket === pickerSequence) pickerLoading.value = false; }
@@ -334,5 +346,5 @@ export function usePaperEditor() {
   }
   watch(() => JSON.stringify([session.scopeEpoch, session.user?.id]), () => { if (pickerOpen.value && session.user && !session.checking) void loadPicker(); });
   onUnmounted(() => { alive = false; sequence++; pickerSequence++; controller?.abort(); pickerController?.abort(); if (canonicalTimer) clearTimeout(canonicalTimer); clearAssets(); });
-  return { route, draft, detail, assets, subjectInput, selected, selectedKey, moveTarget, moveTo, total, choices, dirty, showDraft, readonly, disabled, isNew, effectiveId, loading, saving, error, errorCode, notice, readFailed, uncertain, uncertainAction, blankPage, blankIndices, blankControlKey, previewMode, previewPage, setPreviewPage, listLocation, guard, load, save, reload, allowWriteAgain, action, selectItem, changeSubject, moveItem, removeItem, addFiles, retryAsset, changeType, changeBlankCount, addOption, removeOption, moveOption, blankGroup, setPreview, pickerOpen, pickerLoading, pickerAdding, pickerError, pickerForm, pickerData, pickerPreview, pickerSelectedIds, togglePicker, addChosen, loadPicker, openPicker, closePicker, chooseQuestion };
+  return { publishPaper, route, draft, detail, assets, subjectInput, selected, selectedKey, moveTarget, moveTo, total, choices, dirty, showDraft, readonly, disabled, isNew, effectiveId, loading, saving, error, errorCode, notice, readFailed, uncertain, uncertainAction, blankPage, blankIndices, blankControlKey, previewMode, previewPage, setPreviewPage, listLocation, guard, load, save, reload, allowWriteAgain, action, selectItem, changeSubject, moveItem, removeItem, addFiles, retryAsset, changeType, changeBlankCount, addOption, removeOption, moveOption, blankGroup, setPreview, pickerOpen, pickerLoading, pickerAdding, pickerError, pickerForm, pickerData, pickerPreview, pickerSelectedIds, togglePicker, addChosen, loadPicker, openPicker, closePicker, chooseQuestion };
 }

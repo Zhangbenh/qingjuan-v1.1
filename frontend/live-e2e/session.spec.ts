@@ -24,6 +24,7 @@ async function login(page: Page, credentials: { login?: string; password?: strin
 
 test("教师班级范围、筛选及刷新分页来自真实服务", async ({ page }) => {
   await login(page, teacherA);
+  await page.goto("/live/teacher/classes");
   await expect(page.getByRole("heading", { name: "我的班级" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "验证一班", exact: true })).toBeVisible();
   await expect(page.getByRole("cell", { name: "验证二班", exact: true })).toBeVisible();
@@ -49,22 +50,23 @@ test("教师班级范围、筛选及刷新分页来自真实服务", async ({ pa
   await expect(page.locator(".el-table__body tbody tr")).toHaveCount(1);
 });
 
-test("两个教师看到各自班级，学生被限制在账户页", async ({ browser }) => {
+test("两个教师看到各自班级，学生进入自己的试卷空间", async ({ browser }) => {
   const baseURL = process.env.QINGJUAN_E2E_BASE_URL || "http://127.0.0.1:5180";
   const teacherContext = await browser.newContext({ baseURL });
   const studentContext = await browser.newContext({ baseURL });
   try {
     const teacherPage = await teacherContext.newPage();
     await login(teacherPage, teacherB);
+    await teacherPage.goto("/live/teacher/classes");
     await expect(teacherPage.getByRole("cell", { name: "独立三班", exact: true })).toBeVisible();
     await expect(teacherPage.getByRole("cell", { name: "验证一班", exact: true })).toHaveCount(0);
     const studentPage = await studentContext.newPage();
     await login(studentPage, student);
-    await expect(studentPage).toHaveURL(/\/live\/account$/);
+    await expect(studentPage).toHaveURL(/\/live\/student\/tasks$/);
     await studentPage.goto("/live/teacher/classes");
-    await expect(studentPage).toHaveURL(/\/live\/account$/);
+    await expect(studentPage).toHaveURL(/\/live\/student\/tasks$/);
     await expect(studentPage.getByRole("link", { name: "我的班级", exact: true })).toHaveCount(0);
-    await expect(studentPage.getByRole("heading", { name: "我的账户" })).toBeVisible();
+    await expect(studentPage.getByRole("heading", { name: "我的试卷" })).toBeVisible();
     await studentPage.screenshot({ path: "test-results/live-student-account.png", fullPage: true, animations: "disabled" });
   } finally { await teacherContext.close(); await studentContext.close(); }
 
@@ -72,6 +74,7 @@ test("两个教师看到各自班级，学生被限制在账户页", async ({ br
 
 test("共享Cookie切换学生后，旧教师页面聚焦清理班级数据", async ({ page, context }) => {
   await login(page, teacherA);
+  await page.goto("/live/teacher/classes");
   await expect(page.getByRole("cell", { name: "验证一班", exact: true })).toBeVisible();
   const other = await context.newPage();
   await other.goto("/live/account");
@@ -79,13 +82,15 @@ test("共享Cookie切换学生后，旧教师页面聚焦清理班级数据", as
   await expect(other).toHaveURL(/\/live\/login/);
   await login(other, student);
   await page.bringToFront();
-  await expect(page).toHaveURL(/\/live\/account$/);
+  await expect(page).toHaveURL(/\/live\/student\/tasks$/);
   await expect(page.getByTestId("live-identity")).toContainText("学生");
   await expect(page.getByRole("cell", { name: "验证一班", exact: true })).toHaveCount(0);
 });
 
 test("改密失败保留身份；成功后旧会话退出并能用新密码登录", async ({ page, context }) => {
   await login(page, student);
+  await expect(page).toHaveURL(/\/live\/student\/tasks$/);
+  await page.goto("/live/account");
   const other = await context.newPage();
   await other.goto("/live/account");
   await page.getByLabel("当前密码", { exact: true }).fill(`wrong-${randomBytes(10).toString("hex")}`);
@@ -115,7 +120,10 @@ test("改密失败保留身份；成功后旧会话退出并能用新密码登�
       try {
         await page.goto("/live/account");
         await expect(page.getByRole("heading", { name: "我的账户" }).or(page.getByRole("heading", { name: "登录青卷" }))).toBeVisible();
-        if (await page.getByRole("heading", { name: "登录青卷" }).isVisible()) await login(page, { ...student, password: temporaryPassword });
+        if (await page.getByRole("heading", { name: "登录青卷" }).isVisible()) {
+          await login(page, { ...student, password: temporaryPassword });
+          await page.goto("/live/account");
+        }
         await page.getByLabel("当前密码", { exact: true }).fill(temporaryPassword);
         await page.getByLabel("新密码", { exact: true }).fill(student.password!);
         await page.getByLabel("确认新密码", { exact: true }).fill(student.password!);

@@ -14,15 +14,32 @@ def list_questions(conn, actor_id, filters):
     if filters.subject:
         conditions.append("q.subject=%s")
         values.append(filters.subject)
-    if filters.knowledgeTag:
-        conditions.append("q.knowledge_tags ? %s")
-        values.append(filters.knowledgeTag)
+    if filters.knowledgeNodeIds:
+        conditions.append("""(SELECT count(DISTINCT selected.id) FROM public.knowledge_nodes selected
+          WHERE selected.id=ANY(%s) AND EXISTS (
+            SELECT 1 FROM public.question_knowledge_links link
+            JOIN public.knowledge_nodes point ON point.id=link.point_id
+            JOIN public.knowledge_nodes lesson ON lesson.id=point.parent_id
+            JOIN public.knowledge_nodes unit ON unit.id=lesson.parent_id
+            JOIN public.knowledge_nodes book ON book.id=unit.parent_id
+            WHERE link.question_id=q.id AND selected.id IN(point.id,lesson.id,unit.id,book.id)
+          )) >= %s""")
+        values.extend(
+            [
+                filters.knowledgeNodeIds,
+                len(set(filters.knowledgeNodeIds)) if filters.knowledgeMatch == "all" else 1,
+            ]
+        )
     if filters.keyword:
         conditions.append("""(EXISTS(SELECT 1 FROM jsonb_array_elements(q.stem) AS blocks(value)
           WHERE value->>'type'='text' AND strpos(lower(value->>'text'),lower(%s))>0)
-          OR EXISTS(SELECT 1 FROM jsonb_array_elements_text(q.knowledge_tags) AS tags(value)
-            WHERE strpos(lower(value),lower(%s))>0))""")
-        values.extend([filters.keyword, filters.keyword])
+          OR EXISTS(SELECT 1 FROM public.question_knowledge_links link
+            JOIN public.knowledge_nodes p ON p.id=link.point_id
+            JOIN public.knowledge_nodes l ON l.id=p.parent_id
+            JOIN public.knowledge_nodes u ON u.id=l.parent_id
+            JOIN public.knowledge_nodes b ON b.id=u.parent_id
+            WHERE link.question_id=q.id AND (strpos(lower(p.name),lower(%s))>0 OR strpos(lower(l.name),lower(%s))>0 OR strpos(lower(u.name),lower(%s))>0 OR strpos(lower(b.name),lower(%s))>0)))""")
+        values.extend([filters.keyword] * 5)
     rows = conn.execute(
         "WITH visible AS (SELECT q.* FROM public.questions q WHERE "
         + " AND ".join(conditions)
@@ -50,9 +67,9 @@ def content_values(content):
         Jsonb(content["stem"]),
         Jsonb(content["options"]),
         content["blank_count"],
-        Jsonb(content["reference_answer"]),
+        None if content["reference_answer"] is None else Jsonb(content["reference_answer"]),
         content["rubric"],
-        Jsonb(content["knowledge_tags"]),
+        Jsonb(content.get("knowledge_tags", [])),
     )
 
 
@@ -65,11 +82,35 @@ def create_question(conn, content, default_score, actor_id):
     ).fetchone()
 
 
+def create_draft(
+    conn, content, default_score, actor_id, recognition_job_id=None, source_item_key=None
+):
+    return conn.execute(
+        """INSERT INTO public.questions(question_type,subject,stem,options,blank_count,
+        reference_answer,rubric,knowledge_tags,default_score,created_by,status,
+        recognition_job_id,source_item_key) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'draft',%s,%s)
+        RETURNING *""",
+        (*content_values(content), default_score, actor_id, recognition_job_id, source_item_key),
+    ).fetchone()
+
+
+def delete_draft(conn, question_id):
+    return conn.execute(
+        "DELETE FROM public.questions WHERE id=%s AND status='draft' RETURNING id", (question_id,)
+    ).fetchone()
+
+
 def update_question(conn, question_id, content, default_score):
     return conn.execute(
         """UPDATE public.questions SET question_type=%s,subject=%s,stem=%s,options=%s,blank_count=%s,
-        reference_answer=%s,rubric=%s,knowledge_tags=%s,default_score=%s WHERE id=%s RETURNING *""",
-        (*content_values(content), default_score, question_id),
+        reference_answer=%s,rubric=%s,knowledge_tags=knowledge_tags,default_score=%s WHERE id=%s RETURNING *""",
+        (*content_values(content)[:-1], default_score, question_id),
+    ).fetchone()
+
+
+def touch_question(conn, question_id):
+    return conn.execute(
+        "UPDATE public.questions SET updated_at=updated_at WHERE id=%s RETURNING *", (question_id,)
     ).fetchone()
 
 

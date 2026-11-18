@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useClassWorkspace } from "./flows";
 import DraftDecision from "./DraftDecision.vue";
+import PageHeading from "../../shared/components/PageHeading.vue";
 const { router, loading, error, notice, classroom, session, can, saving, begin, archive, tab, changeTab, search, searchStudents, students, openStudent, rosterFilters, updateQuery, teachers, editor, editorError, editorErrorCode, reloadEditor, teacherDraft, candidateError, candidateKeyword, loadCandidates, candidateId, candidates, candidateSubject, addTeacher, candidatePage, guard, save, student, studentLoading, closeStudent, canManageStudent, toggleStudent, leaveStudent, title, form, moveModeChanged, targetKeyword, loadTargets, targetError, targets, classId, targetPage, load, detailRefreshNeededId } = useClassWorkspace();
 </script>
 
@@ -10,7 +11,7 @@ const { router, loading, error, notice, classroom, session, can, saving, begin, 
     <el-alert v-if="notice" :title="notice" type="success" :closable="true" @close="notice = ''" class="roster-alert" />
     <el-alert v-if="error" :title="error" type="error" :closable="false" class="roster-alert"><el-button link type="primary" @click="load">重试读取</el-button></el-alert>
     <template v-if="classroom">
-      <header class="roster-heading"><div><h1>{{ classroom.name }}</h1><p class="muted">{{ classroom.schoolYear }} · {{ classroom.gradeLevel }}年级 {{ classroom.classNumber }}班 · 负责人：{{ classroom.managedByName }} · {{ classroom.managedBy === session.user?.id ? '我负责的班级' : '我任教的班级' }} · {{ classroom.status === 'active' ? '使用中' : '已归档' }}</p><p class="muted">在籍 {{ classroom.studentCount }} 人（含停用账号） · 可发布 {{ classroom.eligibleStudentCount }} 人</p></div><div class="roster-actions"><el-button v-if="can('edit')" :disabled="saving" @click="begin('rename')">修改班名</el-button><el-tooltip v-if="can('archive')" :disabled="!classroom.studentCount" content="仍有在籍学生，需先处理归属"><span><el-button :disabled="saving || classroom.studentCount > 0" @click="archive">归档班级</el-button></span></el-tooltip></div></header>
+      <PageHeading class="roster-heading" :title="classroom.name"><p class="muted roster-description">{{ classroom.schoolYear }} · {{ classroom.gradeLevel }}年级 {{ classroom.classNumber }}班 · 负责人：{{ classroom.managedByName }} · {{ classroom.managedBy === session.user?.id ? '我负责的班级' : '我任教的班级' }} · {{ classroom.status === 'active' ? '使用中' : '已归档' }}</p><p class="muted roster-description">在籍 {{ classroom.studentCount }} 人（含停用账号） · 可发布 {{ classroom.eligibleStudentCount }} 人</p><template #actions><el-button v-if="can('edit')" :disabled="saving" @click="begin('rename')">修改班名</el-button><el-tooltip v-if="can('archive')" :disabled="!classroom.studentCount" content="仍有在籍学生，需先处理归属"><span><el-button :disabled="saving || classroom.studentCount > 0" @click="archive">归档班级</el-button></span></el-tooltip></template></PageHeading>
       <el-tabs :model-value="tab" :before-leave="guard.allow" @tab-change="changeTab"><el-tab-pane name="students" label="学生名单" /><el-tab-pane name="teachers" label="任教配置" /></el-tabs>
       <el-card v-if="tab === 'students'" shadow="never">
         <form class="roster-toolbar" @submit.prevent="searchStudents"><el-input v-model="search.keyword" aria-label="学生关键词" placeholder="搜索姓名或学号" :maxlength="100" clearable /><el-select v-model="search.status" aria-label="学生状态筛选"><el-option value="all" label="全部账号状态" /><el-option value="active" label="正常账号" /><el-option value="disabled" label="停用账号" /></el-select><el-button native-type="submit">查询学生</el-button><el-button v-if="can('manageRoster')" type="primary" :disabled="saving" @click="begin('newStudent')">新增学生</el-button></form>
@@ -52,13 +53,18 @@ const { router, loading, error, notice, classroom, session, can, saving, begin, 
 </template>
 
 <style scoped>
+.roster-workspace { min-width: 0; }
 .back-link { display: inline-block; color: #0f766e; margin-bottom: 20px; }
-.roster-heading, .roster-section-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
-.roster-actions, .roster-toolbar { display: flex; align-items: center; gap: 12px; }
+.roster-heading { flex-wrap: wrap; }
+.roster-heading :deep(.heading-actions) { padding-top: 4px; }
+.roster-heading > :deep(div:first-child) { min-width: 0; flex: 1; }
+.roster-description { margin-bottom: 8px; font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
+.roster-section-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; flex-wrap: wrap; }
+.roster-toolbar { display: flex; align-items: center; gap: 12px; }
 .roster-toolbar { margin: 0 0 20px; flex-wrap: wrap; }
 .roster-toolbar .el-input, .roster-toolbar .el-select { width: 230px; }
 .roster-alert { margin: 16px 0; }
-.roster-pagination { justify-content: flex-end; margin-top: 20px; }
+.roster-pagination { justify-content: flex-end; margin-top: 20px; max-width: 100%; overflow-x: auto; padding-bottom: 4px; }
 .roster-note { font-size: 12px; margin: 24px 0 0; line-height: 1.8; }
 .student-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
 .student-actions .el-button { margin: 0; }

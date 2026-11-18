@@ -1,0 +1,276 @@
+import { test, expect, type Page } from "@playwright/test";
+import { mkdirSync } from "node:fs";
+
+mkdirSync("artifacts/task-analysis", { recursive: true });
+
+const baseURL = process.env.QINGJUAN_E2E_BASE_URL || "http://127.0.0.1:5180";
+const raw = process.env.QINGJUAN_E2E_ANALYTICS_FIXTURE;
+const fixture = raw ? JSON.parse(raw) : {};
+const teacher = { login: process.env.QINGJUAN_E2E_TEACHER_A_LOGIN, password: process.env.QINGJUAN_E2E_TEACHER_A_PASSWORD };
+const otherTeacher = { login: process.env.QINGJUAN_E2E_TEACHER_B_LOGIN, password: process.env.QINGJUAN_E2E_TEACHER_B_PASSWORD };
+const student = { login: process.env.QINGJUAN_E2E_STUDENT_LOGIN, password: process.env.QINGJUAN_E2E_STUDENT_PASSWORD };
+test.skip(process.env.QINGJUAN_E2E_DISPOSABLE !== "1" || !raw || ![teacher, otherTeacher, student].every(c => c.login && c.password), "单次分析只使用临时数据库和媒体目录");
+test.setTimeout(90_000);
+
+const analysisPath = (query: Record<string, string> = {}, taskId = fixture.taskId) => `/live/teacher/tasks/${taskId}/analysis?${new URLSearchParams(query)}`;
+const api = (suffix: string) => `/api/v1/teacher/tasks/${fixture.taskId}/${suffix}`;
+async function login(page: Page, credentials = teacher) {
+  await page.goto("/live/login");
+  await page.getByLabel("账号", { exact: true }).fill(credentials.login!);
+  await page.getByLabel("密码", { exact: true }).fill(credentials.password!);
+  await page.getByRole("button", { name: "登录", exact: true }).click();
+  await expect(page.getByTestId("live-identity")).toBeVisible();
+}
+async function read(page: Page, suffix: string) {
+  const response = await page.request.get(api(suffix));
+  expect(response.status()).toBe(200);
+  return response.json();
+}
+async function headers(page: Page) {
+  const response = await page.request.get("/api/v1/me");
+  expect(response.status()).toBe(200);
+  return { Origin: baseURL, Referer: baseURL + analysisPath(), "X-CSRF-Token": (await response.json()).csrfToken };
+}
+async function grade(page: Page, answerId: string, score: number) {
+  const answer = await read(page, `answers/${answerId}`);
+  const response = await page.request.put(api(`answers/${answerId}/grade`), { headers: await headers(page), data: { score, comment: "单次分析隔离验收", expectedVersion: answer.version } });
+  expect(response.status()).toBe(200);
+}
+async function collapsed(page: Page, compact: boolean) {
+  const toggle = page.getByTestId("live-sidebar-toggle");
+  if (await toggle.getAttribute("aria-expanded") !== String(!compact)) await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", String(!compact));
+  await expect.poll(async () => Math.round((await page.getByTestId("live-sidebar").boundingBox())?.width || 0)).toBe(compact ? 72 : 224);
+}
+
+test("任务第四标签接入真实概览，人数与正式成绩及空任务一致", async ({ page }) => {
+  await login(page);
+  await page.goto(`/live/teacher/tasks/${fixture.taskId}/overview`);
+  const tabs = page.getByRole("navigation", { name: "本次任务页面" });
+  await expect(tabs.getByRole("link")).toHaveCount(4);
+  await tabs.getByRole("link", { name: "分析", exact: true }).click();
+  await expect(page).toHaveURL(/\/analysis/);
+  await expect(page.getByRole("navigation", { name: "本次任务页面", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "学情分析分区", exact: true }).getByRole("link")).toHaveCount(4);
+  await expect(page.getByRole("navigation", { name: "真实服务导航", exact: true }).getByRole("link", { name: "学情分析", exact: true })).toHaveAttribute("aria-current", "page");
+  const stats = page.getByTestId("live-analysis-stats");
+  await expect(stats).toBeVisible();
+  const header = page.getByTestId("live-analysis-heading");
+  const gradingEntry = header.getByRole("link", { name: "进入阅卷", exact: true });
+  await expect(gradingEntry).toBeVisible();
+  await expect(header.getByRole("link", { name: /^开始阅卷/ })).toHaveCount(0);
+  const gradingLocation = new URL((await gradingEntry.getAttribute("href"))!, baseURL);
+  expect(gradingLocation.searchParams.get("reviewStatus")).toBe("all");
+  expect(gradingLocation.searchParams.get("analysisReturn")).toContain(`/live/teacher/tasks/${fixture.taskId}/analysis`);
+  const data = await read(page, "analysis");
+  expect(data.stats).toMatchObject({ expected: 24, submitted: 22, pending: 21, graded: 1, average: 20, max: 20, min: 20, fullScore: 25 });
+  await expect(stats).toContainText("24");
+  await expect(stats).toContainText("22");
+  await expect(stats).toContainText("21");
+  await expect(page.getByTestId("live-analysis-page")).toContainText(/纳入完整已阅\s*1\s*份/);
+  await expect(page.getByTestId("live-analysis-page")).toContainText("客观题满分率");
+  expect(data.questions.map((q: any) => q.questionType)).toEqual(["single", "multiple", "judge", "blank", "essay"]);
+  expect(data.distribution.map((band: any) => band.count)).toEqual([0, 0, 0, 0, 1]);
+  await page.screenshot({ path: "artifacts/task-analysis/overview-1440.png", fullPage: true, animations: "disabled" });
+  await page.goto(analysisPath({}, fixture.otherTaskId));
+  await expect(page.getByTestId("live-analysis-page")).toContainText("暂无完整已阅答卷");
+  await page.screenshot({ path: "test-results/analysis-empty.png", fullPage: true, animations: "disabled" });
+});
+
+test("矩阵正式零分、待阅与未交区分；只读答案核查不写入或清除评分草稿", async ({ page }) => {
+  await login(page);
+  const draftBefore = await read(page, `answers/${fixture.draftAnswerId}`);
+  expect(draftBefore.gradingDraft).not.toBeNull();
+  let writes = 0;
+  page.on("request", request => { if (["PUT", "DELETE"].includes(request.method()) && /\/(?:grade|grading-draft)(?:\?|$)/.test(request.url())) writes++; });
+  await page.goto(analysisPath({ view: "matrix", pageSize: "100" }));
+  const matrix = page.getByTestId("live-analysis-matrix");
+  await expect(matrix).toBeVisible();
+  await page.screenshot({ path: "artifacts/task-analysis/matrix-1440.png", fullPage: true, animations: "disabled" });
+  await page.goto(analysisPath({ view: "matrix", pageSize: "100", answerId: fixture.draftAnswerId }));
+  await expect(matrix).toContainText("未开始");
+  await expect(matrix).toContainText("答题中");
+  await expect(matrix).toContainText("待阅");
+  await expect(matrix).toContainText("0分");
+  const results = await read(page, "results?pageSize=100");
+  for (const row of results.items.filter((row: any) => row.answerStatus !== "submitted")) {
+    expect(row.totalScore).toBeNull();
+    expect(row.cells.every((cell: any) => cell.answerId === null && cell.score === null && cell.gradingState === "not_applicable")).toBe(true);
+  }
+  const drawer = page.getByTestId("live-analysis-inspector");
+  await expect(drawer).toBeVisible();
+  await expect(drawer).toContainText("学生作答");
+  await expect(drawer).toContainText("参考答案");
+  await expect(drawer).toContainText("正式得分");
+  await expect(drawer).toContainText("正式评语");
+  await expect(drawer.getByRole("group", { name: "本题得分", exact: true })).toHaveCount(0);
+  await expect(drawer.getByRole("button", { name: "确认评分", exact: true })).toHaveCount(0);
+  await page.screenshot({ path: "artifacts/task-analysis/inspector-1440.png", fullPage: true, animations: "disabled" });
+  expect(writes).toBe(0);
+  const draftAfter = await read(page, `answers/${fixture.draftAnswerId}`);
+  expect(draftAfter.version).toBe(draftBefore.version);
+  expect(draftAfter.gradingDraft).toEqual(draftBefore.gradingDraft);
+});
+
+test("矩阵进入阅卷明确改分，再回原分析位置刷新统计和矩阵", async ({ page }) => {
+  await login(page);
+  const row = fixture.students[0];
+  await grade(page, row.answerIds[3], 4);
+  const original = { view: "matrix", page: "1", pageSize: "100", questionPage: "1", classId: row.classId, answerId: row.answerIds[4] };
+  await page.goto(analysisPath(original));
+  const drawer = page.getByTestId("live-analysis-inspector");
+  await expect(drawer).toBeVisible();
+  await drawer.getByRole("link", { name: "进入阅卷", exact: true }).click();
+  await expect(page).toHaveURL(/\/grading\?/);
+  const picker = page.getByRole("group", { name: "本题得分", exact: true });
+  await expect(picker.getByRole("radio").first()).toBeEnabled();
+  await picker.getByRole("radio", { name: "满分5分", exact: true }).check();
+  await page.getByLabel("教师评语", { exact: true }).fill("参考与作答核查完成");
+  await page.getByRole("button", { name: "确认评分", exact: true }).click();
+  await expect(page.getByTestId("live-grading-answer")).toContainText("5分 · 已阅");
+  await page.getByRole("button", { name: "返回原分析位置", exact: true }).click();
+  await expect(page).toHaveURL(/\/analysis\?/);
+  const returned = new URL(page.url());
+  for (const [key, value] of Object.entries(original)) expect(returned.searchParams.get(key)).toBe(value);
+  await expect(page.getByTestId("live-analysis-inspector")).toContainText("5分");
+  const answer = await read(page, `answers/${row.answerIds[4]}`);
+  expect(answer.score).toBe(5);
+  expect(answer.gradingDraft).toBeNull();
+  const results = await read(page, `results?pageSize=100&classId=${row.classId}`);
+  expect(results.items.find((item: any) => item.taskStudentId === row.taskStudentId).totalScore).toBe(24);
+  await page.reload();
+  await expect(page.getByTestId("live-analysis-inspector")).toContainText("5分");
+  expect(new URL(page.url()).searchParams.get("classId")).toBe(row.classId);
+});
+
+test("分析三桌面尺寸和两种侧栏下只局部横向滚动，图文核查可用", async ({ page }) => {
+  await login(page);
+  for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
+    await page.setViewportSize({ width: width!, height: height! });
+    await page.goto(analysisPath({ view: "matrix", pageSize: "100" }));
+    await expect(page.getByTestId("live-analysis-matrix")).toBeVisible();
+    for (const compact of [false, true]) {
+      await collapsed(page, compact);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await expect(page.getByRole("button", { name: "刷新分析", exact: true })).toBeInViewport();
+      await page.screenshot({ path: `test-results/analysis-${width}-${compact ? "compact" : "expanded"}.png`, fullPage: true, animations: "disabled" });
+    }
+  }
+  await page.goto(analysisPath({ view: "matrix", pageSize: "100", answerId: fixture.zeroAnswerId }));
+  const drawer = page.getByTestId("live-analysis-inspector");
+  await expect(drawer).toBeVisible();
+  await expect(drawer.locator("img").first()).toBeVisible();
+  await expect.poll(() => drawer.locator("img").evaluateAll(images => images.every(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
+});
+
+test("分析教师隔离、学生拒绝；错误任务深链不展示旧答案", async ({ page, browser }) => {
+  await login(page);
+  await page.goto(analysisPath({ view: "matrix", pageSize: "100", answerId: fixture.zeroAnswerId }, fixture.otherTaskId));
+  await expect(page.getByTestId("live-analysis-matrix")).toBeVisible();
+  await expect(page.getByTestId("live-analysis-inspector")).toContainText("该答案不在当前页和班级范围");
+  await expect(page.getByTestId("live-analysis-inspector").getByRole("link", { name: "进入阅卷", exact: true })).toHaveCount(0);
+  for (const credentials of [otherTeacher, student]) {
+    const context = await browser.newContext({ baseURL });
+    const other = await context.newPage();
+    await login(other, credentials);
+    for (const suffix of ["analysis", "results"]) {
+      const response = await other.request.get(api(suffix));
+      expect(response.status()).toBe(credentials === student ? 403 : 404);
+    }
+    await other.goto(analysisPath());
+    if (credentials === student) {
+      await expect(other).toHaveURL(/\/live\/student\/tasks$/);
+      await expect(other.getByTestId("live-sidebar")).toHaveCount(0);
+    } else await expect(other.getByTestId("live-analysis-stats")).toHaveCount(0);
+    await context.close();
+  }
+});
+
+test("切班迟到响应不覆盖新范围；同范围刷新失败保留旧结果，换视图失败清空旧值", async ({ page }) => {
+  await login(page);
+  await page.goto(analysisPath({ view: "matrix", pageSize: "100" }));
+  await expect(page.getByTestId("live-analysis-matrix")).toBeVisible();
+  const firstClass = fixture.classIds[0], secondClass = fixture.classIds[1];
+  const first = await read(page, `results?pageSize=100&classId=${firstClass}`);
+  const second = await read(page, `results?pageSize=100&classId=${secondClass}`);
+  let release!: () => void, captured!: () => void, failed = false;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const seen = new Promise<void>(resolve => { captured = resolve; });
+  await page.route(`**/api/v1/teacher/tasks/${fixture.taskId}/results?*`, async route => {
+    const classId = new URL(route.request().url()).searchParams.get("classId");
+    if (classId === firstClass) { captured(); await gate; await route.fulfill({ status: 200, json: first }).catch(() => undefined); }
+    else if (classId === secondClass && failed) await route.fulfill({ status: 503, json: { error: { code: "DEPENDENCY_UNAVAILABLE", message: "隔离测试读取失败" } } });
+    else await route.continue();
+  });
+  const choose = async (className: string) => {
+    await page.getByRole("combobox", { name: "分析班级", exact: true }).press("Enter");
+    await page.getByRole("option", { name: className, exact: true }).click();
+  };
+  await choose(first.items[0].student.className);
+  await seen;
+  await expect(page.getByTestId("live-analysis-matrix")).toHaveCount(0);
+  await choose(second.items[0].student.className);
+  await expect(page.getByTestId("live-analysis-matrix")).toContainText(second.items[0].student.name);
+  release();
+  await expect.poll(() => new URL(page.url()).searchParams.get("classId")).toBe(secondClass);
+  await expect(page.getByTestId("live-analysis-matrix").getByText(first.items[0].student.name, { exact: true })).toHaveCount(0);
+  failed = true;
+  await page.getByRole("button", { name: "刷新分析", exact: true }).click();
+  await expect(page.getByTestId("live-analysis-page")).toContainText("当前保留上次结果");
+  await expect(page.getByTestId("live-analysis-matrix")).toContainText(second.items[0].student.name);
+  await page.route(`**/api/v1/teacher/tasks/${fixture.taskId}/analysis?*`, route => route.fulfill({ status: 503, json: { error: { code: "DEPENDENCY_UNAVAILABLE", message: "隔离测试概览读取失败" } } }));
+  await page.getByText("统计概览", { exact: true }).click();
+  await expect(page.getByTestId("live-analysis-page")).toContainText("服务暂时不可用");
+  await expect(page.getByTestId("live-analysis-matrix")).toHaveCount(0);
+  await expect(page.getByTestId("live-analysis-stats")).toHaveCount(0);
+});
+
+test("同人聚焦保留分析位置；共享会话换成学生清除统计、答案及图片", async ({ page, context }) => {
+  await login(page);
+  await page.goto(analysisPath({ view: "matrix", pageSize: "100", answerId: fixture.zeroAnswerId }));
+  await expect(page.getByTestId("live-analysis-inspector")).toContainText("参考答案");
+  const me = page.waitForResponse(response => new URL(response.url()).pathname === "/api/v1/me" && response.status() === 200);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await me;
+  await expect(page.getByTestId("live-analysis-inspector")).toContainText("参考答案");
+  expect(new URL(page.url()).searchParams.get("answerId")).toBe(fixture.zeroAnswerId);
+  const other = await context.newPage();
+  await other.goto("/live/account");
+  await other.getByRole("button", { name: "退出登录", exact: true }).click();
+  await expect(other).toHaveURL(/\/live\/login/);
+  await login(other, student);
+  await page.bringToFront();
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page).toHaveURL(/\/live\/student\/tasks$/);
+  await expect(page.getByTestId("live-analysis-page")).toHaveCount(0);
+  await expect(page.getByTestId("live-analysis-inspector")).toHaveCount(0);
+  await expect(page.getByTestId("live-sidebar")).toHaveCount(0);
+});
+
+test("999题100学生只渲染当前20题组，答案可定位；仅前端容量模拟", async ({ page }) => {
+  await login(page);
+  const original = await read(page, "results?pageSize=100");
+  const taskResponse = await page.request.get(`/api/v1/teacher/tasks/${fixture.taskId}`);
+  const originalTask = await taskResponse.json();
+  const answerTemplate = await read(page, `answers/${fixture.students[2].answerIds[3]}`);
+  const uuid = (number: number) => `f0000000-0000-4000-8000-${number.toString(16).padStart(12, "0")}`;
+  const questions = Array.from({ length: 999 }, (_, index) => ({ ...original.questions[index % 5], paperItemId: uuid(index + 1), order: index + 1 }));
+  const model = original.items.find((row: any) => row.answerStatus === "submitted");
+  const items = Array.from({ length: 100 }, (_, index) => ({ ...model, taskStudentId: uuid(2000 + index), student: { ...model.student, studentId: uuid(3000 + index), name: `容量学生${index + 1}`, number: String(index + 1).padStart(4, "0") }, gradingStatus: "graded", totalScore: 0, cells: questions.map((question, column) => ({ paperItemId: question.paperItemId, answerId: uuid(10000 + index * 999 + column), answerState: "answered", gradingState: "graded", score: 0 })) }));
+  const mockedTask = { ...originalTask, classes: [{ ...originalTask.classes.find((group: any) => group.classId === model.student.classId), expected: 100 }], paper: { ...originalTask.paper, fullScore: 4995, questionCount: 999 }, progress: { expected: 100, submitted: 100, pending: 0, graded: 100, questionCount: 999, pendingAnswers: 0, gradedAnswers: 99900 }, questions: questions.map(question => ({ paperItemId: question.paperItemId, order: question.order, questionType: question.questionType, score: question.fullScore })) };
+  await page.route(`**/api/v1/teacher/tasks/${fixture.taskId}`, route => route.fulfill({ status: 200, json: mockedTask }));
+  await page.route(`**/api/v1/teacher/tasks/${fixture.taskId}/results?*`, route => route.fulfill({ status: 200, json: { ...original, questions, items, page: 1, pageSize: 100, total: 100 } }));
+  const lastRow = items[99]!, lastCell = lastRow.cells[998]!;
+  await page.route(`**/api/v1/teacher/tasks/${fixture.taskId}/answers/${lastCell.answerId}`, route => route.fulfill({ status: 200, json: { ...answerTemplate, answerId: lastCell.answerId, taskStudentId: lastRow.taskStudentId, student: lastRow.student, paperItemId: lastCell.paperItemId, order: 999, score: 0 } }));
+  await page.goto(analysisPath({ view: "matrix", pageSize: "100", questionPage: "50" }));
+  const matrix = page.getByTestId("live-analysis-matrix");
+  await expect(matrix).toBeVisible();
+  await expect(matrix).toContainText("第999题");
+  await expect(matrix).not.toContainText("第1题");
+  await expect(matrix.getByRole("button", { name: /^容量学生/ })).toHaveCount(1900);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.reload();
+  await expect(matrix).toContainText("第999题");
+  await matrix.getByRole("button", { name: "容量学生100 第999题 0分", exact: true }).click();
+  await expect(page.getByTestId("live-analysis-inspector")).toContainText("容量学生100");
+});

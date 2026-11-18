@@ -2,7 +2,7 @@ import { computed, onUnmounted, reactive, ref, shallowRef, watch } from "vue";
 import { onBeforeRouteUpdate, useRoute, useRouter } from "vue-router";
 import { ElMessageBox } from "element-plus";
 import { useLiveSession } from "../session";
-import { LiveApiError, StaleSessionError, liveErrorMessage } from "../http";
+import { LiveApiError, StaleSessionError, liveErrorMessage, mayHaveWritten } from "../http";
 import { validSchoolYear } from "../class-filters";
 import { useRosterApi } from "./api";
 import { useDraftGuard } from "./draft-guard";
@@ -130,6 +130,8 @@ export function useClassWorkspace() {
   async function save(): Promise<boolean> {
     if (!editor.value || saving.value) return false;
     const mode = editor.value;
+    const owner = session.principalKey, workspace = session.workspaceEpoch, sourceClassId = classId.value;
+    const sameWorkspace = () => session.principalKey === owner && session.workspaceEpoch === workspace && classId.value === sourceClassId;
     editorError.value = ""; editorErrorCode.value = "";
     if (mode === "rename" && (!form.name.trim() || charLength(form.name.trim()) > 80)) editorError.value = "班级名称须为1–80个字符。";
     if (mode === "newStudent" || mode === "editStudent") editorError.value = validateStudent(form);
@@ -148,6 +150,7 @@ export function useClassWorkspace() {
     if (editorError.value) return false;
     if (mode === "teachers" && teacherDraft.value.length === 0 && !(await confirm("保存后将结束全部当前任教关系，是否继续？", "清空任教配置"))) return false;
     if (mode === "editStudent" && form.status === "disabled" && editingStudent.value?.status === "active" && !(await confirm("停用后学生不能登录，旧登录将失效；在班关系及历史答卷保留。", "停用学生账号"))) return false;
+    if (!sameWorkspace()) return false;
     saving.value = true;
     try {
       if (mode === "rename") classroom.value = await api.renameClass(classId.value, form.name.trim(), classToken.value);
@@ -170,8 +173,9 @@ export function useClassWorkspace() {
       if (mode === "newStudent" && student.value) void updateQuery({ studentId: student.value.id });
       return true;
     } catch (failure) {
-      showFailure(failure, true);
-      if (mode === "newStudent" && failure instanceof LiveApiError && ["NETWORK_ERROR", "INVALID_RESPONSE"].includes(failure.code)) editorError.value = "新建结果尚未确认，输入已保留。请先刷新名单核对姓名、学号及账号，再决定是否重试；不要重复新建。";
+      if (!sameWorkspace()) return false;
+      if (mode === "newStudent" && mayHaveWritten(failure)) editorError.value = "新建结果尚未确认，输入已保留。请先刷新名单核对姓名、学号及账号，再决定是否重试；不要重复新建。";
+      else showFailure(failure, true);
       return false;
     }
     finally { saving.value = false; }

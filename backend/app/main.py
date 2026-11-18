@@ -1,7 +1,9 @@
-"""Local identity, roster, question and paper services. Future APIs remain 404s."""
+"""Local identity, roster, question, paper and task services. Future APIs remain 404s."""
 
 import logging
 from contextlib import asynccontextmanager
+from tempfile import SpooledTemporaryFile
+from threading import Lock
 from time import monotonic
 from uuid import uuid4
 
@@ -19,16 +21,41 @@ from starlette.requests import Request as StarletteRequest
 from .config import Settings
 from .db import Database
 from .errors import ApiError
+from .modules.analytics.router import build_router as analytics_router
+from .modules.analytics.service import AnalyticsService
+from .modules.auth.credentials import resolve_credential
+from .modules.auth.pi_router import build_router as pi_auth_router
 from .modules.auth.router import build_router as auth_router
 from .modules.auth.service import AuthService
 from .modules.classes.router import build_router as classes_router
 from .modules.classes.service import ClassService
+from .modules.dashboard.router import build_router as dashboard_router
+from .modules.dashboard.service import DashboardService
+from .modules.grading.router import build_router as grading_router
+from .modules.grading.service import GradingService
+from .modules.knowledge.router import build_router as knowledge_router
+from .modules.knowledge.service import KnowledgeService
 from .modules.media.router import build_router as media_router
 from .modules.media.service import MediaService
 from .modules.papers.router import build_router as papers_router
 from .modules.papers.service import PaperService
+from .modules.question_import_jobs.router import build_router as import_jobs_router
+from .modules.question_import_jobs.service import QuestionImportJobService
+from .modules.question_import_jobs.worker import MatchingWorker
+from .modules.question_imports.router import build_router as question_imports_router
+from .modules.question_imports.service import QuestionImportService
+from .modules.question_recognitions.router import build_router as recognitions_router
+from .modules.question_recognitions.service import RecognitionService
+from .modules.question_recognitions.worker import RecognitionWorker
 from .modules.questions.router import build_router as questions_router
 from .modules.questions.service import QuestionService
+from .modules.student_analysis.router import build_router as student_analysis_router
+from .modules.student_analysis.service import StudentAnalysisService
+from .modules.student_tasks.router import build_router as student_tasks_router
+from .modules.student_tasks.service import StudentTaskService
+from .modules.student_tasks.worker import AutoSubmitWorker
+from .modules.tasks.router import build_router as tasks_router
+from .modules.tasks.service import TaskService
 from .request_policy import find_policy
 from .security import check_origin
 
@@ -49,7 +76,7 @@ def error_response(request, error, settings, headers=None):
     response = JSONResponse(error.body(trace), status_code=error.status, headers=response_headers)
     if error.clear_cookie:
         response.delete_cookie(
-            settings.cookie_name,
+            getattr(request.state, "auth_cookie_name", settings.cookie_name),
             path="/",
             secure=settings.cookie_secure,
             httponly=True,
@@ -77,6 +104,7 @@ def validation_error(errors):
 class RequestBoundary:
     def __init__(self, app, settings, auth):
         self.app, self.settings, self.auth = app, settings, auth
+        self.import_gate = Lock()
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -91,6 +119,10 @@ class RequestBoundary:
         status = 500
         started = monotonic()
         sent = False
+        importing = operation is not None and operation.operation_id in {"A55", "A69"}
+        recognizing = operation is not None and operation.operation_id == "A62"
+        admitted = False
+        spool = None
 
         async def traced_send(message):
             nonlocal status, sent
@@ -108,7 +140,7 @@ class RequestBoundary:
                         b"cache-control",
                         b"private, no-store"
                         if operation is not None
-                        and operation.operation_id == "A12"
+                        and operation.operation_id in {"A12", "A66"}
                         and status == 200
                         else b"no-store",
                     ),
@@ -116,6 +148,9 @@ class RequestBoundary:
             await send(message)
 
         try:
+            credential = (
+                resolve_credential(request, self.settings) if operation is not None else None
+            )
             if method in {"POST", "PUT", "PATCH", "DELETE"}:
                 if len(headers.getlist("origin")) > 1:
                     raise ApiError("ORIGIN_NOT_ALLOWED")
@@ -123,7 +158,7 @@ class RequestBoundary:
             if operation is not None:
                 if len(headers.getlist("x-csrf-token")) > 1:
                     raise ApiError("CSRF_INVALID")
-                raw = request.cookies.get(self.settings.cookie_name)
+                raw = credential
                 if operation.authenticated:
                     await run_in_threadpool(
                         self.auth.precheck,
@@ -131,7 +166,17 @@ class RequestBoundary:
                         headers.get("x-csrf-token"),
                         check_write=method in {"POST", "PUT", "PATCH", "DELETE"},
                         teacher=operation.teacher,
+                        student=operation.student,
                     )
+                if self.settings.recognition_archived and operation.operation_id in {
+                    "A62",
+                    "A63",
+                    "A64",
+                    "A65",
+                    "A66",
+                }:
+                    # Refuse before reading uploads, validating archived request DTOs or touching jobs.
+                    raise ApiError("RECOGNITION_ARCHIVED")
                 pairs = request.query_params.multi_items()
                 if len({key for key, _ in pairs}) != len(pairs) or any(
                     key not in operation.query_fields for key, _ in pairs
@@ -155,9 +200,21 @@ class RequestBoundary:
                     )
                     if media_type != expected:
                         raise ApiError("UNSUPPORTED_MEDIA_TYPE")
+            # Admission happens before accepting the large body; this lock is process-local.
+            if importing:
+                admitted = self.import_gate.acquire(blocking=False)
+                if not admitted:
+                    raise ApiError("RATE_LIMITED", retry_after=1)
+                # Finally owns cleanup across disconnects, validation failures and ASGI responses.
+            if importing or recognizing:
+                spool = SpooledTemporaryFile(max_size=1024 * 1024, mode="w+b")  # noqa: SIM115 -- finally owns cleanup
             # Count actual bytes, including chunked requests and multipart framing.
             limit = (
-                self.settings.upload_max_body_bytes
+                self.settings.recognition_max_body_bytes
+                if recognizing
+                else self.settings.import_max_body_bytes
+                if importing
+                else self.settings.upload_max_body_bytes
                 if operation is not None and operation.body_kind == "multipart"
                 else self.settings.max_body_bytes
             )
@@ -170,10 +227,15 @@ class RequestBoundary:
                 size += len(chunk)
                 if size > limit:
                     raise ApiError("PAYLOAD_TOO_LARGE")
-                chunks.append(chunk)
+                if spool is not None:
+                    await run_in_threadpool(spool.write, chunk)
+                else:
+                    chunks.append(chunk)
                 if not message.get("more_body", False):
                     break
             payload = b"".join(chunks)
+            if spool is not None:
+                await run_in_threadpool(spool.seek, 0)
             if operation is not None and operation.body_kind == "none" and payload:
                 raise ApiError(
                     "VALIDATION_ERROR",
@@ -190,6 +252,11 @@ class RequestBoundary:
             async def body_receive():
                 nonlocal delivered
                 if not delivered:
+                    if spool is not None:
+                        chunk = await run_in_threadpool(spool.read, 64 * 1024)
+                        more = spool.tell() < size
+                        delivered = not more
+                        return {"type": "http.request", "body": chunk, "more_body": more}
                     delivered = True
                     return {"type": "http.request", "body": payload, "more_body": False}
                 return await receive()
@@ -210,6 +277,13 @@ class RequestBoundary:
                     scope, receive, traced_send
                 )
         finally:
+            if spool is not None:
+                try:
+                    spool.close()
+                except OSError:
+                    LOGGER.warning("import_spool_cleanup_failed trace=%s", trace)
+            if admitted:
+                self.import_gate.release()
             # Never include query strings, body values, Cookie, or database exceptions.
             LOGGER.info(
                 "request trace=%s method=%s status=%s duration_ms=%.1f",
@@ -227,6 +301,10 @@ def create_app(settings: Settings | None = None):
         handler = logging.StreamHandler()
         handler.setFormatter(logging.Formatter("%(levelname)s %(message)s"))
         LOGGER.addHandler(handler)
+    auto_submit_logger = logging.getLogger("qingjuan.auto_submit")
+    auto_submit_logger.setLevel(logging.INFO)
+    if not auto_submit_logger.handlers:
+        auto_submit_logger.addHandler(LOGGER.handlers[0])
     db = Database(settings)
     auth = AuthService(db, settings)
 
@@ -235,8 +313,20 @@ def create_app(settings: Settings | None = None):
         # Keep liveness available during DB outages; business calls fail explicitly with 503.
         logging.getLogger("psycopg.pool").setLevel(logging.CRITICAL)
         db.pool.open(wait=False)
-        yield
-        db.pool.close()
+        try:
+            if settings.auto_submit_enabled:
+                await app.state.auto_submit.start()
+            if app.state.recognitions.configured:
+                await app.state.recognition_worker.start()
+            if app.state.question_import_jobs.configured:
+                await app.state.matching_worker.start()
+            yield
+        finally:
+            await app.state.recognition_worker.stop()
+            await app.state.matching_worker.stop()
+            if settings.auto_submit_enabled:
+                await app.state.auto_submit.stop()
+            db.pool.close()
 
     app = FastAPI(
         title="青卷本地服务",
@@ -250,13 +340,43 @@ def create_app(settings: Settings | None = None):
     questions = QuestionService(auth)
     media = MediaService(auth, settings.media_root)
     app.state.questions, app.state.media = questions, media
+    app.state.recognitions = RecognitionService(auth, settings)
+    app.state.recognition_worker = RecognitionWorker(app.state.recognitions)
+    question_imports = QuestionImportService(auth, settings.media_root)
+    app.state.question_imports = question_imports
+    app.state.question_import_jobs = QuestionImportJobService(auth, settings)
+    app.state.matching_worker = MatchingWorker(app.state.question_import_jobs)
     papers = PaperService(auth)
     app.state.papers = papers
+    tasks = TaskService(auth)
+    app.state.tasks = tasks
+    app.state.knowledge = KnowledgeService(auth, settings.knowledge_maintainer_ids)
+    app.state.student_tasks = StudentTaskService(auth)
+    app.state.grading = GradingService(auth)
+    app.state.analytics = AnalyticsService(auth)
+    app.state.student_analysis = StudentAnalysisService(auth)
+    app.state.dashboard = DashboardService(auth)
+    app.state.auto_submit = AutoSubmitWorker(
+        db,
+        interval_seconds=settings.auto_submit_interval_seconds,
+        batch_size=settings.auto_submit_batch_size,
+    )
+    app.include_router(student_tasks_router(app.state.student_tasks, settings))
+    app.include_router(grading_router(app.state.grading, settings))
+    app.include_router(analytics_router(app.state.analytics, settings))
+    app.include_router(student_analysis_router(app.state.student_analysis, settings))
+    app.include_router(dashboard_router(app.state.dashboard, settings))
+    app.include_router(knowledge_router(app.state.knowledge, settings))
     app.include_router(auth_router(auth, settings))
+    app.include_router(pi_auth_router(auth, settings))
     app.include_router(classes_router(ClassService(auth), settings))
+    app.include_router(question_imports_router(question_imports, settings))
+    app.include_router(import_jobs_router(app.state.question_import_jobs, settings))
+    app.include_router(recognitions_router(app.state.recognitions, settings))
     app.include_router(questions_router(questions, settings))
     app.include_router(media_router(media, settings))
     app.include_router(papers_router(papers, settings))
+    app.include_router(tasks_router(tasks, settings))
     app.add_middleware(RequestBoundary, settings=settings, auth=auth)
 
     @app.exception_handler(ApiError)

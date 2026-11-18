@@ -42,18 +42,20 @@ class CommonContent(StrictModel):
     subject: str = Field(min_length=1, max_length=64)
     stem: Blocks
     rubric: str = Field(max_length=10000)
-    knowledgeTags: list[Annotated[str, Field(min_length=1, max_length=50)]] = Field(max_length=20)
+    knowledgePointIds: list[Annotated[UUID, Field(strict=False)]] = Field(
+        min_length=1, max_length=20
+    )
 
     @field_validator("subject", mode="before")
     @classmethod
     def normalized_subject(cls, value):
         return value.strip() if isinstance(value, str) else value
 
-    @field_validator("knowledgeTags", mode="before")
+    @field_validator("knowledgePointIds")
     @classmethod
-    def normalized_tags(cls, value):
-        if isinstance(value, list):
-            return [tag.strip() if isinstance(tag, str) else tag for tag in value]
+    def unique_points(cls, value):
+        if len(value) != len(set(value)):
+            raise ValueError("duplicate knowledge point")
         return value
 
 
@@ -151,8 +153,9 @@ class QuestionFilters(BaseModel):
     keyword: str = Field(default="", max_length=100)
     questionType: QuestionType | None = None
     subject: str | None = Field(default=None, min_length=1, max_length=64)
-    status: Literal["active", "archived", "all"] = "active"
-    knowledgeTag: str | None = Field(default=None, min_length=1, max_length=50)
+    status: Literal["draft", "active", "archived", "all"] = "active"
+    knowledgeNodeIds: list[UUID] = Field(default_factory=list, max_length=100)
+    knowledgeMatch: Literal["any", "all"] = "any"
 
     @field_validator("page", "pageSize", mode="before")
     @classmethod
@@ -161,7 +164,14 @@ class QuestionFilters(BaseModel):
             raise ValueError("integer query parameter required")
         return value
 
-    @field_validator("subject", "knowledgeTag", mode="before")
+    @field_validator("subject", mode="before")
     @classmethod
     def normalized_filter(cls, value):
         return value.strip() if isinstance(value, str) else value
+
+    @field_validator("knowledgeNodeIds", mode="before")
+    @classmethod
+    def node_query(cls, value):
+        if isinstance(value, str):
+            return value.split(",") if value else []
+        return value

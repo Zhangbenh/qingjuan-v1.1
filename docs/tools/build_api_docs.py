@@ -5,6 +5,8 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 spec=json.loads((ROOT/'docs/openapi.json').read_text())
 schemas=spec['components']['schemas']
+archived_ids={operation['operationId'] for methods in spec['paths'].values() for operation in methods.values() if operation.get('x-runtime-status')=='archived'}
+available_count=sum(len(methods) for methods in spec['paths'].values())-len(archived_ids)
 
 def deref(value):
     if '$ref' not in value:return value
@@ -115,7 +117,7 @@ def inline_tables(value):
 
 model_lines=['# API 字段模型 V1',
 '',
-'日期：2026-11-10。由 [OpenAPI](openapi.json) 的字段定义整理；接口使用位置见 [接口参考](api-reference.md)。这些是契约模型；当前真实服务已实现 A01—A04、A06—A35，其余实现范围见 [后端说明](../backend/README.md)。',
+f'日期：2026-11-17。由 [OpenAPI](openapi.json) 的字段定义整理；接口使用位置见 [接口参考](api-reference.md)。保留68个历史操作编号，当前{available_count}项可用，图片识题A62—A66共{len(archived_ids)}项已归档。历史识题模型只供追溯，见[归档说明](question-recognition-archive.md)。',
 '',
 '固定对象均拒绝未知字段。必填与可空分别判断：字段可以“必填且可空”。数组和嵌套对象沿引用展开；额外跨字段、权限与状态规则仍须后端执行。',
 '',
@@ -167,7 +169,7 @@ common_errors={'INVALID_JSON',
 'RATE_LIMITED'}
 reference=['# 青卷 API 请求与返回字段参考 V1',
 '',
-'日期：2026-11-10。第一阶段设计已补齐：**54 个首轮接口**的参数、返回模型、状态码及业务错误；**3 个学情接口继续预留**。本文件不代表后端已经实现。',
+f'日期：2026-11-17。保留**68个操作编号**，其中**{available_count}项当前可用**，**图片识题A62—A66共{len(archived_ids)}项已归档**；另有班级与年级2个学情接口预留。归档接口当前只返回统一不可用错误，原请求模型用于追溯，见[归档说明](question-recognition-archive.md)。',
 '',
 '- [接口清单与业务规则](api-contract.md)',
 '- [全部字段模型](api-models.md)',
@@ -260,10 +262,10 @@ expanded.get('required',
             reference += inline_tables(expanded)
     else:reference+=['请求体：无。',
 '']
-    reference+=['成功返回：',
-'',
-'| HTTP | 模型或内容 | 说明 |',
-'| --- | --- | --- |']
+    if operation.get('x-runtime-status')=='archived':
+        reference+=['历史请求已归档，当前无成功返回。', '']
+    else:
+        reference+=['成功返回：', '', '| HTTP | 模型或内容 | 说明 |', '| --- | --- | --- |']
     for status,result in operation['responses'].items():
         if not status.startswith('2'):continue
         if '$ref' in result:result=deref(result)
@@ -284,7 +286,7 @@ key=int)
 '']
 reference+=['## 后续预留接口',
 '',
-'以下仅保留方向，不生成空响应接口，也不计入54项首轮实现验收。',
+'以下仅保留方向，不生成空响应接口，也不计入已实现业务验收。',
 '',
  '| 编号 | 路径 | 已知必填筛选 | 状态 |',
 '| --- | --- | --- | --- |']
@@ -293,13 +295,13 @@ for item in spec['x-reserved-endpoints']:
 reference+=['',
 '## 第一阶段校验范围',
 '',
-'OpenAPI结构、模型引用、54项操作计数、参数位置、示例模型及字段白名单通过静态校验。校验结果详见[校验记录](api-stage1-checks.md)。这是第一阶段历史静态校验；当前基础服务的权限、事务、会话和浏览器验证见 [后端验收](../backend/ACCEPTANCE.md)。',
+'静态检查覆盖OpenAPI结构、模型引用、68项操作计数、参数位置、正反例及学生字段白名单。第一阶段历史记录见[校验记录](api-stage1-checks.md)；首轮收尾结果见[收尾验收](first-round-cleanup-acceptance.md)。权限、事务、会话和浏览器的运行验证见[后端验收](../backend/ACCEPTANCE.md)。',
 '']
 (ROOT/'docs/api-reference.md').write_text('\n'.join(reference)+'\n')
 
 errors=['# 青卷 API 错误码 V1',
 '',
-'日期：2026-11-10。错误定义来自 [OpenAPI](openapi.json)；逐接口允许的错误见 [接口参考](api-reference.md)。基础服务已实现其中适用错误的统一处理；其他业务错误随对应接口实现，实际范围见 [后端说明](../backend/README.md)。',
+f'日期：2026-11-17。错误定义来自 [OpenAPI](openapi.json)；逐接口允许的错误见 [接口参考](api-reference.md)。当前{available_count}项业务可用，识题A62—A66已归档并返回 `RECOGNITION_ARCHIVED`。旧识题错误码保留用于历史记录，见[归档说明](question-recognition-archive.md)。',
 '',
 '## 统一错误格式',
 '',

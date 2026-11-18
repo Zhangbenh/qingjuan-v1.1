@@ -1,0 +1,139 @@
+import { randomBytes } from "node:crypto";
+import { expect, test, type Page } from "@playwright/test";
+import { selectPoint } from "./knowledge-support";
+const teacher = { login: process.env.QINGJUAN_E2E_TEACHER_A_LOGIN, password: process.env.QINGJUAN_E2E_TEACHER_A_PASSWORD };
+const teacherB = { login: process.env.QINGJUAN_E2E_TEACHER_B_LOGIN, password: process.env.QINGJUAN_E2E_TEACHER_B_PASSWORD };
+test.skip(process.env.QINGJUAN_E2E_DISPOSABLE !== "1" || !process.env.QINGJUAN_BACKEND_URL || !teacher.login || !teacher.password || !teacherB.login || !teacherB.password, "只使用隔离真实后端与测试专用视觉provider");
+test.setTimeout(120_000);
+const suffix = randomBytes(4).toString("hex");
+async function login(page: Page, account = teacher) {
+  await page.goto("/live/login"); await page.getByLabel("账号", { exact: true }).fill(account.login!); await page.getByLabel("密码", { exact: true }).fill(account.password!); await page.getByRole("button", { name: "登录", exact: true }).click(); await expect(page.getByTestId("live-identity")).toBeVisible();
+}
+async function headers(page: Page) { const state = await (await page.request.get("/api/v1/me")).json(); return { Origin: new URL(page.url()).origin, "X-CSRF-Token": state.csrfToken }; }
+async function confirm(page: Page, name: string) { await page.getByRole("dialog", { name, exact: true }).getByRole("button", { name: "确认", exact: true }).click(); }
+async function png(page: Page) { const data = await page.evaluate(() => { const c = document.createElement("canvas"); c.width = 16; c.height = 16; const ctx = c.getContext("2d")!; ctx.fillStyle = "#0f766e"; ctx.fillRect(0, 0, 16, 16); return c.toDataURL("image/png").split(",")[1]!; }); return { name: `question-${suffix}.png`, mimeType: "image/png", buffer: Buffer.from(data, "base64") }; }
+async function selectSource(page: Page) {
+  await page.goto("/live/teacher/questions/recognitions"); await page.getByRole("combobox", { name: "识题册书", exact: true }).press("Enter"); await page.getByRole("option", { name: /科学.*验证出版社.*验证版/ }).click(); await page.getByLabel("选择识题图片", { exact: true }).setInputFiles(await png(page));
+}
+async function recognize(page: Page) {
+  await selectSource(page); await page.getByRole("button", { name: "开始识别并生成草稿", exact: true }).click(); await expect(page).toHaveURL(/\/recognitions\/[0-9a-f-]+$/); const id = new URL(page.url()).pathname.split("/").at(-1)!;
+  await expect.poll(async () => { const j = await (await page.request.get(`/api/v1/teacher/question-recognitions/${id}`)).json(); return j.status; }).toBe("completed");
+  await page.getByRole("button", { name: "刷新任务", exact: true }).click(); await expect(page.getByRole("button", { name: "打开题库校对", exact: true })).toBeVisible(); const job = await (await page.request.get(`/api/v1/teacher/question-recognitions/${id}`)).json(); return { jobId: id, questionId: job.items[0].questionId as string, job };
+}
+async function readQuestion(page: Page, id: string) { const response = await page.request.get(`/api/v1/teacher/questions/${id}`); expect(response.status()).toBe(200); return response.json(); }
+async function confirmSourceQuality(page: Page) {
+  await page.getByText("我已对照原图核对当前题目", { exact: true }).click();
+  await expect(page.getByRole("checkbox", { name: "我已对照原图核对当前题目", exact: true })).toBeChecked();
+  await page.getByRole("textbox", { name: "质量核对说明", exact: true }).fill("已对照测试原图核对题干、配图、选项、参考答案及知识点。");
+  await page.getByRole("button", { name: "保存草稿与核对记录", exact: true }).click();
+  await expect(page.getByText("已保存并重新读取。", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "确认为可用", exact: true })).toBeEnabled();
+}
+
+test("手工空值草稿刷新不造答案或分值，确认检查失败仍保留输入，补齐后原题号可用", async ({ page }) => {
+  await login(page);
+  const response = await page.request.post("/api/v1/teacher/questions", { headers: await headers(page), data: { status: "draft", defaultScore: null, content: { questionType: null, subject: "科学", stem: [{ type: "text", text: `空值草稿-${suffix}` }], options: [], blankCount: null, referenceAnswer: null, rubric: "", knowledgePointIds: [] } } });
+  expect(response.status(), await response.text()).toBe(201); const q = await response.json();
+  await page.goto(`/live/teacher/questions/${q.id}/edit?status=draft`); await expect(page.getByRole("textbox", { name: "题目默认分值", exact: true })).toHaveValue(""); await expect(page.getByRole("combobox", { name: "编辑题型", exact: true })).toHaveValue("");
+  await page.getByRole("button", { name: "保存草稿", exact: true }).click(); await expect(page.getByText("已保存并重新读取。", { exact: true })).toBeVisible(); await page.reload(); await expect(page.getByRole("textbox", { name: "题目默认分值", exact: true })).toHaveValue("");
+  await page.getByRole("button", { name: "确认为可用", exact: true }).click(); await confirm(page, "确认为可用"); await expect.poll(async () => (await readQuestion(page, q.id)).status).toBe("draft"); await expect(page.getByRole("textbox", { name: "题干文字 1", exact: true })).toHaveValue(`空值草稿-${suffix}`);
+  await expect(page.getByRole("combobox", { name: "编辑题型", exact: true })).toBeEnabled(); await page.locator(".el-select").filter({ has: page.getByRole("combobox", { name: "编辑题型", exact: true }) }).click(); await page.getByRole("option", { name: "简答题", exact: true }).click(); await confirm(page, "切换题型"); await page.getByRole("textbox", { name: "题目默认分值", exact: true }).fill("2.5"); await page.getByRole("textbox", { name: "简答参考答案", exact: true }).fill("教师已核对答案"); await selectPoint(page, "观察");
+  await page.getByRole("button", { name: "确认为可用", exact: true }).click(); await confirm(page, "确认为可用"); await expect(page.getByText("题目已确认为可用，题号保持不变。", { exact: true })).toBeVisible(); const after = await readQuestion(page, q.id); expect(after.id).toBe(q.id); expect(after.status).toBe("active"); expect(after.defaultScore).toBe(2.5);
+});
+
+test("图片生成真实图文草稿，人工校对和知识点重推荐不互相覆盖，确认后组卷使用同一题", async ({ page }) => {
+  await login(page); const { jobId, questionId } = await recognize(page); const q = await readQuestion(page, questionId); expect(q.status).toBe("draft"); expect(q.content.stem.map((b: { type: string }) => b.type)).toEqual(["text", "image"]); expect(q.content.knowledgePointIds).toHaveLength(1);
+  await page.getByRole("button", { name: "打开题库校对", exact: true }).click(); await expect(page.locator(".recognition-context img")).toBeVisible(); await expect(page.getByText("AI推断，待教师核对", { exact: false }).first()).toBeVisible();
+  await page.getByRole("textbox", { name: "题干文字 1", exact: true }).fill(`人工校对-${suffix}：观察实验，记录物体的变化。`); await page.getByRole("button", { name: "保存草稿", exact: true }).click(); await expect(page.getByText("已保存并重新读取。", { exact: true })).toBeVisible(); const saved = await readQuestion(page, questionId);
+  await page.getByRole("button", { name: "重新推荐知识点", exact: true }).click(); await expect.poll(async () => (await (await page.request.get(`/api/v1/teacher/question-recognitions/${jobId}`)).json()).status).toBe("completed"); await expect(page.getByText("新建议已返回，请核对后主动采用。", { exact: true })).toBeVisible(); expect((await readQuestion(page, questionId)).updatedAt).toBe(saved.updatedAt);
+  await page.getByRole("button", { name: "采用所选知识点", exact: true }).click(); await expect(page.getByText("知识点建议已载入当前输入，仍需保存。", { exact: true })).toBeVisible(); await expect(page.locator(".knowledge-group .el-tag").filter({ hasText: "观察" })).toBeVisible(); await page.getByRole("button", { name: "保存草稿", exact: true }).click(); await expect(page.getByText("已保存并重新读取。", { exact: true })).toBeVisible();
+  for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) { await page.setViewportSize({ width: width!, height: height! }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); const box = await page.getByRole("button", { name: "确认为可用", exact: true }).boundingBox(); expect(box && box.y >= 0 && box.y + box.height <= height!).toBeTruthy(); await page.evaluate(() => window.scrollTo(0, 0)); await page.screenshot({ path: `test-results/live-recognition-${width}.png`, fullPage: true, animations: "disabled" }); await page.screenshot({ path: `test-results/live-recognition-viewport-${width}.png`, animations: "disabled" }); }
+  await confirmSourceQuality(page);
+  await page.getByRole("button", { name: "确认为可用", exact: true }).click(); await confirm(page, "确认为可用"); await expect(page.getByText("题目已确认为可用，题号保持不变。", { exact: true })).toBeVisible(); expect((await readQuestion(page, questionId)).status).toBe("active");
+  await page.goto("/live/teacher/papers/new"); await page.getByRole("textbox", { name: "试卷名称", exact: true }).fill(`识题组卷-${suffix}`); await page.getByRole("textbox", { name: "试卷学科", exact: true }).fill("科学"); await page.getByRole("textbox", { name: "试卷学科", exact: true }).press("Tab"); await page.getByRole("button", { name: "从题库选题", exact: true }).click(); const dialog = page.getByRole("dialog", { name: "从题库选题", exact: true }); const row = dialog.locator(".el-table__row").filter({ hasText: `人工校对-${suffix}` }); await row.getByRole("button", { name: "加入本卷", exact: true }).click(); await dialog.getByRole("button", { name: "完成选题", exact: true }).click(); await page.getByRole("button", { name: "保存整卷", exact: true }).click(); await expect(page).toHaveURL(/\/papers\/[0-9a-f-]+\/edit/); const paperId = new URL(page.url()).pathname.split("/").at(-2)!; const paper = await (await page.request.get(`/api/v1/teacher/papers/${paperId}`)).json(); expect(paper.items[0].sourceQuestionId).toBe(questionId);
+});
+
+test("创建任务已提交但响应丢失，仅查询恢复原任务，不重复识别或生成草稿", async ({ page }) => {
+  await login(page); await selectSource(page); let calls = 0, createdId = "";
+  await page.route("**/api/v1/teacher/question-recognitions", async (route) => { if (route.request().method() !== "POST") return route.continue(); calls++; const response = await route.fetch(); expect(response.status()).toBe(201); createdId = (await response.json()).id; await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: { code: "DEPENDENCY_UNAVAILABLE", message: "测试回执丢失" }, traceId: "00000000-0000-4000-8000-000000000001" }) }); });
+  await page.getByRole("button", { name: "开始识别并生成草稿", exact: true }).click(); await expect(page.getByRole("alert").filter({ hasText: "创建结果尚未确认" })).toBeVisible(); expect(calls).toBe(1); await page.reload(); await page.getByRole("button", { name: "核对上次创建请求", exact: true }).click(); await expect(page).toHaveURL(new RegExp(`/recognitions/${createdId}$`)); expect(calls).toBe(1);
+  await expect.poll(async () => (await (await page.request.get(`/api/v1/teacher/question-recognitions/${createdId}`)).json()).draftCount).toBe(1);
+});
+
+test("质量检查阻止带原题号草稿启用，定位后修正并记录核对，重新复核不覆盖人工题面", async ({ page }) => {
+  await login(page); const { jobId, questionId } = await recognize(page);
+  await page.getByRole("button", { name: "打开题库校对", exact: true }).click();
+  const original = await readQuestion(page, questionId);
+  await expect(page.getByText("配图须逐一核对完整边界、图内标注和比例尺，AI未报错也需核对。", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "确认为可用", exact: true })).toBeDisabled();
+  expect(original.recognition.quality.issues.some((item: { code: string; state: string }) => item.code === "SOURCE_REVIEW_REQUIRED" && item.state === "open")).toBe(true);
+  await page.getByText("显示来源区域（点击问题可高亮）", { exact: true }).click();
+  await expect(page.locator(".source-region-overlay")).toBeVisible();
+  await page.locator(".source-region-overlay g").first().click();
+  await expect(page.locator('[data-quality-field="stem.1"]')).toHaveClass(/quality-field-active/);
+  await page.getByRole("textbox", { name: "题干文字 1", exact: true }).fill("）17.观察实验，记录物体的变化。");
+  await page.getByRole("button", { name: "保存草稿", exact: true }).click();
+  await expect(page.getByText("已保存并重新读取。", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "确认为可用", exact: true })).toBeDisabled();
+  const bad = await readQuestion(page, questionId);
+  const issue = bad.recognition.quality.issues.find((item: { requiresEdit: boolean; state: string }) => item.requiresEdit && item.state === "open");
+  expect(issue).toBeTruthy();
+  const issueRow = page.locator(`[data-quality-issue="${issue.id}"]`);
+  await expect(issueRow.getByText("请修改对应内容并保存，不能直接勾选通过。", { exact: true })).toBeVisible();
+  await expect(issueRow.getByRole("checkbox")).toHaveCount(0);
+  await issueRow.getByRole("button", { name: "定位编辑位置", exact: true }).click();
+  await expect(page.locator('[data-quality-field="stem.0"]')).toHaveClass(/quality-field-active/);
+  await issueRow.getByRole("button", { name: "定位原图", exact: true }).click();
+  await expect(page.locator(".recognition-source-image").getByText("该项尚无可靠的精确位置，请核对整张原图。", { exact: true })).toBeVisible();
+  const denied = await page.request.patch(`/api/v1/teacher/questions/${questionId}/status`, { headers: await headers(page), data: { status: "active", expectedUpdatedAt: bad.updatedAt } });
+  expect(denied.status()).toBe(409); expect((await denied.json()).error.code).toBe("QUESTION_REVIEW_REQUIRED");
+  await page.getByRole("textbox", { name: "题干文字 1", exact: true }).fill(`质量校对-${suffix}：观察实验，记录物体的变化。`);
+  await page.getByRole("button", { name: "保存草稿", exact: true }).click();
+  await expect(page.getByText("已保存并重新读取。", { exact: true })).toBeVisible();
+  await confirmSourceQuality(page);
+  const saved = await readQuestion(page, questionId); expect(saved.id).toBe(original.id); expect(saved.recognition.quality.status).toBe("checked");
+  const request = page.waitForResponse((response) => response.url().endsWith(`/question-recognitions/${jobId}/runs`) && response.request().method() === "POST");
+  await page.getByRole("button", { name: "重新对照原图复核", exact: true }).click();
+  expect((await request).status()).toBe(202);
+  await expect(page.getByText("原图复核已返回，请查看质量问题；新建议需主动采用，当前输入未被覆盖。", { exact: true })).toBeVisible();
+  const checked = await readQuestion(page, questionId); expect(checked.updatedAt).toBe(saved.updatedAt); expect(checked.content).toEqual(saved.content);
+});
+
+test("来源草稿删除后重试不复活，跨教师不能读取任务或原图", async ({ page, context }) => {
+  await login(page); const { jobId, questionId, job } = await recognize(page); await page.getByRole("button", { name: "打开题库校对", exact: true }).click(); await page.getByRole("button", { name: "删除草稿", exact: true }).click(); await confirm(page, "删除草稿"); await expect(page).toHaveURL(/\/teacher\/questions\?/); expect((await page.request.get(`/api/v1/teacher/questions/${questionId}`)).status()).toBe(404);
+  const current = await (await page.request.get(`/api/v1/teacher/question-recognitions/${jobId}`)).json(); expect(current.items[0].status).toBe("discarded"); const retry = await page.request.post(`/api/v1/teacher/question-recognitions/${jobId}/runs`, { headers: await headers(page), data: { requestId: crypto.randomUUID(), mode: "recognize", itemKeys: [current.items[0].itemKey], expectedUpdatedAt: current.updatedAt } }); expect(retry.status()).toBe(409);
+  const other = await context.newPage(); await other.goto("/live/account"); await other.getByRole("button", { name: "退出登录", exact: true }).click(); await login(other, teacherB); expect((await other.request.get(`/api/v1/teacher/question-recognitions/${jobId}`)).status()).toBe(404); expect((await other.request.get(`/api/v1/teacher/question-recognitions/${jobId}/files/${job.items[0].fileId}`)).status()).toBe(404); await page.bringToFront(); await page.evaluate(() => window.dispatchEvent(new Event("focus"))); await expect(page.getByTestId("live-identity")).toContainText("验证教师乙"); await expect(page.locator(".recognition-context")).toHaveCount(0);
+});
+
+test("原图手工裁图可放入指定选项，保存前不改数据库，刷新后图文归属保留", async ({ page }) => {
+  await login(page); const { questionId } = await recognize(page); const before = await readQuestion(page, questionId);
+  await page.getByRole("button", { name: "打开题库校对", exact: true }).click();
+  await page.getByRole("button", { name: "从原图重新裁图／放入选项", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "从原图重新裁取配图", exact: true });
+  await expect(dialog.locator(".crop-stage img")).toBeVisible();
+  await expect.poll(() => dialog.locator(".crop-stage img").evaluate((node: HTMLImageElement) => node.complete && node.naturalWidth > 0)).toBe(true);
+  await dialog.locator(".crop-stage").hover(); // Wait for the dialog transition to settle before using pointer coordinates.
+  const box = await dialog.locator(".crop-stage img").boundingBox(); expect(box).not.toBeNull();
+  await page.mouse.move(box!.x + box!.width * .1, box!.y + box!.height * .1); await page.mouse.down(); await page.mouse.move(box!.x + box!.width * .9, box!.y + box!.height * .9); await page.mouse.up();
+  await expect(dialog.getByRole("status")).toContainText("像素");
+  await dialog.locator(".el-select").filter({ has: page.getByRole("combobox", { name: "裁图放入位置", exact: true }) }).click(); await page.getByRole("option", { name: "选项 A", exact: true }).click();
+  await dialog.locator(".el-select").filter({ has: page.getByRole("combobox", { name: "裁图替换图片", exact: true }) }).click(); await page.getByRole("option", { name: /题干 · 图片块/ }).click();
+  await dialog.getByRole("button", { name: "加入当前草稿", exact: true }).click(); await expect(dialog).not.toBeVisible();
+  await expect(page.getByText("裁图已放入对应位置，请核对预览并保存草稿。", { exact: true })).toBeVisible();
+  expect((await readQuestion(page, questionId)).updatedAt).toBe(before.updatedAt);
+  await page.getByRole("button", { name: "保存草稿", exact: true }).click(); await expect(page.getByText("已保存并重新读取。", { exact: true })).toBeVisible();
+  await page.reload(); const after = await readQuestion(page, questionId);
+  expect(after.content.stem.filter((block: { type: string }) => block.type === "image")).toHaveLength(0);
+  const option = after.content.options.find((row: { id: string }) => row.id === "A"); expect(option.content.some((block: { type: string }) => block.type === "text")).toBe(true); expect(option.content.filter((block: { type: string }) => block.type === "image")).toHaveLength(1);
+  expect(option.content.find((block: { type: string }) => block.type === "image").alt).toBe("选项A配图");
+  for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
+    await page.setViewportSize({ width: width!, height: height! });
+    await expect.poll(() => page.evaluate(() => ({ width: innerWidth, height: innerHeight }))).toEqual({ width, height });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const saveButton = page.getByRole("button", { name: "保存草稿", exact: true }); await expect(saveButton).toBeVisible();
+    const buttonBox = await saveButton.boundingBox(); expect(buttonBox && buttonBox.x >= 0 && buttonBox.y >= 0 && buttonBox.x + buttonBox.width <= width! && buttonBox.y + buttonBox.height <= height!).toBeTruthy();
+    const previewImage = page.locator(".question-preview-panel .preview-option").first().locator("img");
+    await expect(previewImage).toBeVisible(); await expect.poll(() => previewImage.evaluate((node: HTMLImageElement) => node.complete && node.naturalWidth > 0)).toBe(true);
+    await page.screenshot({ path: `test-results/live-recognition-crop-${width}x${height}.png`, animations: "disabled" });
+  }
+});

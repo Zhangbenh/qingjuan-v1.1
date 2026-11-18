@@ -22,7 +22,7 @@ def validate_content(content):
     ):
         raise ApiError("INVALID_QUESTION")
     option_ids = [option["id"] for option in content["options"]]
-    tags = content["knowledgeTags"]
+    tags = content.get("knowledgePointIds", [])
     if len(option_ids) != len(set(option_ids)) or len(tags) != len(set(tags)):
         raise ApiError("INVALID_QUESTION")
     kind, answer = content["questionType"], content["referenceAnswer"]
@@ -59,7 +59,7 @@ def to_database(content):
         "blank_count": content["blankCount"],
         "reference_answer": content["referenceAnswer"],
         "rubric": content["rubric"],
-        "knowledge_tags": content["knowledgeTags"],
+        "knowledge_tags": content.get("knowledgeTags", []),
     }
 
 
@@ -73,7 +73,7 @@ def _api_blocks(blocks):
 
 
 def to_public(record):
-    return {
+    result = {
         "questionType": record["question_type"],
         "subject": record["subject"],
         "stem": _api_blocks(record["stem"]),
@@ -85,4 +85,27 @@ def to_public(record):
         "referenceAnswer": record["reference_answer"],
         "rubric": record["rubric"],
         "knowledgeTags": record["knowledge_tags"],
+    }
+
+    knowledge = record.get("knowledge_projection") or record.get("knowledge_snapshot")
+    if knowledge is not None:
+        result.update(
+            {
+                key: knowledge[key]
+                for key in ["knowledgePointIds", "knowledgeGroups", "knowledgeTags"]
+            }
+        )
+    else:
+        result.update(
+            knowledgePointIds=[],
+            knowledgeGroups={"books": [], "units": [], "lessons": [], "points": []},
+        )
+    return result
+
+
+def writable(content):
+    return {
+        key: value
+        for key, value in content.items()
+        if key not in {"knowledgeTags", "knowledgeGroups"}
     }

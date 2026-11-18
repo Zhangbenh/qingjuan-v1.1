@@ -75,6 +75,9 @@ def test_partial_paper_writes_fully_roll_back_including_item_ids_and_timestamps(
             changes["subject"] = "数学"
             for item in items:
                 item["content"]["subject"] = "数学"
+                from .knowledge_support import MATH_POINT
+
+                item["content"]["knowledgePointIds"] = [str(MATH_POINT)]
         response = request_write(
             client,
             "PUT",
