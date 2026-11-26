@@ -51,7 +51,16 @@ watch(faceContent, (content, _previous, onCleanup) => {
 </template>
 
 <style scoped>
-.bank-row { display: flex; justify-content: space-between; gap: 12px; padding: 13px 16px; border-bottom: 1px solid #edf0f2; }
+.bank-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 10px 0;
+  padding: 13px 16px;
+  border: 1px solid #bfcfd1;
+  border-radius: 7px;
+  background: #fff;
+}
 .row-content { min-width: 0; flex: 1; }
 .stem-preview { white-space: pre-wrap; overflow-wrap: anywhere; color: #243942; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .bank-face { max-height: 15rem; overflow: hidden; color: #243942; }

@@ -128,7 +128,7 @@ const searchPlaceholder = computed(() => ({ book: "搜索本册题目", director
 .bank-search { display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid #e9eeef; padding: 12px 15px; }
 .bank-search .el-input { flex: 1 1 180px; min-width: 130px; }
 .bank-search select { min-height: 32px; padding: 0 7px; border: 1px solid #d6e0e3; border-radius: 4px; background: #fff; color: #334c57; font: inherit; }
-.bank-scroll, .bank-results { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.bank-scroll, .bank-results { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; background: #f5f8f8; }
 .bank-scroll:focus-visible { outline: 2px solid #0f766e; outline-offset: -2px; }
 .book-section { padding: 0 18px; }
 .book-section:last-child { min-height: max(120px, calc(var(--pane-height) - 67px)); }
@@ -147,8 +147,9 @@ const searchPlaceholder = computed(() => ({ book: "搜索本册题目", director
 .bank-welcome p { color: #536b70; }
 .bank-alert { flex: 0 0 auto; }
 .lesson-error { padding: 8px 10px; color: #9b392f; }
-.result-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #e9eeef; }
+.result-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #e9eeef; background: #fff; }
 .result-heading small { font-weight: normal; color: #536b70; margin-left: 6px; }
+.bank-results > :deep(.bank-row) { margin-inline: 16px; }
 .result-paths { flex-basis: 100%; display: grid; justify-items: start; gap: 4px; }
 .result-path { padding: 0; text-align: left; color: #0b6a5e; text-decoration: underline; text-underline-offset: 2px; }
 .result-pagination { justify-content: flex-end; padding: 10px 16px; }
