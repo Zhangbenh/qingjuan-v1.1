@@ -127,14 +127,12 @@ const searchPlaceholder = computed(() => ({ book: "搜索本册题目", director
 
 <style scoped>
 .bank-layout { --pane-height: max(470px, calc(100dvh - 268px)); display: grid; grid-template-columns: minmax(210px, 250px) minmax(0, 1fr); gap: 16px; min-width: 0; }
-.bank-layout.selecting { --pane-height: 100%; flex: 1; min-height: 0; grid-template-columns: minmax(136px, 176px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 10px; }
+.bank-layout.selecting { --pane-height: 100%; flex: 1; min-height: 0; grid-template-columns: clamp(122px, 10vw, 144px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 10px; }
 .directory, .bank-content { background: #fff; border: 1px solid #dfe7ea; border-radius: 8px; height: var(--pane-height); display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
 .selecting .directory, .selecting .bank-content { min-height: 0; }
 .directory-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 16px; border-bottom: 1px solid #e9eeef; }
 .selecting .directory-heading { padding: 12px; }
 .directory-heading h2 { margin: 0; font-size: 15px; color: #273d45; }
-.selecting .directory-row { padding-left: calc(var(--depth) * 6px); }
-.selecting .directory-toggle, .selecting .directory-spacer { width: 18px; flex-basis: 18px; }
 .directory nav { padding: 8px 7px; overflow: auto; }
 .directory-row { display: flex; align-items: flex-start; gap: 2px; margin: 1px 0; padding-left: calc(var(--depth) * 11px); }
 .directory-toggle, .directory-label, .result-path { background: transparent; border: 0; color: inherit; font: inherit; cursor: pointer; }
@@ -143,6 +141,10 @@ const searchPlaceholder = computed(() => ({ book: "搜索本册题目", director
 .directory-toggle .expanded { transform: rotate(90deg); }
 .directory-label { flex: 1; min-width: 0; text-align: left; padding: 6px 7px; line-height: 1.45; border-radius: 5px; color: #334c57; overflow-wrap: anywhere; }
 .directory-label small { display: block; color: #536b70; font-size: 11px; font-weight: normal; }
+.selecting .directory nav { padding-inline: 4px; }
+.selecting .directory-row { padding-left: calc(var(--depth) * 5px); }
+.selecting .directory-toggle, .selecting .directory-spacer { width: 16px; height: 26px; flex-basis: 16px; }
+.selecting .directory-label { padding: 4px 3px; font-size: 13px; }
 .directory-label.book-label { font-weight: 650; }
 .directory-label:hover, .directory-toggle:hover { background: #f0f6f6; }
 .directory-label[aria-current] { background: #e5f4f0; color: #075d53; font-weight: 650; }
@@ -176,6 +178,9 @@ const searchPlaceholder = computed(() => ({ book: "搜索本册题目", director
 .result-paths { flex-basis: 100%; display: grid; justify-items: start; gap: 4px; }
 .result-path { padding: 0; text-align: left; color: #0b6a5e; text-decoration: underline; text-underline-offset: 2px; }
 .result-pagination { justify-content: flex-end; padding: 10px 16px; }
+.selecting .book-section { padding-inline: 8px; }
+.selecting .bank-results > :deep(.bank-row) { margin-inline: 8px; }
+.selecting :deep(.bank-row) { padding: 10px; }
 @media (max-width: 1060px) { .bank-layout { grid-template-columns: minmax(170px, 205px) minmax(0, 1fr); gap: 10px; } }
 @media (max-width: 720px) { .bank-layout { grid-template-columns: minmax(0, 1fr); } .directory { height: min(240px, 33dvh); } }
 @media (max-width: 720px) { .bank-layout.selecting { grid-template-columns: minmax(0, 1fr); grid-template-rows: min(19dvh, 136px) minmax(0, 1fr); } .selecting .directory { height: 100%; } }

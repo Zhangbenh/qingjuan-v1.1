@@ -2,11 +2,11 @@
 import KnowledgeTags from "../knowledge/KnowledgeTags.vue";
 import BlocksView from "./BlocksView.vue";
 import { questionLabels, type IncompleteQuestion, type MediaAsset } from "./types";
-defineProps<{ question: IncompleteQuestion; assets?: Record<string, MediaAsset>; showReference?: boolean; hideKnowledge?: boolean; scoreText?: string; lazyImages?: boolean }>();
+defineProps<{ question: IncompleteQuestion; assets?: Record<string, MediaAsset>; showReference?: boolean; hideKnowledge?: boolean; hideHeading?: boolean; scoreText?: string; lazyImages?: boolean }>();
 </script>
 <template>
   <article class="real-question-preview">
-    <div class="preview-heading"><el-tag effect="plain">{{ question.content.questionType ? questionLabels[question.content.questionType] : '题型待确定' }}</el-tag><span>{{ question.content.subject || '未填学科' }} · {{ (scoreText ?? question.defaultScore) === null || (scoreText ?? question.defaultScore) === '' ? '分值待填写' : `${scoreText ?? question.defaultScore}分` }}</span></div>
+    <div v-if="!hideHeading" class="preview-heading"><el-tag effect="plain">{{ question.content.questionType ? questionLabels[question.content.questionType] : '题型待确定' }}</el-tag><span>{{ question.content.subject || '未填学科' }} · {{ (scoreText ?? question.defaultScore) === null || (scoreText ?? question.defaultScore) === '' ? '分值待填写' : `${scoreText ?? question.defaultScore}分` }}</span></div>
     <BlocksView :blocks="question.content.stem" :assets="assets" :lazy-images="lazyImages" />
     <div v-for="option in question.content.options" :key="option.id" class="preview-option"><strong>{{ option.id }}.</strong><BlocksView :blocks="option.content" :assets="assets" :lazy-images="lazyImages" /></div>
     <p v-if="question.content.questionType === 'judge'" class="muted">○ 正确　○ 错误</p>

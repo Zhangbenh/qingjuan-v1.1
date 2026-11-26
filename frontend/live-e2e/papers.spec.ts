@@ -145,6 +145,10 @@ async function pngFile(page: Page, index = 1) {
 
 test("五型整卷与五张图、重复来源独立副本、保存两次和三个桌面尺寸", async ({ page }) => {
   await login(page); const subject = `五型-${suffix}`; const bank = await sources(page, subject); await start(page, `组卷闭环-${suffix}`, subject); await addAll(page, 5);
+  const queue = page.getByRole("complementary", { name: "试卷缩略" });
+  const firstCard = queue.locator(".paper-queue-row").first();
+  await expect(queue.getByText("选项D", { exact: true })).toHaveCount(2);
+  await expect(queue.getByText("参考答案", { exact: true })).toHaveCount(0);
   for (let i = 0; i < 5; i++) {
     const question = await openQuestion(page, i + 1);
     await question.getByLabel("题干上传图片", { exact: true }).setInputFiles(await pngFile(page, i + 1));
@@ -159,10 +163,15 @@ test("五型整卷与五张图、重复来源独立副本、保存两次和三�
   await expect(question.locator(".asset-status").last()).toContainText("待上传");
   const stem = question.getByRole("textbox", { name: "题干文字 1", exact: true });
   await expect(stem).toHaveValue(originalStem);
-  await stem.fill(`只改卷内-${suffix}`);
+  const longStem = `只改卷内-${suffix}\n${"请观察实验记录，说明现象并写出你的判断。".repeat(9)}\n写出最后一步的依据。`;
+  await stem.fill(longStem);
   await question.getByRole("textbox", { name: "卷内题目分值", exact: true }).fill("0.29");
   await expect(question.getByRole("button", { name: "保存整卷", exact: true })).toHaveCount(0);
   await finishQuestion(question);
+  const fullStem = firstCard.locator(".queue-question > .blocks-view .block-text");
+  await expect(fullStem).toHaveText(longStem);
+  await expect(fullStem).toHaveCSS("-webkit-line-clamp", "none");
+  await expect(firstCard.getByRole("img", { name: "题目配图" })).toBeVisible();
   const picker = page.getByTestId("paper-picker");
   await picker.getByRole("button", { name: "再次加入", exact: true }).first().click();
   await confirm(page, "重复来源题");
@@ -184,6 +193,12 @@ test("五型整卷与五张图、重复来源独立副本、保存两次和三�
   expect(new URL(page.url()).searchParams.get("itemId")).toBe(selectedId);
   for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
     await page.setViewportSize({ width: width!, height: height! }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const directory = await picker.locator(".directory").boundingBox();
+    const bankPane = await picker.locator(".bank-content").boundingBox();
+    const paperPane = await queue.boundingBox();
+    expect(directory && bankPane && paperPane && directory.x < bankPane.x && bankPane.x < paperPane.x).toBeTruthy();
+    expect(directory!.width).toBeLessThan(150);
+    expect(paperPane!.width).toBeGreaterThan(directory!.width + bankPane!.width);
     const button = await page.getByRole("button", { name: "保存整卷", exact: true }).boundingBox(); expect(button && button.y >= 0 && button.y + button.height <= height!).toBeTruthy(); await page.screenshot({ path: `test-results/live-paper-editor-${width}.png`, fullPage: true, animations: "disabled" });
   }
   await paperAction(page, "复制为新草稿"); await confirm(page, "复制试卷"); await expect(page).not.toHaveURL(new RegExp(`/papers/${id}/edit`)); const copied = await read(page, new URL(page.url()).pathname.split("/").at(-2)!);
@@ -249,7 +264,7 @@ test("跨知识目录保留待加入清单，单题与批量按卷末入卷并�
   await expect(paperQuestionCount(picker, 4)).toBeVisible();
   await expect(row(fixture.a).getByText("已入卷 · 第 2、4 题", { exact: true })).toBeVisible();
 
-  await expect(page.locator(".paper-queue-row .queue-stem")).toHaveText([fixture.c.stem, fixture.a.stem, fixture.b.stem, fixture.a.stem]);
+  await expect(page.locator(".paper-queue-row .queue-question > .blocks-view .block-text")).toHaveText([fixture.c.stem, fixture.a.stem, fixture.b.stem, fixture.a.stem]);
   const paper = await read(page, await save(page));
   expect(paper.items.map((item: { sourceQuestionId: string }) => item.sourceQuestionId)).toEqual([fixture.c.id, fixture.a.id, fixture.b.id, fixture.a.id]);
   expect(paper.items[1].paperItemId).not.toBe(paper.items[3].paperItemId);

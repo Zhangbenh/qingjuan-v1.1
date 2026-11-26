@@ -2,7 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { usePaperEditor } from "./editor-flow";
-import { paperStatusLabels, type DraftPaperItem } from "./types";
+import { paperStatusLabels } from "./types";
 import { questionLabels } from "../questions/types";
 import QuestionFields from "../questions/QuestionFields.vue";
 import QuestionPreview from "../questions/QuestionPreview.vue";
@@ -37,7 +37,7 @@ watch(pickerNotice, (message) => {
   const row = list?.querySelector(".paper-queue-row.selected");
   if (!message || !list || !row) return;
   const container = list.getBoundingClientRect(), item = row.getBoundingClientRect();
-  if (item.top < container.top) list.scrollTop += item.top - container.top - 8;
+  if (item.top < container.top || item.height + 16 > list.clientHeight) list.scrollTop += item.top - container.top - 8;
   else if (item.bottom > container.bottom) list.scrollTop += item.bottom - container.bottom + 8;
 }, { flush: "post" });
 
@@ -64,9 +64,6 @@ function paperMenu(command: "reload" | "copy" | "archive" | "delete") {
   else void action(command);
 }
 function inPaperLabel(id: string) { return "已入卷 · 第 " + inPaperQuestionNumbers.value.get(id)!.join("、") + " 题"; }
-function questionStem(item: DraftPaperItem) {
-  return item.question.content.stem.flatMap((block) => block.type === "text" ? [block.text] : []).join(" ").trim() || "图片题面";
-}
 </script>
 
 <template>
@@ -174,26 +171,28 @@ function questionStem(item: DraftPaperItem) {
           <div ref="queueContent" class="paper-queue-content">
             <p v-if="!draft.items.length" class="queue-empty">从题库加入题目后，可在这里调整题序和分值。</p>
             <article v-for="(item, index) in draft.items" :key="item.key" class="paper-queue-row" :class="{ selected: selectedKey === item.key }">
-              <div class="queue-question-heading">
-                <strong>第 {{ index + 1 }} 题</strong>
-                <span>{{ questionLabels[item.question.content.questionType] }}</span>
-                <span class="queue-score">{{ item.scoreInput }} 分</span>
-              </div>
-              <p class="queue-stem" :title="questionStem(item)">{{ questionStem(item) }}</p>
-              <div class="queue-actions">
-                <el-button link type="primary" :aria-label="'编辑第' + (index + 1) + '题'" :disabled="disabled" @click="openItemEditor(item)">编辑</el-button>
-                <el-button link :aria-label="'第' + (index + 1) + '题上移'" :disabled="disabled || index === 0" @click="moveItem(index, -1)">上移</el-button>
-                <el-button link :aria-label="'第' + (index + 1) + '题下移'" :disabled="disabled || index === draft.items.length - 1" @click="moveItem(index, 1)">下移</el-button>
-                <el-popover placement="bottom-end" trigger="click" :width="240" @show="selectItem(item)">
-                  <div class="move-target">
-                    <el-input v-model="moveTarget" aria-label="移动目标题号" inputmode="numeric" placeholder="目标题号" :disabled="disabled"
-                      @keydown.enter.prevent="moveTo" />
-                    <el-button size="small" :disabled="disabled" @click="moveTo">移至指定题号</el-button>
-                  </div>
-                  <template #reference><el-button link :disabled="disabled || draft.items.length < 2">移至</el-button></template>
-                </el-popover>
-                <el-button link type="danger" :aria-label="'移除第' + (index + 1) + '题'" :disabled="disabled" @click="removeItem(index)">移除</el-button>
-              </div>
+              <header class="queue-card-header">
+                <div class="queue-question-heading">
+                  <strong>第 {{ index + 1 }} 题</strong>
+                  <span>{{ questionLabels[item.question.content.questionType] }}</span>
+                  <span>{{ item.scoreInput }} 分</span>
+                </div>
+                <div class="queue-actions">
+                  <el-button link type="primary" :aria-label="'编辑第' + (index + 1) + '题'" :disabled="disabled" @click="openItemEditor(item)">编辑</el-button>
+                  <el-button link :aria-label="'第' + (index + 1) + '题上移'" :disabled="disabled || index === 0" @click="moveItem(index, -1)">上移</el-button>
+                  <el-button link :aria-label="'第' + (index + 1) + '题下移'" :disabled="disabled || index === draft.items.length - 1" @click="moveItem(index, 1)">下移</el-button>
+                  <el-popover placement="bottom-end" trigger="click" :width="240" @show="selectItem(item)">
+                    <div class="move-target">
+                      <el-input v-model="moveTarget" aria-label="移动目标题号" inputmode="numeric" placeholder="目标题号" :disabled="disabled"
+                        @keydown.enter.prevent="moveTo" />
+                      <el-button size="small" :disabled="disabled" @click="moveTo">移至指定题号</el-button>
+                    </div>
+                    <template #reference><el-button link :disabled="disabled || draft.items.length < 2">移至</el-button></template>
+                  </el-popover>
+                  <el-button link type="danger" :aria-label="'移除第' + (index + 1) + '题'" :disabled="disabled" @click="removeItem(index)">移除</el-button>
+                </div>
+              </header>
+              <QuestionPreview class="queue-question" :question="item.question" :assets="assets" hide-heading lazy-images />
             </article>
           </div>
         </aside>
@@ -244,7 +243,7 @@ function questionStem(item: DraftPaperItem) {
 .save-status { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .save-status.unsaved { color: #865919; }
 .paper-alert { margin: 10px 0; }
-.paper-workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, 30%); gap: 12px; margin-top: 12px; height: max(445px, calc(100dvh - 188px)); }
+.paper-workspace { display: grid; grid-template-columns: minmax(0, 1fr) 52%; gap: 12px; margin-top: 12px; height: max(445px, calc(100dvh - 188px)); }
 .paper-picker, .paper-queue { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .paper-picker { gap: 8px; }
 .picker-feedback { flex: 0 0 auto; }
@@ -269,15 +268,22 @@ function questionStem(item: DraftPaperItem) {
 .paper-queue-heading span, .queue-empty { color: #536b70; font-size: 13px; }
 .paper-queue-content { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 9px; background: #f5f8f8; }
 .queue-empty { margin: 8px 4px; line-height: 1.5; }
-.paper-queue-row { border: 1px solid #bfcfd1; border-radius: 6px; padding: 9px; background: #fff; }
+.paper-queue-row { border: 1px solid #bfcfd1; border-radius: 6px; padding: 10px 12px; background: #fff; }
 .paper-queue-row + .paper-queue-row { margin-top: 8px; }
 .paper-queue-row.selected { border-color: #4c9c90; background: #f4faf8; }
-.queue-question-heading { display: flex; align-items: baseline; gap: 6px 9px; color: #536b70; font-size: 12px; }
+.queue-card-header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; }
+.queue-question-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 9px; color: #536b70; font-size: 12px; }
 .queue-question-heading strong { font-size: 14px; color: #25414a; }
-.queue-score { margin-left: auto; white-space: nowrap; }
-.queue-stem { margin: 6px 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; line-height: 1.45; }
-.queue-actions { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.queue-question-heading span { white-space: nowrap; }
+.queue-actions { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .queue-actions .el-button { margin: 0; font-size: 13px; }
+.queue-question { color: #243942; }
+.queue-question :deep(.block-text) { margin: 0; font-size: 14px; line-height: 1.6; }
+.queue-question :deep(.block-text + .block-text) { margin-top: 6px; }
+.queue-question :deep(.preview-option) { grid-template-columns: auto minmax(0, 1fr); margin: 5px 0 0; padding: 5px 8px; }
+.queue-question :deep(.question-image) { margin: 7px 0; }
+.queue-question :deep(.question-image img) { box-sizing: border-box; }
+.queue-question > :deep(.muted) { margin: 6px 0 0; }
 .move-target { display: flex; gap: 8px; align-items: center; }
 .picker-preview, .paper-item-dialog { max-height: calc(82dvh - 120px); overflow: auto; }
 .picker-preview { min-height: 72px; }
