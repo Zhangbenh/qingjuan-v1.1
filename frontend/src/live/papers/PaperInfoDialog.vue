@@ -1,0 +1,77 @@
+<script setup lang="ts">
+import { reactive, ref, useId, watch } from "vue";
+import { validatePaper } from "./model";
+import type { PaperDraft } from "./types";
+
+type PaperInfo = Pick<PaperDraft, "title" | "subject" | "description">;
+
+const props = defineProps<{
+  modelValue: boolean;
+  mode: "create" | "edit";
+  initial?: PaperInfo;
+  busy?: boolean;
+  error?: string;
+}>();
+const emit = defineEmits<{
+  "update:modelValue": [open: boolean];
+  apply: [info: PaperInfo];
+}>();
+const formId = useId();
+const form = reactive<PaperInfo>({ title: "", subject: "", description: "" });
+const validationError = ref("");
+
+watch(() => props.modelValue, (open) => {
+  if (!open) return;
+  form.title = props.initial?.title ?? "";
+  form.subject = props.initial?.subject ?? "";
+  form.description = props.initial?.description ?? "";
+  validationError.value = "";
+}, { immediate: true });
+
+function setOpen(open: boolean) {
+  if (!props.busy) emit("update:modelValue", open);
+}
+
+function submit() {
+  if (!props.modelValue || props.busy) return;
+  const info = { title: form.title.trim(), subject: form.subject.trim(), description: form.description };
+  validationError.value = validatePaper({ ...info, items: [] });
+  if (!validationError.value) emit("apply", info);
+}
+</script>
+
+<template>
+  <el-dialog
+    :model-value="modelValue"
+    :title="mode === 'create' ? '新建试卷' : '修改试卷信息'"
+    width="min(500px, calc(100vw - 32px))"
+    append-to-body
+    :close-on-click-modal="false"
+    :close-on-press-escape="!busy"
+    :show-close="!busy"
+    @update:model-value="setOpen"
+  >
+    <el-alert v-if="validationError || error" class="paper-info-error" :title="validationError || error" type="error" :closable="false" role="alert" />
+    <el-form :id="formId" label-position="top" @submit.prevent="submit">
+      <el-form-item label="试卷名称" required>
+        <el-input v-model="form.title" aria-label="试卷名称" :disabled="busy" />
+      </el-form-item>
+      <el-form-item label="试卷学科" required>
+        <el-input v-model="form.subject" aria-label="试卷学科" :disabled="busy" />
+      </el-form-item>
+      <el-form-item label="试卷说明">
+        <el-input v-model="form.description" aria-label="试卷说明" type="textarea" :rows="3" :disabled="busy" />
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button :disabled="busy" @click="setOpen(false)">取消</el-button>
+      <el-button type="primary" native-type="submit" :form="formId" :loading="busy">
+        {{ mode === 'create' ? '开始组卷' : '应用修改' }}
+      </el-button>
+    </template>
+  </el-dialog>
+</template>
+
+<style scoped>
+.paper-info-error { margin-bottom: 16px; }
+</style>

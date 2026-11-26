@@ -5,33 +5,48 @@ import { useLiveSession } from "../session";
 import { LiveApiError, StaleSessionError, liveErrorMessage } from "../http";
 import { useDraftGuard } from "../roster/draft-guard";
 import { useQuestionApi } from "../questions/api";
-import { allBlocks, imageCount, imageKey, mayHaveWritten, validateQuestion } from "../questions/model";
+import { allBlocks, clone, imageCount, imageKey, mayHaveWritten, validateQuestion, validateScoreText } from "../questions/model";
 import { validateImageFile } from "../questions/image-validation";
 import type { DraftBlock, ImageChoice, MediaAsset, MediaUpload, QuestionDetail, QuestionSummary, QuestionType } from "../questions/types";
 import { usePaperApi } from "./api";
 import { assertPaperDetail, assertPaperSave, draftFromPaper, itemFromQuestion, newPaper, paperFilters, paperQuery, paperTotal, serializePaper, validId, validatePaper } from "./model";
 import type { DraftPaperItem, PaperDetail } from "./types";
 
+export interface PaperInfo { title: string; subject: string; description: string }
+
+function paperInfoErrorMessage(info: unknown) {
+  if (!info || typeof info !== "object" || !("title" in info) || typeof info.title !== "string" || !info.title.trim() || Array.from(info.title.trim()).length > 200) return "试卷名称须为1–200个字符。";
+  if (!("subject" in info) || typeof info.subject !== "string" || !info.subject.trim() || Array.from(info.subject.trim()).length > 64) return "试卷学科须为1–64个字符。";
+  if (!("description" in info) || typeof info.description !== "string" || Array.from(info.description).length > 10000) return "试卷说明不能超过10000个字符。";
+  return "";
+}
+
 export function usePaperEditor() {
   const api = usePaperApi(), questions = useQuestionApi(), session = useLiveSession(), route = useRoute(), router = useRouter();
-  const owner = session.principalKey, draft = reactive(newPaper()), assets = reactive<Record<string, MediaAsset>>({});
+  const owner = session.principalKey, draft = reactive(newPaper());
+  const paperAssets = reactive<Record<string, MediaAsset>>({}), itemAssets = reactive<Record<string, MediaAsset>>({});
+  const assets = computed(() => ({ ...paperAssets, ...itemAssets }));
   const detail = shallowRef<PaperDetail | null>(null), baseline = ref(""), baselineUpdatedAt = ref(""), confirmedId = ref("");
   const loading = ref(false), saving = ref(false), error = ref(""), errorCode = ref(""), notice = ref(""), readFailed = ref(false), committed = ref(false), unavailable = ref(false);
+  const readOnlyOnLastRead = ref(false);
   const leavingToPublish = ref(false);
   const uncertainAction = ref<"" | "save" | "copy" | "archive" | "delete">("");
   const confirmedCopyId = ref("");
   const id = computed(() => typeof route.params.paperId === "string" ? route.params.paperId : "");
   const effectiveId = computed(() => confirmedId.value || id.value), isNew = computed(() => !effectiveId.value);
-  const signature = () => JSON.stringify([draft, subjectInput.value]);
+  const signature = () => JSON.stringify(draft);
   const dirty = computed(() => signature() !== baseline.value);
   const retainedCreateDraft = computed(() => !unavailable.value && uncertainAction.value === "save" && loadedId === "new" && !!confirmedId.value && !detail.value);
   const showDraft = computed(() => !unavailable.value && (isNew.value || detail.value?.id === effectiveId.value || retainedCreateDraft.value));
-  const readonly = computed(() => !isNew.value && !retainedCreateDraft.value && (!detail.value || detail.value.status !== "draft" || !detail.value.allowedActions.includes("edit")));
+  const readonly = computed(() => !isNew.value && !retainedCreateDraft.value && (readOnlyOnLastRead.value || !detail.value || detail.value.status !== "draft" || !detail.value.allowedActions.includes("edit")));
   const uncertain = computed(() => !!uncertainAction.value);
   const disabled = computed(() => readonly.value || loading.value || saving.value || readFailed.value || uncertain.value);
-  const selectedKey = ref(""), blankControlKey = ref(0), subjectInput = ref(""), moveTarget = ref("");
+  const selectedKey = ref(""), blankControlKey = ref(0), moveTarget = ref("");
   const selected = computed(() => draft.items.find((item) => item.key === selectedKey.value) ?? null);
-  const pickerOpen = ref(false), pickerAdding = ref(false), pickerError = ref(""), pickerNotice = ref("");
+  const paperInfoError = ref(""), itemEditError = ref("");
+  const editingItem = ref<DraftPaperItem | null>(null), itemBlankPage = ref(1);
+  let editTarget: { item: DraftPaperItem; paperId: string; routeId: string } | null = null;
+  const pickerAdding = ref(false), pickerError = ref(""), pickerNotice = ref("");
   const pickerSelected = ref<QuestionSummary[]>([]);
   const pickerPreview = shallowRef<QuestionDetail | null>(null), pickerPreviewLoading = ref(false), pickerPreviewError = ref("");
   const inPaperQuestionNumbers = computed(() => {
@@ -47,24 +62,33 @@ export function usePaperEditor() {
   const total = computed(() => paperTotal(draft));
   const previewMode = computed(() => route.query.view === "preview");
   const previewPage = computed(() => { const raw = route.query.previewPage; return typeof raw === "string" && /^[1-9][0-9]*$/.test(raw) ? Math.max(1, Math.min(Number(raw), Math.ceil(draft.items.length / 10) || 1)) : 1; });
-  const blankPage = computed(() => { const raw = route.query.blankPage; const page = typeof raw === "string" && /^[1-9][0-9]*$/.test(raw) ? Number(raw) : 1; return Math.max(1, Math.min(Math.ceil((selected.value?.question.content.blankCount ?? 0) / 20) || 1, page)); });
-  const blankIndices = computed(() => Array.from({ length: Math.min(20, Math.max(0, (selected.value?.question.content.blankCount ?? 0) - (blankPage.value - 1) * 20)) }, (_, i) => (blankPage.value - 1) * 20 + i));
+  const blankPage = computed(() => Math.max(1, Math.min(Math.ceil((editingItem.value?.question.content.blankCount ?? 0) / 20) || 1, itemBlankPage.value)));
+  const blankIndices = computed(() => Array.from({ length: Math.min(20, Math.max(0, (editingItem.value?.question.content.blankCount ?? 0) - (blankPage.value - 1) * 20)) }, (_, i) => (blankPage.value - 1) * 20 + i));
   const choices = computed<ImageChoice[]>(() => {
     const values = new Map<string, DraftBlock>();
-    if (selected.value) allBlocks(selected.value.question).filter((b) => b.type === "image").forEach((b) => values.set(imageKey(b), b));
+    if (editingItem.value) allBlocks(editingItem.value.question).filter((b) => b.type === "image").forEach((b) => values.set(imageKey(b), b));
     return [...values].filter(([key]) => key).map(([key, block], index) => ({ key, block, label: `本题图片${index + 1}` }));
   });
   const allPaperBlocks = () => draft.items.flatMap((item) => allBlocks(item.question));
+  const assetKeys = (blocks: DraftBlock[]) => new Set(blocks.flatMap((block) => "assetKey" in block ? [block.assetKey] : []));
   let alive = true, sequence = 0, loadedId = "", skipRouteId = "", lastRawId = id.value, assetNumber = 0, itemNumber = 0;
   let controller: AbortController | undefined, canonicalTimer: ReturnType<typeof setTimeout> | undefined;
   let pickerAddController: AbortController | undefined, pickerPreviewController: AbortController | undefined;
-  let changingSubject = false, actionPending = false;
+  let changingInfo = false, actionPending = false;
   const uploaded = new WeakMap<File, MediaUpload>();
   async function confirm(message: string, title: string) {
     try { await ElMessageBox.confirm(message, title, { confirmButtonText: "确认", cancelButtonText: "取消", type: "warning", closeOnClickModal: false }); return true; }
     catch { return false; }
   }
-  function clearAssets() { Object.values(assets).forEach((asset) => { if (asset.previewUrl) URL.revokeObjectURL(asset.previewUrl); }); Object.keys(assets).forEach((key) => delete assets[key]); }
+  function releaseAsset(records: Record<string, MediaAsset>, key: string) {
+    const url = records[key]?.previewUrl;
+    if (url && (records !== itemAssets || url !== paperAssets[key]?.previewUrl)) URL.revokeObjectURL(url);
+    delete records[key];
+  }
+  function clearAssets() {
+    cancelItemEdit();
+    Object.keys(paperAssets).forEach((key) => releaseAsset(paperAssets, key));
+  }
   function syncSelection() {
     const wanted = typeof route.query.itemId === "string" ? route.query.itemId : "";
     const byQuery = draft.items.find((item) => item.paperItemId === wanted || item.key === wanted);
@@ -73,16 +97,20 @@ export function usePaperEditor() {
   function apply(record: PaperDetail, keys: Map<string, string> = new Map()) {
     if (loadedId && loadedId !== "new" && loadedId !== record.id) resetPicker();
     clearAssets(); detail.value = record; confirmedId.value = record.id;
-    Object.assign(draft, draftFromPaper(record, keys)); subjectInput.value = draft.subject;
+    Object.assign(draft, draftFromPaper(record, keys));
     baseline.value = signature(); baselineUpdatedAt.value = record.updatedAt; loadedId = record.id;
-    readFailed.value = false; unavailable.value = false;
+    readFailed.value = false; unavailable.value = false; readOnlyOnLastRead.value = false;
     if (uncertainAction.value !== "copy" || confirmedCopyId.value === record.id) { uncertainAction.value = ""; confirmedCopyId.value = ""; }
     syncSelection();
   }
   function discard() {
     resetPicker();
-    if (detail.value) apply(detail.value);
-    else { clearAssets(); Object.assign(draft, newPaper()); subjectInput.value = ""; baseline.value = signature(); selectedKey.value = ""; }
+    if (detail.value) {
+      const latestReadWasReadonly = readOnlyOnLastRead.value;
+      apply(detail.value);
+      readOnlyOnLastRead.value = latestReadWasReadonly;
+    }
+    else { clearAssets(); Object.assign(draft, newPaper()); baseline.value = signature(); selectedKey.value = ""; }
     error.value = ""; errorCode.value = "";
   }
   const guard = useDraftGuard(dirty, computed(() => saving.value && !committed.value), () => save(false), discard);
@@ -98,9 +126,11 @@ export function usePaperEditor() {
     if (!confirmedId.value || confirmedId.value === id.value || saving.value || session.busy || session.checking || guard.pending.value || dirty.value || uncertain.value || leavingToPublish.value || session.principalKey !== owner) return;
     canonicalTimer = setTimeout(() => { if (alive && !saving.value && !session.busy && !guard.pending.value && !dirty.value && !uncertain.value && !leavingToPublish.value && session.user && session.principalKey === owner) void canonicalLocation(); }, 0);
   });
-  watch(() => allPaperBlocks().filter((b) => b.type === "image" && "assetKey" in b).map((b) => (b as { assetKey: string }).assetKey).join("|"), () => {
-    const used = new Set(allPaperBlocks().filter((b) => b.type === "image" && "assetKey" in b).map((b) => (b as { assetKey: string }).assetKey));
-    Object.keys(assets).filter((key) => !used.has(key)).forEach((key) => { if (assets[key]!.previewUrl) URL.revokeObjectURL(assets[key]!.previewUrl); delete assets[key]; });
+  watch(() => assetKeys(allPaperBlocks()), (used) => {
+    Object.keys(paperAssets).filter((key) => !used.has(key)).forEach((key) => releaseAsset(paperAssets, key));
+  });
+  watch(() => assetKeys(editingItem.value ? allBlocks(editingItem.value.question) : []), (used) => {
+    Object.keys(itemAssets).filter((key) => !used.has(key)).forEach((key) => releaseAsset(itemAssets, key));
   });
   onBeforeRouteUpdate(async (to, from) => {
     if (to.params.paperId === from.params.paperId || to.params.paperId === confirmedId.value && !dirty.value) return true;
@@ -109,7 +139,14 @@ export function usePaperEditor() {
   async function load(afterSave = false, replaceDraft = false) {
     if (!session.user || session.checking || session.error) return;
     if (isNew.value) {
-      if (!loadedId) { Object.assign(draft, newPaper()); subjectInput.value = ""; baseline.value = signature(); loadedId = "new"; }
+      if (!loadedId) {
+        Object.assign(draft, newPaper());
+        baseline.value = signature();
+        loadedId = "new";
+        const history = router.options.history.state;
+        const info: unknown = history.qingjuanNewPaper;
+        if (route.path === "/live/teacher/papers/new" && owner && history.qingjuanNewPaperOwner === owner && !paperInfoErrorMessage(info)) setPaperInfo(info as PaperInfo);
+      }
       return;
     }
     controller?.abort(); const abort = new AbortController(); controller = abort; const ticket = ++sequence, wanted = effectiveId.value;
@@ -120,7 +157,9 @@ export function usePaperEditor() {
       if (ticket !== sequence || effectiveId.value !== wanted) return;
       // A background identity check must not rebase either content or action tokens of a dirty draft.
       if (replaceDraft) resetPicker();
-      if (replaceDraft || !dirty.value || loadedId !== wanted) apply(result);
+      readOnlyOnLastRead.value = result.status !== "draft" || !result.allowedActions.includes("edit");
+      if (readOnlyOnLastRead.value) { cancelItemEdit(); resetPicker(); }
+      if (replaceDraft || loadedId !== wanted || !dirty.value && !editingItem.value) apply(result);
       readFailed.value = false;
       if (afterSave) notice.value = "整卷已保存并重新读取。";
     } catch (failure) {
@@ -134,7 +173,7 @@ export function usePaperEditor() {
     } finally { if (ticket === sequence) loading.value = false; }
   }
   watch(() => JSON.stringify([id.value, session.user?.id, session.scopeEpoch]), () => {
-    if (lastRawId !== id.value && id.value !== confirmedId.value) { confirmedId.value = ""; detail.value = null; loadedId = ""; uncertainAction.value = ""; readFailed.value = false; unavailable.value = false; clearAssets(); resetPicker(); }
+    if (lastRawId !== id.value && id.value !== confirmedId.value) { confirmedId.value = ""; detail.value = null; loadedId = ""; uncertainAction.value = ""; readFailed.value = false; unavailable.value = false; readOnlyOnLastRead.value = false; clearAssets(); resetPicker(); }
     lastRawId = id.value;
     if (skipRouteId && skipRouteId === id.value && session.user) { skipRouteId = ""; syncSelection(); return; }
     void load();
@@ -144,19 +183,73 @@ export function usePaperEditor() {
     if (session.checking || !session.state) await session.ensureSession();
     if (!alive || session.principalKey !== owner || !session.user || session.error) throw new StaleSessionError();
   }
+  const canEditPaper = () => alive && !disabled.value && session.principalKey === owner && !!session.user && !session.checking && !session.error;
   function selectItem(item: DraftPaperItem) { selectedKey.value = item.key; return router.replace({ query: { ...route.query, itemId: item.paperItemId ?? item.key, blankPage: undefined } }); }
-  async function changeSubject() {
-    if (changingSubject || disabled.value) return;
-    changingSubject = true;
+  function setPaperInfo(info: PaperInfo) {
+    const subject = info.subject.trim();
+    if (draft.subject !== subject) {
+      clearAssets();
+      draft.items = [];
+      selectedKey.value = "";
+      moveTarget.value = "";
+    }
+    Object.assign(draft, { title: info.title.trim(), subject, description: info.description });
+  }
+  async function applyPaperInfo(info: PaperInfo): Promise<boolean> {
+    if (changingInfo || !canEditPaper()) return false;
+    paperInfoError.value = paperInfoErrorMessage(info);
+    if (paperInfoError.value) return false;
+    const next = { ...info }, target = effectiveId.value, epoch = session.scopeEpoch;
+    const changingSubject = next.subject.trim() !== draft.subject;
+    changingInfo = true;
     try {
-      const next = subjectInput.value.trim();
-      if (next === draft.subject) { subjectInput.value = draft.subject; return; }
-      if (!next || Array.from(next).length > 64) { error.value = "试卷学科须为1–64个字符。"; subjectInput.value = draft.subject; return; }
-      if (draft.items.length && !(await confirm("更换学科会清空本地卷内题目，之后需要重新选题；保存整卷前不会修改服务器试卷。", "更换试卷学科"))) { subjectInput.value = draft.subject; return; }
-      if (disabled.value) return;
-      draft.subject = next; subjectInput.value = next; draft.items = []; selectedKey.value = ""; clearAssets();
-      await router.replace({ query: { ...route.query, itemId: undefined, blankPage: undefined } });
-    } finally { changingSubject = false; }
+      if (changingSubject && draft.items.length && !(await confirm("更换学科会清空本地卷内题目，之后需要重新选题；保存整卷前不会修改服务器试卷。", "更换试卷学科"))) return false;
+      if (!canEditPaper() || target !== effectiveId.value || epoch !== session.scopeEpoch) return false;
+      setPaperInfo(next);
+      if (changingSubject && (route.query.itemId || route.query.blankPage)) await router.replace({ query: { ...route.query, itemId: undefined, blankPage: undefined } });
+      return true;
+    } finally { changingInfo = false; }
+  }
+  function openItemEditor(item: DraftPaperItem) {
+    if (!canEditPaper() || editingItem.value || !draft.items.includes(item)) return;
+    const target = draft.items.find(({ key }) => key === item.key)!;
+    void selectItem(target);
+    editTarget = { item: target, paperId: effectiveId.value, routeId: id.value };
+    editingItem.value = clone(target);
+    itemBlankPage.value = 1;
+    blankControlKey.value++;
+    itemEditError.value = "";
+  }
+  function cancelItemEdit() {
+    editTarget = null;
+    editingItem.value = null;
+    itemEditError.value = "";
+    Object.keys(itemAssets).forEach((key) => releaseAsset(itemAssets, key));
+  }
+  function currentItemEdit(item: DraftPaperItem) {
+    return alive && session.principalKey === owner && editingItem.value === item && !!editTarget &&
+      editTarget.paperId === effectiveId.value && (editTarget.routeId === id.value || editTarget.paperId === id.value) && draft.items.includes(editTarget.item);
+  }
+  function finishItemEdit(): boolean {
+    const item = editingItem.value, target = editTarget?.item;
+    if (!item || !target || !currentItemEdit(item) || !canEditPaper()) return false;
+    itemEditError.value = validateScoreText(item.scoreInput).replace("默认分值", "本卷分值") || validateQuestion(
+      { content: item.question.content, defaultScore: Number(item.scoreInput) },
+      assets.value,
+      true,
+      Boolean(item.paperItemId) && item.legacyKnowledge && item.question.content.knowledgePointIds.length === 0,
+    );
+    if (itemEditError.value) return false;
+    for (const key of assetKeys(allBlocks(item.question))) {
+      if (itemAssets[key]) {
+        paperAssets[key] = itemAssets[key]!;
+        delete itemAssets[key];
+      }
+    }
+    target.question = clone({ ...item.question, defaultScore: Number(item.scoreInput) });
+    target.scoreInput = item.scoreInput;
+    cancelItemEdit();
+    return true;
   }
   function moveItem(index: number, delta: number) { if (disabled.value || index + delta < 0 || index + delta >= draft.items.length) return; const item = draft.items.splice(index, 1)[0]; if (item) draft.items.splice(index + delta, 0, item); }
   function moveTo() {
@@ -167,33 +260,46 @@ export function usePaperEditor() {
   async function removeItem(index: number) {
     const item = draft.items[index]; if (!item || disabled.value || !(await confirm(`移除第${index + 1}题？整卷保存后才从服务器试卷移除，题库原题保留。`, "移除卷内题目"))) return;
     if (disabled.value || !draft.items.includes(item)) return;
+    if (editTarget?.item === item) cancelItemEdit();
     draft.items.splice(draft.items.indexOf(item), 1);
     if (selectedKey.value === item.key) { const next = draft.items[Math.min(index, draft.items.length - 1)]; if (next) await selectItem(next); else { selectedKey.value = ""; await router.replace({ query: { ...route.query, itemId: undefined } }); } }
   }
   async function addFiles(blocks: DraftBlock[], files: File[]) {
-    const item = selected.value; if (!item) return;
+    const item = editingItem.value; if (!item || !canEditPaper()) return;
     for (const file of files) {
-      if (disabled.value || !draft.items.includes(item)) return;
-      if (blocks.length >= 200 || imageCount(item.question) >= 4) { error.value = "每题最多四张不同图片，每组最多200个内容块。"; return; }
+      if (!currentItemEdit(item) || !canEditPaper() || ![item.question.content.stem, ...item.question.content.options.map((option) => option.content)].includes(blocks)) return;
+      if (blocks.length >= 200 || imageCount(item.question) >= 4) { itemEditError.value = "每题最多四张不同图片，每组最多200个内容块。"; return; }
       const key = `paper-image-${++assetNumber}`;
-      assets[key] = { key, file, previewUrl: "", status: "validating", error: "" }; blocks.push({ type: "image", mediaId: "", assetKey: key, alt: "" });
+      itemAssets[key] = { key, file, previewUrl: "", status: "validating", error: "" }; blocks.push({ type: "image", mediaId: "", assetKey: key, alt: "" });
+      const current = () => currentItemEdit(item) && !!itemAssets[key] && assetKeys(allBlocks(item.question)).has(key);
       try {
         await validateImageFile(file);
-        if (!alive || session.principalKey !== owner || !allPaperBlocks().some((b) => b.type === "image" && "assetKey" in b && b.assetKey === key)) continue;
-        assets[key]!.previewUrl = URL.createObjectURL(file); assets[key]!.status = "ready";
-      } catch (failure) { if (alive && assets[key]) { assets[key]!.status = "failed"; assets[key]!.error = liveErrorMessage(failure); } }
+        if (!current()) continue;
+        itemAssets[key]!.previewUrl = URL.createObjectURL(file); itemAssets[key]!.status = "ready";
+      } catch (failure) { if (current()) { itemAssets[key]!.status = "failed"; itemAssets[key]!.error = liveErrorMessage(failure); } }
     }
   }
   async function retryAsset(key: string) {
-    const asset = assets[key]; if (!asset || saving.value) return;
+    const item = editingItem.value, asset = assets.value[key];
+    if (!item || !asset || !canEditPaper() || !assetKeys(allBlocks(item.question)).has(key)) return;
+    const current = () => currentItemEdit(item) && assetKeys(allBlocks(item.question)).has(key);
     if (asset.status === "uncertain" && !(await confirm("再次上传可能产生未引用的重复文件，请先核对上次结果。确认重试？", "重新上传图片"))) return;
-    try { await validateImageFile(asset.file); asset.status = "ready"; asset.error = ""; }
-    catch (failure) { asset.status = "failed"; asset.error = liveErrorMessage(failure); }
+    if (!current() || !canEditPaper()) return;
+    itemAssets[key] = { ...asset, status: "validating", error: "" };
+    const staged = itemAssets[key]!;
+    try {
+      await validateImageFile(staged.file);
+      if (!current() || itemAssets[key] !== staged) return;
+      staged.previewUrl ||= URL.createObjectURL(staged.file);
+      staged.status = "ready";
+    } catch (failure) {
+      if (current() && itemAssets[key] === staged) { staged.status = "failed"; staged.error = liveErrorMessage(failure); }
+    }
   }
   async function uploadAssets() {
     const keys = [...new Set(allPaperBlocks().filter((b) => b.type === "image" && "assetKey" in b).map((b) => (b as { assetKey: string }).assetKey))];
     for (const key of keys) {
-      const asset = assets[key]; if (!asset) throw new Error("图片草稿已失效，请重新选择。");
+      const asset = paperAssets[key]; if (!asset) throw new Error("图片草稿已失效，请重新选择。");
       if (asset.status === "uncertain") throw new Error("图片上传结果尚未确认，请先确认后重试该图片。");
       await ensureOwner(); let result = uploaded.get(asset.file);
       if (!result) {
@@ -208,8 +314,7 @@ export function usePaperEditor() {
   }
   async function save(updateLocation = true): Promise<boolean> {
     if (disabled.value) return false;
-    if (subjectInput.value.trim() !== draft.subject) { error.value = "请先确认试卷学科变更，再保存整卷。"; return false; }
-    error.value = validatePaper(draft, assets, true, baselineUpdatedAt.value); errorCode.value = "";
+    error.value = validatePaper(draft, paperAssets, true, baselineUpdatedAt.value); errorCode.value = "";
     if (error.value) return false;
     saving.value = true; committed.value = false; let phase: "upload" | "paper" = "upload";
     try {
@@ -284,38 +389,31 @@ export function usePaperEditor() {
     } finally { leavingToPublish.value = false; }
   }
   async function changeType(value: QuestionType) {
-    const item = selected.value; if (!item || disabled.value || value === item.question.content.questionType || !(await confirm("切换题型会重置选项、空位与参考答案，题干保留，只影响本卷。", "切换卷内题型"))) return;
-    if (disabled.value || !draft.items.includes(item)) return;
+    const item = editingItem.value; if (!item || !canEditPaper() || value === item.question.content.questionType || !(await confirm("切换题型会重置选项、空位与参考答案，题干保留，只影响本卷。", "切换卷内题型"))) return;
+    if (!canEditPaper() || !currentItemEdit(item)) return;
     const c = item.question.content; c.questionType = value; c.options = value === "single" || value === "multiple" ? ["A", "B", "C", "D"].map((id) => ({ id, content: [{ type: "text", text: "" }] })) : [];
     c.blankCount = value === "blank" ? 1 : 0; c.referenceAnswer = value === "multiple" ? [] : value === "blank" ? [""] : value === "judge" ? "true" : "";
   }
   async function changeBlankCount(value: number | undefined) {
-    const item = selected.value; if (!item || disabled.value) return;
+    const item = editingItem.value; if (!item || !canEditPaper()) return;
     const count = Math.max(1, Math.min(999, Math.floor(value || 1))), c = item.question.content;
     if (count < c.blankCount && !(await confirm("减少空位会移除后面空位的参考答案。", "减少空位"))) { blankControlKey.value++; return; }
-    if (!draft.items.includes(item) || disabled.value) return;
+    if (!currentItemEdit(item) || !canEditPaper()) return;
     const old = Array.isArray(c.referenceAnswer) ? c.referenceAnswer : []; c.blankCount = count; c.referenceAnswer = Array.from({ length: count }, (_, index) => old[index] ?? "");
   }
-  function addOption() { const c = selected.value?.question.content; if (!c || disabled.value) return; const id = Array.from({ length: 20 }, (_, i) => String.fromCharCode(65 + i)).find((id) => !c.options.some((o) => o.id === id)); if (id && c.options.length < 20) c.options.push({ id, content: [{ type: "text", text: "" }] }); }
+  function addOption() { const c = editingItem.value?.question.content; if (!c || !canEditPaper()) return; const id = Array.from({ length: 20 }, (_, i) => String.fromCharCode(65 + i)).find((id) => !c.options.some((o) => o.id === id)); if (id && c.options.length < 20) c.options.push({ id, content: [{ type: "text", text: "" }] }); }
   async function removeOption(index: number) {
-    const item = selected.value, c = item?.question.content, option = c?.options[index]; if (!item || !c || !option || disabled.value || c.options.length <= 2) return;
+    const item = editingItem.value, c = item?.question.content, option = c?.options[index]; if (!item || !c || !option || !canEditPaper() || c.options.length <= 2) return;
     if ((Array.isArray(c.referenceAnswer) ? c.referenceAnswer.includes(option.id) : c.referenceAnswer === option.id) && !(await confirm("该选项被参考答案引用，移除后会清除对应答案。", "移除被引用选项"))) return;
-    if (disabled.value || !draft.items.includes(item)) return;
+    if (!canEditPaper() || !currentItemEdit(item) || !c.options.includes(option)) return;
     c.options.splice(c.options.indexOf(option), 1); c.referenceAnswer = Array.isArray(c.referenceAnswer) ? c.referenceAnswer.filter((id) => id !== option.id) : c.referenceAnswer === option.id ? "" : c.referenceAnswer;
   }
-  function moveOption(index: number, delta: number) { const c = selected.value?.question.content; if (!c || disabled.value) return; const option = c.options.splice(index, 1)[0]; if (option) c.options.splice(index + delta, 0, option); }
-  function blankGroup(page: number) { return router.replace({ query: { ...route.query, blankPage: String(page) } }); }
+  function moveOption(index: number, delta: number) { const c = editingItem.value?.question.content; if (!c || !canEditPaper()) return; const option = c.options.splice(index, 1)[0]; if (option) c.options.splice(index + delta, 0, option); }
+  function blankGroup(page: number) { itemBlankPage.value = page; }
   function setPreview(value: boolean) { return router.replace({ query: { ...route.query, view: value ? "preview" : undefined } }); }
   function setPreviewPage(page: number) { return router.replace({ query: { ...route.query, previewPage: String(page) } }); }
 
-  const canUsePicker = () => alive && !disabled.value && session.principalKey === owner && !!session.user && !session.checking && !session.error;
-  function openPicker() {
-    if (!canUsePicker() || pickerOpen.value) return;
-    if (!draft.subject) { error.value = "请先设置试卷学科，再从同学科题库选题。"; return; }
-    pickerError.value = "";
-    pickerNotice.value = "";
-    pickerOpen.value = true;
-  }
+  const canUsePicker = () => canEditPaper() && !paperInfoErrorMessage(draft);
   function stopPickerAdd() {
     pickerAddController?.abort();
     pickerAddController = undefined;
@@ -328,19 +426,15 @@ export function usePaperEditor() {
     pickerPreviewError.value = "";
     pickerPreviewLoading.value = false;
   }
-  function closePicker() {
-    pickerOpen.value = false;
+  function resetPicker() {
     stopPickerAdd();
     closePickerPreview();
-  }
-  function resetPicker() {
-    closePicker();
     pickerSelected.value = [];
     pickerError.value = "";
     pickerNotice.value = "";
   }
   function togglePicker(row: QuestionSummary, checked: boolean) {
-    if (!pickerOpen.value || !canUsePicker() || pickerAdding.value) return;
+    if (!canUsePicker() || pickerAdding.value) return;
     if (!checked) pickerSelected.value = pickerSelected.value.filter(({ id }) => id !== row.id);
     else if (row.status === "active" && row.subject === draft.subject && !pickerSelected.value.some(({ id }) => id === row.id)) pickerSelected.value.push(row);
   }
@@ -352,10 +446,10 @@ export function usePaperEditor() {
     return record;
   }
   async function addChosen(rows: QuestionSummary[]) {
-    if (!pickerOpen.value || !canUsePicker() || pickerAdding.value || !rows.length) return;
+    if (!canUsePicker() || pickerAdding.value || !rows.length) return;
     const wanted = new Map(rows.map((row) => [row.id, row]));
     const subject = draft.subject, abort = new AbortController();
-    const current = () => pickerAddController === abort && pickerOpen.value && canUsePicker() && draft.subject === subject;
+    const current = () => pickerAddController === abort && canUsePicker() && draft.subject === subject;
     const fits = () => wanted.size + draft.items.length <= 999;
     const limitMessage = "整卷最多999题，请减少本次选择。";
     pickerAddController = abort;
@@ -399,10 +493,10 @@ export function usePaperEditor() {
     }
   }
   async function previewQuestion(row: QuestionSummary) {
-    if (!pickerOpen.value || !canUsePicker() || pickerAdding.value) return;
+    if (!canUsePicker() || pickerAdding.value) return;
     closePickerPreview();
     const subject = draft.subject, abort = new AbortController();
-    const current = () => pickerPreviewController === abort && pickerOpen.value && canUsePicker() && draft.subject === subject;
+    const current = () => pickerPreviewController === abort && canUsePicker() && draft.subject === subject;
     pickerPreviewController = abort;
     pickerPreviewLoading.value = true;
     try {
@@ -419,13 +513,13 @@ export function usePaperEditor() {
   }
   watch(() => draft.subject, resetPicker, { flush: "sync" });
   watch(() => [session.scopeEpoch, session.principalKey, session.checking, session.error] as const, () => {
-    if (session.principalKey !== owner) { resetPicker(); return; }
+    if (session.principalKey !== owner) { resetPicker(); clearAssets(); return; }
     if (pickerAdding.value) {
       stopPickerAdd();
       pickerError.value = "登录状态已变化，本次选题读取已中断，请重新加入。";
     }
     if (pickerPreviewLoading.value) closePickerPreview();
   }, { flush: "sync" });
-  onUnmounted(() => { alive = false; sequence++; controller?.abort(); closePicker(); if (canonicalTimer) clearTimeout(canonicalTimer); clearAssets(); });
-  return { publishPaper, route, draft, detail, assets, subjectInput, selected, selectedKey, moveTarget, moveTo, total, choices, dirty, showDraft, readonly, disabled, isNew, effectiveId, loading, saving, error, errorCode, notice, readFailed, uncertain, uncertainAction, blankPage, blankIndices, blankControlKey, previewMode, previewPage, setPreviewPage, listLocation, guard, load, save, reload, allowWriteAgain, action, selectItem, changeSubject, moveItem, removeItem, addFiles, retryAsset, changeType, changeBlankCount, addOption, removeOption, moveOption, blankGroup, setPreview, pickerOpen, pickerAdding, pickerError, pickerNotice, pickerSelected, pickerPreview, pickerPreviewLoading, pickerPreviewError, inPaperQuestionNumbers, togglePicker, addChosen, openPicker, closePicker, previewQuestion, closePickerPreview };
+  onUnmounted(() => { alive = false; sequence++; controller?.abort(); resetPicker(); if (canonicalTimer) clearTimeout(canonicalTimer); clearAssets(); });
+  return { publishPaper, route, draft, detail, assets, applyPaperInfo, paperInfoError, editingItem, itemEditError, openItemEditor, finishItemEdit, cancelItemEdit, selected, selectedKey, moveTarget, moveTo, total, choices, dirty, showDraft, readonly, disabled, isNew, effectiveId, loading, saving, error, errorCode, notice, readFailed, uncertain, uncertainAction, blankPage, blankIndices, blankControlKey, previewMode, previewPage, setPreviewPage, listLocation, guard, load, save, reload, allowWriteAgain, action, selectItem, moveItem, removeItem, addFiles, retryAsset, changeType, changeBlankCount, addOption, removeOption, moveOption, blankGroup, setPreview, pickerAdding, pickerError, pickerNotice, pickerSelected, pickerPreview, pickerPreviewLoading, pickerPreviewError, inPaperQuestionNumbers, togglePicker, addChosen, previewQuestion, closePickerPreview };
 }

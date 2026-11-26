@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { ArrowRight, Search } from "@element-plus/icons-vue";
 import { useQuestionBankBrowser } from "./bank-browser-flow";
 import { questionLabels, type QuestionSummary } from "./types";
@@ -18,14 +18,18 @@ const {
   clearSearch, questionPaths, openResult, refresh,
 } = useQuestionBankBrowser(props.paperSubject);
 defineExpose({ refresh });
+const directoryCollapsed = ref(false);
 const headingTags = { book: "h2", unit: "h3", lesson: "h4", point: "h5" };
 const searchPlaceholder = computed(() => ({ book: "搜索本册题目", directory: "搜索当前目录题目", all: props.paperSubject ? "搜索本学科题库" : "搜索全部题库" })[scope.value]);
 </script>
 
 <template>
-  <div class="bank-layout" :class="{ selecting: !!paperSubject }">
-    <aside class="directory">
-      <h2>知识目录</h2>
+  <div class="bank-layout" :class="{ selecting: !!paperSubject, 'directory-collapsed': directoryCollapsed }">
+    <aside v-show="!directoryCollapsed" class="directory">
+      <div class="directory-heading">
+        <h2>知识目录</h2>
+        <el-button v-if="paperSubject" link type="primary" aria-label="收起知识目录" @click="directoryCollapsed = true">收起</el-button>
+      </div>
       <nav aria-label="知识目录">
         <p v-if="catalogLoading" class="bank-empty" role="status">正在读取目录…</p>
         <p v-else-if="!books.length && !catalogError" class="bank-empty">暂无教材目录</p>
@@ -44,7 +48,9 @@ const searchPlaceholder = computed(() => ({ book: "搜索本册题目", director
     </aside>
 
     <div class="bank-content">
+      <div v-if="paperSubject" class="directory-heading"><h2>题库选题</h2></div>
       <form class="bank-search" @submit.prevent="submit">
+        <el-button v-if="directoryCollapsed" native-type="button" aria-label="展开知识目录" @click="directoryCollapsed = false">目录</el-button>
         <el-input v-model="keyword" :prefix-icon="Search" aria-label="题库关键词" :placeholder="searchPlaceholder" :maxlength="100" clearable @clear="searchRequest && clearSearch()" />
         <select v-model="scope" aria-label="搜索范围">
           <option value="book" :disabled="!book">本册</option>
@@ -121,10 +127,14 @@ const searchPlaceholder = computed(() => ({ book: "搜索本册题目", director
 
 <style scoped>
 .bank-layout { --pane-height: max(470px, calc(100dvh - 268px)); display: grid; grid-template-columns: minmax(210px, 250px) minmax(0, 1fr); gap: 16px; min-width: 0; }
-.bank-layout.selecting { --pane-height: 100%; flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+.bank-layout.selecting { --pane-height: 100%; flex: 1; min-height: 0; grid-template-columns: minmax(136px, 176px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 10px; }
 .directory, .bank-content { background: #fff; border: 1px solid #dfe7ea; border-radius: 8px; height: var(--pane-height); display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
 .selecting .directory, .selecting .bank-content { min-height: 0; }
-.directory > h2 { margin: 0; padding: 16px; border-bottom: 1px solid #e9eeef; font-size: 15px; color: #273d45; }
+.directory-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 16px; border-bottom: 1px solid #e9eeef; }
+.selecting .directory-heading { padding: 12px; }
+.directory-heading h2 { margin: 0; font-size: 15px; color: #273d45; }
+.selecting .directory-row { padding-left: calc(var(--depth) * 6px); }
+.selecting .directory-toggle, .selecting .directory-spacer { width: 18px; flex-basis: 18px; }
 .directory nav { padding: 8px 7px; overflow: auto; }
 .directory-row { display: flex; align-items: flex-start; gap: 2px; margin: 1px 0; padding-left: calc(var(--depth) * 11px); }
 .directory-toggle, .directory-label, .result-path { background: transparent; border: 0; color: inherit; font: inherit; cursor: pointer; }
@@ -138,6 +148,8 @@ const searchPlaceholder = computed(() => ({ book: "搜索本册题目", director
 .directory-label[aria-current] { background: #e5f4f0; color: #075d53; font-weight: 650; }
 .bank-search { display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid #e9eeef; padding: 12px 15px; }
 .bank-search .el-input { flex: 1 1 180px; min-width: 130px; }
+.selecting .bank-search { padding: 8px; gap: 6px; }
+.selecting .bank-search .el-input { flex-basis: 110px; min-width: 110px; }
 .bank-search select { min-height: 32px; padding: 0 7px; border: 1px solid #d6e0e3; border-radius: 4px; background: #fff; color: #334c57; font: inherit; }
 .bank-scroll, .bank-results { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; background: #f5f8f8; }
 .bank-scroll:focus-visible { outline: 2px solid #0f766e; outline-offset: -2px; }
@@ -166,5 +178,6 @@ const searchPlaceholder = computed(() => ({ book: "搜索本册题目", director
 .result-pagination { justify-content: flex-end; padding: 10px 16px; }
 @media (max-width: 1060px) { .bank-layout { grid-template-columns: minmax(170px, 205px) minmax(0, 1fr); gap: 10px; } }
 @media (max-width: 720px) { .bank-layout { grid-template-columns: minmax(0, 1fr); } .directory { height: min(240px, 33dvh); } }
-@media (max-width: 720px) { .bank-layout.selecting { grid-template-rows: min(19dvh, 136px) minmax(0, 1fr); } .selecting .directory { height: 100%; } }
+@media (max-width: 720px) { .bank-layout.selecting { grid-template-columns: minmax(0, 1fr); grid-template-rows: min(19dvh, 136px) minmax(0, 1fr); } .selecting .directory { height: 100%; } }
+.bank-layout.selecting.directory-collapsed { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 </style>

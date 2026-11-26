@@ -127,29 +127,63 @@ test("教师恢复原侧栏、位置与真实身份，三个桌面尺寸的普�
 test("题库与非空试卷编辑三尺寸展开折叠，保存栏属于工作区且输入不重建", async ({ page }) => {
   await login(page);
   const { question, paper } = await seededEditors(page);
-  for (const editor of [
-    { kind: "question", path: `/live/teacher/questions/${question.id}/edit`, menu: "我的题库", field: "题干文字 1", original: question.content.stem[0].text as string, draft: `题目未保存-${suffix}`, bar: ".question-save-bar", title: "编辑题目" },
-    { kind: "paper", path: `/live/teacher/papers/${paper.id}/edit`, menu: "我的试卷", field: "试卷说明", original: paper.description as string, draft: `试卷未保存-${suffix}`, bar: ".paper-save-bar", title: "编排试卷" },
-  ]) {
-    await page.goto(editor.path);
-    const field = page.getByRole("textbox", { name: editor.field, exact: true });
-    await expect(field).toHaveValue(editor.original);
-    await field.fill(editor.draft);
-    await field.evaluate((element) => element.setAttribute("data-shell-instance", "kept"));
-    await expect(page.getByRole("navigation", { name: "当前位置", exact: true })).toContainText(editor.title);
-    await expect(page.getByRole("navigation", { name: "真实服务导航", exact: true }).getByRole("link", { name: editor.menu, exact: true })).toHaveAttribute("aria-current", "page");
+  const location = page.getByRole("navigation", { name: "当前位置", exact: true });
+  const navigation = page.getByRole("navigation", { name: "真实服务导航", exact: true });
+  async function checkBreakpoints(kind: string, bar: Locator, checkDraft: () => Promise<void>) {
     for (const [width, height] of dimensions) {
       await page.setViewportSize({ width, height });
       for (const collapsed of [false, true]) {
         await setCollapsed(page, collapsed);
-        await expect(field).toHaveValue(editor.draft);
-        await expect(field).toHaveAttribute("data-shell-instance", "kept");
-        await checkWorkspace(page, page.locator(editor.bar));
-        await page.screenshot({ path: `test-results/live-shell-${editor.kind}-${width}-${collapsed ? "compact" : "expanded"}.png`, fullPage: true, animations: "disabled" });
+        await checkDraft();
+        await checkWorkspace(page, bar);
+        await page.screenshot({ path: `test-results/live-shell-${kind}-${width}-${collapsed ? "compact" : "expanded"}.png`, fullPage: true, animations: "disabled" });
       }
     }
-    await field.fill(editor.original);
   }
+
+  await page.goto(`/live/teacher/questions/${question.id}/edit`);
+  const field = page.getByRole("textbox", { name: "题干文字 1", exact: true });
+  const questionDraft = `题目未保存-${suffix}`;
+  await expect(field).toHaveValue(question.content.stem[0].text);
+  await field.fill(questionDraft);
+  await field.evaluate((element) => element.setAttribute("data-shell-instance", "kept"));
+  await expect(location).toContainText("编辑题目");
+  await expect(navigation.getByRole("link", { name: "我的题库", exact: true })).toHaveAttribute("aria-current", "page");
+  await checkBreakpoints("question", page.locator(".question-save-bar"), async () => {
+    await expect(field).toHaveValue(questionDraft);
+    await expect(field).toHaveAttribute("data-shell-instance", "kept");
+  });
+  await field.fill(question.content.stem[0].text);
+
+  await page.goto(`/live/teacher/papers/${paper.id}/edit`);
+  const paperBar = page.locator(".paper-bar");
+  const title = paperBar.getByRole("heading", { name: paper.title, exact: true });
+  const editInfo = paperBar.getByRole("button", { name: "修改试卷信息", exact: true });
+  const info = page.getByRole("dialog", { name: "修改试卷信息", exact: true });
+  const description = info.getByRole("textbox", { name: "试卷说明", exact: true });
+  const apply = info.getByRole("button", { name: "应用修改", exact: true });
+  const paperDraft = `试卷未保存-${suffix}`;
+  await expect(title).toBeVisible();
+  await expect(location).toContainText("编排试卷");
+  await expect(navigation.getByRole("link", { name: "我的试卷", exact: true })).toHaveAttribute("aria-current", "page");
+  await editInfo.click();
+  await expect(description).toHaveValue(paper.description);
+  await description.fill(paperDraft);
+  await apply.click();
+  await expect(info).toBeHidden();
+  await page.getByTestId("paper-picker").evaluate((element) => element.setAttribute("data-shell-instance", "kept"));
+  await checkBreakpoints("paper", paperBar, async () => {
+    await expect(page.getByTestId("paper-picker")).toHaveAttribute("data-shell-instance", "kept");
+    await expect(paperBar.getByRole("status")).toHaveText("整卷有未保存修改");
+    await editInfo.click();
+    await expect(description).toHaveValue(paperDraft);
+    await info.getByRole("button", { name: "取消", exact: true }).click();
+    await expect(info).toBeHidden();
+  });
+  await editInfo.click();
+  await description.fill(paper.description);
+  await apply.click();
+  await expect(info).toBeHidden();
 });
 
 test("切回保持新题输入、滚动位置和工作区，不发送登录核验", async ({ page, context }) => {

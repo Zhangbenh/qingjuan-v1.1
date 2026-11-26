@@ -4,7 +4,7 @@ import { useLiveSession } from "../session";
 import { StaleSessionError, liveErrorMessage } from "../http";
 import { usePaperApi } from "./api";
 import { assertPaperDetail, draftFromPaper, paperFilters, paperQuery } from "./model";
-import type { PaperDetail, PaperPage } from "./types";
+import type { PaperDetail, PaperDraft, PaperPage } from "./types";
 export function usePaperList() {
   const api = usePaperApi(), session = useLiveSession(), route = useRoute(), router = useRouter();
   const filters = computed(() => paperFilters(route.query));
@@ -13,6 +13,7 @@ export function usePaperList() {
   const data = shallowRef<PaperPage | null>(null), preview = shallowRef<PaperDetail | null>(null);
   const previewDraft = computed(() => preview.value ? draftFromPaper(preview.value) : null);
   const loading = ref(false), previewLoading = ref(false), error = ref(""), previewError = ref("");
+  const createOpen = ref(false), createBusy = ref(false), createError = ref("");
   let sequence = 0, previewSequence = 0, controller: AbortController | undefined, previewController: AbortController | undefined;
   async function load() {
     if (!session.user || session.checking || session.error) return;
@@ -46,6 +47,28 @@ export function usePaperList() {
   function page(page: number, pageSize = filters.value.pageSize) { return router.replace({ query: { ...paperQuery({ ...filters.value, page, pageSize }), ...(route.query.previewId ? { previewId: route.query.previewId } : {}) } }); }
   function openPreview(id: string) { return router.replace({ query: { ...route.query, previewId: id } }); }
   function closePreview() { previewSequence++; previewController?.abort(); preview.value = null; return router.replace({ query: { ...route.query, previewId: undefined } }); }
-  function edit(id?: string) { return router.push({ path: id ? `/live/teacher/papers/${id}/edit` : "/live/teacher/papers/new", query: paperQuery(filters.value) }); }
-  return { route, filters, form, data, preview, previewDraft, loading, previewLoading, error, previewError, load, loadPreview, search, page, openPreview, closePreview, edit };
+  function edit(id: string) { return router.push({ path: `/live/teacher/papers/${id}/edit`, query: paperQuery(filters.value) }); }
+  function openCreate() {
+    createError.value = "";
+    createOpen.value = true;
+  }
+  async function startNewPaper(info: Pick<PaperDraft, "title" | "subject" | "description">) {
+    if (!createOpen.value || createBusy.value) return;
+    createBusy.value = true;
+    createError.value = "";
+    try {
+      const failure = await router.push({
+        path: "/live/teacher/papers/new",
+        query: paperQuery(filters.value),
+        state: { qingjuanNewPaper: { ...info }, qingjuanNewPaperOwner: session.principalKey },
+      });
+      if (failure) createError.value = "未能进入组卷页，请重试。";
+      else createOpen.value = false;
+    } catch {
+      createError.value = "未能进入组卷页，请重试。";
+    } finally {
+      createBusy.value = false;
+    }
+  }
+  return { route, filters, form, data, preview, previewDraft, loading, previewLoading, error, previewError, load, loadPreview, search, page, openPreview, closePreview, edit, createOpen, createBusy, createError, openCreate, startNewPaper };
 }
