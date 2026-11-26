@@ -40,10 +40,11 @@ def test_catalog_returns_only_own_assigned_points_across_question_states(client)
     login(client, "fixture.teacher.b")
     assert client.get(path).json() == {"pointIds": []}
     make_question(client, MATH_POINT, subject="数学")
+    make_question(client, POINT_C)
     assert_error(
         client.get(path, headers={"X-CSRF-Token": teacher["csrfToken"]}), 403, "CSRF_INVALID"
     )
-    assert client.get(path).json() == {"pointIds": [str(MATH_POINT)]}
+    assert client.get(path).json() == {"pointIds": sorted(map(str, [MATH_POINT, POINT_C]))}
 
     client.cookies.clear()
     login(client)
@@ -51,6 +52,30 @@ def test_catalog_returns_only_own_assigned_points_across_question_states(client)
     assert response.status_code == 200
     assert_contract(response, "QuestionCatalog")
     assert response.json() == {"pointIds": sorted(map(str, [POINT_A, POINT_B, POINT_C]))}
+    assert client.get(path, params={"subject": "数学", "status": "active"}).json() == {
+        "pointIds": []
+    }
+    make_question(client, MATH_POINT, subject="数学")
+    for params, points in (
+        ({"subject": "  科学  ", "status": "active"}, [POINT_A]),
+        ({"subject": "科学", "status": "draft"}, [POINT_C]),
+        ({"subject": "科学", "status": "archived"}, [POINT_B]),
+        ({"subject": "科学"}, [POINT_A, POINT_B, POINT_C]),
+        ({"subject": "科"}, []),
+        ({"status": "active"}, [POINT_A, MATH_POINT]),
+        ({"status": "all"}, [POINT_A, POINT_B, POINT_C, MATH_POINT]),
+    ):
+        response = client.get(path, params=params)
+        assert response.status_code == 200, response.text
+        assert response.json() == {"pointIds": sorted(map(str, points))}
+    for params in (
+        {"subject": "  "},
+        {"subject": "科" * 65},
+        {"status": "unknown"},
+        {"keyword": "观察"},
+        [("status", "active"), ("status", "draft")],
+    ):
+        assert_error(client.get(path, params=params), 422, "VALIDATION_ERROR")
 
     client.cookies.clear()
     login(client, "fixture.student")

@@ -1,7 +1,8 @@
 import { requestSessionCheck } from "./session-sync";
 import { pointFor, inputContent } from "./knowledge-support";
 import { randomBytes } from "node:crypto";
-import { test, expect, type Page, type Request } from "@playwright/test";
+import { test, expect, type Locator, type Page, type Request } from "@playwright/test";
+import type { KnowledgeNode } from "../src/live/knowledge/types";
 const baseURL = process.env.QINGJUAN_E2E_BASE_URL || "http://127.0.0.1:5180";
 const teacher = { login: process.env.QINGJUAN_E2E_TEACHER_A_LOGIN, password: process.env.QINGJUAN_E2E_TEACHER_A_PASSWORD };
 const teacherB = { login: process.env.QINGJUAN_E2E_TEACHER_B_LOGIN, password: process.env.QINGJUAN_E2E_TEACHER_B_PASSWORD };
@@ -25,6 +26,47 @@ async function sources(page: Page, subject: string, types = ["single", "multiple
   }
   return result;
 }
+async function pickerSources(page: Page, subject: string) {
+  const firstPoint = await pointFor(page, subject, `组卷首支${suffix}`);
+  const directory = await page.request.get("/api/v1/teacher/knowledge-nodes");
+  expect(directory.status()).toBe(200);
+  const { items } = await directory.json() as { items: KnowledgeNode[] };
+  const firstLesson = items.find((item) => item.id === firstPoint.parentId);
+  const unit = items.find((item) => item.id === firstLesson?.parentId);
+  if (!unit || !firstLesson) throw new Error("组卷验收首支缺少上层目录");
+  const authentication = await headers(page);
+  async function node(data: Record<string, unknown>): Promise<KnowledgeNode> {
+    const response = await page.request.post("/api/v1/teacher/knowledge-nodes", { headers: authentication, data });
+    expect(response.status(), await response.text()).toBe(201);
+    return response.json();
+  }
+  const secondLesson = await node({ nodeType: "lesson", parentId: unit.id, name: `组卷第二课${suffix}`, sortOrder: 2 });
+  const secondPoint = await node({
+    nodeType: "point", parentId: secondLesson.id, name: `组卷次支${suffix}`,
+    contentScope: "project_extension", description: "独立临时数据库里的组卷验收。",
+  });
+  async function question(label: string, point: KnowledgeNode, status: "active" | "draft" = "active") {
+    const stem = `选题清单${label}${suffix}`;
+    const response = await page.request.post("/api/v1/teacher/questions", {
+      headers: authentication,
+      data: {
+        status, defaultScore: 2,
+        content: {
+          questionType: "essay", subject, stem: [{ type: "text", text: stem }], options: [],
+          blankCount: 0, referenceAnswer: "根据实验记录说明。", rubric: "", knowledgePointIds: [point.id],
+        },
+      },
+    });
+    expect(response.status(), await response.text()).toBe(201);
+    const { id } = await response.json() as { id: string };
+    return { id, stem };
+  }
+  const a = await question("甲", firstPoint);
+  const b = await question("乙", secondPoint);
+  const c = await question("丙", secondPoint);
+  const draft = await question("待校对", secondPoint, "draft");
+  return { unit, first: { lesson: firstLesson, point: firstPoint }, second: { lesson: secondLesson, point: secondPoint }, a, b, c, draft };
+}
 async function start(page: Page, title: string, subject: string) {
   await page.goto("/live/teacher/papers/new?subject=不应预填"); await expect(page.getByRole("textbox", { name: "试卷学科", exact: true })).toHaveValue(""); await page.getByRole("textbox", { name: "试卷名称", exact: true }).fill(title);
   await page.getByRole("textbox", { name: "试卷学科", exact: true }).fill(subject); await page.getByRole("textbox", { name: "试卷学科", exact: true }).press("Tab"); await expect(page.getByRole("button", { name: "确定学科", exact: true })).toBeDisabled();
@@ -32,11 +74,33 @@ async function start(page: Page, title: string, subject: string) {
 async function save(page: Page) {
   await page.getByRole("button", { name: "保存整卷", exact: true }).click(); await expect(page).toHaveURL(/\/papers\/[0-9a-f-]+\/edit/); await expect(page.getByText("整卷已保存并重新读取。", { exact: true })).toBeVisible(); return new URL(page.url()).pathname.split("/").at(-2)!;
 }
+async function openPicker(page: Page) {
+  await page.getByRole("button", { name: "从题库选题", exact: true }).click();
+  const picker = page.getByRole("dialog", { name: "从题库选题", exact: true });
+  await expect(picker).toBeVisible();
+  return picker;
+}
+function batchButton(picker: Locator, count: number) {
+  return picker.getByRole("button", { name: `将 ${count} 题加入卷末`, exact: true });
+}
+function paperQuestionCount(picker: Locator, count: number) {
+  return picker.getByText(`本卷已有 ${count} 题`, { exact: true });
+}
+async function returnToPaper(picker: Locator) {
+  await picker.getByRole("button", { name: "返回编排", exact: true }).click();
+  await expect(picker).toBeHidden();
+}
 async function addAll(page: Page, count: number) {
-  await page.getByRole("button", { name: "从题库选题", exact: true }).click(); const dialog = page.getByRole("dialog", { name: "从题库选题", exact: true });
-  await expect(dialog.getByRole("button", { name: "加入本卷", exact: true })).toHaveCount(count);
-  const checks = dialog.getByRole("checkbox"); for (let i = 0; i < count; i++) { await checks.nth(i).press("Space"); await expect(checks.nth(i)).toBeChecked(); }
-  await dialog.getByRole("button", { name: `加入选中题目（${count}）`, exact: true }).click(); await expect(dialog.getByText(`本卷已有 ${count} 题`, { exact: true })).toBeVisible(); await dialog.getByRole("button", { name: "完成选题", exact: true }).click();
+  const picker = await openPicker(page);
+  await expect(picker.getByRole("button", { name: "加入卷末", exact: true })).toHaveCount(count);
+  const checks = picker.getByRole("checkbox", { name: /^选择题目/ });
+  for (let i = 0; i < count; i++) {
+    await checks.nth(i).press("Space");
+    await expect(checks.nth(i)).toBeChecked();
+  }
+  await batchButton(picker, count).click();
+  await expect(paperQuestionCount(picker, count)).toBeVisible();
+  await returnToPaper(picker);
 }
 async function pngFile(page: Page, index = 1) {
   const encoded = await page.evaluate((n) => { const canvas = document.createElement("canvas"); canvas.width = 4; canvas.height = 4; const ctx = canvas.getContext("2d")!; ctx.fillStyle = `rgb(${n * 30},118,110)`; ctx.fillRect(0, 0, 4, 4); return canvas.toDataURL("image/png").split(",")[1]!; }, index);
@@ -49,7 +113,11 @@ test("五型整卷与五张图、重复来源独立副本、保存两次和三�
     await page.getByRole("button", { name: `选择第${i + 1}题`, exact: true }).click(); await page.getByLabel("题干上传图片", { exact: true }).setInputFiles(await pngFile(page, i + 1)); await expect(page.locator(".asset-status").last()).toContainText("待上传");
   }
   await page.getByRole("button", { name: "选择第1题", exact: true }).click(); await expect(page.locator(".asset-status").last()).toContainText("待上传"); await page.getByRole("textbox", { name: "题干文字 1", exact: true }).fill(`只改卷内-${suffix}`); await page.getByRole("textbox", { name: "卷内题目分值", exact: true }).fill("0.29");
-  await page.getByRole("button", { name: "从题库选题", exact: true }).click(); const picker = page.getByRole("dialog", { name: "从题库选题", exact: true }); await picker.getByRole("button", { name: "加入本卷", exact: true }).first().click(); await confirm(page, "重复来源题"); await expect(picker.getByText("本卷已有 6 题", { exact: true })).toBeVisible(); await picker.getByRole("button", { name: "完成选题", exact: true }).click();
+  const picker = await openPicker(page);
+  await picker.getByRole("button", { name: "再次加入", exact: true }).first().click();
+  await confirm(page, "重复来源题");
+  await expect(paperQuestionCount(picker, 6)).toBeVisible();
+  await returnToPaper(picker);
   await page.getByRole("textbox", { name: "移动目标题号", exact: true }).fill("1"); await page.getByRole("button", { name: "移至指定题号", exact: true }).click();
   const id = await save(page), first = await read(page, id); expect(first.items).toHaveLength(6); expect(new Set(first.items.map((i: any) => i.paperItemId)).size).toBe(6); expect(first.fullScore).toBe(25.29);
   expect(new Set(first.items.map((i: any) => i.content.questionType)).size).toBe(5); expect(new Set(first.items.flatMap((i: any) => i.content.stem.filter((b: any) => b.type === "image").map((b: any) => b.mediaId))).size).toBe(5);
@@ -67,6 +135,73 @@ test("五型整卷与五张图、重复来源独立副本、保存两次和三�
   expect(copied.items).toHaveLength(6); expect(copied.items.every((item: any) => !second.items.some((old: any) => old.paperItemId === item.paperItemId))).toBe(true); expect(copied.items.map((item: any) => item.sourceQuestionId)).toEqual(second.items.map((item: any) => item.sourceQuestionId));
 });
 
+test("跨知识目录保留待加入清单，单题与批量按卷末入卷并可确认重复", async ({ page }) => {
+  await login(page);
+  const subject = `组卷目录-${suffix}`;
+  const fixture = await pickerSources(page, subject);
+  await start(page, `目录选题-${suffix}`, subject);
+  const picker = await openPicker(page);
+  const directory = picker.getByRole("navigation", { name: "知识目录", exact: true });
+  const browser = picker.getByTestId("question-bank-scroll");
+  const navButton = (node: KnowledgeNode) => directory.getByRole("button", { name: node.name, exact: true });
+  const row = (source: typeof fixture.a) => browser.locator(`[data-question-id="${source.id}"]`);
+  const checkbox = (source: typeof fixture.a) => row(source).getByRole("checkbox", { name: `选择题目${source.stem}`, exact: true });
+  async function selectBranch(branch: typeof fixture.first) {
+    await navButton(fixture.unit).click();
+    await navButton(branch.lesson).click();
+    await navButton(branch.point).click();
+  }
+
+  await selectBranch(fixture.first);
+  await checkbox(fixture.a).press("Space");
+  await expect(checkbox(fixture.a)).toBeChecked();
+  await selectBranch(fixture.second);
+  await checkbox(fixture.b).press("Space");
+  await expect(checkbox(fixture.b)).toBeChecked();
+  await expect(row(fixture.c)).toBeVisible();
+  await expect(row(fixture.draft)).toHaveCount(0);
+  await expect(batchButton(picker, 2)).toBeEnabled();
+  await returnToPaper(picker);
+  await expect(page.locator(".paper-queue-row")).toHaveCount(0);
+
+  await openPicker(page);
+  await selectBranch(fixture.first);
+  await expect(checkbox(fixture.a)).toBeChecked();
+  await selectBranch(fixture.second);
+  await expect(checkbox(fixture.b)).toBeChecked();
+  await row(fixture.c).getByRole("button", { name: "加入卷末", exact: true }).click();
+  await expect(paperQuestionCount(picker, 1)).toBeVisible();
+  await expect(checkbox(fixture.b)).toBeChecked();
+  await expect(row(fixture.c).getByText("已入卷 · 第 1 题", { exact: true })).toBeVisible();
+
+  await picker.getByRole("button", { name: "查看清单", exact: true }).click();
+  const waitingRows = picker.getByTestId("paper-picker-selection").getByRole("listitem");
+  await expect(waitingRows).toHaveCount(2);
+  await expect(waitingRows.nth(0)).toContainText(fixture.a.stem);
+  await expect(waitingRows.nth(1)).toContainText(fixture.b.stem);
+  await batchButton(picker, 2).click();
+  await expect(paperQuestionCount(picker, 3)).toBeVisible();
+  await expect(row(fixture.b).getByText("已入卷 · 第 3 题", { exact: true })).toBeVisible();
+
+  await selectBranch(fixture.first);
+  await expect(row(fixture.a).getByText("已入卷 · 第 2 题", { exact: true })).toBeVisible();
+  await expect(checkbox(fixture.a)).toHaveCount(0);
+  await row(fixture.a).getByRole("button", { name: "再次加入", exact: true }).click();
+  const repeat = page.getByRole("dialog", { name: "重复来源题", exact: true });
+  await repeat.getByRole("button", { name: "取消", exact: true }).click();
+  await expect(paperQuestionCount(picker, 3)).toBeVisible();
+  await row(fixture.a).getByRole("button", { name: "再次加入", exact: true }).click();
+  await confirm(page, "重复来源题");
+  await expect(paperQuestionCount(picker, 4)).toBeVisible();
+  await expect(row(fixture.a).getByText("已入卷 · 第 2、4 题", { exact: true })).toBeVisible();
+  await returnToPaper(picker);
+
+  await expect(page.locator(".paper-queue-row .queue-stem")).toHaveText([fixture.c.stem, fixture.a.stem, fixture.b.stem, fixture.a.stem]);
+  const paper = await read(page, await save(page));
+  expect(paper.items.map((item: { sourceQuestionId: string }) => item.sourceQuestionId)).toEqual([fixture.c.id, fixture.a.id, fixture.b.id, fixture.a.id]);
+  expect(paper.items[1].paperItemId).not.toBe(paper.items[3].paperItemId);
+});
+
 test("空草稿、整卷预览URL、复制新编号、归档不可恢复和删除不先保存", async ({ page }) => {
   await login(page); await start(page, `生命周期-${suffix}`, `周期-${suffix}`); const id = await save(page); expect((await read(page, id)).items).toHaveLength(0);
   await page.getByRole("button", { name: "复制为新草稿", exact: true }).click(); await confirm(page, "复制试卷"); await expect(page).not.toHaveURL(new RegExp(`/papers/${id}/edit`)); const copyId = new URL(page.url()).pathname.split("/").at(-2)!; expect(copyId).not.toBe(id); expect((await read(page, copyId)).status).toBe("draft");
@@ -79,9 +214,18 @@ test("空草稿、整卷预览URL、复制新编号、归档不可恢复和删�
 
 test("批量读取失败不部分加入、换科取消保稿、确认清本地与离开三选", async ({ page }) => {
   await login(page); const subject = `批量-${suffix}`; const bank = await sources(page, subject, ["essay", "judge"]); await start(page, `批量保护-${suffix}`, subject);
-  await page.getByRole("button", { name: "从题库选题", exact: true }).click(); const picker = page.getByRole("dialog", { name: "从题库选题", exact: true }); await expect(picker.getByRole("checkbox")).toHaveCount(2); for (const check of await picker.getByRole("checkbox").all()) await check.press("Space");
+  const picker = await openPicker(page);
+  const checks = picker.getByRole("checkbox", { name: /^选择题目/ });
+  await expect(checks).toHaveCount(2);
+  for (const check of await checks.all()) await check.press("Space");
   let fail = true; await page.route(`**/api/v1/teacher/questions/${bank[0].id}`, async (route) => { if (fail) { fail = false; await route.fulfill({ status: 503, json: { error: { code: "DEPENDENCY_UNAVAILABLE", message: "读取故障" } } }); } else await route.continue(); });
-  await picker.getByRole("button", { name: "加入选中题目（2）", exact: true }).click(); await expect(picker.getByRole("alert")).toBeVisible(); await expect(picker.getByText("本卷已有 0 题", { exact: true })).toBeVisible(); await expect(picker.getByRole("checkbox").first()).toBeChecked(); await picker.getByRole("button", { name: "加入选中题目（2）", exact: true }).click(); await expect(picker.getByText("本卷已有 2 题", { exact: true })).toBeVisible(); await picker.getByRole("button", { name: "完成选题", exact: true }).click();
+  await batchButton(picker, 2).click();
+  await expect(picker.getByRole("alert")).toBeVisible();
+  await expect(paperQuestionCount(picker, 0)).toBeVisible();
+  await expect(checks.first()).toBeChecked();
+  await batchButton(picker, 2).click();
+  await expect(paperQuestionCount(picker, 2)).toBeVisible();
+  await returnToPaper(picker);
   const id = await save(page); await page.getByRole("textbox", { name: "试卷学科", exact: true }).fill("数学"); await page.getByRole("textbox", { name: "试卷学科", exact: true }).press("Tab"); const change = page.getByRole("dialog", { name: "更换试卷学科", exact: true }); await change.getByRole("button", { name: "取消", exact: true }).click(); await expect(change).toBeHidden(); await expect(page.getByRole("textbox", { name: "试卷学科", exact: true })).toHaveValue(subject); await expect(page.locator(".paper-queue-row")).toHaveCount(2);
   await page.getByRole("textbox", { name: "试卷学科", exact: true }).fill("数学"); await page.getByRole("textbox", { name: "试卷学科", exact: true }).press("Tab"); await confirm(page, "更换试卷学科"); await expect(page.locator(".paper-queue-row")).toHaveCount(0); expect((await read(page, id)).items).toHaveLength(2);
   await page.getByRole("navigation", { name: "真实服务导航", exact: true }).getByRole("link", { name: "我的试卷", exact: true }).click(); await page.getByRole("button", { name: "取消切换", exact: true }).click(); await expect(page.getByRole("textbox", { name: "试卷学科", exact: true })).toHaveValue("数学");

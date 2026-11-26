@@ -110,7 +110,7 @@ POLICIES = (
             "knowledgeNodeIds knowledgeMatch order includeFace"
         ),
     ),
-    policy("A73", "GET", "/teacher/questions/catalog"),
+    policy("A73", "GET", "/teacher/questions/catalog", query="subject status"),
     policy("A55", "POST", "/teacher/questions/import", body="multipart"),
     policy("A07", "GET", "/teacher/questions/{questionId}"),
     policy("A08", "POST", "/teacher/questions", body=True),

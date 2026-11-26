@@ -9,9 +9,17 @@ from ...errors import ApiError
 from ...request_body import body_model
 from .drafts import DraftQuestionUpdateRequest, QuestionCreateCommand
 from .schemas import (
+    QuestionCatalogFilters,
     QuestionFilters,
     QuestionStatusRequest,
 )
+
+
+def question_query(request):
+    pairs = request.query_params.multi_items()
+    if len(pairs) != len({key for key, _ in pairs}):
+        raise ApiError("VALIDATION_ERROR")
+    return dict(pairs)
 
 
 def build_router(service, settings):
@@ -19,16 +27,13 @@ def build_router(service, settings):
 
     @router.get("/questions", operation_id="A06")
     def list_questions(request: Request):
-        pairs = request.query_params.multi_items()
-        if len(pairs) != len({key for key, _ in pairs}):
-            raise ApiError("VALIDATION_ERROR")
-        return service.list(
-            request.cookies.get(settings.cookie_name), QuestionFilters.model_validate(dict(pairs))
-        )
+        filters = QuestionFilters.model_validate(question_query(request))
+        return service.list(request.cookies.get(settings.cookie_name), filters)
 
     @router.get("/questions/catalog", operation_id="A73")
     def question_catalog(request: Request):
-        return service.catalog(request.cookies.get(settings.cookie_name))
+        filters = QuestionCatalogFilters.model_validate(question_query(request))
+        return service.catalog(request.cookies.get(settings.cookie_name), filters)
 
     @router.get("/questions/{questionId}", operation_id="A07")
     def read_question(request: Request, questionId: UUID):

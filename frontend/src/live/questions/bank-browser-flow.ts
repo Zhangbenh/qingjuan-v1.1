@@ -15,7 +15,7 @@ const bookStart = (bookId: string): Position => ({ bookId, nodeId: bookId, offse
 const sectionSelector = "[data-section-id]";
 const pageSize = 20;
 
-export function useQuestionBankBrowser() {
+export function useQuestionBankBrowser(paperSubject?: string) {
   const api = useQuestionApi(), knowledge = useKnowledgeApi(), session = useLiveSession();
   const storageKey = `qingjuan:question-bank:${session.principalKey}`;
   const scrollPane = ref<HTMLElement>();
@@ -25,7 +25,7 @@ export function useQuestionBankBrowser() {
   let catalogLoaded = false;
   const expanded = shallowRef(new Set<string>());
   const position = shallowRef<Position>();
-  const type = ref<QuestionType | "">(""), status = ref<QuestionFilters["status"]>("all");
+  const type = ref<QuestionType | "">(""), status = ref<QuestionFilters["status"]>(paperSubject ? "active" : "all");
   const keyword = ref(""), scope = ref<SearchScope>("book");
   const searchRequest = shallowRef<{ keyword: string; nodeId?: string }>();
   const results = shallowRef<QuestionPage>();
@@ -53,7 +53,7 @@ export function useQuestionBankBrowser() {
     return result;
   });
   function children(id: string | null) { return outline.value.get(id) ?? []; }
-  const books = computed(() => children(null));
+  const books = computed(() => children(null).filter((book) => !paperSubject || book.subject === paperSubject));
   const populated = computed(() => {
     const ids = new Set<string>();
     for (const id of assigned.value) for (const node of knowledgePath(id, nodes.value)) ids.add(node.id);
@@ -80,6 +80,7 @@ export function useQuestionBankBrowser() {
   });
 
   function savedPosition(): Position | undefined {
+    if (paperSubject) return position.value;
     let raw = null;
     try { raw = sessionStorage.getItem(storageKey); } catch { /* Storage can be unavailable. */ }
     try {
@@ -91,6 +92,7 @@ export function useQuestionBankBrowser() {
   }
   function remember(value: Position) {
     position.value = value;
+    if (paperSubject) return;
     const serialized = JSON.stringify(value);
     try { sessionStorage.setItem(storageKey, serialized); } catch { /* The shared position can still be used. */ }
     try { localStorage.setItem(storageKey, serialized); } catch { /* Browsing still works without storage. */ }
@@ -116,6 +118,7 @@ export function useQuestionBankBrowser() {
   }
   function filters(page: number, size: number, term: string, nodeId?: string): QuestionFilters {
     return { page, pageSize: size, keyword: term, status: status.value, order: "created", includeFace: true,
+      ...(paperSubject ? { subject: paperSubject } : {}),
       ...(type.value ? { questionType: type.value } : {}),
       ...(nodeId ? { knowledgeNodeIds: [nodeId] } : {}) };
   }
@@ -234,7 +237,7 @@ export function useQuestionBankBrowser() {
     catalogLoading.value = true;
     catalogError.value = "";
     try {
-      const [directory, coverage] = await Promise.all([knowledge.list(controller.signal), api.catalog(controller.signal)]);
+      const [directory, coverage] = await Promise.all([knowledge.list(controller.signal), api.catalog(controller.signal, paperSubject)]);
       if (controller.signal.aborted) return;
       catalog.value = directory.items;
       assigned.value = new Set(coverage.pointIds);

@@ -17,7 +17,10 @@ export function useQuestionApi() {
   const session = useLiveSession();
   const path = (id: string) => `/teacher/questions/${encodeURIComponent(id)}`;
   return {
-    catalog: (signal?: AbortSignal) => session.authorizedRequest<{ pointIds: string[] }>("/teacher/questions/catalog", { signal }),
+    catalog(signal?: AbortSignal, subject?: string) {
+      const scope = subject ? `?${new URLSearchParams({ subject, status: "active" })}` : "";
+      return session.authorizedRequest<{ pointIds: string[] }>(`/teacher/questions/catalog${scope}`, { signal });
+    },
     list(filters: QuestionFilters, signal?: AbortSignal) {
       const query = new URLSearchParams();
       Object.entries(filters).forEach(([key, value]) => { if (value !== undefined && value !== "") query.set(key, Array.isArray(value) ? value.join(",") : String(value)); });

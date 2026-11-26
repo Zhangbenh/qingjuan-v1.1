@@ -4027,11 +4027,37 @@
       "get": {
         "operationId": "A73",
         "summary": "读取本人题库已关联的知识点",
-        "description": "只返回当前教师所有状态题目已关联的具体知识点编号。编号去重，题目没有关联时返回空数组。",
+        "description": "返回当前教师题目已关联的具体知识点编号，去重并按编号排序。可按学科及题目状态筛选，默认包含草稿、可用和归档三个状态。符合条件的题目没有关联时返回空数组。",
         "tags": [
           "题库"
         ],
         "parameters": [
+          {
+            "name": "subject",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "规范化的学科名称；去首尾空格，不接受仅空白。"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "active",
+                "archived",
+                "all"
+              ],
+              "default": "all"
+            }
+          },
           {
             "name": "X-CSRF-Token",
             "in": "header",

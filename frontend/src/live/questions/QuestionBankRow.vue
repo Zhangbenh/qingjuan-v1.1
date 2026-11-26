@@ -19,6 +19,7 @@ watch(faceContent, (content, _previous, onCleanup) => {
 
 <template>
   <article class="bank-row" :data-question-id="row.id">
+    <div v-if="$slots.selection" class="row-selection"><slot name="selection" /></div>
     <div class="row-content">
       <template v-if="row.face && (row.face.stem.length || row.face.options.length)">
         <div ref="faceWindow" class="bank-face" :class="{ clipped }" data-testid="bank-question-face">
@@ -44,9 +45,11 @@ watch(faceContent, (content, _previous, onCleanup) => {
       </div>
     </div>
     <div class="row-actions">
-      <el-button link type="primary" @click="emit('preview', row.id)">预览题目</el-button>
-      <el-button v-if="row.allowedActions.includes('edit')" link type="primary" @click="emit('edit', row.id)">编辑题目</el-button>
-      <el-button v-if="row.allowedActions.includes('archive') || row.allowedActions.includes('restore')" link :disabled="saving" @click="emit('status', row)">{{ row.status === 'active' ? '归档题目' : '恢复题目' }}</el-button>
+      <slot name="actions">
+        <el-button link type="primary" @click="emit('preview', row.id)">预览题目</el-button>
+        <el-button v-if="row.allowedActions.includes('edit')" link type="primary" @click="emit('edit', row.id)">编辑题目</el-button>
+        <el-button v-if="row.allowedActions.includes('archive') || row.allowedActions.includes('restore')" link :disabled="saving" @click="emit('status', row)">{{ row.status === 'active' ? '归档题目' : '恢复题目' }}</el-button>
+      </slot>
     </div>
   </article>
 </template>
@@ -63,6 +66,9 @@ watch(faceContent, (content, _previous, onCleanup) => {
   background: #fff;
 }
 .row-content { min-width: 0; flex: 1; }
+.bank-row:has(> .row-selection) { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: start; }
+.bank-row:has(.row-selection input:checked) { border-color: #4c9c90; background: #f4faf8; }
+.row-selection :deep(.el-checkbox) { height: 22px; margin: 0; }
 .stem-preview { white-space: pre-wrap; overflow-wrap: anywhere; color: #243942; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .bank-face { max-height: 30rem; overflow: hidden; color: #243942; }
 .bank-face.clipped { mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); }
@@ -83,5 +89,10 @@ watch(faceContent, (content, _previous, onCleanup) => {
 .row-status.draft { color: #825814; background: #fff5de; }
 .row-actions { display: flex; align-items: flex-start; justify-content: flex-end; flex-wrap: wrap; gap: 5px 10px; }
 .row-actions .el-button { margin: 0; }
-@media (max-width: 1150px) { .bank-row { display: block; } .row-actions { justify-content: flex-start; margin-top: 5px; } }
+@media (max-width: 1150px) {
+  .bank-row { display: block; }
+  .bank-row:has(> .row-selection) { grid-template-columns: 18px minmax(0, 1fr); }
+  .bank-row:has(> .row-selection) .row-actions { grid-column: 2; margin-top: 0; }
+  .row-actions { justify-content: flex-start; margin-top: 5px; }
+}
 </style>

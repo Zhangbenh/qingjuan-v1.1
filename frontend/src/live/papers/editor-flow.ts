@@ -7,7 +7,7 @@ import { useDraftGuard } from "../roster/draft-guard";
 import { useQuestionApi } from "../questions/api";
 import { allBlocks, imageCount, imageKey, mayHaveWritten, validateQuestion } from "../questions/model";
 import { validateImageFile } from "../questions/image-validation";
-import type { DraftBlock, ImageChoice, MediaAsset, MediaUpload, QuestionDetail, QuestionPage, QuestionType } from "../questions/types";
+import type { DraftBlock, ImageChoice, MediaAsset, MediaUpload, QuestionDetail, QuestionSummary, QuestionType } from "../questions/types";
 import { usePaperApi } from "./api";
 import { assertPaperDetail, assertPaperSave, draftFromPaper, itemFromQuestion, newPaper, paperFilters, paperQuery, paperTotal, serializePaper, validId, validatePaper } from "./model";
 import type { DraftPaperItem, PaperDetail } from "./types";
@@ -31,6 +31,19 @@ export function usePaperEditor() {
   const disabled = computed(() => readonly.value || loading.value || saving.value || readFailed.value || uncertain.value);
   const selectedKey = ref(""), blankControlKey = ref(0), subjectInput = ref(""), moveTarget = ref("");
   const selected = computed(() => draft.items.find((item) => item.key === selectedKey.value) ?? null);
+  const pickerOpen = ref(false), pickerAdding = ref(false), pickerError = ref(""), pickerNotice = ref("");
+  const pickerSelected = ref<QuestionSummary[]>([]);
+  const pickerPreview = shallowRef<QuestionDetail | null>(null), pickerPreviewLoading = ref(false), pickerPreviewError = ref("");
+  const inPaperQuestionNumbers = computed(() => {
+    const numbers = new Map<string, number[]>();
+    draft.items.forEach(({ sourceQuestionId }, index) => {
+      if (!sourceQuestionId) return;
+      const existing = numbers.get(sourceQuestionId);
+      if (existing) existing.push(index + 1);
+      else numbers.set(sourceQuestionId, [index + 1]);
+    });
+    return numbers;
+  });
   const total = computed(() => paperTotal(draft));
   const previewMode = computed(() => route.query.view === "preview");
   const previewPage = computed(() => { const raw = route.query.previewPage; return typeof raw === "string" && /^[1-9][0-9]*$/.test(raw) ? Math.max(1, Math.min(Number(raw), Math.ceil(draft.items.length / 10) || 1)) : 1; });
@@ -44,7 +57,8 @@ export function usePaperEditor() {
   const allPaperBlocks = () => draft.items.flatMap((item) => allBlocks(item.question));
   let alive = true, sequence = 0, loadedId = "", skipRouteId = "", lastRawId = id.value, assetNumber = 0, itemNumber = 0;
   let controller: AbortController | undefined, canonicalTimer: ReturnType<typeof setTimeout> | undefined;
-  let changingSubject = false, actionPending = false, addingChosen = false;
+  let pickerAddController: AbortController | undefined, pickerPreviewController: AbortController | undefined;
+  let changingSubject = false, actionPending = false;
   const uploaded = new WeakMap<File, MediaUpload>();
   async function confirm(message: string, title: string) {
     try { await ElMessageBox.confirm(message, title, { confirmButtonText: "确认", cancelButtonText: "取消", type: "warning", closeOnClickModal: false }); return true; }
@@ -57,6 +71,7 @@ export function usePaperEditor() {
     selectedKey.value = byQuery?.key ?? (draft.items.some((item) => item.key === selectedKey.value) ? selectedKey.value : draft.items[0]?.key ?? "");
   }
   function apply(record: PaperDetail, keys: Map<string, string> = new Map()) {
+    if (loadedId && loadedId !== "new" && loadedId !== record.id) resetPicker();
     clearAssets(); detail.value = record; confirmedId.value = record.id;
     Object.assign(draft, draftFromPaper(record, keys)); subjectInput.value = draft.subject;
     baseline.value = signature(); baselineUpdatedAt.value = record.updatedAt; loadedId = record.id;
@@ -65,6 +80,7 @@ export function usePaperEditor() {
     syncSelection();
   }
   function discard() {
+    resetPicker();
     if (detail.value) apply(detail.value);
     else { clearAssets(); Object.assign(draft, newPaper()); subjectInput.value = ""; baseline.value = signature(); selectedKey.value = ""; }
     error.value = ""; errorCode.value = "";
@@ -103,6 +119,7 @@ export function usePaperEditor() {
       if (result.id !== wanted) throw new LiveApiError(200, "INVALID_RESPONSE", "试卷读取响应对象不正确，请停止写入并重新读取核对。");
       if (ticket !== sequence || effectiveId.value !== wanted) return;
       // A background identity check must not rebase either content or action tokens of a dirty draft.
+      if (replaceDraft) resetPicker();
       if (replaceDraft || !dirty.value || loadedId !== wanted) apply(result);
       readFailed.value = false;
       if (afterSave) notice.value = "整卷已保存并重新读取。";
@@ -113,11 +130,11 @@ export function usePaperEditor() {
       }
       error.value = afterSave ? `整卷已保存，但重新读取失败。${liveErrorMessage(failure)}请只重试读取。` : liveErrorMessage(failure);
       errorCode.value = failure instanceof LiveApiError ? failure.code : ""; readFailed.value = true;
-      if (failure instanceof LiveApiError && ["FORBIDDEN", "RESOURCE_NOT_FOUND"].includes(failure.code)) { detail.value = null; unavailable.value = true; clearAssets(); }
+      if (failure instanceof LiveApiError && ["FORBIDDEN", "RESOURCE_NOT_FOUND"].includes(failure.code)) { detail.value = null; unavailable.value = true; clearAssets(); resetPicker(); }
     } finally { if (ticket === sequence) loading.value = false; }
   }
   watch(() => JSON.stringify([id.value, session.user?.id, session.scopeEpoch]), () => {
-    if (lastRawId !== id.value && id.value !== confirmedId.value) { confirmedId.value = ""; detail.value = null; loadedId = ""; uncertainAction.value = ""; readFailed.value = false; unavailable.value = false; clearAssets(); }
+    if (lastRawId !== id.value && id.value !== confirmedId.value) { confirmedId.value = ""; detail.value = null; loadedId = ""; uncertainAction.value = ""; readFailed.value = false; unavailable.value = false; clearAssets(); resetPicker(); }
     lastRawId = id.value;
     if (skipRouteId && skipRouteId === id.value && session.user) { skipRouteId = ""; syncSelection(); return; }
     void load();
@@ -137,7 +154,6 @@ export function usePaperEditor() {
       if (!next || Array.from(next).length > 64) { error.value = "试卷学科须为1–64个字符。"; subjectInput.value = draft.subject; return; }
       if (draft.items.length && !(await confirm("更换学科会清空本地卷内题目，之后需要重新选题；保存整卷前不会修改服务器试卷。", "更换试卷学科"))) { subjectInput.value = draft.subject; return; }
       if (disabled.value) return;
-      pickerSequence++; pickerOpen.value = false; pickerData.value = null; pickerPreview.value = null;
       draft.subject = next; subjectInput.value = next; draft.items = []; selectedKey.value = ""; clearAssets();
       await router.replace({ query: { ...route.query, itemId: undefined, blankPage: undefined } });
     } finally { changingSubject = false; }
@@ -292,59 +308,124 @@ export function usePaperEditor() {
   function setPreview(value: boolean) { return router.replace({ query: { ...route.query, view: value ? "preview" : undefined } }); }
   function setPreviewPage(page: number) { return router.replace({ query: { ...route.query, previewPage: String(page) } }); }
 
-  const pickerOpen = ref(false), pickerLoading = ref(false), pickerAdding = ref(false), pickerError = ref("");
-  const pickerForm = reactive({ keyword: "", questionType: "", knowledgeNodeIds: [] as string[], knowledgeMatch: "any" as "any" | "all", page: 1 });
-  const pickerData = shallowRef<QuestionPage | null>(null), pickerPreview = shallowRef<QuestionDetail | null>(null);
-  const pickerSelectedIds = ref<string[]>([]);
-  let pickerSequence = 0, pickerController: AbortController | undefined;
-  async function loadPicker() {
-    if (!pickerOpen.value || disabled.value || !draft.subject) return;
-    pickerController?.abort(); const abort = new AbortController(); pickerController = abort; const ticket = ++pickerSequence, subject = draft.subject;
-    pickerLoading.value = true; pickerError.value = ""; pickerPreview.value = null;
-    try {
-      const result = await questions.list({ page: pickerForm.page, pageSize: 10, keyword: pickerForm.keyword.slice(0, 100), status: "active", subject, ...(pickerForm.questionType ? { questionType: pickerForm.questionType as QuestionType } : {}), ...(pickerForm.knowledgeNodeIds.length ? { knowledgeNodeIds: pickerForm.knowledgeNodeIds, knowledgeMatch: pickerForm.knowledgeMatch } : {}) }, abort.signal);
-      if (ticket === pickerSequence && draft.subject === subject) pickerData.value = result;
-    } catch (failure) { if (ticket === pickerSequence && !abort.signal.aborted && !(failure instanceof StaleSessionError)) pickerError.value = liveErrorMessage(failure); }
-    finally { if (ticket === pickerSequence) pickerLoading.value = false; }
-  }
-  async function openPicker() {
-    if (disabled.value) return;
+  const canUsePicker = () => alive && !disabled.value && session.principalKey === owner && !!session.user && !session.checking && !session.error;
+  function openPicker() {
+    if (!canUsePicker() || pickerOpen.value) return;
     if (!draft.subject) { error.value = "请先设置试卷学科，再从同学科题库选题。"; return; }
-    pickerOpen.value = true; pickerForm.page = 1; pickerSelectedIds.value = []; await loadPicker();
+    pickerError.value = "";
+    pickerNotice.value = "";
+    pickerOpen.value = true;
   }
-  function closePicker() { pickerOpen.value = false; pickerSequence++; pickerController?.abort(); pickerLoading.value = false; pickerPreview.value = null; }
-  function togglePicker(id: string, checked: boolean) { pickerSelectedIds.value = checked ? [...new Set([...pickerSelectedIds.value, id])] : pickerSelectedIds.value.filter((value) => value !== id); }
-  async function addChosen(ids: string[]) {
-    if (addingChosen || disabled.value || pickerAdding.value || !pickerOpen.value) return;
-    addingChosen = true;
+  function stopPickerAdd() {
+    pickerAddController?.abort();
+    pickerAddController = undefined;
+    pickerAdding.value = false;
+  }
+  function closePickerPreview() {
+    pickerPreviewController?.abort();
+    pickerPreviewController = undefined;
+    pickerPreview.value = null;
+    pickerPreviewError.value = "";
+    pickerPreviewLoading.value = false;
+  }
+  function closePicker() {
+    pickerOpen.value = false;
+    stopPickerAdd();
+    closePickerPreview();
+  }
+  function resetPicker() {
+    closePicker();
+    pickerSelected.value = [];
+    pickerError.value = "";
+    pickerNotice.value = "";
+  }
+  function togglePicker(row: QuestionSummary, checked: boolean) {
+    if (!pickerOpen.value || !canUsePicker() || pickerAdding.value) return;
+    if (!checked) pickerSelected.value = pickerSelected.value.filter(({ id }) => id !== row.id);
+    else if (row.status === "active" && row.subject === draft.subject && !pickerSelected.value.some(({ id }) => id === row.id)) pickerSelected.value.push(row);
+  }
+  async function readPickerQuestion(row: QuestionSummary, subject: string, signal: AbortSignal) {
+    const record = await questions.get(row.id, signal);
+    if (record?.id !== row.id) throw new Error("返回的题目编号有误，请重新读取。");
+    if (record.status !== "active") throw new Error("题目当前不可用于组卷，请重新查询核对。");
+    if (record.content?.subject !== subject) throw new Error("题目学科与试卷不一致，请重新查询核对。");
+    return record;
+  }
+  async function addChosen(rows: QuestionSummary[]) {
+    if (!pickerOpen.value || !canUsePicker() || pickerAdding.value || !rows.length) return;
+    const wanted = new Map(rows.map((row) => [row.id, row]));
+    const subject = draft.subject, abort = new AbortController();
+    const current = () => pickerAddController === abort && pickerOpen.value && canUsePicker() && draft.subject === subject;
+    const fits = () => wanted.size + draft.items.length <= 999;
+    const limitMessage = "整卷最多999题，请减少本次选择。";
+    pickerAddController = abort;
+    pickerAdding.value = true;
+    pickerError.value = "";
+    pickerNotice.value = "";
     try {
-      const wanted = [...new Set(ids)]; if (!wanted.length) return;
-      if (wanted.length + draft.items.length > 999) { pickerError.value = "整卷最多999题，请减少本次选择。"; return; }
-      const subject = draft.subject, ticket = pickerSequence;
-      if (wanted.some((id) => draft.items.some((item) => item.sourceQuestionId === id)) && !(await confirm("所选来源题已经在本卷中。再次加入会形成独立副本，确认继续？", "重复来源题"))) return;
-      if (disabled.value || ticket !== pickerSequence || subject !== draft.subject || !pickerOpen.value) return;
-      pickerAdding.value = true; pickerError.value = "";
-      try {
-        // Read all full records first. Any failed or changed source leaves the draft and selection untouched.
-        const records = await Promise.all(wanted.map((id) => questions.get(id)));
-        if (!alive || session.principalKey !== owner || ticket !== pickerSequence || subject !== draft.subject || !pickerOpen.value) return;
-        if (disabled.value || records.some((record, index) => record.id !== wanted[index] || record.content.subject !== subject || record.status !== "active" || validateQuestion(record))) throw new Error("部分题目读取失败，或学科、状态、内容已变化。本次没有加入任何题目，请重新查询核对。");
-        const items = records.map((record) => itemFromQuestion(record, `new-item-${Date.now()}-${++itemNumber}`));
-        draft.items.push(...items); pickerSelectedIds.value = []; await selectItem(items[0]!);
-        notice.value = `已将${items.length}道题目副本加入本卷。整卷保存后生效。`;
-      } catch (failure) { if (!(failure instanceof StaleSessionError)) pickerError.value = liveErrorMessage(failure); }
-      finally { pickerAdding.value = false; }
-    } finally { addingChosen = false; }
+      if (!fits()) { pickerError.value = limitMessage; return; }
+      const hasDuplicate = [...wanted.keys()].some((id) => inPaperQuestionNumbers.value.has(id));
+      if (hasDuplicate && !(await confirm("所选来源题已经在本卷中。再次加入会形成独立副本，确认继续？", "重复来源题"))) return;
+      if (!current()) return;
+      const records = await Promise.all([...wanted.values()].map(async (row, index) => {
+        try {
+          const record = await readPickerQuestion(row, subject, abort.signal);
+          const problem = validateQuestion(record);
+          if (problem) throw new Error(problem);
+          return record;
+        } catch (failure) {
+          if (failure instanceof StaleSessionError) throw failure;
+          const name = Array.from(row.stemPreview.trim()).slice(0, 48).join("") || "图片题";
+          const reason = failure instanceof TypeError ? "题目内容格式有误，请重新查询核对。" : liveErrorMessage(failure);
+          throw new Error(`所选第${index + 1}题「${name}」未能读取或校验。${reason}本次没有加入任何题目，已保留勾选。`);
+        }
+      }));
+      if (!current()) return;
+      if (!fits()) { pickerError.value = limitMessage; return; }
+      const firstNumber = draft.items.length + 1;
+      const items = records.map((record) => itemFromQuestion(record, `new-item-${Date.now()}-${++itemNumber}`));
+      draft.items.push(...items);
+      pickerSelected.value = pickerSelected.value.filter(({ id }) => !wanted.has(id));
+      const numbers = items.length === 1 ? `第${firstNumber}题` : `第${firstNumber}–${draft.items.length}题`;
+      pickerNotice.value = `已加入本卷${numbers}。`;
+      notice.value = `已将${items.length}道题目副本加入本卷。整卷保存后生效。`;
+      // Local insertion is complete before the editor mirrors selection to the URL.
+      stopPickerAdd();
+      await selectItem(items[0]!);
+    } catch (failure) {
+      if (current() && !(failure instanceof StaleSessionError)) pickerError.value = liveErrorMessage(failure);
+    } finally {
+      if (pickerAddController === abort) stopPickerAdd();
+    }
   }
-  async function chooseQuestion(questionId: string, previewOnly = false) {
-    if (!previewOnly) return addChosen([questionId]);
-    if (disabled.value || pickerAdding.value || !pickerOpen.value) return;
-    const ticket = pickerSequence, subject = draft.subject; pickerAdding.value = true; pickerError.value = "";
-    try { const record = await questions.get(questionId); if (alive && ticket === pickerSequence && subject === draft.subject && pickerOpen.value) pickerPreview.value = record; }
-    catch (failure) { if (!(failure instanceof StaleSessionError)) pickerError.value = liveErrorMessage(failure); }
-    finally { pickerAdding.value = false; }
+  async function previewQuestion(row: QuestionSummary) {
+    if (!pickerOpen.value || !canUsePicker() || pickerAdding.value) return;
+    closePickerPreview();
+    const subject = draft.subject, abort = new AbortController();
+    const current = () => pickerPreviewController === abort && pickerOpen.value && canUsePicker() && draft.subject === subject;
+    pickerPreviewController = abort;
+    pickerPreviewLoading.value = true;
+    try {
+      const record = await readPickerQuestion(row, subject, abort.signal);
+      if (current()) pickerPreview.value = record;
+    } catch (failure) {
+      if (current() && !(failure instanceof StaleSessionError)) pickerPreviewError.value = liveErrorMessage(failure);
+    } finally {
+      if (pickerPreviewController === abort) {
+        pickerPreviewController = undefined;
+        pickerPreviewLoading.value = false;
+      }
+    }
   }
-  watch(() => JSON.stringify([session.scopeEpoch, session.user?.id]), () => { if (pickerOpen.value && session.user && !session.checking) void loadPicker(); });
-  onUnmounted(() => { alive = false; sequence++; pickerSequence++; controller?.abort(); pickerController?.abort(); if (canonicalTimer) clearTimeout(canonicalTimer); clearAssets(); });
-  return { publishPaper, route, draft, detail, assets, subjectInput, selected, selectedKey, moveTarget, moveTo, total, choices, dirty, showDraft, readonly, disabled, isNew, effectiveId, loading, saving, error, errorCode, notice, readFailed, uncertain, uncertainAction, blankPage, blankIndices, blankControlKey, previewMode, previewPage, setPreviewPage, listLocation, guard, load, save, reload, allowWriteAgain, action, selectItem, changeSubject, moveItem, removeItem, addFiles, retryAsset, changeType, changeBlankCount, addOption, removeOption, moveOption, blankGroup, setPreview, pickerOpen, pickerLoading, pickerAdding, pickerError, pickerForm, pickerData, pickerPreview, pickerSelectedIds, togglePicker, addChosen, loadPicker, openPicker, closePicker, chooseQuestion };
+  watch(() => draft.subject, resetPicker, { flush: "sync" });
+  watch(() => [session.scopeEpoch, session.principalKey, session.checking, session.error] as const, () => {
+    if (session.principalKey !== owner) { resetPicker(); return; }
+    if (pickerAdding.value) {
+      stopPickerAdd();
+      pickerError.value = "登录状态已变化，本次选题读取已中断，请重新加入。";
+    }
+    if (pickerPreviewLoading.value) closePickerPreview();
+  }, { flush: "sync" });
+  onUnmounted(() => { alive = false; sequence++; controller?.abort(); closePicker(); if (canonicalTimer) clearTimeout(canonicalTimer); clearAssets(); });
+  return { publishPaper, route, draft, detail, assets, subjectInput, selected, selectedKey, moveTarget, moveTo, total, choices, dirty, showDraft, readonly, disabled, isNew, effectiveId, loading, saving, error, errorCode, notice, readFailed, uncertain, uncertainAction, blankPage, blankIndices, blankControlKey, previewMode, previewPage, setPreviewPage, listLocation, guard, load, save, reload, allowWriteAgain, action, selectItem, changeSubject, moveItem, removeItem, addFiles, retryAsset, changeType, changeBlankCount, addOption, removeOption, moveOption, blankGroup, setPreview, pickerOpen, pickerAdding, pickerError, pickerNotice, pickerSelected, pickerPreview, pickerPreviewLoading, pickerPreviewError, inPaperQuestionNumbers, togglePicker, addChosen, openPicker, closePicker, previewQuestion, closePickerPreview };
 }

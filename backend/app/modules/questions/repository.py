@@ -3,28 +3,36 @@
 from psycopg.types.json import Jsonb
 
 
-def assigned_point_ids(conn, actor_id):
+def question_scope(actor_id, filters):
+    conditions, values = ["q.created_by=%s"], [actor_id]
+    if filters.status != "all":
+        conditions.append("q.status=%s")
+        values.append(filters.status)
+    if filters.subject:
+        conditions.append("q.subject=%s")
+        values.append(filters.subject)
+    return conditions, values
+
+
+def assigned_point_ids(conn, actor_id, filters):
+    conditions, values = question_scope(actor_id, filters)
     rows = conn.execute(
         """SELECT DISTINCT link.point_id
            FROM public.questions q
            JOIN public.question_knowledge_links link ON link.question_id=q.id
-           WHERE q.created_by=%s ORDER BY link.point_id""",
-        (actor_id,),
+           WHERE """
+        + " AND ".join(conditions)
+        + " ORDER BY link.point_id",
+        values,
     ).fetchall()
     return [str(row["point_id"]) for row in rows]
 
 
 def list_questions(conn, actor_id, filters):
-    conditions, values = ["q.created_by=%s"], [actor_id]
-    if filters.status != "all":
-        conditions.append("q.status=%s")
-        values.append(filters.status)
+    conditions, values = question_scope(actor_id, filters)
     if filters.questionType:
         conditions.append("q.question_type=%s")
         values.append(filters.questionType)
-    if filters.subject:
-        conditions.append("q.subject=%s")
-        values.append(filters.subject)
     if filters.knowledgeNodeIds:
         conditions.append("""(SELECT count(DISTINCT selected.id) FROM public.knowledge_nodes selected
           WHERE selected.id=ANY(%s) AND EXISTS (

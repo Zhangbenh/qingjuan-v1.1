@@ -2,6 +2,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { effectScope, nextTick, reactive, ref, type EffectScope } from "vue";
 import { LiveApiError } from "../src/live/http";
 import { newQuestion } from "../src/live/questions/model";
+import type { QuestionSummary } from "../src/live/questions/types";
 import { itemFromQuestion, serializePaper } from "../src/live/papers/model";
 import type { PaperBody, PaperDetail, PaperSaveResult } from "../src/live/papers/types";
 const ctx = vi.hoisted(() => ({ route: {} as any, session: {} as any, api: {} as any, questions: {} as any, replace: vi.fn(), push: vi.fn(), confirm: vi.fn(), allow: vi.fn() }));
@@ -19,13 +20,17 @@ function record(body: PaperBody, id = uuid(50)): PaperSaveResult {
   return { paper: { ...body, items, id, createdBy: uuid(2), status: "draft", questionCount: items.length, fullScore: items.reduce((s, i) => s + Math.round(i.score * 100), 0) / 100, createdAt: time, updatedAt: time, allowedActions: ["read", "edit", "copy", "archive", "delete"] }, itemIdMap: body.items.flatMap((item, i) => item.paperItemId === null ? [{ clientItemKey: item.clientItemKey, paperItemId: items[i]!.paperItemId }] : []) };
 }
 function question(n = 1) { const q = newQuestion("科学"); q.content.knowledgePointIds = [uuid(900)]; q.content.questionType = "essay"; q.content.options = []; q.content.stem = [{ type: "text", text: "来源题" }]; return { ...q, id: uuid(n), status: "active" as const, createdBy: uuid(2), createdAt: time, updatedAt: time, allowedActions: ["read" as const] }; }
+function summary(n: number): QuestionSummary {
+  const record = question(n);
+  return { id: record.id, subject: record.content.subject, questionType: record.content.questionType, stemPreview: `来源题 ${n}`, knowledgeTags: [], defaultScore: record.defaultScore, status: record.status, updatedAt: record.updatedAt, allowedActions: record.allowedActions };
+}
 const emptyBody = (): PaperBody => ({ title: "试卷", subject: "科学", description: "", items: [] });
 let scope: EffectScope;
 beforeEach(() => {
   vi.useFakeTimers(); vi.spyOn(console, "warn").mockImplementation(() => {}); ctx.confirm.mockReset().mockResolvedValue(true); ctx.allow.mockReset().mockResolvedValue(true); ctx.replace.mockReset().mockResolvedValue(undefined); ctx.push.mockReset().mockResolvedValue(undefined);
   ctx.route = reactive({ params: {} as Record<string, string>, query: {} as Record<string, string>, path: "/live/teacher/papers/new", fullPath: "/live/teacher/papers/new" });
   ctx.session = reactive({ principalKey: "teacher:teacher", user: { id: "teacher" }, scopeEpoch: 1, checking: false, busy: false, error: "", state: { authenticated: true } });
-  ctx.api = { get: vi.fn(), create: vi.fn(), update: vi.fn(), copy: vi.fn(), archive: vi.fn(), remove: vi.fn() }; ctx.questions = { get: vi.fn(), list: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 10 }), upload: vi.fn() };
+  ctx.api = { get: vi.fn(), create: vi.fn(), update: vi.fn(), copy: vi.fn(), archive: vi.fn(), remove: vi.fn() }; ctx.questions = { get: vi.fn(), upload: vi.fn() };
   scope = effectScope();
 });
 afterEach(() => { scope.stop(); vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks(); });
@@ -33,6 +38,12 @@ async function flush() { await Promise.resolve(); await Promise.resolve(); await
 function use() { return scope.run(usePaperEditor)!; }
 async function existing() {
   const saved = record(emptyBody()).paper; ctx.route.params.paperId = saved.id; ctx.route.path = `/live/teacher/papers/${saved.id}/edit`; ctx.api.get.mockResolvedValue(saved); const flow = use(); await flush(); return { flow, saved };
+}
+async function openPicker(flow = use()) {
+  flow.subjectInput.value = "科学";
+  await flow.changeSubject();
+  flow.openPicker();
+  return flow;
 }
 describe("整卷编辑保存与恢复", () => {
   it("guard保存后退出失败仍用已确认ID执行PUT，不再次POST", async () => {
@@ -75,11 +86,112 @@ describe("整卷编辑保存与恢复", () => {
     const { flow } = await existing(); ctx.api.copy.mockResolvedValue({ id: uuid(80), items: "broken" }); await flow.action("copy"); expect(flow.uncertainAction.value).toBe("copy"); expect(flow.effectiveId.value).toBe(uuid(80)); await vi.runOnlyPendingTimersAsync(); expect(ctx.replace).not.toHaveBeenCalled();
     ctx.api.get.mockResolvedValue(record(emptyBody(), uuid(80)).paper); await flow.reload(); expect(flow.uncertain.value).toBe(false); expect(ctx.api.get).toHaveBeenLastCalledWith(uuid(80), expect.any(AbortSignal));
   });
-  it("批量读取失败一项都不加入且保留选择；重复加入先确认", async () => {
-    const flow = use(); flow.subjectInput.value = "科学"; await flow.changeSubject(); await flow.openPicker(); flow.pickerSelectedIds.value = [uuid(1), uuid(2)];
-    ctx.questions.get.mockImplementation((id: string) => id === uuid(1) ? Promise.resolve(question(1)) : Promise.reject(new Error("failed"))); await flow.addChosen(flow.pickerSelectedIds.value); expect(flow.draft.items).toHaveLength(0); expect(flow.pickerSelectedIds.value).toHaveLength(2);
-    ctx.questions.get.mockImplementation((id: string) => Promise.resolve(question(id === uuid(1) ? 1 : 2))); await flow.addChosen(flow.pickerSelectedIds.value); expect(flow.draft.items).toHaveLength(2);
-    ctx.confirm.mockRejectedValueOnce(new Error("cancel")); await flow.addChosen([uuid(1)]); expect(flow.draft.items).toHaveLength(2); expect(ctx.confirm).toHaveBeenLastCalledWith(expect.any(String), "重复来源题", expect.any(Object));
+  it("勾选去重并保留选取顺序，单题只移除自己的勾选，重开仍可批量加入", async () => {
+    const flow = await openPicker();
+    const rows = [summary(2), summary(3), summary(1)];
+    rows.forEach((row) => flow.togglePicker(row, true));
+    flow.togglePicker(rows[0]!, true);
+    expect(flow.pickerSelected.value.map(({ id }) => id)).toEqual([uuid(2), uuid(3), uuid(1)]);
+
+    ctx.questions.get.mockImplementation((id: string) => Promise.resolve(question(Number(id.slice(-12)))));
+    await flow.addChosen([rows[1]!]);
+    expect(flow.draft.items.map(({ sourceQuestionId }) => sourceQuestionId)).toEqual([uuid(3)]);
+    expect(flow.pickerNotice.value).toContain("第1题");
+    flow.closePicker();
+    flow.openPicker();
+    expect(flow.pickerSelected.value.map(({ id }) => id)).toEqual([uuid(2), uuid(1)]);
+    await flow.addChosen(flow.pickerSelected.value);
+    expect(flow.draft.items.map(({ sourceQuestionId }) => sourceQuestionId)).toEqual([uuid(3), uuid(2), uuid(1)]);
+    expect(flow.pickerNotice.value).toContain("第2–3题");
+    expect(flow.pickerSelected.value).toEqual([]);
+
+    ctx.confirm.mockRejectedValueOnce(new Error("cancel"));
+    await flow.addChosen([rows[0]!]);
+    expect(ctx.confirm).toHaveBeenLastCalledWith(expect.any(String), "重复来源题", expect.any(Object));
+    expect(flow.draft.items).toHaveLength(3);
+    await flow.addChosen([rows[0]!]);
+    expect(flow.inPaperQuestionNumbers.value.get(uuid(2))).toEqual([2, 4]);
+    flow.moveItem(3, -1);
+    expect(flow.inPaperQuestionNumbers.value.get(uuid(2))).toEqual([2, 3]);
+  });
+  it("批量读取或题目状态变化时指明失败来源，一项都不加入并保留整批勾选", async () => {
+    const flow = await openPicker();
+    const rows = [summary(1), summary(2)];
+    rows.forEach((row) => flow.togglePicker(row, true));
+    ctx.questions.get.mockResolvedValueOnce(question(1)).mockRejectedValueOnce(new Error("读取失败"));
+    await flow.addChosen(flow.pickerSelected.value);
+    expect(flow.pickerError.value).toContain("来源题 2");
+    expect(flow.pickerError.value).toContain("本次没有加入任何题目");
+    expect(flow.draft.items).toHaveLength(0);
+    expect(flow.pickerSelected.value).toEqual(rows);
+
+    ctx.questions.get.mockResolvedValueOnce(question(1)).mockResolvedValueOnce({ ...question(2), status: "archived" });
+    await flow.addChosen(flow.pickerSelected.value);
+    expect(flow.pickerError.value).toContain("题目当前不可用于组卷");
+    expect(flow.draft.items).toHaveLength(0);
+    expect(flow.pickerSelected.value).toEqual(rows);
+  });
+  it("同一草稿保存后保留待选题，明确重读取回服务器版本后清除", async () => {
+    const { flow, saved } = await existing();
+    await openPicker(flow);
+    flow.togglePicker(summary(1), true);
+    flow.closePicker();
+    flow.draft.title = "另存的标题";
+    ctx.api.update.mockImplementation((_id: string, body: PaperBody) => record(body, saved.id));
+    expect(await flow.save(false)).toBe(true);
+    flow.openPicker();
+    expect(flow.pickerSelected.value).toEqual([summary(1)]);
+    await flow.reload();
+    expect(flow.pickerSelected.value).toEqual([]);
+    expect(flow.pickerOpen.value).toBe(false);
+  });
+  it("同一账号重新核验中断加题但保留勾选，换账号清除勾选及预览", async () => {
+    const flow = await openPicker();
+    const row = summary(1);
+    flow.togglePicker(row, true);
+    let release!: (record: ReturnType<typeof question>) => void;
+    ctx.questions.get.mockReturnValueOnce(new Promise((resolve) => { release = resolve; }));
+    const adding = flow.addChosen([row]);
+    const signal: AbortSignal = ctx.questions.get.mock.calls[0][1];
+    ctx.session.scopeEpoch++;
+    expect(signal.aborted).toBe(true);
+    release(question());
+    await adding;
+    expect(flow.pickerAdding.value).toBe(false);
+    expect(flow.pickerSelected.value).toEqual([row]);
+    expect(flow.draft.items).toHaveLength(0);
+
+    ctx.questions.get.mockResolvedValueOnce(question());
+    await flow.previewQuestion(row);
+    expect(flow.pickerPreview.value?.id).toBe(row.id);
+    ctx.session.principalKey = "other:teacher";
+    expect(flow.pickerSelected.value).toEqual([]);
+    expect(flow.pickerPreview.value).toBeNull();
+    expect(flow.pickerOpen.value).toBe(false);
+  });
+  it("关闭后重新打开选题不会被旧预览覆盖，换学科清除勾选", async () => {
+    const flow = await openPicker();
+    const first = summary(1), second = summary(2);
+    flow.togglePicker(first, true);
+    let release!: (record: ReturnType<typeof question>) => void;
+    ctx.questions.get.mockReturnValueOnce(new Promise((resolve) => { release = resolve; }));
+    const oldPreview = flow.previewQuestion(first);
+    const signal: AbortSignal = ctx.questions.get.mock.calls[0][1];
+    flow.closePicker();
+    expect(signal.aborted).toBe(true);
+    flow.openPicker();
+    ctx.questions.get.mockResolvedValueOnce(question(2));
+    await flow.previewQuestion(second);
+    release(question());
+    await oldPreview;
+    expect(flow.pickerPreviewLoading.value).toBe(false);
+    expect(flow.pickerPreview.value?.id).toBe(second.id);
+
+    flow.subjectInput.value = "数学";
+    await flow.changeSubject();
+    expect(flow.pickerSelected.value).toEqual([]);
+    expect(flow.pickerPreview.value).toBeNull();
+    expect(flow.pickerOpen.value).toBe(false);
   });
   it("换科取消保持整卷，确认只清本地；编辑到new真实切换不携旧卷", async () => {
     const { flow } = await existing(); flow.draft.items.push(itemFromQuestion(question(), "temp")); flow.subjectInput.value = "数学"; ctx.confirm.mockRejectedValueOnce(new Error("cancel")); await flow.changeSubject(); expect(flow.draft.subject).toBe("科学"); expect(flow.draft.items).toHaveLength(1);

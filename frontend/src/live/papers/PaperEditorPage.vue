@@ -1,14 +1,21 @@
 <script setup lang="ts">
-import KnowledgeSelector from "../knowledge/KnowledgeSelector.vue";
+import { computed, ref } from "vue";
 import { usePaperEditor } from "./editor-flow";
 import { paperStatusLabels } from "./types";
 import { questionLabels } from "../questions/types";
 import QuestionFields from "../questions/QuestionFields.vue";
 import QuestionPreview from "../questions/QuestionPreview.vue";
+import QuestionBankBrowser from "../questions/QuestionBankBrowser.vue";
 import PaperPreview from "./PaperPreview.vue";
 import DraftDecision from "../roster/DraftDecision.vue";
 import PageHeading from "../../shared/components/PageHeading.vue";
-const { publishPaper, route, draft, detail, assets, subjectInput, selected, selectedKey, moveTarget, moveTo, total, choices, dirty, showDraft, readonly, disabled, isNew, effectiveId, loading, saving, error, errorCode, notice, readFailed, uncertain, uncertainAction, blankPage, blankIndices, blankControlKey, previewMode, listLocation, guard, save, reload, allowWriteAgain, action, selectItem, changeSubject, moveItem, removeItem, addFiles, retryAsset, changeType, changeBlankCount, addOption, removeOption, moveOption, blankGroup, setPreview, previewPage, setPreviewPage, pickerOpen, pickerLoading, pickerAdding, pickerError, pickerForm, pickerData, pickerPreview, pickerSelectedIds, togglePicker, addChosen, loadPicker, openPicker, closePicker, chooseQuestion } = usePaperEditor();
+const { publishPaper, draft, detail, assets, subjectInput, selected, selectedKey, moveTarget, moveTo, total, choices, dirty, showDraft, readonly, disabled, isNew, effectiveId, loading, saving, error, errorCode, notice, readFailed, uncertain, uncertainAction, blankPage, blankIndices, blankControlKey, previewMode, listLocation, guard, save, reload, allowWriteAgain, action, selectItem, changeSubject, moveItem, removeItem, addFiles, retryAsset, changeType, changeBlankCount, addOption, removeOption, moveOption, blankGroup, setPreview, previewPage, setPreviewPage,
+  pickerOpen, pickerAdding, pickerError, pickerNotice, pickerSelected, pickerPreview, pickerPreviewLoading, pickerPreviewError, inPaperQuestionNumbers, openPicker, closePicker, togglePicker, addChosen, previewQuestion, closePickerPreview,
+} = usePaperEditor();
+const showPickerSelection = ref(false);
+const selectedQuestionIds = computed(() => new Set(pickerSelected.value.map((row) => row.id)));
+const pickerPreviewOpen = computed(() => pickerPreviewLoading.value || !!pickerPreview.value || !!pickerPreviewError.value);
+function inPaperLabel(id: string) { return `已入卷 · 第 ${inPaperQuestionNumbers.value.get(id)?.join("、")} 题`; }
 </script>
 <template>
   <section class="paper-editor-page">
@@ -29,7 +36,67 @@ const { publishPaper, route, draft, detail, assets, subjectInput, selected, sele
       </template>
     </template>
     <div class="paper-save-bar"><span :class="{ unsaved: dirty }">{{ saving ? '正在保存…' : uncertain ? '操作结果尚未确认' : dirty ? '整卷有未保存修改' : isNew ? '新试卷尚未保存' : '当前内容已读取' }}</span><div><el-button v-if="effectiveId" :disabled="saving" @click="reload">重新读取试卷</el-button><el-button v-if="!readonly" type="primary" :loading="saving" :disabled="disabled" @click="save()">保存整卷</el-button></div></div>
-    <el-dialog :model-value="pickerOpen" title="从题库选题" width="min(1000px, calc(100% - 64px))" :close-on-click-modal="false" @close="closePicker"><p class="muted">仅显示本人 {{ draft.subject }} 可用题目。每次加入都是独立副本，可重复加入同一来源。</p><form class="picker-filters" @submit.prevent="pickerForm.page = 1; loadPicker()"><el-input v-model="pickerForm.keyword" aria-label="选题关键词" placeholder="关键词" :maxlength="100" clearable /><el-select v-model="pickerForm.questionType" aria-label="选题题型" placeholder="全部题型" clearable><el-option v-for="(label, value) in questionLabels" :key="value" :label="label" :value="value" /></el-select><KnowledgeSelector v-model="pickerForm.knowledgeNodeIds" :subject="draft.subject" filter-mode label="选题知识点" /><el-select v-model="pickerForm.knowledgeMatch" aria-label="选题知识点匹配方式"><el-option value="any" label="匹配任一项" /><el-option value="all" label="匹配全部项" /></el-select><el-button type="primary" native-type="submit" :disabled="pickerAdding" :loading="pickerLoading">查询可用题目</el-button></form><el-alert v-if="pickerError" :title="pickerError" type="error" :closable="false" class="paper-alert" /><el-table :data="pickerData?.items ?? []" v-loading="pickerLoading" row-key="id" empty-text="没有同学科可用题目"><el-table-column label="选择" width="70"><template #default="{ row }"><el-checkbox :model-value="pickerSelectedIds.includes(row.id)" :aria-label="`选择题目${row.stemPreview}`" :disabled="pickerAdding" @change="(value: string | number | boolean) => togglePicker(row.id, Boolean(value))" /></template></el-table-column><el-table-column prop="stemPreview" label="题干摘要" min-width="260" /><el-table-column label="题型" width="90"><template #default="{ row }">{{ questionLabels[row.questionType as keyof typeof questionLabels] }}</template></el-table-column><el-table-column prop="defaultScore" label="分值" width="80" /><el-table-column label="操作" width="190"><template #default="{ row }"><el-button link type="primary" :disabled="pickerAdding" @click="chooseQuestion(row.id, true)">查看题目</el-button><el-button type="primary" plain size="small" :disabled="pickerAdding || disabled" @click="chooseQuestion(row.id)">加入本卷</el-button></template></el-table-column></el-table><el-pagination :current-page="pickerForm.page" :page-size="10" :total="pickerData?.total ?? 0" layout="total, prev, pager, next" @current-change="(page: number) => { pickerForm.page = page; loadPicker(); }" /><el-card v-if="pickerPreview" shadow="never" class="paper-alert"><h3>来源题预览</h3><QuestionPreview :question="pickerPreview" show-reference /></el-card><template #footer><span class="muted">本卷已有 {{ draft.items.length }} 题</span><el-button type="primary" :disabled="!pickerSelectedIds.length || disabled" :loading="pickerAdding" @click="addChosen(pickerSelectedIds)">加入选中题目（{{ pickerSelectedIds.length }}）</el-button><el-button @click="closePicker">完成选题</el-button></template></el-dialog>
+    <el-dialog :model-value="pickerOpen" title="从题库选题" class="paper-picker-dialog"
+      width="min(1260px, calc(100vw - 32px))" top="3vh" append-to-body
+      :close-on-click-modal="false" :close-on-press-escape="!pickerAdding" :show-close="!pickerAdding" @close="closePicker">
+      <template #header="{ titleId, titleClass }">
+        <div class="picker-heading">
+          <h2 :id="titleId" :class="titleClass">从题库选题</h2>
+          <p>{{ draft.title.trim() || '新试卷' }} · {{ draft.subject }} · 本人可用题目</p>
+        </div>
+      </template>
+      <el-alert v-if="pickerError" :title="pickerError" type="error" :closable="false" class="picker-feedback" role="alert" />
+      <el-alert v-else-if="pickerNotice" :title="pickerNotice" type="success" :closable="false" class="picker-feedback" />
+      <QuestionBankBrowser v-if="draft.subject" :key="draft.subject" :paper-subject="draft.subject" :saving="pickerAdding">
+        <template #selection="{ row }">
+          <el-checkbox v-if="!inPaperQuestionNumbers.has(row.id)" :model-value="selectedQuestionIds.has(row.id)"
+            :aria-label="'选择题目' + (row.stemPreview || '图片题面')" :disabled="pickerAdding || disabled"
+            @change="(value: string | number | boolean) => togglePicker(row, Boolean(value))" />
+        </template>
+        <template #actions="{ row }">
+          <span v-if="inPaperQuestionNumbers.has(row.id)" class="in-paper-mark">{{ inPaperLabel(row.id) }}</span>
+          <el-button link type="primary" :disabled="pickerAdding" @click="previewQuestion(row)">预览题目</el-button>
+          <el-button size="small" type="primary" plain :disabled="pickerAdding || disabled" @click="addChosen([row])">
+            {{ inPaperQuestionNumbers.has(row.id) ? '再次加入' : '加入卷末' }}
+          </el-button>
+        </template>
+      </QuestionBankBrowser>
+      <section v-if="showPickerSelection" id="paper-picker-selection-panel" class="picker-selection"
+        aria-label="待加入题目清单" data-testid="paper-picker-selection">
+        <h3>待加入题目清单</h3>
+        <ol v-if="pickerSelected.length">
+          <li v-for="row in pickerSelected" :key="row.id">
+            <div class="picker-picked-row">
+              <span :title="row.stemPreview">{{ row.stemPreview || '图片题面' }}</span>
+              <el-button link type="primary" :disabled="pickerAdding" :aria-label="'取消勾选' + (row.stemPreview || '图片题面')" @click="togglePicker(row, false)">取消勾选</el-button>
+            </div>
+          </li>
+        </ol>
+        <p v-else class="muted">勾选题目后，可在这里核对加入顺序。</p>
+      </section>
+      <template #footer>
+        <div class="picker-footer">
+          <div class="picker-totals">
+            <span>本卷已有 {{ draft.items.length }} 题</span>
+            <strong aria-live="polite">已选 {{ pickerSelected.length }} 题</strong>
+            <el-button link type="primary" :aria-expanded="showPickerSelection" aria-controls="paper-picker-selection-panel"
+              @click="showPickerSelection = !showPickerSelection">{{ showPickerSelection ? '收起清单' : '查看清单' }}</el-button>
+          </div>
+          <div class="picker-buttons">
+            <el-button type="primary" :disabled="!pickerSelected.length || disabled" :loading="pickerAdding"
+              @click="addChosen(pickerSelected)">将 {{ pickerSelected.length }} 题加入卷末</el-button>
+            <el-button :disabled="pickerAdding" @click="closePicker">返回编排</el-button>
+          </div>
+        </div>
+      </template>
+    </el-dialog>
+    <el-dialog :model-value="pickerPreviewOpen" title="题目预览" width="min(680px, calc(100vw - 40px))" top="7vh"
+      append-to-body :close-on-click-modal="false" @close="closePickerPreview">
+      <div class="picker-preview" v-loading="pickerPreviewLoading">
+        <el-alert v-if="pickerPreviewError" :title="pickerPreviewError" type="error" :closable="false" />
+        <QuestionPreview v-else-if="pickerPreview" :question="pickerPreview" show-reference lazy-images />
+      </div>
+    </el-dialog>
     <DraftDecision :model-value="guard.visible.value" @choose="guard.settle" />
   </section>
 </template>
@@ -62,8 +129,27 @@ const { publishPaper, route, draft, detail, assets, subjectInput, selected, sele
 .current-preview { margin-top: 20px; }
 .paper-save-bar { position: fixed; z-index: 100; bottom: 0; left: calc(var(--live-sidebar-width, 0px) + var(--live-content-gutter, 32px)); right: var(--live-content-gutter, 32px); display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 12px 20px; background: white; border: 1px solid #d9e5e0; box-shadow: 0 -4px 18px #1732390a; border-radius: 8px 8px 0 0; }
 .unsaved { color: #a56b24; }
-.picker-filters { display: grid; grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr)) auto; gap: 12px; margin: 20px 0; }
-.picker-filters > * { min-width: 0; }
+:global(.paper-picker-dialog.el-dialog) { display: flex; flex-direction: column; height: min(850px, 94dvh); margin-bottom: 0; }
+:global(.paper-picker-dialog > .el-dialog__body) { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 10px; }
+.picker-heading h2 { margin: 0 0 3px; font-size: 20px; color: #213b45; }
+.picker-heading p { margin: 0; color: #536b70; font-size: 13px; overflow-wrap: anywhere; }
+.picker-feedback { flex: 0 0 auto; }
+.picker-footer { display: flex; width: 100%; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.picker-totals, .picker-buttons { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.picker-totals { text-align: left; }
+.picker-buttons .el-button { margin-left: 0; }
+.in-paper-mark { color: #176347; background: #eaf6ef; border-radius: 4px; padding: 3px 7px; font-size: 12px; }
+.picker-selection { flex: 0 1 auto; min-height: 42px; max-height: min(182px, 24dvh); overflow: auto; border: 1px solid #dce6e5; border-radius: 6px; background: #fff; }
+.picker-selection h3 { margin: 0; padding: 9px 12px 5px; color: #24484a; font-size: 14px; }
+.picker-selection ol { margin: 0; padding: 0 12px 6px 34px; }
+.picker-selection li { padding: 3px 0; }
+.picker-selection li + li { border-top: 1px solid #edf0f2; }
+.picker-picked-row { display: flex; gap: 12px; justify-content: space-between; align-items: center; }
+.picker-picked-row span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.picker-picked-row .el-button { flex-shrink: 0; }
+.picker-selection > p { margin: 0; padding: 4px 12px 10px; }
+.picker-preview { min-height: 72px; max-height: calc(85dvh - 90px); overflow: auto; }
+@media (max-width: 720px) { .picker-totals, .picker-buttons { gap: 4px 9px; } }
 @media (max-width: 1360px) {
   .paper-workspace { grid-template-columns: 220px minmax(0, 1fr); gap: 20px; }
 }

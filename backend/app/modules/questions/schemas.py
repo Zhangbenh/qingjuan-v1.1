@@ -6,7 +6,7 @@ from decimal import Decimal, DecimalException
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator
 
 QuestionType = Literal["single", "multiple", "judge", "blank", "essay"]
 OptionId = Annotated[str, Field(min_length=1, max_length=16, pattern=r"^[A-Za-z0-9_-]+$")]
@@ -146,14 +146,30 @@ class QuestionStatusRequest(StrictModel):
         return value
 
 
+def strip_subject(value):
+    return value.strip() if isinstance(value, str) else value
+
+
+QuestionSubjectFilter = Annotated[
+    str, Field(min_length=1, max_length=64), BeforeValidator(strip_subject)
+]
+QuestionStatusFilter = Literal["draft", "active", "archived", "all"]
+
+
+class QuestionCatalogFilters(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    subject: QuestionSubjectFilter | None = None
+    status: QuestionStatusFilter = "all"
+
+
 class QuestionFilters(BaseModel):
     model_config = ConfigDict(extra="forbid")
     page: int = Field(default=1, ge=1)
     pageSize: int = Field(default=20, ge=1, le=100)
     keyword: str = Field(default="", max_length=100)
     questionType: QuestionType | None = None
-    subject: str | None = Field(default=None, min_length=1, max_length=64)
-    status: Literal["draft", "active", "archived", "all"] = "active"
+    subject: QuestionSubjectFilter | None = None
+    status: QuestionStatusFilter = "active"
     order: Literal["updated", "created"] = "updated"
     includeFace: bool = False
     knowledgeNodeIds: list[UUID] = Field(default_factory=list, max_length=100)
@@ -172,11 +188,6 @@ class QuestionFilters(BaseModel):
         if isinstance(value, str) and value not in {"true", "false"}:
             raise ValueError("boolean query parameter required")
         return value
-
-    @field_validator("subject", mode="before")
-    @classmethod
-    def normalized_filter(cls, value):
-        return value.strip() if isinstance(value, str) else value
 
     @field_validator("knowledgeNodeIds", mode="before")
     @classmethod

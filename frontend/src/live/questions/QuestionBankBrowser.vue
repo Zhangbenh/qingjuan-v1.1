@@ -5,21 +5,25 @@ import { useQuestionBankBrowser } from "./bank-browser-flow";
 import { questionLabels, type QuestionSummary } from "./types";
 import QuestionBankRow from "./QuestionBankRow.vue";
 
-defineProps<{ saving: boolean }>();
+const props = defineProps<{ saving: boolean; paperSubject?: string }>();
+defineSlots<{
+  selection?(props: { row: QuestionSummary }): unknown;
+  actions?(props: { row: QuestionSummary }): unknown;
+}>();
 const emit = defineEmits<{ preview: [id: string]; edit: [id: string]; status: [row: QuestionSummary] }>();
 const {
   scrollPane, books, book, directoryRows, sections, populated, expanded, position, lessons,
   catalogLoading, catalogError, loadCatalog, loadLesson, onScroll, beginManualScroll, onScrollKey, toggle, selectNode, pathName,
   type, status, keyword, scope, searchRequest, results, resultPage, searchLoading, searchError, submit, loadResults,
   clearSearch, questionPaths, openResult, refresh,
-} = useQuestionBankBrowser();
+} = useQuestionBankBrowser(props.paperSubject);
 defineExpose({ refresh });
 const headingTags = { book: "h2", unit: "h3", lesson: "h4", point: "h5" };
-const searchPlaceholder = computed(() => ({ book: "搜索本册题目", directory: "搜索当前目录题目", all: "搜索全部题库" })[scope.value]);
+const searchPlaceholder = computed(() => ({ book: "搜索本册题目", directory: "搜索当前目录题目", all: props.paperSubject ? "搜索本学科题库" : "搜索全部题库" })[scope.value]);
 </script>
 
 <template>
-  <div class="bank-layout">
+  <div class="bank-layout" :class="{ selecting: !!paperSubject }">
     <aside class="directory">
       <h2>知识目录</h2>
       <nav aria-label="知识目录">
@@ -45,10 +49,10 @@ const searchPlaceholder = computed(() => ({ book: "搜索本册题目", director
         <select v-model="scope" aria-label="搜索范围">
           <option value="book" :disabled="!book">本册</option>
           <option value="directory" :disabled="!position">当前目录</option>
-          <option value="all">全部题库</option>
+          <option value="all">{{ paperSubject ? '本学科题库' : '全部题库' }}</option>
         </select>
         <select v-model="type" aria-label="题型筛选"><option value="">全部题型</option><option v-for="(label, value) in questionLabels" :key="value" :value="value">{{ label }}</option></select>
-        <select v-model="status" aria-label="题目状态筛选"><option value="all">全部状态</option><option value="active">可用题目</option><option value="draft">待校对草稿</option><option value="archived">已归档</option></select>
+        <select v-if="!paperSubject" v-model="status" aria-label="题目状态筛选"><option value="all">全部状态</option><option value="active">可用题目</option><option value="draft">待校对草稿</option><option value="archived">已归档</option></select>
         <el-button native-type="submit" type="primary" :loading="searchLoading" :disabled="!book && scope !== 'all'">查询题目</el-button>
       </form>
 
@@ -66,7 +70,10 @@ const searchPlaceholder = computed(() => ({ book: "搜索本册题目", director
             <p v-if="node.nodeType === 'book' && !populated.has(node.id)" class="bank-empty">这本教材暂无已归类的题目。</p>
             <template v-if="node.nodeType === 'point' && lessonId">
               <QuestionBankRow v-for="row in lessons.get(lessonId)?.rows.get(node.id)" :key="row.id" :row="row" :saving="saving"
-                @preview="emit('preview', $event)" @edit="emit('edit', $event)" @status="emit('status', $event)" />
+                @preview="emit('preview', $event)" @edit="emit('edit', $event)" @status="emit('status', $event)">
+                <template v-if="$slots.selection" #selection><slot name="selection" :row="row" /></template>
+                <template v-if="$slots.actions" #actions><slot name="actions" :row="row" /></template>
+              </QuestionBankRow>
               <div v-if="populated.has(node.id) && lessons.get(lessonId)?.error" class="lesson-error" role="alert">
                 {{ lessons.get(lessonId)?.error }}
                 <el-button link type="primary" @click="loadLesson(lessonId, true)">重试读取本课题目</el-button>
@@ -78,8 +85,8 @@ const searchPlaceholder = computed(() => ({ book: "搜索本册题目", director
         </template>
         <div v-else-if="!catalogLoading && !catalogError" class="bank-welcome">
           <h2>暂无按教材归类的题目</h2>
-          <p>为题目关联知识点后，它就会出现在对应教材里。</p>
-          <el-button @click="scope = 'all'; submit()">查找全部题目</el-button>
+          <p v-if="!paperSubject">为题目关联知识点后，它就会出现在对应教材里。</p>
+          <el-button @click="scope = 'all'; submit()">{{ paperSubject ? '查看本学科可用题' : '查找全部题目' }}</el-button>
         </div>
       </div>
 
@@ -94,6 +101,8 @@ const searchPlaceholder = computed(() => ({ book: "搜索本册题目", director
         <template v-else-if="results">
           <QuestionBankRow v-for="row in results.items" :key="row.id" :row="row" :saving="saving"
             @preview="emit('preview', $event)" @edit="emit('edit', $event)" @status="emit('status', $event)">
+            <template v-if="$slots.selection" #selection><slot name="selection" :row="row" /></template>
+            <template v-if="$slots.actions" #actions><slot name="actions" :row="row" /></template>
             <template #paths>
               <div class="result-paths">
                 <button v-for="path in questionPaths(row)" :key="path.id" type="button" class="result-path" @click="openResult(path.bookId, path.id, row.id)">{{ path.label }}</button>
@@ -112,7 +121,9 @@ const searchPlaceholder = computed(() => ({ book: "搜索本册题目", director
 
 <style scoped>
 .bank-layout { --pane-height: max(470px, calc(100dvh - 268px)); display: grid; grid-template-columns: minmax(210px, 250px) minmax(0, 1fr); gap: 16px; min-width: 0; }
+.bank-layout.selecting { --pane-height: 100%; flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
 .directory, .bank-content { background: #fff; border: 1px solid #dfe7ea; border-radius: 8px; height: var(--pane-height); display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.selecting .directory, .selecting .bank-content { min-height: 0; }
 .directory > h2 { margin: 0; padding: 16px; border-bottom: 1px solid #e9eeef; font-size: 15px; color: #273d45; }
 .directory nav { padding: 8px 7px; overflow: auto; }
 .directory-row { display: flex; align-items: flex-start; gap: 2px; margin: 1px 0; padding-left: calc(var(--depth) * 11px); }
@@ -155,4 +166,5 @@ const searchPlaceholder = computed(() => ({ book: "搜索本册题目", director
 .result-pagination { justify-content: flex-end; padding: 10px 16px; }
 @media (max-width: 1060px) { .bank-layout { grid-template-columns: minmax(170px, 205px) minmax(0, 1fr); gap: 10px; } }
 @media (max-width: 720px) { .bank-layout { grid-template-columns: minmax(0, 1fr); } .directory { height: min(240px, 33dvh); } }
+@media (max-width: 720px) { .bank-layout.selecting { grid-template-rows: min(19dvh, 136px) minmax(0, 1fr); } .selecting .directory { height: 100%; } }
 </style>
