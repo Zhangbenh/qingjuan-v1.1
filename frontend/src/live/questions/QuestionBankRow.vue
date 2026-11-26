@@ -12,6 +12,7 @@ watch(faceContent, (content, _previous, onCleanup) => {
   measure();
   const observer = new ResizeObserver(measure);
   observer.observe(content);
+  observer.observe(viewport);
   onCleanup(() => observer.disconnect());
 }, { flush: "post" });
 </script>
