@@ -193,7 +193,7 @@ router.beforeEach(async (to, from) => {
       if (!to.meta.livePublic) return liveLoginRedirect(to.fullPath, live.error);
       return;
     }
-    if (to.meta.livePublic) return liveLoginDestination(state.user.role, to.query.returnTo);
+    if (to.meta.livePublic) return liveLoginDestination(state.user.role, to.query.returnTo, live.loginRecoveryPath());
     if (to.meta.liveTeacher && state.user.role !== "teacher") return liveHome(state.user.role);
     if (to.meta.liveStudent && state.user.role !== "student") return liveHome(state.user.role);
     return;
@@ -202,7 +202,8 @@ router.beforeEach(async (to, from) => {
   if (to.meta.role && identity?.role !== to.meta.role)
     return { path: "/", query: { reason: "请先选择对应的演示身份" } };
 });
-router.afterEach((to) => {
+router.afterEach((to, from, failure) => {
+  if (!failure && from.meta.livePublic && !to.meta.livePublic) useLiveSession().finishLoginRecovery();
   document.title = `${to.meta.title || "教师工作台"} · 青卷`;
 });
 export default router;

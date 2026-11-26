@@ -153,6 +153,27 @@ test("38道真实题库题在加载中保持分页，支持前后翻页、页码
   expect(secondPageIds.some((id) => firstPageIds.includes(id))).toBe(false);
   expect(new Set([...firstPageIds, ...secondPageIds])).toEqual(new Set(created.values()));
 
+  const keyword = page.getByRole("textbox", { name: "题库关键词", exact: true });
+  await keyword.fill("切回前尚未提交的搜索词");
+  await rows.last().scrollIntoViewIfNeeded();
+  const position = await page.evaluate(() => window.scrollY);
+  expect(position).toBeGreaterThan(0);
+  const returnReads: string[] = [];
+  const countReturnReads = (request: { url(): string }) => {
+    const path = new URL(request.url()).pathname;
+    if (["/api/v1/me", "/api/v1/teacher/questions"].includes(path)) returnReads.push(path);
+  };
+  page.on("request", countReturnReads);
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("focus"));
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(keyword).toHaveValue("切回前尚未提交的搜索词");
+  expect(await expectPage(2, 18)).toEqual(secondPageIds);
+  expect(await page.evaluate(() => window.scrollY)).toBe(position);
+  expect(returnReads).toEqual([]);
+  page.off("request", countReturnReads);
+
   await pagination.getByRole("button", { name: "上一页", exact: true }).click();
   expect(await expectPage(1, 20)).toEqual(firstPageIds);
   await pagination.locator(".el-pager .number").filter({ hasText: /^2$/ }).click();

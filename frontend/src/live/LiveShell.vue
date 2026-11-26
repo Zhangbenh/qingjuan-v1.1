@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, provide, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ArrowRight } from "@element-plus/icons-vue";
+import { ElMessageBox } from "element-plus";
 import { useLiveSession } from "./session";
 import { liveErrorMessage } from "./http";
 import { registerExitCheck } from "./roster/draft-guard";
@@ -13,7 +14,7 @@ import TeacherSidebar from "./layout/TeacherSidebar.vue";
 import { activeTeacherNavigation } from "./layout/navigation";
 import { canRenderLiveWorkspace } from "./layout/workspace";
 import { liveHome } from "./home";
-import { liveLoginDestination, liveLoginRedirect } from "./login-return";
+import { businessLoginReturn, liveLoginDestination, liveLoginRedirect } from "./login-return";
 
 const session = useLiveSession();
 const route = useRoute();
@@ -35,29 +36,33 @@ const section = computed(() => {
 const avatar = computed(() => Array.from(session.user?.name ?? "").slice(-2).join(""));
 const brandTarget = computed(() => session.user ? liveHome(session.user.role) : "/live/login");
 const dateLabel = new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", month: "long", day: "numeric", weekday: "long" }).format(new Date());
-watch(() => JSON.stringify([session.principalKey, session.workspaceEpoch]), () => {
-  const next = session.principalKey;
+watch(() => [session.principalKey, session.workspaceEpoch] as const, ([next, epoch], previous) => {
+  if (previous?.[0] && epoch !== previous[1]) ElMessageBox.close();
   studentIdentity(next); gradingIdentity(next); learningIdentity(next); actionError.value = "";
 }, { immediate: true });
 let stopSync: (() => void) | undefined;
 let exitCheck: (() => Promise<boolean>) | undefined;
 let loggingOut = false;
+let redirectingToLogin = false;
 provide(registerExitCheck, (check) => { exitCheck = check; return () => { if (exitCheck === check) exitCheck = undefined; }; });
-onMounted(() => { stopSync = session.beginBrowserSync(clearPrivateMemory); });
+onMounted(() => { stopSync = session.beginBrowserSync(clearPrivateMemory, (role) => businessLoginReturn(route, role)); });
 onUnmounted(() => stopSync?.());
 watch(() => (session.checking || !!session.error) && !!session.principalKey, (blocked) => document.body.classList.toggle("live-session-blocked", blocked), { immediate: true });
 onUnmounted(() => document.body.classList.remove("live-session-blocked"));
 watch(() => [session.user?.id, session.checking, session.busy, session.error, route.path], () => {
   if (session.checking || session.busy || loggingOut) return;
   if (session.error && session.principalKey) return;
-  if (!session.user && route.path !== "/live/login") {
-    void router.replace(liveLoginRedirect(route.fullPath, session.error));
+  if (!session.user && !route.meta.livePublic) {
+    if (redirectingToLogin) return;
+    redirectingToLogin = true;
+    void router.replace(liveLoginRedirect(route.fullPath, session.error))
+      .finally(() => { redirectingToLogin = false; });
   } else if (session.user?.role === "student" && route.meta.liveTeacher) {
     void router.replace(liveHome(session.user.role));
   } else if (session.user?.role === "teacher" && route.meta.liveStudent) {
     void router.replace(liveHome(session.user.role));
-  } else if (session.user && route.path === "/live/login") {
-    void router.replace(liveLoginDestination(session.user.role, route.query.returnTo));
+  } else if (session.user && route.meta.livePublic) {
+    void router.replace(liveLoginDestination(session.user.role, route.query.returnTo, session.loginRecoveryPath()));
   }
 });
 async function logout() {
@@ -66,14 +71,13 @@ async function logout() {
   loggingOut = true;
   try {
     await session.logout();
-    clearPrivateMemory();
     await router.replace({ path: "/live/login", query: { notice: "已退出登录。" } });
   } catch (failure) { actionError.value = liveErrorMessage(failure); }
   finally {
     try {
       // A rejected logout may still revoke the local identity (for example 401).
       // Finish this explicit exit without turning it into an automatic resume.
-      if (!session.user && !session.checking && route.path !== "/live/login") {
+      if (!session.user && !session.checking && !route.meta.livePublic) {
         clearPrivateMemory();
         await router.replace({ path: "/live/login", query: { reason: actionError.value || session.error || "登录已失效，请重新登录。" } });
       }

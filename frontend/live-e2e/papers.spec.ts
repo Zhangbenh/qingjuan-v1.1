@@ -1,3 +1,4 @@
+import { requestSessionCheck } from "./session-sync";
 import { pointFor, inputContent } from "./knowledge-support";
 import { randomBytes } from "node:crypto";
 import { test, expect, type Page, type Request } from "@playwright/test";
@@ -87,10 +88,10 @@ test("批量读取失败不部分加入、换科取消保稿、确认清本地�
   await page.getByRole("navigation", { name: "真实服务导航", exact: true }).getByRole("link", { name: "我的试卷", exact: true }).click(); await page.getByRole("button", { name: "保存后切换", exact: true }).click(); await expect(page).toHaveURL((url) => url.pathname === "/live/teacher/papers"); const updated = await read(page, id); expect(updated.subject).toBe("数学"); expect(updated.items).toHaveLength(0);
 });
 
-test("焦点保稿与409旧基线，写成功读失败只重读，503整卷不重复写", async ({ page, context }) => {
+test("会话核验保稿与409旧基线，写成功读失败只重读，503整卷不重复写", async ({ page, context }) => {
   await login(page); await start(page, `恢复-${suffix}`, `恢复科-${suffix}`); const id = await save(page), original = await read(page, id); await page.getByRole("textbox", { name: "试卷名称", exact: true }).fill("本页草稿");
   const other = await context.newPage(); await other.goto(`/live/teacher/papers/${id}/edit`); await other.getByRole("textbox", { name: "试卷名称", exact: true }).fill("他窗新名称"); await save(other);
-  await page.bringToFront(); const me = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/v1/me"); await page.evaluate(() => window.dispatchEvent(new Event("focus"))); await me; await expect(page.getByRole("textbox", { name: "试卷名称", exact: true })).toHaveValue("本页草稿");
+  const me = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/v1/me"); await requestSessionCheck(page); await me; await expect(page.getByRole("textbox", { name: "试卷名称", exact: true })).toHaveValue("本页草稿");
   const update = page.waitForRequest((r) => r.method() === "PUT" && isDetail(new URL(r.url()))); await page.getByRole("button", { name: "保存整卷", exact: true }).click(); expect((await update).postDataJSON().expectedUpdatedAt).toBe(original.updatedAt); await expect(page.getByText(/当前输入已保留/)).toBeVisible();
   const deletion = page.waitForRequest((r) => r.method() === "DELETE"); await page.getByRole("button", { name: "删除草稿", exact: true }).click(); await confirm(page, "删除试卷草稿"); expect(new URL((await deletion).url()).searchParams.get("expectedUpdatedAt")).toBe(original.updatedAt); await expect(page.getByRole("textbox", { name: "试卷名称", exact: true })).toHaveValue("本页草稿");
   await page.getByRole("button", { name: "读取最新试卷", exact: true }).click(); await confirm(page, "读取最新试卷"); await expect(page.getByRole("textbox", { name: "试卷名称", exact: true })).toHaveValue("他窗新名称"); await other.close();

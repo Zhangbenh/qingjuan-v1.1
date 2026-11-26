@@ -72,7 +72,7 @@ test("两个教师看到各自班级，学生进入自己的试卷空间", async
 
 });
 
-test("共享Cookie切换学生后，旧教师页面聚焦清理班级数据", async ({ page, context }) => {
+test("共享Cookie切换学生后，旧教师页面收到通知并清理班级数据", async ({ page, context }) => {
   await login(page, teacherA);
   await page.goto("/live/teacher/classes");
   await expect(page.getByRole("cell", { name: "验证一班", exact: true })).toBeVisible();
@@ -85,6 +85,33 @@ test("共享Cookie切换学生后，旧教师页面聚焦清理班级数据", as
   await expect(page).toHaveURL(/\/live\/student\/tasks$/);
   await expect(page.getByTestId("live-identity")).toContainText("学生");
   await expect(page.getByRole("cell", { name: "验证一班", exact: true })).toHaveCount(0);
+});
+
+test("跨标签通知未到达时，旧教师第一次查询也不能读取新教师的数据", async ({ page, context }) => {
+  await page.addInitScript(() => { Object.defineProperty(window, "BroadcastChannel", { value: undefined }); });
+  await login(page, teacherA);
+  await page.goto("/live/teacher/classes");
+  await expect(page.getByRole("cell", { name: "验证一班", exact: true })).toBeVisible();
+  const other = await context.newPage();
+  await other.goto("/live/account");
+  await other.getByRole("button", { name: "退出登录", exact: true }).click();
+  await expect(other).toHaveURL(/\/live\/login/);
+  await login(other, teacherB);
+  await expect(page.getByTestId("live-identity")).toContainText("验证教师甲");
+  const refused = page.waitForResponse(response => new URL(response.url()).pathname === "/api/v1/teacher/classes" && response.status() === 403);
+  await page.getByRole("button", { name: "查询", exact: true }).click();
+  expect(await (await refused).json()).toMatchObject({ error: { code: "CSRF_INVALID" } });
+  await expect(page.getByTestId("live-identity")).toContainText("验证教师乙");
+  await expect(page.getByRole("cell", { name: "独立三班", exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "验证一班", exact: true })).toHaveCount(0);
+});
+
+test("从带尾斜线的登录地址也能进入角色首页", async ({ page }) => {
+  await page.goto("/live/login/");
+  await page.getByLabel("账号", { exact: true }).fill(teacherA.login!);
+  await page.getByLabel("密码", { exact: true }).fill(teacherA.password!);
+  await page.getByRole("button", { name: "登录", exact: true }).click();
+  await expect(page).toHaveURL(/\/live\/teacher\/workbench$/);
 });
 
 test("改密失败保留身份；成功后旧会话退出并能用新密码登录", async ({ page, context }) => {

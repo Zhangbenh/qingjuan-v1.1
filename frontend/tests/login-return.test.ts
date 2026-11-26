@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
-import { importLoginReturn, liveLoginDestination, liveLoginRedirect } from "../src/live/login-return";
+import { businessLoginReturn, importLoginReturn, liveLoginDestination, liveLoginRedirect } from "../src/live/login-return";
 import { studentHome, teacherHome } from "../src/live/home";
 import { useLiveSession } from "../src/live/session";
 
@@ -9,7 +9,7 @@ const list = "/live/teacher/questions/imports";
 const detail = `${list}/${id}`;
 afterEach(() => vi.unstubAllGlobals());
 
-describe("仅导入校对页的登录恢复", () => {
+describe("导入校对页的登录深链", () => {
   it("匿名深链保留批次和审核位置，登录教师后回到同一规范地址", () => {
     const query = new URLSearchParams({ reviewView: "draft", reviewSearch: "显微镜 甲", reviewItem: "midterm-q017" });
     const target = `${detail}?${query}`;
@@ -88,5 +88,23 @@ describe("仅导入校对页的登录恢复", () => {
     expect(!!session.user).toBe(retained);
     expect(session.busy).toBe(false);
     expect(request.mock.calls.filter(([path]) => path.endsWith("/auth/logout"))).toHaveLength(1);
+  });
+});
+
+describe("业务失效时在本标签页保留答题或阅卷位置", () => {
+  it("学生只恢复任务与单个合法题号", () => {
+    const path = `/live/student/tasks/${id}/answer`;
+    expect(businessLoginReturn({ path, query: { q: id, returnTo: "/anything", private: "测试输入" } }, "student")).toBe(`${path}?q=${id}`);
+    expect(businessLoginReturn({ path, query: { q: [id, id] } }, "student")).toBe(path);
+    expect(businessLoginReturn({ path: `${path.toUpperCase()}/`, query: {} }, "student")).toBe(path);
+    expect(businessLoginReturn({ path, query: { q: id } }, "teacher")).toBeUndefined();
+    expect(liveLoginRedirect(path).query).toEqual({});
+  });
+  it("教师只恢复合法的阅卷定位，拒绝其他路由", () => {
+    const path = `/live/teacher/tasks/${id}/grading`;
+    expect(businessLoginReturn({ path, query: { mode: "question", paperItemId: id, taskStudentId: id, answerId: id, redirect: "//other.invalid" } }, "teacher"))
+      .toBe(`${path}?mode=question&reviewStatus=pending&pageSize=20&paperItemId=${id}&taskStudentId=${id}&answerId=${id}`);
+    expect(businessLoginReturn({ path: "/live/teacher/questions/new", query: {} }, "teacher")).toBeUndefined();
+    expect(businessLoginReturn({ path, query: {} }, "student")).toBeUndefined();
   });
 });

@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 const baseURL=process.env.QINGJUAN_E2E_BASE_URL||'http://127.0.0.1:5180';
 const teacher={login:process.env.QINGJUAN_E2E_TEACHER_A_LOGIN,password:process.env.QINGJUAN_E2E_TEACHER_A_PASSWORD};
@@ -7,7 +8,8 @@ const studentB={login:process.env.QINGJUAN_E2E_STUDENT_B_LOGIN,password:process.
 const serialized=process.env.QINGJUAN_E2E_STUDENT_FIXTURE;
 test.skip(process.env.QINGJUAN_E2E_DISPOSABLE!=='1'||!serialized||![teacher,student,studentB].every(c=>c.login&&c.password),'只使用临时库和注入的学生夹具');
 test.setTimeout(90_000);const fixture=serialized?JSON.parse(serialized):{},suffix=randomBytes(4).toString('hex');
-async function login(page:Page,credentials=student){await page.goto('/live/login');await page.getByLabel('账号',{exact:true}).fill(credentials.login!);await page.getByLabel('密码',{exact:true}).fill(credentials.password!);await page.getByRole('button',{name:'登录',exact:true}).click();await expect(page.getByTestId('live-identity')).toBeVisible();}
+async function submitLogin(page:Page,credentials=student){await page.getByLabel('账号',{exact:true}).fill(credentials.login!);await page.getByLabel('密码',{exact:true}).fill(credentials.password!);await page.getByRole('button',{name:'登录',exact:true}).click();await expect(page.getByTestId('live-identity')).toBeVisible();}
+async function login(page:Page,credentials=student){await page.goto('/live/login');await submitLogin(page,credentials);}
 async function headers(context:BrowserContext){const me=await context.request.get('/api/v1/me');expect(me.status()).toBe(200);return{'X-CSRF-Token':(await me.json()).csrfToken,Origin:baseURL,Referer:`${baseURL}/live/teacher/tasks`};}
 async function publish(context:BrowserContext,title:string,timing:Record<string,unknown>={},paperId=fixture.paperId){const response=await context.request.get(`/api/v1/teacher/papers/${paperId}`);expect(response.status()).toBe(200);const paper=await response.json();const result=await context.request.post('/api/v1/teacher/tasks',{headers:await headers(context),data:{requestId:randomUUID(),paperId:paper.id,expectedPaperUpdatedAt:paper.updatedAt,classIds:[fixture.classId],title,instructions:'独立完成五题型验证',...timing}});expect(result.status()).toBe(201);return(await result.json()).task;}
 async function privatePaper(context:BrowserContext){
@@ -83,4 +85,74 @@ test('断网答案仅当前页面保留，离开三选取消不丢，重连核�
 test('手动提前结束保草稿，换学生后不显示旧作答或教师菜单',async({page,context})=>{
  const task=await publish(teacherContext,`手动结束-${suffix}`);await login(page);await begin(page,task.taskId);await choose(page,5);await page.getByLabel('简答题答案',{exact:true}).fill('已保存的本人草稿');await saved(page);const closed=await teacherContext.request.post(`/api/v1/teacher/tasks/${task.taskId}/close`,{headers:await headers(teacherContext)});expect(closed.status()).toBe(200);await page.getByRole('button',{name:'核对服务器状态',exact:true}).count().then(async count=>{if(count)await page.getByRole('button',{name:'核对服务器状态',exact:true}).click();else await page.evaluate(()=>window.dispatchEvent(new Event('focus')));});await expect(page.getByLabel('简答题答案',{exact:true})).toBeDisabled();const read=await studentView(page,task.taskId);expect(read.answerStatus).toBe('draft');expect(read.autoSubmitPending).toBe(false);const rec=await page.request.get(`/api/v1/student/tasks/${task.taskId}/receipt`);expect(rec.status()).toBe(409);
  const other=await context.newPage();await other.goto('/live/account');await other.getByRole('button',{name:'退出登录',exact:true}).click();await expect(other).toHaveURL(/\/live\/login/);await login(other,studentB);await page.bringToFront();await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await expect(page.getByTestId('live-identity')).toContainText('学生');await expect(page.getByLabel('简答题答案',{exact:true})).toHaveCount(0);await expect(page.getByTestId('live-sidebar')).toHaveCount(0);const personal=await studentView(page,task.taskId);expect(personal.taskStudentId).not.toBe(read.taskStudentId);expect(JSON.stringify(personal)).not.toContain('已保存的本人草稿');
+});
+
+test('答题保存遇到真实会话过期，同账号重登回原题并主动保存恢复的答案', async ({ page, context }) => {
+  const python = process.env.QINGJUAN_E2E_PYTHON;
+  test.skip(!python, '真实过期验证需要临时库运行器');
+  const task = await publish(teacherContext, `会话过期恢复-${suffix}`);
+  await login(page);
+  await begin(page, task.taskId);
+  await choose(page, 5);
+  const original = new URL(page.url());
+  const refreshed = page.waitForResponse(response => new URL(response.url()).pathname === `/api/v1/student/tasks/${task.taskId}` && response.status() === 200);
+  const focusChecks: string[] = [];
+  const observeFocus = (request: { url(): string }) => {
+    if (new URL(request.url()).pathname === '/api/v1/me') focusChecks.push(request.url());
+  };
+  page.on('request', observeFocus);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await refreshed;
+  await expect(page).toHaveURL(original.href);
+  expect(focusChecks).toEqual([]);
+  page.off('request', observeFocus);
+  const csrfToken = (await headers(context))['X-CSRF-Token'];
+  execFileSync(python!, ['-c', `
+import json, os, re, sys
+import psycopg
+from psycopg.conninfo import conninfo_to_dict
+
+dsn = os.environ['QINGJUAN_DATABASE_URL']
+details = conninfo_to_dict(dsn)
+login, token = json.load(sys.stdin)
+if (os.getenv('QINGJUAN_E2E_DISPOSABLE') != '1' or details.get('host') != '127.0.0.1'
+        or not re.fullmatch(r'qingjuan_verify_api_[0-9a-f]{12}', details.get('dbname', ''))
+        or login != 'fixture.student'):
+    raise SystemExit('This check is restricted to the disposable E2E student session')
+with psycopg.connect(dsn) as connection:
+    result = connection.execute('''
+        UPDATE auth.sessions AS s SET created_at = NOW() - INTERVAL '4 minutes',
+            authenticated_at = NOW() - INTERVAL '3 minutes', last_seen_at = NOW() - INTERVAL '2 minutes',
+            idle_expires_at = NOW() - INTERVAL '1 minute'
+        FROM public.users AS u
+        WHERE u.id = s.user_id AND u.login_name = %s AND s.csrf_token = %s
+            AND s.policy = 'web' AND s.revoked_at IS NULL
+    ''', (login, token))
+    if result.rowcount != 1:
+        raise SystemExit('Expected exactly one disposable browser session')
+`], { input: JSON.stringify([student.login, csrfToken]), stdio: ['pipe', 'ignore', 'pipe'] });
+  const answerPath = `/api/v1/student/tasks/${task.taskId}/answers/${original.searchParams.get('q')}`;
+  const isSave = (url: string, method: string) => method === 'PUT' && new URL(url).pathname === answerPath;
+  let writes = 0;
+  page.on('request', request => { if (isSave(request.url(), request.method())) writes++; });
+  const rejected = page.waitForResponse(response => isSave(response.url(), response.request().method()));
+  const field = page.getByLabel('简答题答案', { exact: true });
+  await field.fill('过期前尚未保存的答案');
+  const response = await rejected;
+  expect(response.status()).toBe(401);
+  expect(await response.json()).toMatchObject({ error: { code: 'SESSION_EXPIRED' } });
+  await expect(page).toHaveURL(/\/live\/login/);
+  await expect(page.getByRole('alert')).toContainText('登录已过期');
+  expect(new URL(page.url()).searchParams.has('returnTo')).toBe(false);
+  await submitLogin(page);
+  await expect(page).toHaveURL(original.href);
+  await expect(field).toHaveValue('过期前尚未保存的答案');
+  const save = page.getByRole('button', { name: '保存恢复的答案', exact: true });
+  await expect(save).toBeEnabled();
+  expect(writes).toBe(1);
+  await save.click();
+  await saved(page);
+  expect(writes).toBe(2);
+  expect((await studentView(page, task.taskId)).answers.find((answer: any) => answer.paperItemId === original.searchParams.get('q'))?.answerContent)
+    .toBe('过期前尚未保存的答案');
 });

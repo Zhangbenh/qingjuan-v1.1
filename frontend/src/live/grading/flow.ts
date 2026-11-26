@@ -29,9 +29,17 @@ export function useLiveGrading() {
   const queue=shallowRef<GradingQueue|null>(null),submission=shallowRef<Submission|null>(null),current=shallowRef<TeacherAnswer|null>(null);
   const scoreInput=ref(""),comment=ref(""),revision=ref(0),savedRevision=ref(0),unknown=shallowRef<Mutation|null>(null),conflict=shallowRef<TeacherAnswer|null>(null);
   const queueLoading=ref(false),detailLoading=ref(false),writing=ref(false),confirming=ref(false),switching=ref(false),error=ref(""),queueError=ref(""),notice=ref("");
-  const confirmedLocally=ref(false),decision=useUnsavedDecision(),history=ref<GradingLocation[]>([]);
+  const confirmedLocally=ref(false),restoredDraft=ref(false),decision=useUnsavedDecision(),history=ref<GradingLocation[]>([]);
   const localDirty=computed(()=>revision.value!==savedRevision.value),hasDraft=computed(()=>current.value?.gradingDraft!==null&&!!current.value);
-  const saveState=computed(()=>writing.value?"正在保存…":unknown.value?"操作结果待核对":conflict.value?"评分发生冲突":localDirty.value?"评分有修改，等待保存草稿":hasDraft.value?"草稿已保存至服务器，尚未确认评分":confirmedLocally.value?"正式评分已确认":current.value?.score!==null&&current.value?"已有正式评分":"等待评分");
+  const saveState=computed(()=>{
+    if(writing.value)return "正在保存…";
+    if(unknown.value)return "操作结果待核对";
+    if(conflict.value)return "评分发生冲突";
+    if(localDirty.value)return restoredDraft.value?"已恢复未保存的评分草稿，请点击保存草稿":"评分有修改，等待保存草稿";
+    if(hasDraft.value)return "草稿已保存至服务器，尚未确认评分";
+    if(confirmedLocally.value)return "正式评分已确认";
+    return current.value?.score!==null&&current.value?"已有正式评分":"等待评分";
+  });
   const locked=computed(()=>!sameOwner()||detailLoading.value||switching.value||confirming.value||(!!unknown.value&&!writing.value)||(writing.value&&unknown.value?.kind!=="draft")||!!conflict.value);
   const canEdit=computed(()=>!!current.value&&!locked.value);
   let alive=true,readSequence=0,queueSequence=0,writeEpoch=0,draftGeneration=0,internalNavigation=false,lastQuery="",lastQueueKey="",guardFlight:Promise<boolean>|null=null;
@@ -47,7 +55,7 @@ export function useLiveGrading() {
     pendingAutosave = null;
   }
   function stash(){const a=current.value;if(a)retainGradingRecovery(owner,taskId,a.answerId,{baseline:a,scoreInput:scoreInput.value,comment:comment.value,revision:revision.value,savedRevision:savedRevision.value,unknown:unknown.value},generation);}
-  function formFrom(answer:TeacherAnswer){const draft=answer.gradingDraft;scoreInput.value=(draft?draft.score:answer.score)===null?"":String(draft?draft.score:answer.score);comment.value=draft?draft.comment:answer.comment;revision.value=0;savedRevision.value=0;unknown.value=null;conflict.value=null;confirmedLocally.value=false;}
+  function formFrom(answer:TeacherAnswer){const draft=answer.gradingDraft;scoreInput.value=(draft?draft.score:answer.score)===null?"":String(draft?draft.score:answer.score);comment.value=draft?draft.comment:answer.comment;revision.value=0;savedRevision.value=0;unknown.value=null;conflict.value=null;confirmedLocally.value=false;restoredDraft.value=false;}
   function replaceInSubmission(answer:TeacherAnswer){if(submission.value?.taskStudentId===answer.taskStudentId){submission.value={...submission.value,answers:submission.value.answers.map(a=>a.answerId===answer.answerId?answer:a)};}}
   function hydrate(answer:TeacherAnswer,preserve=false){
     const old=current.value;
@@ -61,6 +69,7 @@ export function useLiveGrading() {
     const recovery=readGradingRecovery(owner,taskId,answer.answerId);
     if(recovery&&(recovery.revision!==recovery.savedRevision||recovery.unknown)){
       scoreInput.value=recovery.scoreInput;comment.value=recovery.comment;revision.value=recovery.revision;savedRevision.value=recovery.savedRevision;unknown.value=recovery.unknown;
+      restoredDraft.value=localDirty.value;
       if(recovery.unknown&&mutationMatches(answer,recovery.unknown,actorId))acceptAnswer(answer,recovery.unknown,draftGeneration);
       else if(answer.version!==recovery.baseline.version){if(recovery.unknown&&answer.version===recovery.unknown.expectedVersion){current.value=recovery.baseline;}else{current.value=recovery.baseline;conflict.value=answer;unknown.value=null;}}
     }
@@ -116,6 +125,7 @@ export function useLiveGrading() {
     error.value = "";
     stash();
     cancelAutosave();
+    if (restoredDraft.value) return;
     const intent = { answerId: current.value.answerId, generation: draftGeneration, revision: revision.value };
     pendingAutosave = intent;
     timer = setTimeout(() => {
@@ -126,15 +136,25 @@ export function useLiveGrading() {
   function acceptAnswer(answer:TeacherAnswer,mutation:Mutation,epoch:number){
     if(!sameOwner()||current.value?.answerId!==answer.answerId)return;current.value=answer;replaceInSubmission(answer);unknown.value=null;conflict.value=null;
     if(epoch===draftGeneration){if(mutation.kind==="draft"){savedRevision.value=mutation.revision;}else{scoreInput.value=answer.score===null?"":String(answer.score);comment.value=answer.comment;revision.value++;savedRevision.value=revision.value;if(mutation.kind==="confirm")confirmedLocally.value=true;}}
+    if(!localDirty.value)restoredDraft.value=false;
     stash();
   }
-  async function perform(mutation:Mutation,epoch:number){
+  async function perform(mutation:Mutation,epoch:number,previousUnknown:Mutation|null=null){
     const a=current.value;if(!a||a.answerId!==mutation.answerId||!sameOwner())return false;
     writing.value=true;writeEpoch++;error.value="";unknown.value=mutation;stash();
     try{
       const body={score:mutation.score,comment:mutation.comment,expectedVersion:mutation.expectedVersion};const result=mutation.kind==="draft"?await api.draft(taskId,a.answerId,body):mutation.kind==="discard"?await api.discard(taskId,a.answerId,mutation.expectedVersion):await api.confirm(taskId,a.answerId,body);
       assertGradeResult(result,task.value!,mutation,actorId);if(!sameOwner())return false;acceptAnswer(result.answer,mutation,epoch);notice.value=mutation.kind==="draft"?"评分草稿已保存，正式得分未改变。":mutation.kind==="discard"?"本题草稿已放弃，正式评分保留。":"正式评分已确认。";return true;
-    }catch(failure){if(!sameOwner())return false;error.value=liveErrorMessage(failure);
+    }catch(failure){
+      if(!sameOwner()){
+        // The request layer invalidates the session before an authentication rejection gets here.
+        // Keep the unsaved input, but discard only the operation definitively refused by the server.
+        if(unknown.value===mutation&&failure instanceof LiveApiError&&["SESSION_EXPIRED","SESSION_REQUIRED","CSRF_INVALID"].includes(failure.code)){
+          unknown.value=previousUnknown;stash();
+        }
+        return false;
+      }
+      error.value=liveErrorMessage(failure);
       if(failure instanceof LiveApiError&&failure.status>=400&&failure.status<500){unknown.value=null;if(failure.code==="VERSION_CONFLICT"){const server=await readCurrent();if(server)conflict.value=server;}}
       else error.value="操作结果尚未确认，输入保留。请先读取本题核对，不会自动重发。";
       stash();return false;
@@ -183,7 +203,7 @@ export function useLiveGrading() {
     let originalUnknown:Mutation|null=null;
     if(conflict.value){error.value="请先对照服务器评分，明确选择采用服务器内容或保留本页内容，再放弃草稿。";return false;}
     if(unknown.value){const mutation=unknown.value,result=await readCurrent();if(!result)return false;if(mutationMatches(result,mutation,actorId)){acceptAnswer(result,mutation,epoch);if(mutation.kind==="discard")return true;}else if(result.version!==mutation.expectedVersion){unknown.value=null;conflict.value=result;error.value="服务器已有不同评分，请对照后选择，不能直接清除另一页面的草稿。";stash();return false;}else originalUnknown=clone(mutation);/* Same version: A45 uses the original token as a fence, never a rebased token. */}
-    return serial(async()=>{const a=current.value!;const ok=await perform({kind:"discard",answerId:a.answerId,taskStudentId:a.taskStudentId,paperItemId:a.paperItemId,expectedVersion:a.version,revision:revision.value,score:null,comment:""},epoch);if(!ok&&originalUnknown&&!unknown.value&&!conflict.value&&sameOwner()){unknown.value=originalUnknown;error.value="放弃草稿未建立版本保护，原操作仍待核对。输入保留，不会自动重发。";stash();}return ok;});
+    return serial(async()=>{const a=current.value!;const ok=await perform({kind:"discard",answerId:a.answerId,taskStudentId:a.taskStudentId,paperItemId:a.paperItemId,expectedVersion:a.version,revision:revision.value,score:null,comment:""},epoch,originalUnknown);if(!ok&&originalUnknown&&!unknown.value&&!conflict.value&&sameOwner()){unknown.value=originalUnknown;error.value="放弃草稿未建立版本保护，原操作仍待核对。输入保留，不会自动重发。";stash();}return ok;});
   }
   async function refreshCounts(){const result=await loadQueue(location.value,true);await context.load();if(!result){queueError.value="评分已确认，队列刷新失败。请只刷新队列，不要重复评分。";return false;}return true;}
   async function confirmGrade(next=false){
@@ -200,13 +220,16 @@ export function useLiveGrading() {
   async function useServer(){const value=conflict.value;if(!value||!sameOwner())return;cancelAutosave();draftGeneration++;current.value=value;replaceInSubmission(value);formFrom(value);forgetGradingRecovery(owner,taskId,value.answerId);stash();error.value="";}
   async function keepMine(){const value=conflict.value;if(!value||!sameOwner())return;const score=scoreInput.value,message=comment.value;cancelAutosave();draftGeneration++;current.value=value;replaceInSubmission(value);formFrom(value);scoreInput.value=score;comment.value=message;revision.value++;stash();await saveDraft();}
   async function guard(){
-    if(session.principalKey!==owner)return true;
     if(!current.value||!localDirty.value&&!hasDraft.value&&!unknown.value&&!conflict.value)return true;
-    const choice=await decision.request();if(choice==="cancel")return false;
+    const choice=await decision.request();if(!sameWorkspace())return true;if(choice==="cancel")return false;
     if(choice==="discard")return discardDraft();
     if(unknown.value&&!(await checkUnknown()))return false;if(conflict.value)return false;return saveDraft();
   }
-  function allowSwitch(){if(!guardFlight)guardFlight=guard().finally(()=>{guardFlight=null;});return guardFlight;}
+  function allowSwitch(){
+    if(!sameWorkspace())return Promise.resolve(true);
+    if(!guardFlight)guardFlight=guard().finally(()=>{guardFlight=null;});
+    return guardFlight;
+  }
   async function go(next:GradingLocation,recordHistory=true,skipGuard=false){
     if(!sameOwner()||!skipGuard&&!(await allowSwitch()))return false;const previous={...location.value};if(scopeKey(previous)!==scopeKey(next))history.value=[];else if(recordHistory&&current.value)history.value.push({...previous,taskStudentId:current.value.taskStudentId,paperItemId:current.value.paperItemId,answerId:current.value.answerId});
     switching.value=true;cancelAutosave();draftGeneration++;lastQuery=JSON.stringify(locationFromQuery(queryFromLocation(next)));internalNavigation=true;

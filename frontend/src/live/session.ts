@@ -1,9 +1,10 @@
 import { computed, ref, shallowRef } from "vue";
 import { defineStore } from "pinia";
 import { liveRequest, LiveApiError, StaleSessionError, liveErrorMessage, type RequestOptions } from "./http";
-import type { AuthState } from "./types";
+import type { AuthState, LiveUser } from "./types";
 
-const invalidSessionCodes = new Set(["SESSION_REQUIRED", "SESSION_EXPIRED", "SESSION_REVOKED", "ACCOUNT_DISABLED", "CSRF_INVALID", "ALREADY_AUTHENTICATED"]);
+const expiredSessionCodes = new Set(["SESSION_REQUIRED", "SESSION_EXPIRED"]);
+const revokedSessionCodes = new Set(["SESSION_REVOKED", "ACCOUNT_DISABLED"]);
 
 export const useLiveSession = defineStore("live-session", () => {
   // Authentication and CSRF are deliberately never persisted in browser storage.
@@ -20,6 +21,10 @@ export const useLiveSession = defineStore("live-session", () => {
   let checkController: AbortController | null = null;
   let channel: BroadcastChannel | null = null;
   let refreshAfterMutation = false;
+  let checkingTokenMismatch = false;
+  let recoveryTarget: ((role: LiveUser["role"]) => string | undefined) | undefined;
+  let clearPrivateMemory: (() => void) | undefined;
+  let loginRecovery: { owner: string; path: string } | null = null;
 
   function invalidateCheck() {
     revision++;
@@ -33,14 +38,34 @@ export const useLiveSession = defineStore("live-session", () => {
 
   function apply(result: AuthState) {
     const next = result.authenticated ? `${result.user.id}:${result.user.role}` : null;
+    if (next && ((principalKey.value && next !== principalKey.value) || (loginRecovery && next !== loginRecovery.owner))) {
+      discardRecovery();
+    }
+    if (checkingTokenMismatch && next !== null) loginRecovery = null;
+    checkingTokenMismatch = false;
     if (next !== principalKey.value) workspaceEpoch.value++;
     principalKey.value = next;
     state.value = result;
   }
   function clear() {
     invalidateCheck();
+    checkingTokenMismatch = false;
     if (principalKey.value !== null) workspaceEpoch.value++;
     principalKey.value = null;
+  }
+
+  function rememberRecovery() {
+    const current = state.value?.user;
+    const path = current && recoveryTarget?.(current.role);
+    loginRecovery = path && current ? { owner: `${current.id}:${current.role}`, path } : null;
+  }
+  function discardRecovery() {
+    loginRecovery = null;
+    clearPrivateMemory?.();
+  }
+  function finishLoginRecovery() { loginRecovery = null; }
+  function loginRecoveryPath() {
+    return loginRecovery?.owner === principalKey.value ? loginRecovery.path : undefined;
   }
 
   function notifyOtherTabs(reason?: "logout") { channel?.postMessage({ type: "session-changed", ...(reason ? { reason } : {}) }); }
@@ -80,11 +105,26 @@ export const useLiveSession = defineStore("live-session", () => {
     return state.value ?? refresh();
   }
 
-  function handleFailure(failure: unknown) {
-    if (failure instanceof LiveApiError && invalidSessionCodes.has(failure.code)) {
-      clear();
-      error.value = liveErrorMessage(failure);
+  function handleFailure(failure: unknown, businessRequest = false) {
+    if (!(failure instanceof LiveApiError)) return;
+    const code = failure.code;
+    if (businessRequest && code === "CSRF_INVALID") {
+      rememberRecovery();
+      checkingTokenMismatch = true;
+      if (busy.value) {
+        invalidateCheck();
+        error.value = liveErrorMessage(failure);
+        refreshAfterMutation = true;
+      } else void refresh();
+      return;
     }
+    if (expiredSessionCodes.has(code)) {
+      if (businessRequest) rememberRecovery();
+      else if (principalKey.value) discardRecovery();
+    } else if (revokedSessionCodes.has(code)) discardRecovery();
+    else if (code !== "CSRF_INVALID" && code !== "ALREADY_AUTHENTICATED") return;
+    clear();
+    error.value = liveErrorMessage(failure);
   }
 
   async function mutate<T>(path: string, method: "POST" | "PUT", body: unknown, onSuccess: (result: T) => void): Promise<T> {
@@ -123,14 +163,16 @@ export const useLiveSession = defineStore("live-session", () => {
   }
   async function logout() {
     await mutate<{ authenticated: false }>("/auth/logout", "POST", undefined, () => {
+      discardRecovery();
       clear();
       notifyOtherTabs("logout");
     });
   }
   async function changePassword(currentPassword: string, newPassword: string) {
     await mutate<{ authenticated: false; requiresLogin: true }>("/me/password", "PUT", { currentPassword, newPassword }, () => {
+      discardRecovery();
       clear();
-      notifyOtherTabs();
+      notifyOtherTabs("logout");
     });
   }
 
@@ -142,11 +184,11 @@ export const useLiveSession = defineStore("live-session", () => {
     const csrfToken = state.value.csrfToken;
     if (writing) busy.value = true;
     try {
-      const result = await liveRequest<T>(path, { ...options, ...(writing ? { csrfToken } : {}) });
+      const result = await liveRequest<T>(path, { ...options, csrfToken });
       if (ticket !== revision) throw new StaleSessionError();
       return result;
     } catch (failure) {
-      if (ticket === revision) handleFailure(failure);
+      if (ticket === revision) handleFailure(failure, true);
       throw failure;
     } finally {
       if (writing) {
@@ -156,33 +198,33 @@ export const useLiveSession = defineStore("live-session", () => {
     }
   }
 
-  function beginBrowserSync(onExplicitLogout: () => void = () => {}) {
-    const onFocus = () => { void refresh(); };
-    const onVisible = () => { if (document.visibilityState === "visible") onFocus(); };
+  function beginBrowserSync(onDiscard: () => void = () => {}, currentRecoveryTarget?: (role: LiveUser["role"]) => string | undefined) {
+    clearPrivateMemory = onDiscard;
+    recoveryTarget = currentRecoveryTarget;
     const onSessionChanged = (event: MessageEvent) => {
       if (event.data?.type !== "session-changed") return;
       if (event.data.reason === "logout") {
-        onExplicitLogout();
+        discardRecovery();
         // A deliberate logout ends the old workspace, even if /me next sees
-        // a fresh login for the same person. Focus checks still preserve drafts.
+        // a fresh login for the same person.
         clear();
       } else invalidateCheck();
-      if (busy.value) refreshAfterMutation = true;
-      else void refresh();
+      if (busy.value) {
+        checking.value = true;
+        refreshAfterMutation = true;
+      } else void refresh();
     };
     if (typeof BroadcastChannel !== "undefined") {
       channel = new BroadcastChannel("qingjuan-live-session");
       channel.addEventListener("message", onSessionChanged);
     }
-    window.addEventListener("focus", onFocus);
-    document.addEventListener("visibilitychange", onVisible);
     return () => {
-      window.removeEventListener("focus", onFocus);
-      document.removeEventListener("visibilitychange", onVisible);
       channel?.close();
       channel = null;
+      clearPrivateMemory = undefined;
+      recoveryTarget = undefined;
     };
   }
 
-  return { state, user, checking, busy, error, scopeEpoch, workspaceEpoch, principalKey, clear, refresh, ensureSession, login, logout, changePassword, authorizedRequest, beginBrowserSync };
+  return { state, user, checking, busy, error, scopeEpoch, workspaceEpoch, principalKey, clear, refresh, ensureSession, login, logout, changePassword, authorizedRequest, beginBrowserSync, loginRecoveryPath, finishLoginRecovery };
 });

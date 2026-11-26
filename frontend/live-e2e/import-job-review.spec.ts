@@ -1,3 +1,4 @@
+import { requestSessionCheck } from "./session-sync";
 import { expect, test, type Page } from "@playwright/test";
 import { knowledgeNodeRow, setKnowledgeNode } from "./knowledge-support";
 
@@ -352,7 +353,7 @@ test("题面更正沿用可见知识点，收起刷新保留输入，保存冲�
 });
 
 
-test("内联配图选择返回遇到聚焦核验时保留本地图片，核验完成前禁止上传和确认", async ({ page }) => {
+test("选择内联配图期间遇到会话核验时保留本地图片，核验完成前禁止上传和确认", async ({ page }) => {
   await open(page);
   const item = fixture!.items.image;
   await expand(page, item);
@@ -364,7 +365,7 @@ test("内联配图选择返回遇到聚焦核验时保留本地图片，核验�
     const context = canvas.getContext("2d")!; context.fillStyle = "#0f766e"; context.fillRect(0, 0, 4, 4);
     return canvas.toDataURL("image/png").split(",")[1]!;
   });
-  const file = { name: "inline-focus-check.png", mimeType: "image/png", buffer: Buffer.from(encoded, "base64") };
+  const file = { name: "inline-session-check.png", mimeType: "image/png", buffer: Buffer.from(encoded, "base64") };
   let writes = 0;
   page.on("request", (request) => {
     const url = new URL(request.url());
@@ -380,7 +381,7 @@ test("内联配图选择返回遇到聚焦核验时保留本地图片，核验�
   await page.route(isMe, async (route) => { await held; await route.continue(); });
   try {
     const started = page.waitForRequest((request) => isMe(new URL(request.url())));
-    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await requestSessionCheck(page);
     await started;
     await expect(page.getByText("正在重新确认登录状态…", { exact: true })).toBeVisible();
     await chooser.setFiles(file);

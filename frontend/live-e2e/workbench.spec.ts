@@ -1,3 +1,4 @@
+import { requestSessionCheck } from "./session-sync";
 import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 
@@ -116,7 +117,7 @@ test("从工作台进入收卷分析和阅卷，Logo离页仍保护评分草稿"
   const answer = await detail.json(); expect(answer.score).toBeNull(); expect(answer.gradingDraft.comment).toBe("从工作台进入的评分草稿");
 });
 
-test("初读失败不伪装零数，同身份刷新失败保留旧统计，聚焦重读且不持续轮询", async ({ page }) => {
+test("初读失败不伪装零数，同身份刷新失败保留旧统计，会话核验后重读且不持续轮询", async ({ page }) => {
   let fail = true, reads = 0, identityReads = 0;
   page.on("request", request => { if (new URL(request.url()).pathname === "/api/v1/me") identityReads++; });
   await page.route("**/api/v1/teacher/dashboard?**", async route => {
@@ -134,7 +135,7 @@ test("初读失败不伪装零数，同身份刷新失败保留旧统计，聚�
   await expect(page.getByRole("alert")).toContainText("保留上次结果"); await metrics(page,fixture.metrics);
   fail=false;
   const identity=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/me"&&r.status()===200);
-  await page.evaluate(()=>window.dispatchEvent(new Event("focus"))); await identity;
+  await requestSessionCheck(page); await identity;
   await expect(page.getByRole("alert")).toHaveCount(0);
   const baseline=reads, identityBaseline=identityReads;
   await page.waitForTimeout(5300); expect(reads).toBe(baseline); expect(identityReads).toBe(identityBaseline);
@@ -153,13 +154,15 @@ test("空教师显示空态，匿名拒绝，跨标签换人丢弃迟到工作�
     const response=await route.fetch();captured();await gate;await route.fulfill({response});
   });
   await page.getByRole("button",{name:"刷新工作台",exact:true}).click();await seen;
-  const other=await context.newPage();await other.goto("/live/account");
-  await other.getByRole("button",{name:"退出登录",exact:true}).click();await expect(other).toHaveURL(/\/live\/login/);
-  await login(other,otherTeacher);await expect(other.getByTestId("live-workbench")).toBeVisible();
-  await metrics(other,{pendingSubmissions:0,openTasks:0,submittedSubmissions:0,gradedSubmissions:0});
-  await expect(pending(other)).toContainText("暂无待阅答卷");await expect(recent(other)).toContainText("还没有发布任务");
-  await page.bringToFront();await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
-  await expect(page.getByTestId("live-identity")).toContainText("验证教师乙");release();
+  try {
+    const other=await context.newPage();await other.goto("/live/account");
+    await other.getByRole("button",{name:"退出登录",exact:true}).click();await expect(other).toHaveURL(/\/live\/login/);
+    await expect(page).toHaveURL(/\/live\/login/);
+    await login(other,otherTeacher);await expect(other.getByTestId("live-workbench")).toBeVisible();
+    await metrics(other,{pendingSubmissions:0,openTasks:0,submittedSubmissions:0,gradedSubmissions:0});
+    await expect(pending(other)).toContainText("暂无待阅答卷");await expect(recent(other)).toContainText("还没有发布任务");
+    await expect(page.getByTestId("live-identity")).toContainText("验证教师乙");
+  } finally { release(); }
   await metrics(page,{pendingSubmissions:0,openTasks:0,submittedSubmissions:0,gradedSubmissions:0});
   await expect(page.locator(`[data-task-id="${fixture.taskIds[0]}"]`)).toHaveCount(0);
   await capture(page,"empty-teacher");

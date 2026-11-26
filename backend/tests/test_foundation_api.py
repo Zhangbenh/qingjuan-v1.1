@@ -193,6 +193,40 @@ def test_login_requires_bootstrap_and_authenticated_browser_cannot_switch_silent
     assert bootstrap(client)["user"]["loginName"] == "fixture.teacher.a"
 
 
+def test_protected_reads_bind_a_supplied_token_to_the_current_browser_session(
+    client, database, records
+):
+    first = login(client)
+    assert client.post(API + "/auth/logout", headers=headers(first["csrfToken"])).status_code == 200
+    second = login(client, "fixture.teacher.b")
+    current_cookie = client.cookies.get(COOKIE)
+    last_seen = session_row(database, current_cookie)["last_seen_at"]
+    path = API + "/teacher/classes"
+
+    # The tab still has the first account's token while the shared cookie belongs to the second.
+    for token_headers in [
+        [("X-CSRF-Token", first["csrfToken"])],
+        [("X-CSRF-Token", "")],
+        [("X-CSRF-Token", second["csrfToken"]), ("X-CSRF-Token", second["csrfToken"])],
+    ]:
+        rejected = client.get(path, headers=token_headers)
+        assert_error(rejected, 403, "CSRF_INVALID")
+        assert "set-cookie" not in rejected.headers
+        assert client.cookies.get(COOKIE) == current_cookie
+    assert session_row(database, current_cookie)["last_seen_at"] == last_seen
+
+    # Identity recovery and reads from older clients still work without an explicit binding.
+    assert bootstrap(client)["user"]["id"] == str(records["teacher_b"])
+    legacy = client.get(path)
+    current = client.get(path, headers={"X-CSRF-Token": second["csrfToken"]})
+    assert current.status_code == legacy.status_code == 200
+    assert current.json() == legacy.json()
+    assert {row["id"] for row in current.json()["items"]} == {
+        str(records["class_b"]),
+        str(records["class_private"]),
+    }
+
+
 def test_expired_anonymous_login_is_csrf_failure_before_password_validation(client, database):
     state = bootstrap(client)
     token = client.cookies.get(COOKIE)

@@ -1,3 +1,4 @@
+import { requestSessionCheck } from "./session-sync";
 import { pointFor, selectPoint } from "./knowledge-support";
 import { randomBytes } from "node:crypto";
 import { test, expect, type Page, type Request } from "@playwright/test";
@@ -120,11 +121,11 @@ test("已上传图片复用，题目失败保留输入；写成功读失败只�
   await page.getByRole("button", { name: "读取最新题目", exact: true }).click(); await expect(page.getByRole("button", { name: "保存题目", exact: true })).toBeEnabled(); expect(posts).toBe(2); expect(uploads).toBe(1);
 });
 
-test("焦点核验保草稿且409不换基线，读取最新才放弃修改", async ({ page, context }) => {
+test("会话核验保草稿且409不换基线，读取最新才放弃修改", async ({ page, context }) => {
   await login(page); await start(page, `并发题-${suffix}`); const id = await save(page); const original = await read(page, id);
   await page.getByRole("textbox", { name: "题干文字 1", exact: true }).fill("当前窗口草稿");
   const other = await context.newPage(); await other.goto(`/live/teacher/questions/${id}/edit`); await other.getByRole("textbox", { name: "题干文字 1", exact: true }).fill("其他窗口已保存"); await save(other);
-  await page.bringToFront(); const me = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/v1/me"); await page.evaluate(() => window.dispatchEvent(new Event("focus"))); await me;
+  const me = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/v1/me"); await requestSessionCheck(page); await me;
   await expect(page.getByRole("textbox", { name: "题干文字 1", exact: true })).toHaveValue("当前窗口草稿");
   const update = page.waitForRequest((request) => request.method() === "PUT" && isDetail(new URL(request.url())));
   await page.getByRole("button", { name: "保存题目", exact: true }).click(); expect((await update).postDataJSON().expectedUpdatedAt).toBe(original.updatedAt);
@@ -145,9 +146,9 @@ test("新建在guard保存后注销失败，正式ID保留；切到new不会携�
   // Exercise the reused editor instance, rather than a full browser reload or a list-page remount.
   await page.evaluate(() => { history.pushState({ ...history.state, position: (history.state?.position ?? 0) + 1 }, "", "/live/teacher/questions/new?subject=不可预填"); window.dispatchEvent(new PopStateEvent("popstate", { state: history.state })); });
   await expect(page.getByRole("textbox", { name: "题干文字 1", exact: true })).toHaveValue(""); await expect(page.getByRole("textbox", { name: "题目学科", exact: true })).toHaveValue("");
-  await page.getByRole("textbox", { name: "题干文字 1", exact: true }).fill("新建焦点草稿");
-  const me = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/me"); await page.evaluate(() => window.dispatchEvent(new Event("focus"))); await me;
-  await expect(page.getByRole("textbox", { name: "题干文字 1", exact: true })).toHaveValue("新建焦点草稿");
+  await page.getByRole("textbox", { name: "题干文字 1", exact: true }).fill("新建核验草稿");
+  const me = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/me"); await requestSessionCheck(page); await me;
+  await expect(page.getByRole("textbox", { name: "题干文字 1", exact: true })).toHaveValue("新建核验草稿");
 });
 
 test("503写结果不明不自动重发，分值原文及图片校验在上传前完成", async ({ page }) => {

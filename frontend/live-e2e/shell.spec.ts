@@ -1,6 +1,7 @@
 import { pointFor, inputContent } from "./knowledge-support";
 import { randomBytes } from "node:crypto";
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { requestSessionCheck } from "./session-sync";
 
 const baseURL = process.env.QINGJUAN_E2E_BASE_URL || "http://127.0.0.1:5180";
 const teacher = { login: process.env.QINGJUAN_E2E_TEACHER_A_LOGIN, password: process.env.QINGJUAN_E2E_TEACHER_A_PASSWORD };
@@ -71,9 +72,9 @@ async function checkWorkspace(page: Page, saveBar?: Locator) {
   }
 }
 
-async function focusAndWait(page: Page) {
+async function checkAndWait(page: Page) {
   const identity = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/me");
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await requestSessionCheck(page);
   await identity;
 }
 
@@ -151,6 +152,34 @@ test("题库与非空试卷编辑三尺寸展开折叠，保存栏属于工作�
   }
 });
 
+test("切回保持新题输入、滚动位置和工作区，不发送登录核验", async ({ page, context }) => {
+  await login(page);
+  await page.goto("/live/teacher/questions/new");
+  await page.getByRole("textbox", { name: "题干文字 1", exact: true }).fill("切出前尚未保存的题干");
+  const field = page.getByRole("textbox", { name: "题目评分说明", exact: true });
+  await field.fill("切出前尚未保存的评分说明");
+  await field.scrollIntoViewIfNeeded();
+  await field.evaluate((element) => element.setAttribute("data-shell-instance", "original"));
+  const position = await page.evaluate(() => window.scrollY);
+  expect(position).toBeGreaterThan(0);
+  let reads = 0;
+  page.on("request", request => { if (new URL(request.url()).pathname === "/api/v1/me") reads++; });
+  const other = await context.newPage();
+  try {
+    await other.goto("about:blank");
+    await page.bringToFront();
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("focus"));
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await expect(field).toHaveValue("切出前尚未保存的评分说明");
+    await expect(field).toHaveAttribute("data-shell-instance", "original");
+    await expect(page.locator(".verification-cover")).toHaveCount(0);
+    expect(Math.abs(await page.evaluate(() => window.scrollY) - position)).toBeLessThanOrEqual(2);
+    expect(reads).toBe(0);
+  } finally { await other.close(); }
+});
+
 test("同用户核验保留编辑实例，连接失败遮罩工作区而不丢草稿", async ({ page }) => {
   await login(page);
   const { question } = await seededEditors(page);
@@ -158,7 +187,7 @@ test("同用户核验保留编辑实例，连接失败遮罩工作区而不丢�
   const field = page.getByRole("textbox", { name: "题干文字 1", exact: true });
   await field.fill(`核验保留-${suffix}`);
   await field.evaluate((element) => element.setAttribute("data-shell-instance", "original"));
-  await focusAndWait(page);
+  await checkAndWait(page);
   await expect(field).toBeVisible();
   await expect(field).toHaveValue(`核验保留-${suffix}`);
   await expect(field).toHaveAttribute("data-shell-instance", "original");
@@ -167,7 +196,7 @@ test("同用户核验保留编辑实例，连接失败遮罩工作区而不丢�
     if (fail) { fail = false; await route.fulfill({ status: 503, json: { error: { code: "DEPENDENCY_UNAVAILABLE", message: "核验连接失败" } } }); }
     else await route.continue();
   });
-  await focusAndWait(page);
+  await checkAndWait(page);
   await expect(page.getByRole("button", { name: "重新确认登录状态", exact: true })).toBeVisible();
   await expect(field).toBeHidden();
   await page.getByRole("button", { name: "重新确认登录状态", exact: true }).click();
@@ -217,7 +246,6 @@ test("共享Cookie换为学生后清理教师外壳和草稿，学生空间无�
   await expect(other).toHaveURL(/\/live\/login/);
   await login(other, student);
   await page.bringToFront();
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(page).toHaveURL((url) => url.pathname === "/live/student/tasks");
   await expect(page.getByTestId("live-identity")).toContainText("学生");
   await expect(page.getByTestId("live-sidebar")).toHaveCount(0);

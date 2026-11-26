@@ -1,3 +1,4 @@
+import { requestSessionCheck } from "./session-sync";
 import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 
@@ -225,12 +226,12 @@ test("切班迟到响应不覆盖新范围；同范围刷新失败保留旧结�
   await expect(page.getByTestId("live-analysis-stats")).toHaveCount(0);
 });
 
-test("同人聚焦保留分析位置；共享会话换成学生清除统计、答案及图片", async ({ page, context }) => {
+test("同人核验保留分析位置；共享会话换成学生清除统计、答案及图片", async ({ page, context }) => {
   await login(page);
   await page.goto(analysisPath({ view: "matrix", pageSize: "100", answerId: fixture.zeroAnswerId }));
   await expect(page.getByTestId("live-analysis-inspector")).toContainText("参考答案");
   const me = page.waitForResponse(response => new URL(response.url()).pathname === "/api/v1/me" && response.status() === 200);
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await requestSessionCheck(page);
   await me;
   await expect(page.getByTestId("live-analysis-inspector")).toContainText("参考答案");
   expect(new URL(page.url()).searchParams.get("answerId")).toBe(fixture.zeroAnswerId);
@@ -238,9 +239,8 @@ test("同人聚焦保留分析位置；共享会话换成学生清除统计、�
   await other.goto("/live/account");
   await other.getByRole("button", { name: "退出登录", exact: true }).click();
   await expect(other).toHaveURL(/\/live\/login/);
+  await expect(page).toHaveURL(/\/live\/login/);
   await login(other, student);
-  await page.bringToFront();
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(page).toHaveURL(/\/live\/student\/tasks$/);
   await expect(page.getByTestId("live-analysis-page")).toHaveCount(0);
   await expect(page.getByTestId("live-analysis-inspector")).toHaveCount(0);

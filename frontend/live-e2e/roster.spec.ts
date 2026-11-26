@@ -1,3 +1,4 @@
+import { requestSessionCheck } from "./session-sync";
 import { randomBytes } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 const baseURL = process.env.QINGJUAN_E2E_BASE_URL || "http://127.0.0.1:5180";
@@ -41,14 +42,16 @@ async function createStudent(page: Page, name: string, account: string) {
   return new URL(page.url()).searchParams.get("studentId")!;
 }
 async function confirm(page: Page) { await page.getByRole("button", { name: "确认", exact: true }).click(); }
-async function confirmRevokedSession(page: Page) {
-  const read = page.waitForResponse((response) => response.request().method() === "GET" && new URL(response.url()).pathname === "/api/v1/me");
-  await page.bringToFront();
-  // Headless windows can stay focused across independent browser contexts.
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+async function confirmRevokedSession(page: Page, code: "ACCOUNT_DISABLED" | "SESSION_REVOKED") {
+  const read = page.waitForResponse((response) => response.request().method() === "GET" && new URL(response.url()).pathname === "/api/v1/student/tasks");
+  if (new URL(page.url()).pathname === "/live/student/tasks") {
+    await page.getByRole("button", { name: "刷新", exact: true }).click();
+  } else {
+    await page.getByRole("link", { name: "我的试卷", exact: true }).click();
+  }
   const result = await read;
-  expect(result.status()).toBe(200);
-  expect((await result.json()).authenticated).toBe(false);
+  expect(result.status()).toBe(code === "ACCOUNT_DISABLED" ? 403 : 401);
+  expect((await result.json()).error.code).toBe(code);
   await expect(page).toHaveURL(/\/live\/login/);
 }
 async function chooseTarget(page: Page, name: string, continuation = false) {
@@ -135,7 +138,7 @@ test("名单完整链：新建编辑、停用启用、重置、转班续班、�
   await page.getByRole("dialog", { name: "编辑学生资料", exact: true }).getByRole("button", { name: "保存", exact: true }).click();
   await page.getByRole("button", { name: "停用账号", exact: true }).click(); await confirm(page);
   await expect(page.getByRole("button", { name: "启用账号", exact: true })).toBeVisible();
-  await confirmRevokedSession(studentPage);
+  await confirmRevokedSession(studentPage, "ACCOUNT_DISABLED");
   await page.bringToFront();
   await page.getByRole("button", { name: "启用账号", exact: true }).click(); await confirm(page);
   await expect(page.getByRole("button", { name: "停用账号", exact: true })).toBeVisible();
@@ -152,7 +155,7 @@ test("名单完整链：新建编辑、停用启用、重置、转班续班、�
   await page.getByRole("dialog", { name: "编辑学生资料", exact: true }).getByRole("button", { name: "保存", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "编辑学生资料", exact: true })).not.toBeVisible();
   await expect(page.getByRole("cell", { name: `重置后编辑-${suffix}`, exact: true })).toBeVisible();
-  await confirmRevokedSession(studentPage);
+  await confirmRevokedSession(studentPage, "SESSION_REVOKED");
   await login(studentPage, { login: `roster-${suffix}`, password });
   await expect(studentPage).toHaveURL(/\/live\/student\/tasks$/);
   await page.bringToFront();
@@ -206,7 +209,7 @@ test("任教配置与普通任课教师最小只读资料", async ({ page, brows
   } finally { await context.close(); }
 });
 
-test("同用户焦点复核保留草稿，旧基线冲突不覆盖并可放弃修改", async ({ page, context }) => {
+test("同用户会话核验保留草稿，旧基线冲突不覆盖并可放弃修改", async ({ page, context }) => {
   await login(page);
   const id = await createClass(page, `冲突班级-${suffix}`, "2036-2037", 1);
   const studentId = await createStudent(page, `冲突学生-${suffix}`, `conflict-${suffix}`);
@@ -217,7 +220,7 @@ test("同用户焦点复核保留草稿，旧基线冲突不覆盖并可放弃�
     if (failCheck) { failCheck = false; await route.fulfill({ status: 503, json: { error: { code: "DEPENDENCY_UNAVAILABLE", message: "测试核验失败" }, traceId: "00000000-0000-4000-8000-000000000002" } }); }
     else await route.continue();
   });
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await requestSessionCheck(page);
   await expect(page.getByRole("button", { name: "重新确认登录状态", exact: true })).toBeVisible();
   await expect(page.getByRole("dialog", { name: "编辑学生资料", exact: true })).not.toBeVisible();
   await page.getByRole("button", { name: "重新确认登录状态", exact: true }).click();

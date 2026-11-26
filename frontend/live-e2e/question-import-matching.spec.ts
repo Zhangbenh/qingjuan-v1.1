@@ -1,3 +1,4 @@
+import { requestSessionCheck } from "./session-sync";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { pointFor, setKnowledgeNode } from "./knowledge-support";
@@ -85,7 +86,7 @@ test("题库只提供版本3示例，上传版本2提示更换文件", async ({ 
   await expect(dialog.getByRole("button", { name: "选择其他ZIP", exact: true })).toBeEnabled();
 });
 
-test("原生文件选择返回遇到聚焦核验，保留原ZIP与册书，核验完成后才允许提交", async ({ page }) => {
+test("原生文件选择期间遇到会话核验，保留原ZIP与册书，核验完成后才允许提交", async ({ page }) => {
   await login(page); const data = await fixture(page);
   const dialog = await selectBook(page, data);
   let posts = 0;
@@ -99,7 +100,7 @@ test("原生文件选择返回遇到聚焦核验，保留原ZIP与册书，核�
   await page.route(isMe, async (route) => { await held; await route.continue(); });
   try {
     const started = page.waitForRequest((r) => isMe(new URL(r.url())));
-    await page.evaluate(() => window.dispatchEvent(new Event("focus"))); await started;
+    await requestSessionCheck(page); await started;
     await expect(page.getByText("正在重新确认登录状态…", { exact: true })).toBeVisible();
     await chooser.setFiles(data.file);
     // The shell masks the workspace while checking, but the in-memory file must

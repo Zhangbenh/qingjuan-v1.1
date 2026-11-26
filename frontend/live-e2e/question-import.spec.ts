@@ -1,3 +1,4 @@
+import { requestSessionCheck } from "./session-sync";
 import { pointFor } from "./knowledge-support";
 import { randomBytes, randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
@@ -110,14 +111,17 @@ test("版本3图文导入丢失回执后核对原批次，刷新仍能读取配�
   await expect.poll(() => card.locator("img").evaluateAll((images) => images.some((image) => (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
 });
 
-test("题目错误整包拒绝，聚焦保留文件，跨标签换人清除旧包", async ({ page, context }) => {
+test("题目错误整包拒绝，同人核验保留文件，跨标签换人清除旧包", async ({ page, context }) => {
   await login(page); const data = await fixture(page, true); await page.goto("/live/teacher/questions"); const dialog = await choose(page, data);
   const response = await submit(page); expect(response.status()).toBe(422); await expect(dialog.getByText("image-judge", { exact: true })).toBeVisible();
   await expect(dialog.getByText(data.file.name, { exact: true })).toBeVisible(); const list = await page.request.get(`/api/v1/teacher/questions?status=draft&keyword=${data.suffix}`); expect((await list.json()).total).toBe(0);
-  const check = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/v1/me"); await page.evaluate(() => window.dispatchEvent(new Event("focus"))); await check;
+  const check = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/v1/me"); await requestSessionCheck(page); await check;
   await expect(dialog.getByText(data.file.name, { exact: true })).toBeVisible();
-  const other = await context.newPage(); await other.goto("/live/account"); await other.getByRole("button", { name: "退出登录", exact: true }).click(); await expect(other).toHaveURL(/\/live\/login/); await login(other, teacherB);
-  await page.bringToFront(); const me = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/v1/me"); await page.evaluate(() => window.dispatchEvent(new Event("focus"))); await me;
+  const other = await context.newPage(); await other.goto("/live/account"); await other.getByRole("button", { name: "退出登录", exact: true }).click();
+  await expect(other).toHaveURL(/\/live\/login/);
+  await expect(page).toHaveURL(/\/live\/login/);
+  await login(other, teacherB);
+  await expect(page.getByTestId("live-identity")).toContainText("验证教师乙");
   await expect(page.getByRole("dialog", { name: "批量导入题目", exact: true })).toHaveCount(0); await expect(page.getByText(data.file.name, { exact: true })).toHaveCount(0);
   // Logout correctly left the old workspace. Enter the new teacher's question list explicitly.
   await page.goto("/live/teacher/questions");

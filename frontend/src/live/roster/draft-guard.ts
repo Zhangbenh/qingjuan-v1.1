@@ -20,6 +20,7 @@ export function useDraftGuard(dirty: Readonly<Ref<boolean>>, saving: Readonly<Re
     return save();
   }
   function allow() {
+    if (session.principalKey !== owner) return decide();
     if (!pending) { pendingState.value = true; pending = decide().finally(() => { pending = null; pendingState.value = false; }); }
     return pending;
   }

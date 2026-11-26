@@ -1,3 +1,5 @@
+import type { RouteLocationNormalized } from "vue-router";
+import { locationFromQuery, queryFromLocation } from "./grading/model";
 import { liveHome } from "./home";
 import { importReviewQuery } from "./questions/import-return";
 
@@ -32,8 +34,24 @@ export function importLoginReturn(value: unknown): string | undefined {
 }
 
 /** Role checks still run on the destination; a return hint never grants access. */
-export function liveLoginDestination(role: "teacher" | "student", value: unknown): string {
-  return role === "teacher" ? importLoginReturn(value) ?? liveHome(role) : liveHome(role);
+export function liveLoginDestination(role: "teacher" | "student", value: unknown, recoveryPath?: string): string {
+  return recoveryPath ?? (role === "teacher" ? importLoginReturn(value) ?? liveHome(role) : liveHome(role));
+}
+
+export function businessLoginReturn(route: Pick<RouteLocationNormalized, "path" | "query">, role: "teacher" | "student"): string | undefined {
+  const pattern = role === "student" ? /^\/live\/student\/tasks\/([^/]+)\/answer\/?$/i : /^\/live\/teacher\/tasks\/([^/]+)\/grading\/?$/i;
+  const taskId = pattern.exec(route.path)?.[1];
+  if (!taskId || !uuid.test(taskId)) return;
+  const path = `/live/${role}/tasks/${taskId.toLowerCase()}/${role === "student" ? "answer" : "grading"}`;
+  const query = new URLSearchParams();
+  if (role === "student") {
+    const item = route.query.q;
+    if (typeof item === "string" && uuid.test(item)) query.set("q", item);
+  } else {
+    for (const [key, value] of Object.entries(queryFromLocation(locationFromQuery(route.query)))) query.set(key, value);
+  }
+  const encoded = query.toString();
+  return encoded ? `${path}?${encoded}` : path;
 }
 
 export function liveLoginRedirect(currentPath: string, reason?: string) {

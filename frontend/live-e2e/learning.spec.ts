@@ -203,15 +203,14 @@ test("筛选空结果和读取失败可恢复，换教师及学生清除入口�
   await second.goto("/live/account");
   await second.getByRole("button", { name: "退出登录", exact: true }).click();
   await expect(second).toHaveURL(/\/live\/login/);
+  await expect(page).toHaveURL(/\/live\/login/);
   await login(second, otherTeacher);
-  await page.bringToFront();
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.getByTestId("live-identity")).toContainText("验证教师乙");
   await expect(list.getByRole("link", { name: "统计概览", exact: true })).toHaveCount(0);
   await second.getByRole("button", { name: "退出登录", exact: true }).click();
   await expect(second).toHaveURL(/\/live\/login/);
+  await expect(page).toHaveURL(/\/live\/login/);
   await login(second, student);
-  await page.bringToFront();
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(page).toHaveURL(/\/live\/student\/tasks$/);
   await expect(page.getByTestId("live-learning-task-list")).toHaveCount(0);
   await expect(page.getByTestId("live-sidebar")).toHaveCount(0);

@@ -110,26 +110,82 @@ describe("真实服务会话与请求边界", () => {
     expect(session.user?.role).toBe("student");
     expect(session.scopeEpoch).toBeGreaterThan(epoch);
   });
-  it("聚焦先隐藏旧身份再读取/me，不发送心跳或重复写请求", async () => {
-    const focused = deferred<Response>();
+  it("切回浏览器不核验或改变工作区，受保护读取会绑定当前会话令牌", async () => {
     const windowEvents = new EventTarget();
     const documentEvents = Object.assign(new EventTarget(), { visibilityState: "visible" });
     vi.stubGlobal("window", windowEvents);
     vi.stubGlobal("document", documentEvents);
     vi.stubGlobal("BroadcastChannel", undefined);
-    fetchMock.mockResolvedValueOnce(ok(authenticated())).mockReturnValueOnce(focused.promise);
+    fetchMock.mockResolvedValueOnce(ok(authenticated())).mockResolvedValueOnce(ok({ items: [] }));
     const session = useLiveSession();
     await session.refresh();
     const stop = session.beginBrowserSync();
     try {
+      const epoch = session.scopeEpoch;
       windowEvents.dispatchEvent(new Event("focus"));
+      documentEvents.dispatchEvent(new Event("visibilitychange"));
+      await session.ensureSession();
+      expect(session.user?.role).toBe("teacher");
+      expect(session.checking).toBe(false);
+      expect(session.scopeEpoch).toBe(epoch);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      await session.authorizedRequest("/teacher/classes");
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(fetchMock.mock.calls[1]![1].headers.get("X-CSRF-Token")).toBe("b".repeat(43));
+    } finally { stop(); }
+  });
+  it.each(["SESSION_REQUIRED", "SESSION_EXPIRED"])("%s 拒绝后一次性回到同一账号的页，不重发原写入", async (code) => {
+    const session = useLiveSession(), discard = vi.fn();
+    const stop = session.beginBrowserSync(discard, () => "/live/student/tasks/original/answer");
+    try {
+      fetchMock.mockResolvedValueOnce(ok(authenticated("student"))).mockResolvedValueOnce(failure(401, code))
+        .mockResolvedValueOnce(ok(anonymous())).mockResolvedValueOnce(ok(authenticated("student")));
+      await session.refresh();
+      await expect(session.authorizedRequest("/student/tasks/original/submit", { method: "POST" })).rejects.toMatchObject({ code });
+      expect(session.loginRecoveryPath()).toBeUndefined();
+      expect(session.user).toBeNull();
+      await session.login("test-user", "password");
+      expect(session.loginRecoveryPath()).toBe("/live/student/tasks/original/answer");
+      session.finishLoginRecovery();
+      expect(session.loginRecoveryPath()).toBeUndefined();
+      expect(discard).not.toHaveBeenCalled();
+      expect(fetchMock.mock.calls.filter(([path]) => path.endsWith("/submit"))).toHaveLength(1);
+    } finally { stop(); }
+  });
+  it.each(["teacher", "student"] as const)("业务令牌失配先核对 Cookie，新身份 %s 才挂载相应工作区", async (role) => {
+    const discarded = vi.fn(), session = useLiveSession();
+    const stop = session.beginBrowserSync(discarded, () => "/live/teacher/tasks/original/grading");
+    try {
+      const check = deferred<Response>();
+      fetchMock.mockResolvedValueOnce(ok(authenticated())).mockResolvedValueOnce(failure(403, "CSRF_INVALID")).mockReturnValueOnce(check.promise);
+      await session.refresh();
+      const originalWorkspace = session.workspaceEpoch;
+      await expect(session.authorizedRequest("/teacher/classes")).rejects.toMatchObject({ code: "CSRF_INVALID" });
       expect(session.user).toBeNull();
       expect(session.checking).toBe(true);
-      focused.resolve(ok(authenticated("student")));
+      check.resolve(ok(authenticated(role)));
       await session.ensureSession();
-      expect(session.user?.role).toBe("student");
-      expect(fetchMock).toHaveBeenCalledTimes(2);
-      expect(fetchMock.mock.calls.every(([path]) => path === "/api/v1/me")).toBe(true);
+      expect(session.user?.role).toBe(role);
+      expect(session.loginRecoveryPath()).toBeUndefined();
+      expect(discarded).toHaveBeenCalledTimes(role === "teacher" ? 0 : 1);
+      expect(session.workspaceEpoch === originalWorkspace).toBe(role === "teacher");
+      expect(fetchMock.mock.calls.map(([path]) => path)).toEqual(["/api/v1/me", "/api/v1/teacher/classes", "/api/v1/me"]);
+    } finally { stop(); }
+  });
+  it("重登为另一个账号丢弃原位置和恢复内存", async () => {
+    const session = useLiveSession(), discard = vi.fn();
+    const stop = session.beginBrowserSync(discard, () => "/live/student/tasks/original/answer");
+    try {
+      const other = authenticated("student");
+      if (other.authenticated) other.user.id = "student-b";
+      fetchMock.mockResolvedValueOnce(ok(authenticated("student"))).mockResolvedValueOnce(failure(401, "SESSION_EXPIRED"))
+        .mockResolvedValueOnce(ok(anonymous())).mockResolvedValueOnce(ok(other));
+      await session.refresh();
+      await expect(session.authorizedRequest("/student/tasks/original")).rejects.toMatchObject({ code: "SESSION_EXPIRED" });
+      await session.login("test-user", "password");
+      expect(session.user?.id).toBe("student-b");
+      expect(session.loginRecoveryPath()).toBeUndefined();
+      expect(discard).toHaveBeenCalledTimes(1);
     } finally { stop(); }
   });
   it("另一标签页换身份时，迟到登录响应不能恢复旧教师", async () => {
@@ -164,9 +220,13 @@ describe("真实服务会话与请求边界", () => {
     fetchMock.mockResolvedValueOnce(ok(authenticated())).mockResolvedValueOnce(failure(401, "SESSION_REVOKED"));
     const session = useLiveSession();
     await session.refresh();
-    await expect(session.authorizedRequest("/teacher/classes?page=1&pageSize=20&status=active&scope=visible")).rejects.toMatchObject({ code: "SESSION_REVOKED" });
-    expect(session.user).toBeNull();
-    expect(session.error).toContain("登录已失效");
+    const discard = vi.fn(), stop = session.beginBrowserSync(discard, () => "/live/teacher/tasks/original/grading");
+    try {
+      await expect(session.authorizedRequest("/teacher/classes?page=1&pageSize=20&status=active&scope=visible")).rejects.toMatchObject({ code: "SESSION_REVOKED" });
+      expect(session.user).toBeNull();
+      expect(session.error).toContain("登录已失效");
+      expect(discard).toHaveBeenCalledTimes(1);
+    } finally { stop(); }
   });
   it("跨标签明确退出通知清理工作区恢复仓，普通核验不调用该清理", async () => {
     class TestChannel extends EventTarget {

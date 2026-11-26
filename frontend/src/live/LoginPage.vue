@@ -1,13 +1,11 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { useRoute } from "vue-router";
 import { useLiveSession } from "./session";
 import { liveErrorMessage } from "./http";
-import { liveLoginDestination } from "./login-return";
 
 const session = useLiveSession();
 const route = useRoute();
-const router = useRouter();
 const loginName = ref("");
 const password = ref("");
 const error = ref("");
@@ -21,11 +19,8 @@ async function submit() {
     error.value = "请输入1–128个字符的密码。";
     return;
   }
-  // The shell may finish the same identity transition before this await resumes.
-  const returnTo = route.query.returnTo;
   try {
-    const state = await session.login(loginName.value, password.value);
-    if (state.authenticated) await router.replace(liveLoginDestination(state.user.role, returnTo));
+    await session.login(loginName.value, password.value);
   } catch (failure) { error.value = liveErrorMessage(failure); }
   finally { password.value = ""; }
 }

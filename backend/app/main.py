@@ -151,7 +151,8 @@ class RequestBoundary:
             credential = (
                 resolve_credential(request, self.settings) if operation is not None else None
             )
-            if method in {"POST", "PUT", "PATCH", "DELETE"}:
+            is_write = method in {"POST", "PUT", "PATCH", "DELETE"}
+            if is_write:
                 if len(headers.getlist("origin")) > 1:
                     raise ApiError("ORIGIN_NOT_ALLOWED")
                 check_origin(headers, self.settings.allowed_origins)
@@ -160,11 +161,13 @@ class RequestBoundary:
                     raise ApiError("CSRF_INVALID")
                 raw = credential
                 if operation.authenticated:
+                    csrf = headers.get("x-csrf-token")
                     await run_in_threadpool(
                         self.auth.precheck,
                         raw,
-                        headers.get("x-csrf-token"),
-                        check_write=method in {"POST", "PUT", "PATCH", "DELETE"},
+                        csrf,
+                        # Web reads can bind the tab's session to the current browser cookie.
+                        check_write=is_write or (method == "GET" and csrf is not None),
                         teacher=operation.teacher,
                         student=operation.student,
                     )

@@ -161,6 +161,7 @@ def run_environment(playwright_arguments):
             QINGJUAN_BACKEND_URL=backend_url,
             QINGJUAN_E2E_BASE_URL=origin,
             QINGJUAN_E2E_DISPOSABLE="1",
+            QINGJUAN_E2E_PYTHON=sys.executable,
             QINGJUAN_MEDIA_ROOT=media_directory,
             QINGJUAN_RECOGNITION_ROOT=recognition_directory,
             QINGJUAN_RECOGNITION_INTERVAL_SECONDS="2",
