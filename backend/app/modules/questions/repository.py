@@ -3,6 +3,17 @@
 from psycopg.types.json import Jsonb
 
 
+def assigned_point_ids(conn, actor_id):
+    rows = conn.execute(
+        """SELECT DISTINCT link.point_id
+           FROM public.questions q
+           JOIN public.question_knowledge_links link ON link.question_id=q.id
+           WHERE q.created_by=%s ORDER BY link.point_id""",
+        (actor_id,),
+    ).fetchall()
+    return [str(row["point_id"]) for row in rows]
+
+
 def list_questions(conn, actor_id, filters):
     conditions, values = ["q.created_by=%s"], [actor_id]
     if filters.status != "all":
@@ -40,16 +51,66 @@ def list_questions(conn, actor_id, filters):
             JOIN public.knowledge_nodes b ON b.id=u.parent_id
             WHERE link.question_id=q.id AND (strpos(lower(p.name),lower(%s))>0 OR strpos(lower(l.name),lower(%s))>0 OR strpos(lower(u.name),lower(%s))>0 OR strpos(lower(b.name),lower(%s))>0)))""")
         values.extend([filters.keyword] * 5)
-    rows = conn.execute(
-        "WITH visible AS (SELECT q.* FROM public.questions q WHERE "
-        + " AND ".join(conditions)
-        + """) SELECT totals.total,page.* FROM (SELECT count(*) AS total FROM visible) totals
-        LEFT JOIN LATERAL (
-          SELECT * FROM visible ORDER BY updated_at DESC,id LIMIT %s OFFSET %s
-        ) page ON true ORDER BY page.updated_at DESC,page.id""",
-        [*values, filters.pageSize, min((filters.page - 1) * filters.pageSize, 2**63 - 1)],
-    ).fetchall()
+    where = " AND ".join(conditions)
+    paging = [filters.pageSize, min((filters.page - 1) * filters.pageSize, 2**63 - 1)]
+    if filters.order == "created":
+        rows = list_questions_by_creation(conn, actor_id, where, values, paging)
+    else:
+        rows = conn.execute(
+            "WITH visible AS (SELECT q.* FROM public.questions q WHERE "
+            + where
+            + """) SELECT totals.total,page.* FROM (SELECT count(*) AS total FROM visible) totals
+            LEFT JOIN LATERAL (
+              SELECT * FROM visible ORDER BY updated_at DESC,id LIMIT %s OFFSET %s
+            ) page ON true ORDER BY page.updated_at DESC,page.id""",
+            [*values, *paging],
+        ).fetchall()
     return rows[0]["total"], [row for row in rows if row["id"] is not None]
+
+
+def list_questions_by_creation(conn, actor_id, where, values, paging):
+    # A historical receipt may have been registered after the questions were created.
+    # Use actual question creation for its group date and the receipt array for item order.
+    return conn.execute(
+        """
+        WITH historical_items AS (
+          SELECT q.id AS question_id, receipt.id AS group_id,
+                 MIN(q.created_at) OVER (PARTITION BY receipt.id) AS group_created_at,
+                 entry.position, receipt.created_at AS receipt_created_at
+          FROM public.question_imports receipt
+          CROSS JOIN LATERAL jsonb_array_elements(receipt.result_json->'items')
+            WITH ORDINALITY AS entry(item, position)
+          JOIN public.questions q
+            ON q.id::text=entry.item->>'questionId' AND q.created_by=receipt.teacher_id
+          WHERE receipt.teacher_id=%s
+        ), historical AS (
+          SELECT DISTINCT ON (question_id) question_id,group_id,group_created_at,position
+          FROM historical_items
+          ORDER BY question_id,receipt_created_at,group_id,position
+        ), visible AS (
+          SELECT q.*,
+                 COALESCE(job.created_at,historical.group_created_at,q.created_at) AS group_time,
+                 COALESCE(job.id,historical.group_id,q.id) AS group_key,
+                 CASE WHEN job.id IS NOT NULL THEN item.created_at END AS item_time,
+                 CASE WHEN job.id IS NULL THEN historical.position END AS item_position,
+                 CASE WHEN job.id IS NOT NULL THEN item.id END AS item_key
+          FROM public.questions q
+          LEFT JOIN public.question_import_items item ON item.question_id=q.id
+          LEFT JOIN public.question_import_jobs job ON job.id=item.job_id AND job.teacher_id=q.created_by
+          LEFT JOIN historical ON historical.question_id=q.id
+          WHERE """
+        + where
+        + """
+        ) SELECT totals.total,page.* FROM (SELECT count(*) AS total FROM visible) totals
+        LEFT JOIN LATERAL (
+          SELECT * FROM visible
+          ORDER BY group_time DESC,group_key,item_time,item_position,item_key,id
+          LIMIT %s OFFSET %s
+        ) page ON true
+        ORDER BY page.group_time DESC,page.group_key,page.item_time,page.item_position,page.item_key,page.id
+        """,
+        [actor_id, *values, *paging],
+    ).fetchall()
 
 
 def find_question(conn, question_id, actor_id, *, lock=False):

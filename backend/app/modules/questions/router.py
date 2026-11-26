@@ -26,6 +26,10 @@ def build_router(service, settings):
             request.cookies.get(settings.cookie_name), QuestionFilters.model_validate(dict(pairs))
         )
 
+    @router.get("/questions/catalog", operation_id="A73")
+    def question_catalog(request: Request):
+        return service.catalog(request.cookies.get(settings.cookie_name))
+
     @router.get("/questions/{questionId}", operation_id="A07")
     def read_question(request: Request, questionId: UUID):
         return service.read(request.cookies.get(settings.cookie_name), questionId)

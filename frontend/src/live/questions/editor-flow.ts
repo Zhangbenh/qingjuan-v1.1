@@ -34,7 +34,11 @@ export function useQuestionEditor() {
   const id = computed(() => typeof route.params.questionId === "string" ? route.params.questionId : "");
   const effectiveId = computed(() => id.value || knownCreatedId.value);
   const knowledgeReturn = computed(() => knowledgeReturnFromQuery(route.query));
-  const editorQuery = () => knowledgeReturn.value ? knowledgeEditorQuery(knowledgeReturn.value) : filterQuery({ ...filtersFromQuery(route.query), ...(detail.value?.status === "draft" ? { status: "draft" as const, page: 1 } : {}) });
+  const editorQuery = () => {
+    if (knowledgeReturn.value) return knowledgeEditorQuery(knowledgeReturn.value);
+    if (route.query.bank === "browse") return { bank: "browse" };
+    return filterQuery({ ...filtersFromQuery(route.query), ...(detail.value?.status === "draft" ? { status: "draft" as const, page: 1 } : {}) });
+  };
   const isNew = computed(() => !effectiveId.value);
   const signature = () => JSON.stringify([draft, scoreInput.value, qualityReview]);
   const dirty = computed(() => signature() !== baseline.value);
@@ -339,7 +343,7 @@ export function useQuestionEditor() {
   function moveOption(index: number, delta: number) { const item = draft.content.options.splice(index, 1)[0]; if (item) draft.content.options.splice(index + delta, 0, item); }
   function blankGroup(page: number) { return router.replace({ query: { ...route.query, blankPage: String(page) } }); }
   const listLocation = computed(() => detail.value?.importMatching && route.query.importJobId === detail.value.importMatching.jobId ? importReviewLocation(detail.value.importMatching.jobId, route.query) : knowledgeReturn.value ? knowledgeReturnLocation(knowledgeReturn.value) : { path: "/live/teacher/questions", query: editorQuery() });
-  const listLabel = computed(() => detail.value?.importMatching && route.query.importJobId === detail.value.importMatching.jobId ? "导入批次校对" : knowledgeReturn.value ? "知识点管理" : detail.value?.status === "draft" ? "题库草稿" : "我的题库");
+  const listLabel = computed(() => detail.value?.importMatching && route.query.importJobId === detail.value.importMatching.jobId ? "导入批次校对" : knowledgeReturn.value ? "知识点管理" : detail.value?.status === "draft" && route.query.bank !== "browse" ? "题库草稿" : "我的题库");
   onUnmounted(() => { alive = false; sequence++; controller?.abort(); if (canonicalTimer) clearTimeout(canonicalTimer); clearAssets(); });
   return { route, draft, detail, matchingStale, matchingBookId, matchingReview, applyMatchingSuggestions, manualMatching, qualityReview, qualityBlocked, canActivateQuality, updateQualityReview, assets, choices, scoreInput, effectiveId, dirty, loading, saving, error, errorCode, notice, readFailed, uncertain, isNew, readonly, disabled, blankPage, blankIndices, blankControlKey, listLocation, listLabel, guard, load, save, reload, allowCreateAgain, setStatus, activate, deleteDraft, applySuggestions, changeType, changeBlankCount, addOption, removeOption, moveOption, blankGroup, addFiles, addCrop, retryAsset };
 }

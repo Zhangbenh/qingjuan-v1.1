@@ -185,6 +185,10 @@ class QuestionService:
                 "total": total,
             }
 
+    def catalog(self, raw):
+        with self.auth.authorized(raw, teacher=True) as (conn, user, _):
+            return {"pointIds": repository.assigned_point_ids(conn, user["id"])}
+
     def read(self, raw, question_id):
         with self.auth.authorized(raw, teacher=True) as (conn, user, _):
             record = require_question(repository.find_question(conn, question_id, user["id"]))

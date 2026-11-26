@@ -6,7 +6,7 @@ import { StaleSessionError, liveErrorMessage } from "../http";
 import { useQuestionApi } from "./api";
 import { filterQuery, filtersFromQuery } from "./model";
 import type { QuestionDetail, QuestionPage, QuestionSummary } from "./types";
-export function useQuestionList() {
+export function useQuestionList(enabled: () => boolean = () => true, reloadBrowse?: () => Promise<void>) {
   const api = useQuestionApi(), session = useLiveSession(), route = useRoute(), router = useRouter();
   const filters = computed(() => filtersFromQuery(route.query));
   const form = reactive({ keyword: "", questionType: "", subject: "", status: "active", knowledgeNodeIds: [] as string[], knowledgeMatch: "any" as "any" | "all" });
@@ -20,7 +20,7 @@ export function useQuestionList() {
     sequence++; controller?.abort(); data.value = null; paginationTotal.value = null; loading.value = false;
   }, { flush: "sync" });
   async function load() {
-    if (!session.user || session.checking || session.error) return;
+    if (!enabled() || !session.user || session.checking || session.error) return;
     controller?.abort(); const abort = new AbortController(); controller = abort; const ticket = ++sequence;
     loading.value = true; error.value = ""; data.value = null;
     try {
@@ -41,7 +41,10 @@ export function useQuestionList() {
     catch (failure) { if (ticket === previewSequence && !abort.signal.aborted && !(failure instanceof StaleSessionError)) previewError.value = liveErrorMessage(failure); }
     finally { if (ticket === previewSequence) previewLoading.value = false; }
   }
-  watch(() => JSON.stringify([filters.value, session.user?.id, session.scopeEpoch]), load, { immediate: true });
+  watch(() => JSON.stringify([enabled(), filters.value, session.user?.id, session.scopeEpoch]), () => {
+    if (enabled()) void load();
+    else { sequence++; controller?.abort(); loading.value = false; error.value = ""; }
+  }, { immediate: true });
   watch(() => JSON.stringify([route.query.previewId, session.user?.id, session.scopeEpoch]), loadPreview, { immediate: true });
   onUnmounted(() => { sequence++; previewSequence++; controller?.abort(); previewController?.abort(); });
   async function search() {
@@ -53,7 +56,7 @@ export function useQuestionList() {
   function page(page: number, pageSize = filters.value.pageSize) { return router.replace({ query: { ...filterQuery({ ...filters.value, page, pageSize }), ...(route.query.previewId ? { previewId: route.query.previewId } : {}) } }); }
   function openPreview(id: string) { return router.replace({ query: { ...route.query, previewId: id } }); }
   function closePreview() { previewSequence++; previewController?.abort(); preview.value = null; return router.replace({ query: { ...route.query, previewId: undefined } }); }
-  function edit(id?: string) { return router.push({ path: id ? `/live/teacher/questions/${id}/edit` : "/live/teacher/questions/new", query: filterQuery(filters.value) }); }
+  function edit(id?: string) { return router.push({ path: id ? `/live/teacher/questions/${id}/edit` : "/live/teacher/questions/new", query: enabled() ? filterQuery(filters.value) : { bank: "browse" } }); }
   async function setStatus(row: QuestionSummary | QuestionDetail) {
     if (row.status === "draft") return;
     const next = row.status === "active" ? "archived" : "active";
@@ -64,7 +67,9 @@ export function useQuestionList() {
       const result = await api.status(row.id, next, row.updatedAt);
       if (preview.value?.id === result.id) preview.value = result;
       notice.value = next === "archived" ? "题目已归档。" : "题目已恢复。";
-      await load(); if (error.value) notice.value = "状态已保存，但列表读取失败。请只重试读取。";
+      if (enabled()) await load();
+      else await reloadBrowse?.();
+      if (error.value) notice.value = "状态已保存，但列表读取失败。请只重试读取。";
     } catch (failure) { if (!(failure instanceof StaleSessionError)) error.value = liveErrorMessage(failure); }
     finally { saving.value = false; }
   }

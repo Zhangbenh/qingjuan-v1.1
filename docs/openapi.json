@@ -3,7 +3,7 @@
   "info": {
     "title": "青卷 API 契约",
     "version": "1.0.0",
-    "description": "2026-11-17契约：保留A01—A72共72个操作编号，其中67项当前可用，图片识题A62—A66共5项已归档并返回503 RECOGNITION_ARCHIVED。题库手工草稿和标准ZIP批量导入继续可用，班级与年级学情2项另行预留。"
+    "description": "2026-11-17契约：保留A01—A73共73个操作编号，其中68项当前可用，图片识题A62—A66共5项已归档并返回503 RECOGNITION_ARCHIVED。题库手工草稿和标准ZIP批量导入继续可用，班级与年级学情2项另行预留。"
   },
   "servers": [
     {
@@ -3738,7 +3738,7 @@
       "get": {
         "operationId": "A06",
         "summary": "分页查询题库",
-        "description": "仅当前教师题库；knowledgeNodeIds使用节点编号、含后代点，knowledgeMatch任一/全部按题目去重，名称不再作为分类过滤依据。keyword字面包含匹配题面或目录名称。默认active、每页20、最多100，按更新时间和编号稳定排序。",
+        "description": "仅当前教师题库；knowledgeNodeIds使用节点编号、含后代点，knowledgeMatch任一/全部按题目去重，名称不再作为分类过滤依据。keyword字面包含匹配题面或目录名称。默认active、每页20、最多100，默认按更新时间和编号稳定排序。order=created 按录入或导入时间从新到旧，整批题目保持包内顺序。",
         "tags": [
           "题库"
         ],
@@ -3831,6 +3831,32 @@
               ],
               "default": "any"
             }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "updated",
+                "created"
+              ],
+              "default": "updated"
+            },
+            "description": "updated 按更新时间排序；created 按录入或导入时间从新到旧，批次内按导入包顺序。"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 43,
+              "pattern": "^[A-Za-z0-9_-]{43}$",
+              "maxLength": 43
+            },
+            "description": "新版网页用于绑定本标签页已确认的会话。缺省兼容旧客户端，提供时须与当前Cookie会话一致。"
           }
         ],
         "responses": {
@@ -3879,6 +3905,7 @@
           "SESSION_REQUIRED",
           "SESSION_REVOKED",
           "ACCOUNT_DISABLED",
+          "CSRF_INVALID",
           "FORBIDDEN",
           "VALIDATION_ERROR",
           "INTERNAL_ERROR",
@@ -3984,6 +4011,82 @@
             }
           }
         }
+      }
+    },
+    "/teacher/questions/catalog": {
+      "get": {
+        "operationId": "A73",
+        "summary": "读取本人题库已关联的知识点",
+        "description": "只返回当前教师所有状态题目已关联的具体知识点编号。编号去重，题目没有关联时返回空数组。",
+        "tags": [
+          "题库"
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 43,
+              "pattern": "^[A-Za-z0-9_-]{43}$",
+              "maxLength": 43
+            },
+            "description": "新版网页用于绑定本标签页已确认的会话。缺省兼容旧客户端，提供时须与当前Cookie会话一致。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功，直接返回所述对象。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionCatalog"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "no-store；二进制图片也使用private,no-store。"
+              },
+              "X-Trace-Id": {
+                "schema": {
+                  "$ref": "#/components/schemas/UUID"
+                },
+                "description": "服务器请求追踪编号。"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/CommonError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/CommonError403"
+          },
+          "422": {
+            "$ref": "#/components/responses/CommonError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/CommonError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/CommonError503"
+          }
+        },
+        "x-error-codes": [
+          "SESSION_EXPIRED",
+          "SESSION_REQUIRED",
+          "SESSION_REVOKED",
+          "ACCOUNT_DISABLED",
+          "CSRF_INVALID",
+          "FORBIDDEN",
+          "VALIDATION_ERROR",
+          "INTERNAL_ERROR",
+          "DEPENDENCY_UNAVAILABLE"
+        ]
       }
     },
     "/teacher/questions/{questionId}": {
@@ -9200,6 +9303,23 @@
           "status",
           "expectedUpdatedAt"
         ]
+      },
+      "QuestionCatalog": {
+        "type": "object",
+        "description": "本人题库所有状态下已关联的具体知识点，供题库目录判断有题的分支。",
+        "properties": {
+          "pointIds": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          }
+        },
+        "required": [
+          "pointIds"
+        ],
+        "additionalProperties": false
       },
       "QuestionPage": {
         "type": "object",
@@ -19588,10 +19708,10 @@
   "x-implementation-prerequisites": [
     "002已建立auth.sessions技术会话表并赋予应用最小会话权限，应用不读取infra迁移记录。",
     "002已保证updated_at严格递增，相关服务在同一事务维护子项变化对应的父记录更新时间及旧令牌比较。",
-    "当前67项业务操作执行真实身份、对象权限、CSRF、状态、跨字段校验和事务规则；A62—A66已归档并返回不可用错误。"
+    "当前68项业务操作执行真实身份、对象权限、CSRF、状态、跨字段校验和事务规则；A62—A66已归档并返回不可用错误。"
   ],
   "x-runtime-inventory": {
-    "available": 67,
+    "available": 68,
     "archivedOperationIds": [
       "A62",
       "A63",

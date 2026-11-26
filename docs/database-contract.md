@@ -6,7 +6,7 @@
 
 本文是数据库与当前后端协作的规则；HTTP接口范围和审查补充规则见 [API契约](api-contract.md)。结构由 [`database/migrations/`](../database/migrations) 中001—010逐步建立；启动与管理见 [`database/README.md`](../database/README.md)，执行结果见 [`database/ACCEPTANCE.md`](../database/ACCEPTANCE.md)。字段、约束与两份契约发生冲突时，应修正并对齐，不能由调用方自行选择一种解释。
 
-第一阶段的 [请求与返回字段](api-reference.md)、[错误码](api-errors.md) 及 [登录会话规则](auth-session.md) 是设计基线。基础服务已通过002迁移建立独立技术表 `auth.sessions`，原10张业务表保留，另新增2张知识目录业务表；应用只取得必要会话权限，`infra` 仍不开放。当前保留A01—A72，其中67项业务接口可用、5项图片识题归档，实际运行与验收见 [后端说明](../backend/README.md)。
+第一阶段的 [请求与返回字段](api-reference.md)、[错误码](api-errors.md) 及 [登录会话规则](auth-session.md) 是设计基线。基础服务已通过002迁移建立独立技术表 `auth.sessions`，原10张业务表保留，另新增2张知识目录业务表；应用只取得必要会话权限，`infra` 仍不开放。当前保留A01—A73，其中68项业务接口可用、5项图片识题归档，实际运行与验收见 [后端说明](../backend/README.md)。
 
 ## 1. 范围与边界
 

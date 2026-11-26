@@ -36,6 +36,7 @@ export interface QuestionSummary {
 export interface QuestionFilters {
   page: number; pageSize: number; keyword: string; questionType?: QuestionType; subject?: string;
   status: "draft" | "active" | "archived" | "all"; knowledgeNodeIds?: string[]; knowledgeMatch?: "any" | "all";
+  order?: "created";
 }
 export interface QuestionPage { items: QuestionSummary[]; page: number; pageSize: number; total: number }
 export interface MediaUpload { mediaId: string; originalName: string; mimeType: string; sizeBytes: number; contentUrl: string; createdAt: string }

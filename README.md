@@ -18,12 +18,12 @@
 - [五年级50题导入预览](import-packages/grade5-science-a3-v1/preview.html)：A3图文对齐版的离线核对包，尚未入库；[构建与校验工具](tools/exam_import/README.md)。
 - [数据库启动与管理](database/README.md)：独立 PostgreSQL 17、原业务表、知识目录、导入回执与识题任务、迁移及隔离验证。
 - [数据库契约规则](docs/database-contract.md)：字段、关系、状态、权限边界、事务与统计规则。
-- [API 清单与关键规则](docs/api-contract.md)：67个当前可用接口、5个已归档识题接口、班级与年级2个学情预留，以及权限、版本、重试和阅卷队列规则。
+- [API 清单与关键规则](docs/api-contract.md)：68个当前可用接口、5个已归档识题接口、班级与年级2个学情预留，以及权限、版本、重试和阅卷队列规则。
 - [API 参数与返回字段](docs/api-reference.md)：逐接口字段、模型和错误对应；配套 [登录会话规则](docs/auth-session.md) 与 [OpenAPI 文件](docs/openapi.json)。
 - [API 的 GitHub 对照检查](docs/api-github-review.md)：Moodle、PrairieLearn、XZS、OES 的源码依据、差异与取舍。
 - [数据库验收记录](database/ACCEPTANCE.md)：实际建库与测试结果。
 
-真实入口已通过后端连接PostgreSQL。保留A01—A72共72个操作编号，其中67项当前可用，图片识题A62—A66共5项已归档；题库通过手工录题和标准ZIP导入维护。原完整演示仍使用IndexedDB，班级、年级学情接口继续预留。同目录的OES、Moodle保留为参考项目。
+真实入口已通过后端连接PostgreSQL。保留A01—A73共73个操作编号，其中68项当前可用，图片识题A62—A66共5项已归档；题库通过手工录题和标准ZIP导入维护。原完整演示仍使用IndexedDB，班级、年级学情接口继续预留。同目录的OES、Moodle保留为参考项目。
 
 任务时间基础支持计划开放、统一截止及个人时长配置。教师端根据服务器时间显示待开始、开放中、已截止或已结束；到期不自动改写任务status；真实学生可开始、保存、提交，后台按个人截止收取已保存答案并在重启后补偿。详见[学生答题](docs/student-tasks.md)。
 

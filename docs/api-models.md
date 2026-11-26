@@ -1,6 +1,6 @@
 # API 字段模型 V1
 
-日期：2026-11-17。由 [OpenAPI](openapi.json) 的字段定义整理；接口使用位置见 [接口参考](api-reference.md)。保留68个历史操作编号，当前67项可用，图片识题A62—A66共5项已归档。历史识题模型只供追溯，见[归档说明](question-recognition-archive.md)。
+日期：2026-11-17。由 [OpenAPI](openapi.json) 的字段定义整理；接口使用位置见 [接口参考](api-reference.md)。保留68个历史操作编号，当前68项可用，图片识题A62—A66共5项已归档。历史识题模型只供追溯，见[归档说明](question-recognition-archive.md)。
 
 固定对象均拒绝未知字段。必填与可空分别判断：字段可以“必填且可空”。数组和嵌套对象沿引用展开；额外跨字段、权限与状态规则仍须后端执行。
 
@@ -438,6 +438,16 @@ UTC RFC 3339 时间，使用Z。updatedAt 作为令牌时保留服务器返回�
 | --- | --- | --- | --- |
 | `status` | string | 是 | 取值 `["active","archived"]` |
 | `expectedUpdatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 原样提交服务器最近返回的updatedAt；禁止浏览器生成或截断精度。 |
+
+未知字段：拒绝。
+
+## QuestionCatalog
+
+本人题库所有状态下已关联的具体知识点，供题库目录判断有题的分支。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `pointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 项目不可重复 |
 
 未知字段：拒绝。
 

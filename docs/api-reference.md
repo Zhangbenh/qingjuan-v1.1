@@ -1,6 +1,6 @@
 # 青卷 API 请求与返回字段参考 V1
 
-日期：2026-11-17。保留**68个操作编号**，其中**67项当前可用**，**图片识题A62—A66共5项已归档**；另有班级与年级2个学情接口预留。归档接口当前只返回统一不可用错误，原请求模型用于追溯，见[归档说明](question-recognition-archive.md)。
+日期：2026-11-17。保留**68个操作编号**，其中**68项当前可用**，**图片识题A62—A66共5项已归档**；另有班级与年级2个学情接口预留。归档接口当前只返回统一不可用错误，原请求模型用于追溯，见[归档说明](question-recognition-archive.md)。
 
 - [接口清单与业务规则](api-contract.md)
 - [全部字段模型](api-models.md)
@@ -104,6 +104,7 @@
 | [A70](#a70) | GET | `/teacher/question-import-jobs` | 查询本人ZIP知识点匹配批次 |
 | [A71](#a71) | GET | `/teacher/question-import-jobs/{jobId}` | 读取匹配批次、逐题建议及疑点 |
 | [A72](#a72) | POST | `/teacher/question-import-jobs/{jobId}/runs` | 主动重试失败项或重新匹配 |
+| [A73](#a73) | GET | `/teacher/questions/catalog` | 读取本人题库已关联的知识点 |
 
 ## A01
 
@@ -236,7 +237,7 @@
 
 **分页查询题库**　`GET /api/v1/teacher/questions`
 
-仅当前教师题库；knowledgeNodeIds使用节点编号、含后代点，knowledgeMatch任一/全部按题目去重，名称不再作为分类过滤依据。keyword字面包含匹配题面或目录名称。默认active、每页20、最多100，按更新时间和编号稳定排序。
+仅当前教师题库；knowledgeNodeIds使用节点编号、含后代点，knowledgeMatch任一/全部按题目去重，名称不再作为分类过滤依据。keyword字面包含匹配题面或目录名称。默认active、每页20、最多100，默认按更新时间和编号稳定排序。order=created 按录入或导入时间从新到旧，整批题目保持包内顺序。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -252,6 +253,9 @@
 | `status` | query | string | 否 | 取值 `["draft","active","archived","all"]`；默认 `"active"` |
 | `knowledgeNodeIds` | query | string | 否 | 逗号分隔的最多100个目录UUID；可为任一层，按后代具体点匹配。重复编号按同一节点处理。 |
 | `knowledgeMatch` | query | string | 否 | 取值 `["any","all"]`；默认 `"any"` |
+| `order` | query | string | 否 | 取值 `["updated","created"]`；默认 `"updated"`；updated 按更新时间排序；created 按录入或导入时间从新到旧，批次内按导入包顺序。 |
+
+请求头：`X-CSRF-Token` 按会话规则。
 
 请求体：无。
 
@@ -2269,6 +2273,30 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`RESOURCE_NOT_FOUND`、`STATE_CONFLICT`、`MATCHING_RUN_CONFLICT`、`MATCHING_RUN_LIMIT`、`MATCHING_NOT_CONFIGURED`、`INVALID_KNOWLEDGE_SELECTION`。
 
 声明的错误HTTP状态：400、401、403、404、409、413、415、422、429、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A73
+
+**读取本人题库已关联的知识点**　`GET /api/v1/teacher/questions/catalog`
+
+只返回当前教师所有状态题目已关联的具体知识点编号。编号去重，题目没有关联时返回空数组。
+
+会话：须有效登录，并按对象范围检查权限。
+
+路径及查询参数：无。
+
+请求头：`X-CSRF-Token` 按会话规则。
+
+请求体：无。
+
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 200 | [QuestionCatalog](api-models.md#questioncatalog) | 成功，直接返回所述对象。 |
+
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`。
+
+声明的错误HTTP状态：401、403、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
 
 ## 后续预留接口
 
