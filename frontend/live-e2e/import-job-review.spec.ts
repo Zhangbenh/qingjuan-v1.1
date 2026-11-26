@@ -151,8 +151,12 @@ test("登录返回地址不能跳转外站，学生登录不能恢复教师审�
   }
 });
 
-test("真实服务未知地址可以原址刷新或回真实入口，不再把教师带回演示", async ({ page }) => {
+test("未知地址可以原址刷新或返回真实入口", async ({ page }) => {
   await login(page);
+  await page.goto("/old-location/extra");
+  await expect(page.getByRole("heading", { name: "这个页面暂时找不到", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "返回演示入口", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "返回真实服务", exact: true })).toHaveAttribute("href", "/live/login");
   const missing = "/live/teacher/questions/imports/old-location/extra";
   await page.goto(missing);
   await expect(page.getByRole("heading", { name: "这个页面暂时找不到", exact: true })).toBeVisible();

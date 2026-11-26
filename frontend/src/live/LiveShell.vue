@@ -105,7 +105,6 @@ async function logout() {
             <router-link to="/live/account" class="live-account-link">账户</router-link>
             <el-button :loading="session.busy" :disabled="session.checking" @click="logout">退出登录</el-button>
           </template>
-          <router-link to="/" class="live-demo-link">返回本地演示</router-link>
         </div>
       </header>
       <main class="live-main">
@@ -141,7 +140,7 @@ async function logout() {
 .live-identity { display: flex; flex-direction: column; gap: 3px; color: #52676e; }
 .live-identity b { font-size: 12px; font-weight: 500; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .live-identity small { font-size: 10px; color: #849398; }
-.live-account-link, .live-demo-link { color: #71878f; font-size: 12px; white-space: nowrap; }
+.live-account-link { color: #71878f; font-size: 12px; white-space: nowrap; }
 .live-account-link.router-link-active { color: #0f766e; }
 .live-main { width: 100%; min-width: 0; padding: 30px var(--live-content-gutter) 24px; flex: 1; }
 .live-alert { margin-bottom: 20px; }

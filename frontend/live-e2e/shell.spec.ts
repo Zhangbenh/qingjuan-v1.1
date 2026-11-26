@@ -14,10 +14,12 @@ async function login(page: Page, credentials = teacher) {
   await page.goto("/live/login");
   await expect(page.getByRole("heading", { name: "登录青卷", exact: true })).toBeVisible();
   await expect(page.getByTestId("live-sidebar")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "返回本地演示", exact: true })).toHaveCount(0);
   await page.getByLabel("账号", { exact: true }).fill(credentials.login!);
   await page.getByLabel("密码", { exact: true }).fill(credentials.password!);
   await page.getByRole("button", { name: "登录", exact: true }).click();
   await expect(page.getByTestId("live-identity")).toBeVisible();
+  await expect(page.getByRole("link", { name: "返回本地演示", exact: true })).toHaveCount(0);
 }
 
 async function requestHeaders(page: Page) {
