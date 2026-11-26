@@ -72,6 +72,75 @@ def _api_blocks(blocks):
     ]
 
 
+_FACE_MAX_TEXT = 2000
+_FACE_MAX_OPTIONS = 8
+_FACE_MAX_IMAGES = 4
+_FACE_MAX_ALT = 120
+_FACE_MAX_STEM_TEXT_BLOCKS = 12
+_FACE_MAX_OPTION_TEXT_BLOCKS = 4
+_FACE_OPTION_RESERVE = 160
+
+
+def compact_face(record):
+    options = record["options"][:_FACE_MAX_OPTIONS]
+    truncated = len(options) < len(record["options"])
+    remaining_text = _FACE_MAX_TEXT
+    remaining_images = _FACE_MAX_IMAGES
+
+    # Keep some option text available even when the preceding stem is very long.
+    reserves = [
+        min(
+            _FACE_OPTION_RESERVE,
+            sum(len(block["text"]) for block in option["content"] if block["type"] == "text"),
+        )
+        for option in options
+    ]
+    reserved_text = sum(reserves)
+
+    def limit_blocks(blocks, remaining_text_blocks):
+        nonlocal remaining_text, remaining_images, truncated
+        selected = []
+        for block in blocks:
+            if block["type"] == "image":
+                # Images after long text still fit within their separate budget.
+                if not remaining_images:
+                    truncated = True
+                    continue
+                remaining_images -= 1
+                alt = block.get("alt", "")
+                truncated |= len(alt) > _FACE_MAX_ALT
+                selected.append({**block, "alt": alt[:_FACE_MAX_ALT]})
+                continue
+            text = block["text"]
+            allowance = remaining_text - reserved_text
+            if not remaining_text_blocks or (text and not allowance):
+                truncated = True
+                continue
+            excerpt = text[:allowance]
+            remaining_text -= len(excerpt)
+            remaining_text_blocks -= 1
+            truncated |= len(excerpt) < len(text)
+            selected.append({"type": "text", "text": excerpt})
+        return _api_blocks(selected)
+
+    stem = limit_blocks(record["stem"], _FACE_MAX_STEM_TEXT_BLOCKS)
+    visible_options = []
+    for option, reserve in zip(options, reserves, strict=True):
+        reserved_text -= reserve
+        visible_options.append(
+            {
+                "id": option["id"],
+                "content": limit_blocks(option["content"], _FACE_MAX_OPTION_TEXT_BLOCKS),
+            }
+        )
+    return {
+        "stem": stem,
+        "options": visible_options,
+        "blankCount": record["blank_count"],
+        "truncated": truncated,
+    }
+
+
 def to_public(record):
     result = {
         "questionType": record["question_type"],

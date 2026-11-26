@@ -11,7 +11,7 @@ from ..media import repository as media_repository
 from ..question_recognitions import quality_state
 from ..question_recognitions import repository as recognitions
 from . import repository
-from .content import media_ids, to_database, to_public, validate_content, writable
+from .content import compact_face, media_ids, to_database, to_public, validate_content, writable
 from .drafts import DraftQuestionCreateRequest, validate_draft_content
 from .schemas import QuestionCreateRequest
 
@@ -46,11 +46,11 @@ def detail(record):
     return result
 
 
-def summary(record):
+def summary(record, *, include_face=False):
     preview = "\n".join(block["text"] for block in record["stem"] if block["type"] == "text")
     if not preview.strip() and any(block["type"] == "image" for block in record["stem"]):
         preview = "图片题干"
-    return {
+    result = {
         "id": str(record["id"]),
         "questionType": record["question_type"],
         "subject": record["subject"],
@@ -61,6 +61,9 @@ def summary(record):
         "updatedAt": timestamp(record["updated_at"]),
         "allowedActions": allowed_actions(record["status"]),
     }
+    if include_face:
+        result["face"] = compact_face(record)
+    return result
 
 
 def check_updated(record, token):
@@ -179,7 +182,10 @@ class QuestionService:
         with self.auth.authorized(raw, teacher=True) as (conn, user, _):
             total, records = repository.list_questions(conn, user["id"], filters)
             return {
-                "items": [summary(record) for record in knowledge.attach(conn, records)],
+                "items": [
+                    summary(record, include_face=filters.includeFace)
+                    for record in knowledge.attach(conn, records)
+                ],
                 "page": filters.page,
                 "pageSize": filters.pageSize,
                 "total": total,

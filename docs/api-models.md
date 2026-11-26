@@ -347,6 +347,28 @@ UTC RFC 3339 时间，使用Z。updatedAt 作为令牌时保留服务器返回�
 
 未知字段：拒绝。
 
+## QuestionFaceOption
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `id` | string | 是 | 最短 `1`；最长 `16`；格式规则 `"^[A-Za-z0-9_-]+$"` |
+| `content` | 数组＜[ContentBlock](api-models.md#contentblock)＞ | 是 | 最多项 `8` |
+
+未知字段：拒绝。
+
+## QuestionFace
+
+保留题干与选项原顺序。每题最多 2000 个正文字符、8 个选项及 4 个图片块。图片替代文字每块最多 120 字符。题干最多 12 个文字块，每个选项最多 4 个文字块。省略或裁短内容时 truncated 为 true。空草稿允许无题干与选项，未填写空数时 blankCount 为 null。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `stem` | 数组＜[ContentBlock](api-models.md#contentblock)＞ | 是 | 最多项 `16` |
+| `options` | 数组＜[QuestionFaceOption](api-models.md#questionfaceoption)＞ | 是 | 最多项 `8` |
+| `blankCount` | integer / null | 是 | 最小 `0`；最大 `999` |
+| `truncated` | boolean | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
 ## QuestionSummary
 
 | 字段 | 类型 | 必填 | 约束与含义 |
@@ -355,6 +377,7 @@ UTC RFC 3339 时间，使用Z。updatedAt 作为令牌时保留服务器返回�
 | `questionType` | [QuestionType](api-models.md#questiontype) 或 null | 是 | 见引用模型及业务规则 |
 | `subject` | string | 是 | 最短 `1`；最长 `64`；规范化的学科名称；去首尾空格，不接受仅空白。 |
 | `stemPreview` | string | 是 | 最短 `0`；最长 `240` |
+| `face` | [QuestionFace](api-models.md#questionface) | 否 | 仅在 includeFace=true 时返回。 |
 | `knowledgeTags` | 数组＜string＞ | 是 | 项目不可重复；仅返回；服务器按四层生成的独立名称列表；同名仅兼容显示去重，不用于保存、筛选或统计。无空白，不拼接路径，不设旧的20标签总数上限。 |
 | `defaultScore` | [PositiveScore](api-models.md#positivescore) 或 null | 是 | 见引用模型及业务规则 |
 | `status` | string | 是 | 取值 `["draft","active","archived"]` |

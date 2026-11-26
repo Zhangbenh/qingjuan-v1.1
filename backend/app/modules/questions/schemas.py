@@ -155,6 +155,7 @@ class QuestionFilters(BaseModel):
     subject: str | None = Field(default=None, min_length=1, max_length=64)
     status: Literal["draft", "active", "archived", "all"] = "active"
     order: Literal["updated", "created"] = "updated"
+    includeFace: bool = False
     knowledgeNodeIds: list[UUID] = Field(default_factory=list, max_length=100)
     knowledgeMatch: Literal["any", "all"] = "any"
 
@@ -163,6 +164,13 @@ class QuestionFilters(BaseModel):
     def integer_query(cls, value):
         if isinstance(value, str) and not re.fullmatch(r"[0-9]+", value):
             raise ValueError("integer query parameter required")
+        return value
+
+    @field_validator("includeFace", mode="before")
+    @classmethod
+    def boolean_query(cls, value):
+        if isinstance(value, str) and value not in {"true", "false"}:
+            raise ValueError("boolean query parameter required")
         return value
 
     @field_validator("subject", mode="before")

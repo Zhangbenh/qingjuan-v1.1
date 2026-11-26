@@ -29,14 +29,17 @@ export interface QuestionRecognition {
 interface QuestionIdentity { id: string; createdBy: string; createdAt: string; updatedAt: string; allowedActions: QuestionAction[]; recognition?: QuestionRecognition | null; importMatching?: ImportMatchingContext | null }
 export type QuestionDetail = QuestionIdentity & ({ status: "active" | "archived"; content: QuestionContent; defaultScore: number } | { status: "draft"; content: IncompleteQuestionContent; defaultScore: number | null });
 export type CompleteQuestionDetail = Extract<QuestionDetail, { status: "active" | "archived" }>;
+export interface QuestionFace { stem: ContentBlock[]; options: QuestionOption[]; blankCount: number | null; truncated: boolean }
 export interface QuestionSummary {
   id: string; questionType: QuestionType | null; subject: string; stemPreview: string; knowledgeTags: string[]; knowledgeGroups?: KnowledgeGroups; knowledgePointIds?: string[];
   defaultScore: number | null; status: "draft" | "active" | "archived"; updatedAt: string; allowedActions: QuestionAction[];
+  face?: QuestionFace;
 }
 export interface QuestionFilters {
   page: number; pageSize: number; keyword: string; questionType?: QuestionType; subject?: string;
   status: "draft" | "active" | "archived" | "all"; knowledgeNodeIds?: string[]; knowledgeMatch?: "any" | "all";
   order?: "created";
+  includeFace?: true;
 }
 export interface QuestionPage { items: QuestionSummary[]; page: number; pageSize: number; total: number }
 export interface MediaUpload { mediaId: string; originalName: string; mimeType: string; sizeBytes: number; contentUrl: string; createdAt: string }

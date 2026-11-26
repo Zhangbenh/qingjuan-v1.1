@@ -133,10 +133,14 @@ const searchPlaceholder = computed(() => ({ book: "搜索本册题目", director
 .book-section { padding: 0 18px; }
 .book-section:last-child { min-height: max(120px, calc(var(--pane-height) - 67px)); }
 .section-heading { color: #213b45; margin: 0; line-height: 1.45; overflow-wrap: anywhere; }
-.book > .section-heading { padding: 22px 0 13px; font-size: 23px; }
-.unit > .section-heading { border-top: 1px solid #dde8e9; padding: 15px 0 7px; font-size: 18px; }
-.lesson > .section-heading { padding: 8px 0 5px; font-size: 15px; }
-.point > .section-heading { padding: 8px 10px; margin-top: 6px; font-size: 14px; background: #f0f6f5; border-radius: 4px; color: #24554d; }
+.book-section.book { padding-top: 16px; }
+.book > .section-heading { padding: 17px 18px; border-radius: 7px; background: #173f43; color: #fff; font-size: 26px; font-weight: 750; }
+.book-section.unit { padding-top: 22px; }
+.unit > .section-heading { border-left: 4px solid #0f766e; padding: 8px 13px; background: #e4f2ee; color: #174940; font-size: 21px; font-weight: 700; }
+.book-section.lesson { padding-top: 14px; }
+.lesson > .section-heading { border-bottom: 2px solid #d7e7e5; padding: 3px 0 7px; font-size: 17px; font-weight: 700; }
+.book-section.point { padding-top: 8px; }
+.point > .section-heading { padding: 6px 10px; border-radius: 4px; background: #f0f4f5; color: #3a555d; font-size: 14px; font-weight: 650; }
 .bank-empty { padding: 10px 14px; margin: 0; color: #536b70; }
 .bank-welcome { padding: 25px; }
 .bank-welcome h2, .result-heading h2 { margin: 0; font-size: 16px; }

@@ -105,7 +105,10 @@ POLICIES = (
         "A06",
         "GET",
         "/teacher/questions",
-        query="page pageSize keyword questionType subject status knowledgeNodeIds knowledgeMatch order",
+        query=(
+            "page pageSize keyword questionType subject status "
+            "knowledgeNodeIds knowledgeMatch order includeFace"
+        ),
     ),
     policy("A73", "GET", "/teacher/questions/catalog"),
     policy("A55", "POST", "/teacher/questions/import", body="multipart"),

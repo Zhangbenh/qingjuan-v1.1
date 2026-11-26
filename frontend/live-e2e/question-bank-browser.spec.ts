@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import type { KnowledgeNode } from "../src/live/knowledge/types";
+import type { ContentBlock } from "../src/live/questions/types";
 
 const teacher = {
   login: process.env.QINGJUAN_E2E_TEACHER_A_LOGIN,
@@ -20,6 +21,11 @@ async function seedBank(page: Page) {
   const suffix = randomBytes(4).toString("hex");
   const subject = `题库验收${suffix}`;
   const keyword = `检索样题${suffix}`;
+  const shortStem = `${keyword}跨册多知识点`;
+  const choices = ["按相同的条件重复测量", "只记录一次观察结果", "同时改变两个实验条件"];
+  const longLead = `${keyword}首点专属`;
+  const longTail = `归纳全部实验结论${suffix}`;
+  const fullReference = "根据实验记录说明。";
   const origin = new URL(page.url()).origin;
   const me = await page.request.get("/api/v1/me");
   expect(me.status()).toBe(200);
@@ -46,14 +52,28 @@ async function seedBank(page: Page) {
     });
     return { book, unit, lesson, point };
   }
-  async function question(stem: string, points: KnowledgeNode[], status: "active" | "draft" = "active") {
+  async function question(
+    stem: string | string[],
+    points: KnowledgeNode[],
+    status: "active" | "draft" = "active",
+    choiceTexts: string[] = [],
+    imageId?: string,
+  ) {
+    const stemTexts = typeof stem === "string" ? [stem] : stem;
+    const blocks = stemTexts.map<ContentBlock>((text) => ({ type: "text", text }));
+    if (imageId) blocks.splice(1, 0, { type: "image", mediaId: imageId, alt: "实验记录图" });
+    const options = choiceTexts.map((text, index) => ({
+      id: "ABCD"[index], content: [{ type: "text", text }],
+    }));
     const response = await page.request.post("/api/v1/teacher/questions", {
       headers,
       data: {
         defaultScore: 2, status,
         content: {
-          questionType: "essay", subject, stem: [{ type: "text", text: stem }],
-          options: [], blankCount: 0, referenceAnswer: "根据实验记录说明。", rubric: "",
+          questionType: options.length ? "single" : "essay",
+          subject,
+          stem: blocks,
+          options, blankCount: 0, referenceAnswer: options.length ? "A" : fullReference, rubric: "",
           knowledgePointIds: points.map((point) => point.id),
         },
       },
@@ -68,7 +88,23 @@ async function seedBank(page: Page) {
   const left = await branch(firstBook, "第一", 1);
   const right = await branch(firstBook, "第二", 2);
   const other = await branch(secondBook, "第三", 1);
-  const oldest = await question(`${keyword}首点专属`, [left.point]);
+  const encoded = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 320;
+    canvas.height = 200;
+    const drawing = canvas.getContext("2d")!;
+    drawing.fillStyle = "#087368";
+    drawing.fillRect(0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/png").split(",")[1]!;
+  });
+  const upload = await page.request.post("/api/v1/teacher/media", { headers, multipart: {
+    file: { name: "experiment.png", mimeType: "image/png", buffer: Buffer.from(encoded, "base64") },
+  } });
+  expect(upload.status(), await upload.text()).toBe(201);
+  const { mediaId: imageId } = await upload.json() as { mediaId: string };
+  expect(imageId).toBeTruthy();
+  const longStem = [longLead, ...Array.from({ length: 18 }, (_, index) => `请结合第${index + 1}次实验记录比较观察结果。`), longTail];
+  const oldest = await question(longStem, [left.point], "active", [], imageId);
   const leftExtra: string[] = [], rightExtra: string[] = [];
   for (let index = 1; index <= 12; index++) {
     leftExtra.unshift(await question(`首点长列表${suffix}-${index}`, [left.point]));
@@ -76,9 +112,12 @@ async function seedBank(page: Page) {
   }
   const rightOnly = await question(`${keyword}次点专属`, [right.point]);
   const otherOnly = await question(`${keyword}外册专属`, [other.point]);
-  const shared = await question(`${keyword}跨册多知识点`, [left.point, right.point, other.point]);
+  const shared = await question(shortStem, [left.point, right.point, other.point], "active", choices);
   const unclassified = await question(`${keyword}未分类草稿`, [], "draft");
-  return { emptyBook, left, right, other, oldest, leftExtra, rightExtra, rightOnly, otherOnly, shared, unclassified, keyword };
+  return {
+    emptyBook, left, right, other, oldest, leftExtra, rightExtra, rightOnly, otherOnly,
+    shared, unclassified, keyword, shortStem, choices, longLead, longTail, fullReference,
+  };
 }
 
 function rows(container: Locator) { return container.locator("[data-question-id]"); }
@@ -117,6 +156,28 @@ test("题库按册书连续浏览，保留返回位置，分范围查同题并�
   await expect(section(fixture.emptyBook)).toHaveCount(0);
   await expect(section(fixture.other.point)).toHaveCount(0);
   await expect.poll(() => rowIds(leftSection)).toEqual([fixture.shared, ...fixture.leftExtra, fixture.oldest]);
+
+  const shortFace = question(leftSection, fixture.shared).getByTestId("bank-question-face");
+  await expect(shortFace).toBeVisible();
+  await expect(shortFace).toContainText(fixture.shortStem);
+  for (const option of fixture.choices) await expect(shortFace).toContainText(option);
+  await page.screenshot({ path: testInfo.outputPath("question-bank-hierarchy.png"), animations: "disabled" });
+
+  const longRow = question(leftSection, fixture.oldest);
+  const longFace = longRow.getByTestId("bank-question-face");
+  await expect(longFace).toContainText(fixture.longLead);
+  await expect(longFace).not.toContainText(fixture.fullReference);
+  await longFace.scrollIntoViewIfNeeded();
+  const thumbnail = longFace.getByRole("img", { name: "实验记录图" });
+  await expect(thumbnail).toBeVisible();
+  await expect.poll(() => thumbnail.evaluate((image: HTMLImageElement) => image.naturalWidth > 0 && image.height < image.naturalHeight)).toBe(true);
+  await expect.poll(() => longFace.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeGreaterThan(0);
+  await longRow.getByRole("button", { name: "预览题目", exact: true }).click();
+  const preview = page.getByRole("dialog", { name: "题目预览", exact: true });
+  await expect(preview.getByText(fixture.longTail, { exact: true })).toBeVisible();
+  await expect(preview.getByText(fixture.fullReference, { exact: true })).toBeVisible();
+  await preview.getByRole("button", { name: "关闭此对话框", exact: true }).click();
+  await expect(preview).toBeHidden();
 
   await selectPoint(fixture.right);
   await expect.poll(() => rowIds(rightSection)).toEqual([fixture.shared, fixture.rightOnly, ...fixture.rightExtra]);
@@ -165,9 +226,20 @@ test("题库按册书连续浏览，保留返回位置，分范围查同题并�
     await expect(results).toBeVisible();
     await expect.poll(async () => (await rowIds(results)).sort()).toEqual([...ids].sort());
   }
+  const typedKeyword = `${fixture.keyword}尚未查询`;
+  await keyword.fill(typedKeyword);
+  await selectPoint(fixture.left);
+  await expect(results).toBeHidden();
+  await expect(keyword).toHaveValue(typedKeyword);
   await selectPoint(fixture.right);
   await search("book", [fixture.oldest, fixture.rightOnly, fixture.shared]);
   await search("directory", [fixture.rightOnly, fixture.shared]);
+  await selectPoint(fixture.left);
+  await expect(results).toBeHidden();
+  await expect(keyword).toHaveValue(fixture.keyword);
+  await expect(scope).toHaveValue("directory");
+  await submit.click();
+  await expect.poll(async () => (await rowIds(results)).sort()).toEqual([fixture.oldest, fixture.shared].sort());
   const allMatches = [fixture.oldest, fixture.rightOnly, fixture.otherOnly, fixture.shared, fixture.unclassified];
   await search("all", allMatches);
 
@@ -220,6 +292,7 @@ test("题库按册书连续浏览，保留返回位置，分范围查同题并�
     await requested;
     await nodeButton(fixture.other.point).click();
     await expect(results).toBeHidden();
+    await expect(keyword).toHaveValue(delayedKeyword);
     await expect(submit).toBeEnabled();
     await search("all", allMatches);
   } finally {

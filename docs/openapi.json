@@ -3738,7 +3738,7 @@
       "get": {
         "operationId": "A06",
         "summary": "分页查询题库",
-        "description": "仅当前教师题库；knowledgeNodeIds使用节点编号、含后代点，knowledgeMatch任一/全部按题目去重，名称不再作为分类过滤依据。keyword字面包含匹配题面或目录名称。默认active、每页20、最多100，默认按更新时间和编号稳定排序。order=created 按录入或导入时间从新到旧，整批题目保持包内顺序。",
+        "description": "仅当前教师题库；knowledgeNodeIds使用节点编号、含后代点，knowledgeMatch任一/全部按题目去重，名称不再作为分类过滤依据。keyword字面包含匹配题面或目录名称。默认active、每页20、最多100，默认按更新时间和编号稳定排序。order=created 按录入或导入时间从新到旧，整批题目保持包内顺序。 includeFace=true 为每题附上有长度限制的题干、选项和填空数。",
         "tags": [
           "题库"
         ],
@@ -3845,6 +3845,16 @@
               "default": "updated"
             },
             "description": "updated 按更新时间排序；created 按录入或导入时间从新到旧，批次内按导入包顺序。"
+          },
+          {
+            "name": "includeFace",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "传 true 返回题面预览，省略或传 false 时维持原摘要。只接受 true 或 false。完整题面使用详情接口。"
           },
           {
             "name": "X-CSRF-Token",
@@ -9040,6 +9050,67 @@
           "newPassword"
         ]
       },
+      "QuestionFaceOption": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "maxLength": 16
+          },
+          "content": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/components/schemas/ContentBlock"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "content"
+        ]
+      },
+      "QuestionFace": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "保留题干与选项原顺序。每题最多 2000 个正文字符、8 个选项及 4 个图片块。图片替代文字每块最多 120 字符。题干最多 12 个文字块，每个选项最多 4 个文字块。省略或裁短内容时 truncated 为 true。空草稿允许无题干与选项，未填写空数时 blankCount 为 null。",
+        "properties": {
+          "stem": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/components/schemas/ContentBlock"
+            }
+          },
+          "options": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/components/schemas/QuestionFaceOption"
+            }
+          },
+          "blankCount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 999
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "stem",
+          "options",
+          "blankCount",
+          "truncated"
+        ]
+      },
       "QuestionSummary": {
         "type": "object",
         "additionalProperties": false,
@@ -9067,6 +9138,10 @@
             "type": "string",
             "minLength": 0,
             "maxLength": 240
+          },
+          "face": {
+            "$ref": "#/components/schemas/QuestionFace",
+            "description": "仅在 includeFace=true 时返回。"
           },
           "knowledgeTags": {
             "type": "array",

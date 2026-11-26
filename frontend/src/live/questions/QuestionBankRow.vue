@@ -1,13 +1,40 @@
 <script setup lang="ts">
+import { ref, watch } from "vue";
+import BlocksView from "./BlocksView.vue";
 import { questionLabels, type QuestionSummary } from "./types";
 defineProps<{ row: QuestionSummary; saving: boolean }>();
 const emit = defineEmits<{ preview: [id: string]; edit: [id: string]; status: [row: QuestionSummary] }>();
+const faceWindow = ref<HTMLElement>(), faceContent = ref<HTMLElement>(), clipped = ref(false);
+watch(faceContent, (content, _previous, onCleanup) => {
+  const viewport = faceWindow.value;
+  if (!viewport || !content) { clipped.value = false; return; }
+  const measure = () => { clipped.value = viewport.scrollHeight > viewport.clientHeight + 1; };
+  measure();
+  const observer = new ResizeObserver(measure);
+  observer.observe(content);
+  onCleanup(() => observer.disconnect());
+}, { flush: "post" });
 </script>
 
 <template>
   <article class="bank-row" :data-question-id="row.id">
     <div class="row-content">
-      <div class="stem-preview">{{ row.stemPreview || '（图片题面，点击预览）' }}</div>
+      <template v-if="row.face && (row.face.stem.length || row.face.options.length)">
+        <div ref="faceWindow" class="bank-face" :class="{ clipped }" data-testid="bank-question-face">
+          <div ref="faceContent">
+            <BlocksView :blocks="row.face.stem" lazy-images />
+            <div v-if="row.face.options.length" class="face-options">
+              <div v-for="option in row.face.options" :key="option.id" class="face-option">
+                <strong>{{ option.id }}.</strong><BlocksView :blocks="option.content" lazy-images />
+              </div>
+            </div>
+            <div v-else-if="row.questionType === 'judge'" class="face-extra">○ 正确　○ 错误</div>
+            <div v-else-if="row.questionType === 'blank' && row.face.blankCount" class="face-extra">共 {{ row.face.blankCount }} 个空位</div>
+          </div>
+        </div>
+        <span v-if="clipped || row.face.truncated" class="face-extra">点击「预览题目」查看整题</span>
+      </template>
+      <div v-else class="stem-preview">{{ row.stemPreview || '题面待填写' }}</div>
       <div class="row-details">
         <span>{{ row.questionType ? questionLabels[row.questionType] : '题型待确定' }}</span>
         <span v-if="row.defaultScore !== null">{{ row.defaultScore }} 分</span>
@@ -27,6 +54,19 @@ const emit = defineEmits<{ preview: [id: string]; edit: [id: string]; status: [r
 .bank-row { display: flex; justify-content: space-between; gap: 12px; padding: 13px 16px; border-bottom: 1px solid #edf0f2; }
 .row-content { min-width: 0; flex: 1; }
 .stem-preview { white-space: pre-wrap; overflow-wrap: anywhere; color: #243942; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.bank-face { max-height: 15rem; overflow: hidden; color: #243942; }
+.bank-face.clipped { mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); }
+.bank-face :deep(.block-text) { margin: 0 0 4px; font-size: 14px; line-height: 1.55; }
+.bank-face :deep(.question-image) { margin: 5px 0; }
+.bank-face :deep(.question-image img), .bank-face :deep(.image-placeholder) { box-sizing: border-box; width: min(100%, 220px); height: 108px; min-height: 0; background: #f7f9f9; }
+.bank-face :deep(.question-image img) { object-fit: scale-down; }
+.bank-face :deep(.image-placeholder) { padding: 8px; font-size: 12px; }
+.face-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 3px 12px; margin-top: 5px; }
+.face-option { display: flex; gap: 6px; align-items: baseline; padding: 3px 7px; border-radius: 4px; background: #f7f9f9; overflow-wrap: anywhere; }
+.face-option strong { color: #275751; font-size: 13px; }
+.face-option :deep(.blocks-view) { flex: 1; }
+.face-option :deep(.block-text:last-child) { margin-bottom: 0; }
+.face-extra { color: #536b70; font-size: 12px; }
 .row-details { display: flex; gap: 7px 12px; align-items: center; flex-wrap: wrap; margin-top: 6px; color: #536b70; font-size: 12px; }
 .row-status { border-radius: 4px; background: #f0f3f4; padding: 2px 6px; }
 .row-status.active { color: #176347; background: #eaf6ef; }

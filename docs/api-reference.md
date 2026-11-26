@@ -237,7 +237,7 @@
 
 **分页查询题库**　`GET /api/v1/teacher/questions`
 
-仅当前教师题库；knowledgeNodeIds使用节点编号、含后代点，knowledgeMatch任一/全部按题目去重，名称不再作为分类过滤依据。keyword字面包含匹配题面或目录名称。默认active、每页20、最多100，默认按更新时间和编号稳定排序。order=created 按录入或导入时间从新到旧，整批题目保持包内顺序。
+仅当前教师题库；knowledgeNodeIds使用节点编号、含后代点，knowledgeMatch任一/全部按题目去重，名称不再作为分类过滤依据。keyword字面包含匹配题面或目录名称。默认active、每页20、最多100，默认按更新时间和编号稳定排序。order=created 按录入或导入时间从新到旧，整批题目保持包内顺序。 includeFace=true 为每题附上有长度限制的题干、选项和填空数。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -254,6 +254,7 @@
 | `knowledgeNodeIds` | query | string | 否 | 逗号分隔的最多100个目录UUID；可为任一层，按后代具体点匹配。重复编号按同一节点处理。 |
 | `knowledgeMatch` | query | string | 否 | 取值 `["any","all"]`；默认 `"any"` |
 | `order` | query | string | 否 | 取值 `["updated","created"]`；默认 `"updated"`；updated 按更新时间排序；created 按录入或导入时间从新到旧，批次内按导入包顺序。 |
+| `includeFace` | query | boolean | 否 | 默认 `false`；传 true 返回题面预览，省略或传 false 时维持原摘要。只接受 true 或 false。完整题面使用详情接口。 |
 
 请求头：`X-CSRF-Token` 按会话规则。
 

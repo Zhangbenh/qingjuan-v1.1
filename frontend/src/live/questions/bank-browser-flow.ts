@@ -115,7 +115,7 @@ export function useQuestionBankBrowser() {
     lessonVersion.value++;
   }
   function filters(page: number, size: number, term: string, nodeId?: string): QuestionFilters {
-    return { page, pageSize: size, keyword: term, status: status.value, order: "created",
+    return { page, pageSize: size, keyword: term, status: status.value, order: "created", includeFace: true,
       ...(type.value ? { questionType: type.value } : {}),
       ...(nodeId ? { knowledgeNodeIds: [nodeId] } : {}) };
   }
@@ -144,9 +144,9 @@ export function useQuestionBankBrowser() {
           }
           if (page * result.pageSize >= result.total || !result.items.length) break;
         }
-        lessons.set(id, { rows, error: "" });
+        await displayLesson(id, { rows, error: "" }, signal);
       } catch (failure) {
-        if (!signal.aborted && !(failure instanceof StaleSessionError)) lessons.set(id, { rows, error: liveErrorMessage(failure) });
+        if (!signal.aborted && !(failure instanceof StaleSessionError)) await displayLesson(id, { rows, error: liveErrorMessage(failure) }, signal);
       } finally {
         if (!signal.aborted) pendingLessons.delete(id);
       }
@@ -155,17 +155,35 @@ export function useQuestionBankBrowser() {
     return request;
   }
 
-  function capturePosition() {
+  function positionInViewport(): Position | undefined {
     const pane = scrollPane.value;
-    if (!pane || !book.value || moving || searchRequest.value || !pane.clientHeight) return;
+    if (!pane || !book.value || searchRequest.value || !pane.clientHeight) return;
     const top = pane.getBoundingClientRect().top;
     const sections = [...pane.querySelectorAll<HTMLElement>(sectionSelector)];
     const section = sections.reverse().find((item) => item.getBoundingClientRect().top <= top + 24) ?? sections.at(-1);
     if (!section?.dataset.sectionId) return;
     const row = [...section.querySelectorAll<HTMLElement>("[data-question-id]")].reverse()
       .find((item) => item.getBoundingClientRect().top <= top + 24);
-    const next = { bookId: book.value.id, nodeId: section.dataset.sectionId, questionId: row?.dataset.questionId,
+    return { bookId: book.value.id, nodeId: section.dataset.sectionId, questionId: row?.dataset.questionId,
       offset: Math.round(top - (row ?? section).getBoundingClientRect().top) };
+  }
+  async function displayLesson(id: string, lesson: Lesson, signal: AbortSignal) {
+    // A late lesson above the reader changes the scroll height. Keep the visible anchor,
+    // including when it is a jump target whose question is about to finish loading.
+    const anchor = moving ? position.value : positionInViewport();
+    const ticket = move;
+    const insertsAbove = anchor && sections.value.findIndex(({ node }) => node.id === id) <=
+      sections.value.findIndex(({ node }) => node.id === anchor.nodeId);
+    lessons.set(id, lesson);
+    if (insertsAbove) {
+      await nextTick();
+      if (ticket === move && !signal.aborted && !searchRequest.value) scrollToPosition(anchor);
+    }
+  }
+  function capturePosition() {
+    if (moving) return;
+    const next = positionInViewport();
+    if (!next) return;
     expandPath(next.nodeId);
     remember(next);
   }
@@ -279,10 +297,10 @@ export function useQuestionBankBrowser() {
     results.value = undefined;
     searchLoading.value = false;
     searchError.value = "";
-    keyword.value = "";
   }
   async function clearSearch() {
     stopSearch();
+    keyword.value = "";
     if (position.value) await jump(position.value);
   }
   function selectNode(id: string) {
