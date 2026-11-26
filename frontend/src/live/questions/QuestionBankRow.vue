@@ -63,7 +63,7 @@ watch(faceContent, (content, _previous, onCleanup) => {
 }
 .row-content { min-width: 0; flex: 1; }
 .stem-preview { white-space: pre-wrap; overflow-wrap: anywhere; color: #243942; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.bank-face { max-height: 15rem; overflow: hidden; color: #243942; }
+.bank-face { max-height: 30rem; overflow: hidden; color: #243942; }
 .bank-face.clipped { mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); }
 .bank-face :deep(.block-text) { margin: 0 0 4px; font-size: 14px; line-height: 1.55; }
 .bank-face :deep(.question-image) { margin: 5px 0; }
