@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import { ArrowRight, Search } from "@element-plus/icons-vue";
 import { useQuestionBankBrowser } from "./bank-browser-flow";
 import { questionLabels, type QuestionSummary } from "./types";
@@ -9,7 +9,9 @@ const props = defineProps<{ saving: boolean; paperSubject?: string }>();
 defineSlots<{
   selection?(props: { row: QuestionSummary }): unknown;
   actions?(props: { row: QuestionSummary }): unknown;
+  "directory-divider"?(): unknown;
 }>();
+const directoryCollapsed = defineModel<boolean>("directoryCollapsed", { default: false });
 const emit = defineEmits<{ preview: [id: string]; edit: [id: string]; status: [row: QuestionSummary] }>();
 const {
   scrollPane, books, book, directoryRows, sections, populated, expanded, position, lessons,
@@ -18,14 +20,13 @@ const {
   clearSearch, questionPaths, openResult, refresh,
 } = useQuestionBankBrowser(props.paperSubject);
 defineExpose({ refresh });
-const directoryCollapsed = ref(false);
 const headingTags = { book: "h2", unit: "h3", lesson: "h4", point: "h5" };
 const searchPlaceholder = computed(() => ({ book: "搜索本册题目", directory: "搜索当前目录题目", all: props.paperSubject ? "搜索本学科题库" : "搜索全部题库" })[scope.value]);
 </script>
 
 <template>
   <div class="bank-layout" :class="{ selecting: !!paperSubject, 'directory-collapsed': directoryCollapsed }">
-    <aside v-show="!directoryCollapsed" class="directory">
+    <aside v-show="!directoryCollapsed" :id="paperSubject ? 'paper-knowledge-directory' : undefined" class="directory">
       <div class="directory-heading">
         <h2>知识目录</h2>
         <el-button v-if="paperSubject" link type="primary" aria-label="收起知识目录" @click="directoryCollapsed = true">收起</el-button>
@@ -46,6 +47,7 @@ const searchPlaceholder = computed(() => ({ book: "搜索本册题目", director
         </div>
       </nav>
     </aside>
+    <slot v-if="paperSubject && !directoryCollapsed" name="directory-divider" />
 
     <div class="bank-content">
       <div v-if="paperSubject" class="directory-heading"><h2>题库选题</h2></div>
@@ -127,7 +129,8 @@ const searchPlaceholder = computed(() => ({ book: "搜索本册题目", director
 
 <style scoped>
 .bank-layout { --pane-height: max(470px, calc(100dvh - 268px)); display: grid; grid-template-columns: minmax(210px, 250px) minmax(0, 1fr); gap: 16px; min-width: 0; }
-.bank-layout.selecting { --pane-height: 100%; flex: 1; min-height: 0; grid-template-columns: clamp(122px, 10vw, 144px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 10px; }
+.bank-layout.selecting { --pane-height: 100%; flex: 1; min-height: 0; grid-template-columns: var(--directory-width, clamp(122px, 10vw, 144px)) var(--directory-gutter, 10px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 0; }
+.selecting .bank-content { grid-column: 3; }
 .directory, .bank-content { background: #fff; border: 1px solid #dfe7ea; border-radius: 8px; height: var(--pane-height); display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
 .selecting .directory, .selecting .bank-content { min-height: 0; }
 .directory-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 16px; border-bottom: 1px solid #e9eeef; }
@@ -183,6 +186,12 @@ const searchPlaceholder = computed(() => ({ book: "搜索本册题目", director
 .selecting :deep(.bank-row) { padding: 10px; }
 @media (max-width: 1060px) { .bank-layout { grid-template-columns: minmax(170px, 205px) minmax(0, 1fr); gap: 10px; } }
 @media (max-width: 720px) { .bank-layout { grid-template-columns: minmax(0, 1fr); } .directory { height: min(240px, 33dvh); } }
-@media (max-width: 720px) { .bank-layout.selecting { grid-template-columns: minmax(0, 1fr); grid-template-rows: min(19dvh, 136px) minmax(0, 1fr); } .selecting .directory { height: 100%; } }
+@media (max-width: 720px) {
+  .bank-layout.selecting { grid-template-columns: minmax(0, 1fr); grid-template-rows: min(19dvh, 136px) minmax(0, 1fr); row-gap: 10px; }
+  .selecting .directory { height: 100%; }
+  .selecting .bank-content { grid-column: 1; }
+  .bank-layout.selecting > :slotted(.directory-divider) { display: none; }
+}
 .bank-layout.selecting.directory-collapsed { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.selecting.directory-collapsed .bank-content { grid-column: 1; }
 </style>

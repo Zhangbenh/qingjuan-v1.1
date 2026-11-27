@@ -310,6 +310,108 @@ test("试卷列表先填基本信息再组卷，暂存修改可以取消或应�
   expect(creates).toBe(1);
 });
 
+test("组卷分隔线可拖动、键盘调整和恢复默认宽度，收起或堆叠时隐藏", async ({ page }) => {
+  const desktop = { width: 1920, height: 1080 };
+  await page.setViewportSize(desktop);
+  await login(page);
+  await start(page, `三栏宽度-${suffix}`, "科学");
+  const picker = page.getByTestId("paper-picker");
+  const directory = picker.locator(".directory");
+  const bank = picker.locator(".bank-content");
+  const paper = page.locator(".paper-queue");
+  const directoryHandle = page.getByRole("separator", { name: "调整知识目录宽度", exact: true });
+  const paperHandle = page.getByRole("separator", { name: "调整试卷宽度", exact: true });
+
+  async function widths() {
+    const boxes = await Promise.all([directory.boundingBox(), bank.boundingBox(), paper.boundingBox()]);
+    expect(boxes.every(Boolean)).toBe(true);
+    return { directory: boxes[0]!.width, bank: boxes[1]!.width, paper: boxes[2]!.width };
+  }
+  function expectStable(actual: number, previous: number) {
+    expect(Math.abs(actual - previous)).toBeLessThanOrEqual(2);
+  }
+  async function drag(handle: Locator, dx: number) {
+    await handle.click({ trial: true });
+    const box = await handle.boundingBox();
+    expect(box).not.toBeNull();
+    const x = box!.x + box!.width / 2;
+    const y = box!.y + box!.height / 2;
+    expect(box!.y).toBeGreaterThan(8);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    // Leave the separator vertically before changing its width.
+    await page.mouse.move(x, 8);
+    await page.mouse.move(x + dx, 8, { steps: 5 });
+    await page.mouse.up();
+    return x + dx;
+  }
+
+  for (const handle of [directoryHandle, paperHandle]) {
+    await expect(handle).toBeVisible();
+    await expect(handle).toHaveAttribute("aria-orientation", "vertical");
+    await handle.focus();
+    await expect(handle).toBeFocused();
+  }
+  const defaults = await widths();
+  expect(defaults.directory).toBeLessThan(150);
+  expect(defaults.paper).toBeGreaterThan(defaults.directory + defaults.bank);
+
+  const leftX = await drag(directoryHandle, 64);
+  const left = await widths();
+  expect(left.directory - defaults.directory).toBeGreaterThan(40);
+  expectStable(defaults.bank - left.bank, left.directory - defaults.directory);
+  expectStable(left.paper, defaults.paper);
+  await page.mouse.move(leftX + 32, 8);
+  expectStable((await widths()).directory, left.directory);
+
+  await drag(paperHandle, 84);
+  const right = await widths();
+  expect(defaults.paper - right.paper).toBeGreaterThan(55);
+  expectStable(right.bank - left.bank, defaults.paper - right.paper);
+  expectStable(right.directory, left.directory);
+  await paperHandle.press("ArrowLeft");
+  const adjusted = await widths();
+  expect(adjusted.paper).toBeGreaterThan(right.paper);
+  expect(adjusted.bank).toBeLessThan(right.bank);
+  expectStable(adjusted.directory, left.directory);
+
+  await picker.getByRole("button", { name: "收起知识目录", exact: true }).click();
+  await expect(directoryHandle).toBeHidden();
+  await expect(paperHandle).toBeVisible();
+  await picker.getByRole("button", { name: "展开知识目录", exact: true }).click();
+  await expect(directoryHandle).toBeVisible();
+  const expanded = await widths();
+  expectStable(expanded.directory, adjusted.directory);
+  expectStable(expanded.paper, adjusted.paper);
+
+  await page.setViewportSize({ width: 700, height: desktop.height });
+  await expect(directoryHandle).toBeHidden();
+  await expect(paperHandle).toBeHidden();
+  await page.setViewportSize(desktop);
+  await expect(directoryHandle).toBeVisible();
+  await expect(paperHandle).toBeVisible();
+  const restored = await widths();
+  expectStable(restored.directory, adjusted.directory);
+  expectStable(restored.paper, adjusted.paper);
+
+  await directoryHandle.dblclick();
+  const resetDirectory = await widths();
+  expectStable(resetDirectory.directory, defaults.directory);
+  expectStable(resetDirectory.paper, adjusted.paper);
+  await paperHandle.press("End");
+  const widestPaper = await widths();
+  expect(widestPaper.paper).toBeGreaterThan(defaults.paper);
+  expect(widestPaper.bank).toBeGreaterThanOrEqual(199);
+  expectStable(widestPaper.directory, defaults.directory);
+  await paperHandle.press("ArrowLeft");
+  expectStable((await widths()).paper, widestPaper.paper);
+  await paperHandle.dblclick();
+  const reset = await widths();
+  expectStable(reset.directory, defaults.directory);
+  expectStable(reset.bank, defaults.bank);
+  expectStable(reset.paper, defaults.paper);
+});
+
 test("空草稿、整卷预览URL、复制新编号、归档不可恢复和删除不先保存", async ({ page }) => {
   await login(page); await start(page, `生命周期-${suffix}`, `周期-${suffix}`); const id = await save(page); expect((await read(page, id)).items).toHaveLength(0);
   await paperAction(page, "复制为新草稿"); await confirm(page, "复制试卷"); await expect(page).not.toHaveURL(new RegExp(`/papers/${id}/edit`)); const copyId = new URL(page.url()).pathname.split("/").at(-2)!; expect(copyId).not.toBe(id); expect((await read(page, copyId)).status).toBe("draft");

@@ -7,6 +7,7 @@ import { questionLabels } from "../questions/types";
 import QuestionFields from "../questions/QuestionFields.vue";
 import QuestionPreview from "../questions/QuestionPreview.vue";
 import QuestionBankBrowser from "../questions/QuestionBankBrowser.vue";
+import PaperColumnGrip from "./PaperColumnGrip.vue";
 import PaperInfoDialog from "./PaperInfoDialog.vue";
 import PaperPreview from "./PaperPreview.vue";
 import DraftDecision from "../roster/DraftDecision.vue";
@@ -31,6 +32,58 @@ const pickerPreviewOpen = computed(() => pickerPreviewLoading.value || !!pickerP
 const itemNumber = computed(() => draft.items.findIndex((item) => item.key === editingItem.value?.key) + 1);
 const saveStatus = computed(() => saving.value ? "正在保存…" : uncertain.value ? "操作结果尚未确认"
   : dirty.value ? "整卷有未保存修改" : notice.value || (isNew.value ? "新试卷尚未保存" : "当前内容已读取"));
+
+const workspace = ref<HTMLElement>();
+const workspaceWidth = ref(0), viewportWidth = ref(0);
+const directoryCollapsed = ref(false);
+const preferredDirectory = ref<number>(), preferredPaper = ref<number>();
+const directoryMinimum = 120, bankMinimum = 200, paperMinimum = 280;
+const directoryGutter = 10, paperGutter = 12;
+const stacked = computed(() => viewportWidth.value > 0 && viewportWidth.value <= 1000);
+const requestedDirectory = computed(() => preferredDirectory.value ?? Math.min(144, Math.max(122, viewportWidth.value * 0.1)));
+const requestedPaper = computed(() => preferredPaper.value ?? workspaceWidth.value * 0.52);
+const columns = computed(() => {
+  const afterBank = workspaceWidth.value - bankMinimum;
+  const paperSpace = stacked.value ? 0 : paperGutter + paperMinimum;
+  const directory = Math.min(requestedDirectory.value, Math.max(directoryMinimum, afterBank - directoryGutter - paperSpace));
+  const directorySpace = directoryCollapsed.value ? 0 : directory + directoryGutter;
+  const paperMaximum = Math.max(paperMinimum, afterBank - directorySpace - paperGutter);
+  const paper = Math.min(paperMaximum, Math.max(paperMinimum, requestedPaper.value));
+  const directoryMaximum = Math.max(directoryMinimum, afterBank - directoryGutter - (stacked.value ? 0 : paper + paperGutter));
+  return { directory, directoryMaximum, paper, paperMaximum };
+});
+// CSS can reflow the defaults immediately as the window changes size.
+const columnStyle = computed(() => ({
+  "--directory-width": workspaceWidth.value && (preferredDirectory.value !== undefined || columns.value.directory !== requestedDirectory.value)
+    ? `${columns.value.directory}px` : undefined,
+  "--directory-gutter": `${directoryGutter}px`,
+  "--paper-width": workspaceWidth.value && (preferredPaper.value !== undefined || columns.value.paper !== requestedPaper.value)
+    ? `${columns.value.paper}px` : undefined,
+  "--paper-gutter": `${paperGutter}px`,
+}));
+
+watch(workspace, (element, _old, onCleanup) => {
+  if (!element) return;
+  const measure = () => {
+    viewportWidth.value = window.innerWidth;
+    const width = element.getBoundingClientRect().width;
+    if (width > 0) workspaceWidth.value = width;
+  };
+  measure();
+  const observer = new ResizeObserver(measure);
+  observer.observe(element);
+  window.addEventListener("resize", measure);
+  onCleanup(() => {
+    observer.disconnect();
+    window.removeEventListener("resize", measure);
+  });
+}, { flush: "post" });
+
+function resizeDirectory(width?: number) {
+  // Keep a paper width already limited by the viewport in place as the directory shrinks.
+  if (!stacked.value && columns.value.paper < requestedPaper.value) preferredPaper.value = columns.value.paper;
+  preferredDirectory.value = width;
+}
 
 watch(pickerNotice, (message) => {
   const list = queueContent.value;
@@ -120,10 +173,15 @@ function inPaperLabel(id: string) { return "已入卷 · 第 " + inPaperQuestion
       <el-card v-if="previewMode || readonly" shadow="never" class="paper-alert">
         <PaperPreview :draft="draft" :assets="assets" :page="previewPage" @page="setPreviewPage" />
       </el-card>
-      <div v-if="!readonly" v-show="!previewMode" class="paper-workspace">
+      <div v-if="!readonly" v-show="!previewMode" ref="workspace" class="paper-workspace" :style="columnStyle">
         <section class="paper-picker" data-testid="paper-picker" aria-label="从题库选题">
           <el-alert v-if="pickerError" :title="pickerError" type="error" :closable="false" class="picker-feedback" role="alert" />
-          <QuestionBankBrowser :key="draft.subject" :paper-subject="draft.subject" :saving="pickerAdding">
+          <QuestionBankBrowser :key="draft.subject" v-model:directory-collapsed="directoryCollapsed" :paper-subject="draft.subject" :saving="pickerAdding">
+            <template #directory-divider>
+              <PaperColumnGrip class="directory-divider" label="调整知识目录宽度" controls="paper-knowledge-directory"
+                :width="columns.directory" :minimum="directoryMinimum" :maximum="columns.directoryMaximum" :direction="1"
+                @resize="resizeDirectory" @reset="resizeDirectory()" />
+            </template>
             <template #selection="{ row }">
               <el-checkbox v-if="!inPaperQuestionNumbers.has(row.id)" :model-value="selectedQuestionIds.has(row.id)"
                 :aria-label="'选择题目' + (row.stemPreview || '图片题面')" :disabled="pickerAdding || disabled"
@@ -163,7 +221,10 @@ function inPaperLabel(id: string) { return "已入卷 · 第 " + inPaperQuestion
           </div>
         </section>
 
-        <aside class="paper-queue" aria-label="试卷缩略">
+        <PaperColumnGrip class="paper-divider" label="调整试卷宽度" controls="paper-queue-pane"
+          :width="columns.paper" :minimum="paperMinimum" :maximum="columns.paperMaximum" :direction="-1"
+          @resize="preferredPaper = $event" @reset="preferredPaper = undefined" />
+        <aside id="paper-queue-pane" class="paper-queue" aria-label="试卷缩略">
           <header class="paper-queue-heading">
             <h2>试卷缩略</h2>
             <span>{{ draft.items.length }} 题 · {{ total ?? '分值待核对' }}{{ total === null ? '' : ' 分' }}</span>
@@ -243,7 +304,7 @@ function inPaperLabel(id: string) { return "已入卷 · 第 " + inPaperQuestion
 .save-status { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .save-status.unsaved { color: #865919; }
 .paper-alert { margin: 10px 0; }
-.paper-workspace { display: grid; grid-template-columns: minmax(0, 1fr) 52%; gap: 12px; margin-top: 12px; height: max(445px, calc(100dvh - 188px)); }
+.paper-workspace { display: grid; grid-template-columns: minmax(0, 1fr) var(--paper-gutter) var(--paper-width, 52%); margin-top: 12px; height: max(445px, calc(100dvh - 188px)); }
 .paper-picker, .paper-queue { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .paper-picker { gap: 8px; }
 .picker-feedback { flex: 0 0 auto; }
@@ -291,7 +352,8 @@ function inPaperLabel(id: string) { return "已入卷 · 第 " + inPaperQuestion
 .item-error { margin: 0 0 10px; }
 
 @media (max-width: 1000px) {
-  .paper-workspace { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .paper-workspace { grid-template-columns: minmax(0, 1fr); gap: var(--paper-gutter); height: auto; }
+  .paper-workspace > .paper-divider { display: none; }
   .paper-picker { height: max(490px, calc(100dvh - 190px)); }
   .paper-queue-content { max-height: 50dvh; }
 }
