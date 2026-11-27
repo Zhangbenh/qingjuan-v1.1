@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
+import type { TaskDetail } from "../src/live/tasks/types";
 
 mkdirSync("artifacts/learning-entry", { recursive: true });
 const baseURL = process.env.QINGJUAN_E2E_BASE_URL || "http://127.0.0.1:5180";
@@ -19,10 +20,17 @@ async function login(page: Page, account = teacher) {
   await page.getByRole("button", { name: "登录", exact: true }).click();
   await expect(page.getByTestId("live-identity")).toBeVisible();
 }
-async function task(page: Page, id = fixture.taskId) {
+async function task(page: Page, id = fixture.taskId): Promise<TaskDetail> {
   const response = await page.request.get(`/api/v1/teacher/tasks/${id}`);
   expect(response.status()).toBe(200);
   return response.json();
+}
+async function openMatrix(page: Page) {
+  await page.getByRole("radiogroup", { name: "分析视图", exact: true }).getByText("成绩矩阵", { exact: true }).click();
+  await expect(page).toHaveURL(url => url.searchParams.get("view") === "matrix");
+  const matrix = page.getByTestId("live-analysis-matrix");
+  await expect(matrix).toBeVisible();
+  return matrix;
 }
 async function activeLearning(page: Page) {
   const nav = page.getByRole("navigation", { name: "真实服务导航", exact: true });
@@ -69,40 +77,60 @@ test("学情主入口默认选择任务，学生分析已开放，班级年级�
   await expect(page.getByTestId("live-learning-task-list")).toBeVisible();
 });
 
-test("列表复用A36，同一试卷两次发布分开选择，不逐行查询统计", async ({ page }) => {
+test("列表默认收起高级筛选，每次发布只有一个分析入口且不逐行查询统计", async ({ page }) => {
   await login(page);
   let statisticalReads = 0;
   page.on("request", request => { if (/\/api\/v1\/teacher\/tasks\/[^/]+\/(analysis|results)(?:\?|$)/.test(request.url())) statisticalReads++; });
   await page.goto(listPath());
   const list = page.getByTestId("live-learning-task-list");
   await expect(list).toBeVisible();
-  await expect(list.getByRole("link", { name: "统计概览", exact: true })).toHaveCount(2);
-  await expect(list.getByRole("link", { name: "成绩矩阵", exact: true })).toHaveCount(2);
-  await expect(list).toContainText("整任务");
+  const details = list.getByRole("link", { name: "查看分析", exact: true });
+  await expect(details).toHaveCount(2);
+  await expect(list.getByRole("link", { name: /^(统计概览|成绩矩阵)$/ })).toHaveCount(0);
+  await expect(list.getByRole("textbox", { name: "任务关键词", exact: true })).toBeVisible();
+  await expect(list.getByRole("combobox", { name: "任务班级筛选", exact: true })).toBeVisible();
+  const more = list.getByRole("button", { name: /^(更多筛选|收起筛选)$/ });
+  const advanced = ["任务状态筛选", "任务学科筛选", "任务学年筛选", "任务年级筛选", "任务发布时间起点", "任务发布时间终点"]
+    .map(name => list.getByLabel(name, { exact: true }));
+  for (const field of advanced) await expect(field).toBeHidden();
+  await more.click();
+  for (const field of advanced) await expect(field).toBeVisible();
+  await list.getByRole("textbox", { name: "任务学科筛选", exact: true }).fill("科学");
+  await more.click();
+  for (const field of advanced) await expect(field).toBeHidden();
+  expect(new URL(page.url()).searchParams.has("subject")).toBe(false);
+  await list.getByRole("button", { name: "查询任务", exact: true }).click();
+  await expect(page).toHaveURL(url => url.searchParams.get("subject") === "科学");
+  await expect(details).toHaveCount(2);
   expect(statisticalReads).toBe(0);
-  const locations = await list.getByRole("link", { name: "统计概览", exact: true }).evaluateAll(links => links.map(link => (link as HTMLAnchorElement).pathname));
-  expect(new Set(locations)).toEqual(new Set([`/live/teacher/tasks/${fixture.taskId}/analysis`, `/live/teacher/tasks/${fixture.otherTaskId}/analysis`]));
+  const locations = await details.evaluateAll(links => links.map(link => {
+    const url = new URL((link as HTMLAnchorElement).href);
+    return [url.pathname, url.searchParams.get("view")];
+  }));
+  expect(new Set(locations.map(([pathname]) => pathname))).toEqual(new Set([`/live/teacher/tasks/${fixture.taskId}/analysis`, `/live/teacher/tasks/${fixture.otherTaskId}/analysis`]));
+  expect(locations.map(([, view]) => view)).toEqual(["overview", "overview"]);
   await capture(page, "tasks");
-  await list.locator(`a[href*="${fixture.otherTaskId}/analysis"]`).filter({ hasText: "统计概览" }).click();
+  await details.and(list.locator(`a[href*="${fixture.otherTaskId}/analysis"]`)).click();
   await expect(page.getByTestId("live-analysis-page")).toContainText("暂无完整已阅答卷");
   await activeLearning(page);
 });
 
 test("班级筛选进入分析沿用所选班级，列表仍显示整任务进度", async ({ page }) => {
   await login(page);
-  const detail = await task(page), group = detail.classes.find((item: any) => item.classId === fixture.classIds[0]);
+  const detail = await task(page), group = detail.classes.find(item => item.classId === fixture.classIds[0])!;
   await page.goto(listPath());
   await page.getByRole("textbox", { name: "任务关键词", exact: true }).fill(detail.title);
   await page.getByRole("combobox", { name: "任务班级筛选", exact: true }).press("Enter");
   await page.getByRole("option").filter({ hasText: group.name }).click();
-  await page.getByRole("button", { name: /查询/, exact: false }).click();
+  await page.getByRole("button", { name: "查询任务", exact: true }).click();
   const list = page.getByTestId("live-learning-task-list");
-  await expect(list.getByRole("link", { name: "统计概览", exact: true })).toHaveCount(1);
+  await expect(list.getByRole("link", { name: "查看分析", exact: true })).toHaveCount(1);
   expect(new URL(page.url()).searchParams.get("classId")).toBe(group.classId);
-  await expect(list).toContainText("24");
-  await expect(list).toContainText("22");
-  await list.getByRole("link", { name: "统计概览", exact: true }).click();
-  expect(new URL(page.url()).searchParams.get("classId")).toBe(group.classId);
+  const { submitted, expected, graded } = detail.progress;
+  await expect(list).toContainText(`已交 ${submitted}/${expected} · 已阅 ${graded}/${submitted}`);
+  for (const publishedClass of detail.classes) await expect(list).toContainText(publishedClass.name);
+  await list.getByRole("link", { name: "查看分析", exact: true }).click();
+  await expect(page).toHaveURL(url => url.searchParams.get("view") === "overview" && url.searchParams.get("classId") === group.classId);
   await expect(page.getByTestId("live-analysis-stats")).toBeVisible();
   await expect(page.getByTestId("live-analysis-stats").locator(".metric").first()).toContainText(String(group.expected));
   await expect(page.locator(".analysis-toolbar .el-select")).toContainText(group.name);
@@ -135,16 +163,17 @@ test("返回任务选择恢复同教师内存查询，刷新分析后无记忆�
   await login(page);
   await page.goto(listPath({ page: "2", pageSize: "1", subject: "科学" }));
   const list = page.getByTestId("live-learning-task-list");
-  await expect(list.getByRole("link", { name: "统计概览", exact: true })).toHaveCount(1);
-  await list.getByRole("link", { name: "统计概览", exact: true }).click();
+  const details = list.getByRole("link", { name: "查看分析", exact: true });
+  await expect(details).toHaveCount(1);
+  await details.click();
   await expect(page.getByTestId("live-analysis-page")).toBeVisible();
   await page.getByRole("link", { name: /返回任务选择/ }).click();
   const restored = new URL(page.url());
   expect(restored.searchParams.get("page")).toBe("2");
   expect(restored.searchParams.get("pageSize")).toBe("1");
   expect(restored.searchParams.get("subject")).toBe("科学");
-  await list.getByRole("link", { name: "成绩矩阵", exact: true }).click();
-  await expect(page.getByTestId("live-analysis-matrix")).toBeVisible();
+  await details.click();
+  await openMatrix(page);
   await page.reload();
   await expect(page.getByTestId("live-analysis-matrix")).toBeVisible();
   await page.getByRole("link", { name: /返回任务选择/ }).click();
@@ -158,9 +187,9 @@ test("只读核查进入阅卷，取消与保存草稿回跳保持原位置而�
   await login(page);
   const row = fixture.students.find((student: any) => student.answerIds.includes(fixture.draftAnswerId));
   await page.goto(listPath({ classId: row.classId, keyword: "真实教师阅卷验证" }));
-  await page.getByTestId("live-learning-task-list").getByRole("link", { name: "成绩矩阵", exact: true }).click();
-  const matrix = page.getByTestId("live-analysis-matrix");
-  await expect(matrix).toBeVisible();
+  await page.getByTestId("live-learning-task-list").getByRole("link", { name: "查看分析", exact: true }).click();
+  const matrix = await openMatrix(page);
+  expect(new URL(page.url()).searchParams.get("classId")).toBe(row.classId);
   let formalWrites = 0;
   page.on("request", request => { if (request.method() === "PUT" && /\/grade(?:\?|$)/.test(request.url())) formalWrites++; });
   await matrix.getByRole("button", { name: `${row.name} 第5题 待阅`, exact: true }).click();
@@ -189,16 +218,16 @@ test("筛选空结果和读取失败可恢复，换教师及学生清除入口�
   await page.goto(listPath({ keyword: "不存在的任务名称-学习入口" }));
   const list = page.getByTestId("live-learning-task-list");
   await expect(list).toContainText("没有符合条件的发布任务");
-  await expect(list.getByRole("link", { name: "统计概览", exact: true })).toHaveCount(0);
+  await expect(list.getByRole("link", { name: "查看分析", exact: true })).toHaveCount(0);
   await page.goto(listPath());
-  await expect(list.getByRole("link", { name: "统计概览", exact: true })).toHaveCount(2);
+  await expect(list.getByRole("link", { name: "查看分析", exact: true })).toHaveCount(2);
   await page.route("**/api/v1/teacher/tasks?*", route => route.fulfill({ status: 503, json: { error: { code: "DEPENDENCY_UNAVAILABLE", message: "隔离测试读取失败" } } }));
-  await list.getByRole("button", { name: /刷新/, exact: false }).click();
+  await list.getByRole("button", { name: "刷新任务列表", exact: true }).click();
   await expect(list).toContainText("服务暂时不可用");
-  await expect(list.getByRole("link", { name: "统计概览", exact: true })).toHaveCount(2);
+  await expect(list.getByRole("link", { name: "查看分析", exact: true })).toHaveCount(2);
   await page.unroute("**/api/v1/teacher/tasks?*");
   await list.getByRole("button", { name: /重试/, exact: false }).click();
-  await expect(list.getByRole("link", { name: "统计概览", exact: true })).toHaveCount(2);
+  await expect(list.getByRole("link", { name: "查看分析", exact: true })).toHaveCount(2);
   const second = await context.newPage();
   await second.goto("/live/account");
   await second.getByRole("button", { name: "退出登录", exact: true }).click();
@@ -206,7 +235,7 @@ test("筛选空结果和读取失败可恢复，换教师及学生清除入口�
   await expect(page).toHaveURL(/\/live\/login/);
   await login(second, otherTeacher);
   await expect(page.getByTestId("live-identity")).toContainText("验证教师乙");
-  await expect(list.getByRole("link", { name: "统计概览", exact: true })).toHaveCount(0);
+  await expect(list.getByRole("link", { name: "查看分析", exact: true })).toHaveCount(0);
   await second.getByRole("button", { name: "退出登录", exact: true }).click();
   await expect(second).toHaveURL(/\/live\/login/);
   await expect(page).toHaveURL(/\/live\/login/);
@@ -238,7 +267,7 @@ test("明确退出通知后直接核验为同一教师，旧列表重建且可�
   await login(page);
   await page.goto(listPath());
   const list = page.getByTestId("live-learning-task-list");
-  await expect(list.getByRole("link", { name: "统计概览", exact: true })).toHaveCount(2);
+  await expect(list.getByRole("link", { name: "查看分析", exact: true })).toHaveCount(2);
   const input = page.getByRole("textbox", { name: "任务关键词", exact: true });
   await input.fill("尚未查询的原标签页输入");
   await input.evaluate(element => element.setAttribute("data-before-logout", "old"));
@@ -247,12 +276,12 @@ test("明确退出通知后直接核验为同一教师，旧列表重建且可�
   const checked = page.waitForResponse(response => new URL(response.url()).pathname === "/api/v1/me" && response.status() === 200);
   await other.evaluate(() => { const channel = new BroadcastChannel("qingjuan-live-session"); channel.postMessage({ type: "session-changed", reason: "logout" }); channel.close(); });
   await checked;
-  await expect(list.getByRole("link", { name: "统计概览", exact: true })).toHaveCount(2);
+  await expect(list.getByRole("link", { name: "查看分析", exact: true })).toHaveCount(2);
   await expect(input).toHaveValue("");
   await expect(input).not.toHaveAttribute("data-before-logout", "old");
   await input.fill("真实教师阅卷验证");
   await page.getByRole("button", { name: "查询任务", exact: true }).click();
-  await expect(list.getByRole("link", { name: "统计概览", exact: true })).toHaveCount(1);
+  await expect(list.getByRole("link", { name: "查看分析", exact: true })).toHaveCount(1);
   expect(new URL(page.url()).searchParams.get("keyword")).toBe("真实教师阅卷验证");
   await activeLearning(page);
 });
