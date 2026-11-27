@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import BarChart from "../../shared/components/BarChart.vue";
 import BlocksView from "../questions/BlocksView.vue";
 import AnswerDisplay from "../grading/AnswerDisplay.vue";
@@ -10,19 +10,40 @@ import { useTaskContext } from "../tasks/detail-flow";
 import TaskOverviewPage from "../tasks/TaskOverviewPage.vue";
 import { useLiveSession } from "../session";
 import { learningListTarget } from "../learning/memory";
+import QuestionPerformanceChart from "./QuestionPerformanceChart.vue";
+import QuestionPerformanceDialog from "./QuestionPerformanceDialog.vue";
 import { useAnalytics } from "./flow";
-import { cellLabel, stemSummary } from "./model";
-import type { QuestionAnalysis, ResultRow } from "./types";
+import { cellLabel } from "./model";
+import type { ResultRow } from "./types";
 const f = useAnalytics();
 const session = useLiveSession();
 const { task, availability } = useTaskContext();
 const detailsOpen = ref(false);
+const questionDialogOpen = ref(false);
+const selectedQuestionId = ref<string>();
+const questions = computed(() => f.overview.value?.questions ?? []);
+const questionIndex = computed(() => questions.value.findIndex(question => question.paperItemId === selectedQuestionId.value));
+const selectedQuestion = computed(() => questions.value[questionIndex.value]);
+const questionContent = computed(() => f.paper.value?.items.find(item => item.paperItemId === selectedQuestionId.value)?.content);
 const showingInspector = computed(() => f.location.value.view === "matrix" && !!f.location.value.answerId);
 const groupLabel = computed(() => { const count = f.task.value?.questions.length ?? 0, start = (f.questionPage.value - 1) * 20 + 1; return `第${start}—${Math.min(start + 19, count)}题 / 共${count}题`; });
-function expanded(row: QuestionAnalysis, rows: QuestionAnalysis[]) { if (rows.includes(row) && ["single", "multiple"].includes(row.questionType)) void f.loadPaper(); }
 const cellFor = (row: ResultRow, id: string) => row.cells.find(cell => cell.paperItemId === id)!;
-const optionsFor = (id: string) => f.paper.value?.items.find(item => item.paperItemId === id)?.content.options ?? [];
-const percent = (value: number | null) => value === null ? "—" : `${value}%`;
+
+function openQuestion(id: string) {
+  selectedQuestionId.value = id;
+  questionDialogOpen.value = true;
+  void f.loadPaper();
+}
+
+function stepQuestion(direction: -1 | 1) {
+  const next = questions.value[questionIndex.value + direction];
+  if (next) openQuestion(next.paperItemId);
+}
+
+watch([() => f.location.value.view, () => f.location.value.classId], () => {
+  questionDialogOpen.value = false;
+  selectedQuestionId.value = undefined;
+});
 </script>
 <template>
   <section class="live-analysis-page" data-testid="live-analysis-page">
@@ -76,16 +97,28 @@ const percent = (value: number | null) => value === null ? "—" : `${value}%`;
         <p class="analysis-note">分段按满分的20%划分，左侧分数包含、右侧分数不包含；最后一段包含满分。</p>
       </el-card>
       <el-card shadow="never" class="analysis-card">
-        <div class="section-heading"><div><h2>逐题表现</h2><p>每题按本题正式评分计算，显示有效人数；客观题满分率表示已评分答案中获满分的比例。</p></div></div>
-        <div class="question-group"><strong>{{ groupLabel }}</strong><el-pagination :current-page="f.questionPage.value" :page-size="20" :total="f.task.value?.questions.length ?? 0" layout="prev, pager, next" aria-label="题目分组" @current-change="(page: number) => f.navigate({ questionPage: page })" /></div>
-        <BarChart :labels="f.visibleQuestions.value.map(question => `第${question.order}题`)" :values="f.visibleQuestions.value.map(question => question.rate)" percent title="各题得分率" />
-        <el-table :data="f.visibleQuestions.value" row-key="paperItemId" empty-text="暂无题目数据" @expand-change="expanded">
-          <el-table-column type="expand" width="42"><template #default="{ row }"><div class="question-expanded"><h3>第{{ row.order }}题 · 冻结题面</h3><BlocksView :blocks="row.stem" lazy-images /><template v-if="Object.keys(row.optionCounts).length"><h3>选项人数（全部已交答案）</h3><p class="analysis-note">多选分别计入每个选项，总和可能超过已交人数。</p><el-alert v-if="f.paperError.value" :title="f.paperError.value" type="error" :closable="false"><el-button link type="primary" @click="f.loadPaper">重试读取选项</el-button></el-alert><div v-loading="f.paperLoading.value"><div v-for="(count, id) in row.optionCounts" :key="id" class="option-distribution"><strong>{{ row.questionType === 'judge' ? id === 'true' ? '正确' : '错误' : id }}</strong><BlocksView v-if="optionsFor(row.paperItemId).find(option => option.id === id)" :blocks="optionsFor(row.paperItemId).find(option => option.id === id)!.content" lazy-images /><span>{{ count }}人</span></div></div></template><router-link :to="f.gradingTarget(row)" class="analysis-link">查看本题答卷 →</router-link></div></template></el-table-column>
-          <el-table-column label="题目" min-width="210"><template #default="{ row }"><strong>第{{ row.order }}题 · {{ questionLabels[row.questionType as keyof typeof questionLabels] }}</strong><p class="stem-summary">{{ stemSummary(row.stem) }}</p></template></el-table-column>
-          <el-table-column prop="fullScore" label="满分" width="75" /><el-table-column prop="gradedCount" label="已评分人数" width="105" />
-          <el-table-column label="平均分" width="85"><template #default="{ row }">{{ row.average ?? '—' }}</template></el-table-column><el-table-column label="得分率" width="90"><template #default="{ row }">{{ percent(row.rate) }}</template></el-table-column><el-table-column label="客观题满分率" width="120"><template #default="{ row }">{{ percent(row.correctRate) }}</template></el-table-column><el-table-column prop="unanswered" label="未作答人数" width="105" /><el-table-column label="核查" width="110"><template #default="{ row }"><router-link :to="f.gradingTarget(row)" class="analysis-link">本题答卷</router-link></template></el-table-column>
-        </el-table>
+        <div class="performance-heading">
+          <h2>逐题表现</h2>
+          <div v-if="f.questionPages.value > 1" class="performance-pagination">
+            <span>{{ groupLabel }}</span>
+            <el-pagination :current-page="f.questionPage.value" :page-size="20" :total="questions.length" layout="prev, pager, next" aria-label="题目分组" @current-change="(page: number) => f.navigate({ questionPage: page })" />
+          </div>
+        </div>
+        <QuestionPerformanceChart :questions="f.visibleQuestions.value" :submitted="f.overview.value.stats.submitted" @select="openQuestion" />
       </el-card>
+      <QuestionPerformanceDialog
+        v-model="questionDialogOpen"
+        :question="selectedQuestion"
+        :content="questionContent"
+        :submitted="f.overview.value.stats.submitted"
+        :loading="f.paperLoading.value"
+        :error="f.paperError.value"
+        :has-previous="questionIndex > 0"
+        :has-next="questionIndex < questions.length - 1"
+        :grading-target="selectedQuestion ? f.gradingTarget(selectedQuestion) : undefined"
+        @step="stepQuestion"
+        @retry="f.loadPaper"
+      />
     </template>
     <el-card v-if="f.location.value.view === 'matrix' && f.results.value" shadow="never" class="analysis-card matrix-card" data-testid="live-analysis-matrix">
       <div class="section-heading"><div><h2>学生 × 题目成绩矩阵</h2><p>总分仅在整卷完整已阅后显示。点击已交答案先只读核查，需要改分时再进入阅卷。</p></div></div>
@@ -137,9 +170,13 @@ const percent = (value: number | null) => value === null ? "—" : `${value}%`;
 .analysis-menu-note { max-width: 270px; border-top: 1px solid #dfe7e5; padding: 8px 12px; font-size: 12px; line-height: 1.6; color: #546c74; }
 .analysis-task-details { max-height: 74vh; overflow-y: auto; }
 .analysis-detail-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; overflow-wrap: anywhere; }
-.analysis-note,.section-heading p,.student-secondary,.stem-summary{font-size:12px;color:#71878f;line-height:1.75}
+.performance-heading, .performance-pagination { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
+.performance-heading { justify-content: space-between; margin-bottom: 12px; }
+.performance-pagination { color: #536a72; font-size: 13px; }
+.performance-pagination :deep(.el-pagination) { margin-top: 0; }
+.analysis-note,.section-heading p,.student-secondary{font-size:12px;color:#71878f;line-height:1.75}
 .analysis-note{margin:12px 0}.analysis-alert{margin:16px 0}
-.analysis-card{margin:20px 0;min-width:0}.section-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}h2{font-size:17px;margin:0;color:#294b47}h3{font-size:14px;margin:0 0 14px}.section-heading p{margin:8px 0}.score-metrics{display:flex;gap:22px;font-size:13px;color:#71878f}.score-metrics b{font-size:22px;color:#315c57;margin-left:7px}.question-group{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:16px 0;flex-wrap:wrap;font-size:13px}.question-expanded{padding:20px 32px;background:#f8faf9}.option-distribution{display:flex;gap:12px;align-items:flex-start;margin:12px 0}.option-distribution :deep(.blocks-view){flex:1}.option-distribution>span{white-space:nowrap}.analysis-link{color:#0f766e;display:inline-flex;padding:6px 0}.stem-summary{margin:6px 0 0;overflow-wrap:anywhere}.student-secondary{margin:6px 0 0;overflow-wrap:anywhere}.result-cell{background:transparent;border:1px solid transparent;border-radius:4px;color:#0f766e;cursor:pointer;padding:8px 5px;font-size:13px;white-space:normal;line-height:1.6}.result-cell:hover{border-color:#a1c7c2;background:#edf7f4}.result-cell:focus-visible{outline:2px solid #0f766e;outline-offset:2px}.result-cell.cell-pending{color:#a16207}.result-cell.cell-zero{font-weight:600}.not-submitted{color:#9aa8ab;font-size:12px}.student-pagination{justify-content:flex-end;margin-top:20px;max-width:100%;overflow-x:auto;padding-bottom:5px}.result-table{width:100%;max-width:100%}.matrix-card:deep(.el-card__body){min-width:0}.inspector-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:16px 0 24px}.inspector-heading p{font-size:13px;color:#71878f}.inspector-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.inspector-comparison section{background:#f6f9f8;border:1px solid #e0e8e6;border-radius:8px;padding:20px;min-width:0}.inspector-comparison h3{color:#0f766e}.confirmed-grade{margin:24px 0;font-size:14px;line-height:1.9;white-space:pre-wrap}.confirmed-grade b{font-size:22px;color:#0f766e;margin-left:12px}.rubric{white-space:pre-wrap;line-height:1.8}.analysis-inspector{min-width:0}@media(max-width:1280px){.score-metrics{gap:16px}}
+.analysis-card{margin:20px 0;min-width:0}.section-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}h2{font-size:17px;margin:0;color:#294b47}h3{font-size:14px;margin:0 0 14px}.section-heading p{margin:8px 0}.score-metrics{display:flex;gap:22px;font-size:13px;color:#71878f}.score-metrics b{font-size:22px;color:#315c57;margin-left:7px}.question-group{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:16px 0;flex-wrap:wrap;font-size:13px}.option-distribution{display:flex;gap:12px;align-items:flex-start;margin:12px 0}.option-distribution :deep(.blocks-view){flex:1}.option-distribution>span{white-space:nowrap}.analysis-link{color:#0f766e;display:inline-flex;padding:6px 0}.student-secondary{margin:6px 0 0;overflow-wrap:anywhere}.result-cell{background:transparent;border:1px solid transparent;border-radius:4px;color:#0f766e;cursor:pointer;padding:8px 5px;font-size:13px;white-space:normal;line-height:1.6}.result-cell:hover{border-color:#a1c7c2;background:#edf7f4}.result-cell:focus-visible{outline:2px solid #0f766e;outline-offset:2px}.result-cell.cell-pending{color:#a16207}.result-cell.cell-zero{font-weight:600}.not-submitted{color:#9aa8ab;font-size:12px}.student-pagination{justify-content:flex-end;margin-top:20px;max-width:100%;overflow-x:auto;padding-bottom:5px}.result-table{width:100%;max-width:100%}.matrix-card:deep(.el-card__body){min-width:0}.inspector-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:16px 0 24px}.inspector-heading p{font-size:13px;color:#71878f}.inspector-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.inspector-comparison section{background:#f6f9f8;border:1px solid #e0e8e6;border-radius:8px;padding:20px;min-width:0}.inspector-comparison h3{color:#0f766e}.confirmed-grade{margin:24px 0;font-size:14px;line-height:1.9;white-space:pre-wrap}.confirmed-grade b{font-size:22px;color:#0f766e;margin-left:12px}.rubric{white-space:pre-wrap;line-height:1.8}.analysis-inspector{min-width:0}@media(max-width:1280px){.score-metrics{gap:16px}}
 @media (max-width: 760px) {
   .analysis-header-row { flex-wrap: wrap; }
   .analysis-header-actions { max-width: 100%; flex-wrap: wrap; }

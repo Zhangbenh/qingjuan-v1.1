@@ -44,7 +44,7 @@ async function collapsed(page: Page, compact: boolean) {
   await expect.poll(async () => Math.round((await page.getByTestId("live-sidebar").boundingBox())?.width || 0)).toBe(compact ? 72 : 224);
 }
 
-test("任务第四标签接入真实概览，人数与正式成绩及空任务一致", async ({ page }) => {
+test("任务分析概览按真实数据绘制逐题图表，柱子和题号可打开题目详情", async ({ page }) => {
   await login(page);
   await page.goto(`/live/teacher/tasks/${fixture.taskId}/overview`);
   const tabs = page.getByRole("navigation", { name: "本次任务页面" });
@@ -67,13 +67,75 @@ test("任务第四标签接入真实概览，人数与正式成绩及空任务�
   expect(data.stats).toMatchObject({ expected: 24, submitted: 22, pending: 21, graded: 1, average: 20, max: 20, min: 20, fullScore: 25 });
   await expect(stats).toHaveText(/已交\s*22\s*\/\s*24\s*·\s*已阅\s*1\s*\/\s*22/);
   await expect(page.getByTestId("live-analysis-page")).toContainText(/纳入完整已阅\s*1\s*份/);
-  await expect(page.getByTestId("live-analysis-page")).toContainText("客观题满分率");
   expect(data.questions.map((q: any) => q.questionType)).toEqual(["single", "multiple", "judge", "blank", "essay"]);
+  expect(data.questions[0]).toMatchObject({ rate: 95.45, correctRate: 95.45, unanswered: 0, optionCounts: { A: 22, B: 0 } });
   expect(data.distribution.map((band: any) => band.count)).toEqual([0, 0, 0, 0, 1]);
+  const overview = page.getByTestId("live-analysis-page");
+  const chart = overview.getByTestId("question-performance-chart");
+  const firstQuestion = chart.getByRole("button", { name: /^第1题/ });
+  await expect(chart.getByRole("button")).toHaveCount(fixture.questionCount);
+  await expect(overview.getByRole("table")).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(overview.getByText("作答分布", { exact: true })).toHaveCount(0);
   await page.screenshot({ path: "artifacts/task-analysis/overview-1440.png", fullPage: true, animations: "disabled" });
+
+  await firstQuestion.scrollIntoViewIfNeeded();
+  const overviewUrl = page.url();
+  const overviewScroll = await page.evaluate(() => window.scrollY);
+  await firstQuestion.getByTestId("question-performance-bar").click();
+  const firstDialog = page.getByRole("dialog", { name: "第1题 · 单选题", exact: true });
+  await expect(firstDialog.getByRole("heading", { name: "原题", exact: true })).toBeVisible();
+  await expect(firstDialog.getByRole("heading", { name: "参考答案", exact: true })).toBeVisible();
+  await expect(firstDialog.getByRole("heading", { name: "作答分布", exact: true })).toBeVisible();
+  await expect(firstDialog).toContainText(/客观题满分率\s*95\.45%/);
+  await expect(firstDialog).toContainText(/已作答\s*22\s*人/);
+  await expect(firstDialog).toContainText(/未作答\s*0\s*人/);
+  const original = firstDialog.locator("section").filter({ has: page.getByRole("heading", { name: "原题", exact: true }) });
+  const reference = firstDialog.locator("section").filter({ has: page.getByRole("heading", { name: "参考答案", exact: true }) });
+  await expect(original).toContainText("阅卷验证第1题 · single");
+  await expect(original.getByText("选项甲", { exact: true })).toBeVisible();
+  await expect(original.getByText("选项乙", { exact: true })).toBeVisible();
+  await expect(reference).toContainText(/A\.\s*选项甲/);
+  await expect(firstDialog.getByRole("listitem")).toHaveText([/A\s*22\s*人\s*正确选项/, /^B\s*0\s*人$/]);
+  const images = original.getByAltText("阅卷实验配图", { exact: true });
+  await expect(images).toHaveCount(2);
+  await expect.poll(() => images.evaluateAll(nodes => nodes.every(node => (node as HTMLImageElement).complete && (node as HTMLImageElement).naturalWidth > 0))).toBe(true);
+  await page.screenshot({ path: "artifacts/task-analysis/question-dialog-1440.png", animations: "disabled" });
+
+  await expect(firstDialog.getByRole("button", { name: "上一题", exact: true })).toBeDisabled();
+  await firstDialog.getByRole("button", { name: "下一题", exact: true }).click();
+  const secondDialog = page.getByRole("dialog", { name: "第2题 · 多选题", exact: true });
+  await expect(secondDialog).toContainText("多选题按选项分别计数。");
+  await expect(secondDialog.getByRole("listitem")).toHaveText([/A\s*22\s*人\s*正确选项/, /B\s*22\s*人\s*正确选项/]);
+  const answersLink = secondDialog.getByRole("link", { name: "查看本题答卷", exact: true });
+  const answersLocation = new URL((await answersLink.getAttribute("href"))!, baseURL);
+  expect(answersLocation.pathname).toBe(`/live/teacher/tasks/${fixture.taskId}/grading`);
+  expect(answersLocation.searchParams.get("mode")).toBe("question");
+  expect(answersLocation.searchParams.get("paperItemId")).toBe(fixture.paperItemIds[1]);
+  const returnLocation = new URL(answersLocation.searchParams.get("analysisReturn")!, baseURL);
+  expect(returnLocation.pathname).toBe(new URL(overviewUrl).pathname);
+  expect(returnLocation.searchParams.get("view")).toBe("overview");
+  expect(returnLocation.searchParams.get("questionPage")).toBe("1");
+  await secondDialog.getByRole("button", { name: "上一题", exact: true }).click();
+  await firstDialog.getByRole("button", { name: "关闭此对话框", exact: true }).click();
+  await expect(firstDialog).toBeHidden();
+  await expect(page).toHaveURL(overviewUrl);
+  await expect.poll(async () => Math.abs(await page.evaluate(() => window.scrollY) - overviewScroll)).toBeLessThanOrEqual(2);
+  await expect(firstQuestion).toBeFocused();
+
+  await firstQuestion.getByText("第1题", { exact: true }).click();
+  await expect(firstDialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(firstDialog).toBeHidden();
+  await expect(firstQuestion).toBeFocused();
+
   await page.goto(analysisPath({}, fixture.otherTaskId));
-  await expect(page.getByTestId("live-analysis-page")).toContainText("暂无完整已阅答卷");
+  await expect(overview).toContainText("暂无完整已阅答卷");
   await page.screenshot({ path: "test-results/analysis-empty.png", fullPage: true, animations: "disabled" });
+  await firstQuestion.click();
+  await expect(firstDialog).toContainText("暂无评分");
+  await expect(firstDialog).toContainText(/已作答\s*0\s*人/);
+  await expect(firstDialog).toContainText(/未作答\s*0\s*人/);
 });
 
 test("矩阵正式零分、待阅与未交区分；只读答案核查不写入或清除评分草稿", async ({ page }) => {
