@@ -117,7 +117,6 @@ function paperMenu(command: "reload" | "copy" | "archive" | "delete") {
   if (command === "reload") void reload();
   else void action(command);
 }
-function inPaperLabel(id: string) { return "已入卷 · 第 " + inPaperQuestionNumbers.value.get(id)!.join("、") + " 题"; }
 </script>
 
 <template>
@@ -177,21 +176,22 @@ function inPaperLabel(id: string) { return "已入卷 · 第 " + inPaperQuestion
       <div v-if="!readonly" v-show="!previewMode" ref="workspace" class="paper-workspace" :style="columnStyle">
         <section class="paper-picker" data-testid="paper-picker" aria-label="从题库选题">
           <el-alert v-if="pickerError" :title="pickerError" type="error" :closable="false" class="picker-feedback" role="alert" />
-          <QuestionBankBrowser :key="draft.subject" v-model:directory-collapsed="directoryCollapsed" :paper-subject="draft.subject" :saving="pickerAdding">
+          <QuestionBankBrowser :key="draft.subject" v-model:directory-collapsed="directoryCollapsed" :paper-subject="draft.subject"
+            :paper-question-numbers="inPaperQuestionNumbers" :saving="pickerAdding">
             <template #directory-divider>
               <PaperColumnGrip class="directory-divider" label="调整知识目录宽度" controls="paper-knowledge-directory"
                 :width="columns.directory" :minimum="directoryMinimum" :maximum="columns.directoryMaximum" :direction="1"
                 @resize="resizeDirectory" @reset="resizeDirectory()" />
             </template>
             <template #selection="{ row }">
-              <el-checkbox v-if="!inPaperQuestionNumbers.has(row.id)" :model-value="selectedQuestionIds.has(row.id)"
+              <el-checkbox :model-value="selectedQuestionIds.has(row.id)"
                 :aria-label="'选择题目' + (row.stemPreview || '图片题面')" :disabled="pickerAdding || disabled"
                 @change="(value: string | number | boolean) => togglePicker(row, Boolean(value))" />
             </template>
             <template #actions="{ row }">
-              <span v-if="inPaperQuestionNumbers.has(row.id)" class="in-paper-mark">{{ inPaperLabel(row.id) }}</span>
               <el-button link type="primary" :disabled="pickerAdding || disabled" @click="previewQuestion(row)">预览题目</el-button>
-              <el-button size="small" type="primary" plain :disabled="pickerAdding || disabled" @click="addChosen([row])">
+              <el-button size="small" :type="inPaperQuestionNumbers.has(row.id) ? 'default' : 'primary'" plain
+                :disabled="pickerAdding || disabled" @click="addChosen([row])">
                 {{ inPaperQuestionNumbers.has(row.id) ? '再次加入' : '加入卷末' }}
               </el-button>
             </template>
@@ -314,7 +314,6 @@ function inPaperLabel(id: string) { return "已入卷 · 第 " + inPaperQuestion
 .picker-totals { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 10px; }
 .picker-footer .el-button { margin: 0; }
 .picker-notice { color: #176347; font-size: 12px; }
-.in-paper-mark { color: #176347; background: #eaf6ef; border-radius: 4px; padding: 3px 7px; font-size: 12px; }
 .picker-selection { flex: 0 1 auto; min-height: 42px; max-height: min(148px, 21dvh); overflow: auto; border: 1px solid #dce6e5; border-radius: 6px; background: #fff; }
 .picker-selection h3 { margin: 0; padding: 8px 10px 4px; color: #24484a; font-size: 14px; }
 .picker-selection ol { margin: 0; padding: 0 10px 5px 32px; }

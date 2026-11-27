@@ -318,6 +318,17 @@ test("跨知识目录保留待加入清单，单题与批量按卷末入卷并�
   const navButton = (node: KnowledgeNode) => directory.getByRole("button", { name: node.name, exact: true });
   const row = (source: typeof fixture.a) => browser.locator(`[data-question-id="${source.id}"]`);
   const checkbox = (source: typeof fixture.a) => row(source).getByRole("checkbox", { name: `选择题目${source.stem}`, exact: true });
+  async function expectInPaper(card: Locator, numbers: string) {
+    const label = `已入卷 · 第 ${numbers} 题`;
+    await expect(card).toHaveClass(/\bin-paper\b/);
+    const badge = card.locator(".row-content").getByText(label, { exact: true });
+    await expect(badge).toBeVisible();
+    await expect(card.locator(".row-actions").getByText(label, { exact: true })).toHaveCount(0);
+    expect(await badge.evaluate((element) => {
+      const face = element.closest(".row-content")?.querySelector('[data-testid="bank-question-face"], .stem-preview');
+      return !!face && !!(element.compareDocumentPosition(face) & Node.DOCUMENT_POSITION_FOLLOWING);
+    })).toBe(true);
+  }
   async function selectBranch(branch: typeof fixture.first) {
     await navButton(fixture.unit).click();
     await navButton(branch.lesson).click();
@@ -331,6 +342,7 @@ test("跨知识目录保留待加入清单，单题与批量按卷末入卷并�
   await checkbox(fixture.b).press("Space");
   await expect(checkbox(fixture.b)).toBeChecked();
   await expect(row(fixture.c)).toBeVisible();
+  await expect(row(fixture.c)).not.toHaveClass(/\bin-paper\b/);
   await expect(row(fixture.draft)).toHaveCount(0);
   await expect(batchButton(picker, 2)).toBeEnabled();
   await cancelEdit(await openPaperInfo(page));
@@ -343,7 +355,7 @@ test("跨知识目录保留待加入清单，单题与批量按卷末入卷并�
   await row(fixture.c).getByRole("button", { name: "加入卷末", exact: true }).click();
   await expect(paperQuestionCount(picker, 1)).toBeVisible();
   await expect(checkbox(fixture.b)).toBeChecked();
-  await expect(row(fixture.c).getByText("已入卷 · 第 1 题", { exact: true })).toBeVisible();
+  await expectInPaper(row(fixture.c), "1");
 
   await picker.getByRole("button", { name: "查看清单", exact: true }).click();
   const waitingRows = picker.getByTestId("paper-picker-selection").getByRole("listitem");
@@ -352,10 +364,10 @@ test("跨知识目录保留待加入清单，单题与批量按卷末入卷并�
   await expect(waitingRows.nth(1)).toContainText(fixture.b.stem);
   await batchButton(picker, 2).click();
   await expect(paperQuestionCount(picker, 3)).toBeVisible();
-  await expect(row(fixture.b).getByText("已入卷 · 第 3 题", { exact: true })).toBeVisible();
+  await expectInPaper(row(fixture.b), "3");
 
   await selectBranch(fixture.first);
-  await expect(row(fixture.a).getByText("已入卷 · 第 2 题", { exact: true })).toBeVisible();
+  await expectInPaper(row(fixture.a), "2");
   await expect(checkbox(fixture.a)).toHaveCount(0);
   await row(fixture.a).getByRole("button", { name: "再次加入", exact: true }).click();
   const repeat = page.getByRole("dialog", { name: "重复来源题", exact: true });
@@ -364,12 +376,34 @@ test("跨知识目录保留待加入清单，单题与批量按卷末入卷并�
   await row(fixture.a).getByRole("button", { name: "再次加入", exact: true }).click();
   await confirm(page, "重复来源题");
   await expect(paperQuestionCount(picker, 4)).toBeVisible();
-  await expect(row(fixture.a).getByText("已入卷 · 第 2、4 题", { exact: true })).toBeVisible();
+  await expectInPaper(row(fixture.a), "2、4");
+  const browseBackground = await row(fixture.a).evaluate((card) => getComputedStyle(card).backgroundColor);
+
+  await picker.getByRole("combobox", { name: "搜索范围", exact: true }).selectOption("all");
+  await picker.getByRole("textbox", { name: "题库关键词", exact: true }).fill(fixture.a.stem);
+  await picker.getByRole("button", { name: "查询题目", exact: true }).click();
+  const result = picker.getByTestId("question-bank-results").locator(`[data-question-id="${fixture.a.id}"]`);
+  await expectInPaper(result, "2、4");
+  await expect(result).toHaveCSS("background-color", browseBackground);
+  await expect(result.getByRole("button", { name: "再次加入", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "第4题上移", exact: true }).click();
+  await expectInPaper(result, "2、3");
+  await page.getByRole("button", { name: "第3题下移", exact: true }).click();
+  await expectInPaper(result, "2、4");
 
   await expect(page.locator(".paper-queue-row .queue-question > .blocks-view .block-text")).toHaveText([fixture.c.stem, fixture.a.stem, fixture.b.stem, fixture.a.stem]);
   const paper = await read(page, await save(page));
   expect(paper.items.map((item: { sourceQuestionId: string }) => item.sourceQuestionId)).toEqual([fixture.c.id, fixture.a.id, fixture.b.id, fixture.a.id]);
   expect(paper.items[1].paperItemId).not.toBe(paper.items[3].paperItemId);
+
+  await page.getByRole("button", { name: "移除第4题", exact: true }).click();
+  await confirm(page, "移除卷内题目");
+  await expectInPaper(result, "2");
+  await page.getByRole("button", { name: "移除第2题", exact: true }).click();
+  await confirm(page, "移除卷内题目");
+  await expect(result).not.toHaveClass(/\bin-paper\b/);
+  await expect(result.getByText(/已入卷/)).toHaveCount(0);
+  await expect(result.getByRole("button", { name: "加入卷末", exact: true })).toBeVisible();
 });
 
 test("试卷列表先填基本信息再组卷，暂存修改可以取消或应用", async ({ page }) => {

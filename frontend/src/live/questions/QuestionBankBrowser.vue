@@ -5,7 +5,7 @@ import { useQuestionBankBrowser } from "./bank-browser-flow";
 import { questionLabels, type QuestionSummary } from "./types";
 import QuestionBankRow from "./QuestionBankRow.vue";
 
-const props = defineProps<{ saving: boolean; paperSubject?: string }>();
+const props = defineProps<{ saving: boolean; paperSubject?: string; paperQuestionNumbers?: ReadonlyMap<string, readonly number[]> }>();
 defineSlots<{
   selection?(props: { row: QuestionSummary }): unknown;
   actions?(props: { row: QuestionSummary }): unknown;
@@ -78,6 +78,7 @@ const searchPlaceholder = computed(() => ({ book: "搜索本册题目", director
             <p v-if="node.nodeType === 'book' && !populated.has(node.id)" class="bank-empty">这本教材暂无已归类的题目。</p>
             <template v-if="node.nodeType === 'point' && lessonId">
               <QuestionBankRow v-for="row in lessons.get(lessonId)?.rows.get(node.id)" :key="row.id" :row="row" :saving="saving"
+                :paper-numbers="paperQuestionNumbers?.get(row.id)"
                 @preview="emit('preview', $event)" @edit="emit('edit', $event)" @status="emit('status', $event)">
                 <template v-if="$slots.selection" #selection><slot name="selection" :row="row" /></template>
                 <template v-if="$slots.actions" #actions><slot name="actions" :row="row" /></template>
@@ -108,6 +109,7 @@ const searchPlaceholder = computed(() => ({ book: "搜索本册题目", director
         </el-alert>
         <template v-else-if="results">
           <QuestionBankRow v-for="row in results.items" :key="row.id" :row="row" :saving="saving"
+            :paper-numbers="paperQuestionNumbers?.get(row.id)"
             @preview="emit('preview', $event)" @edit="emit('edit', $event)" @status="emit('status', $event)">
             <template v-if="$slots.selection" #selection><slot name="selection" :row="row" /></template>
             <template v-if="$slots.actions" #actions><slot name="actions" :row="row" /></template>

@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
+import { CircleCheckFilled } from "@element-plus/icons-vue";
 import BlocksView from "./BlocksView.vue";
 import { questionLabels, type QuestionSummary } from "./types";
-defineProps<{ row: QuestionSummary; saving: boolean }>();
+const props = defineProps<{ row: QuestionSummary; saving: boolean; paperNumbers?: readonly number[] }>();
+const paperLabel = computed(() => props.paperNumbers?.length ? `已入卷 · 第 ${props.paperNumbers.join("、")} 题` : "");
 const emit = defineEmits<{ preview: [id: string]; edit: [id: string]; status: [row: QuestionSummary] }>();
 const faceWindow = ref<HTMLElement>(), faceContent = ref<HTMLElement>(), clipped = ref(false);
 watch(faceContent, (content, _previous, onCleanup) => {
@@ -18,9 +20,13 @@ watch(faceContent, (content, _previous, onCleanup) => {
 </script>
 
 <template>
-  <article class="bank-row" :data-question-id="row.id">
-    <div v-if="$slots.selection" class="row-selection"><slot name="selection" /></div>
+  <article class="bank-row" :class="{ 'in-paper': paperLabel }" :data-question-id="row.id">
+    <div v-if="$slots.selection && !paperLabel" class="row-selection"><slot name="selection" /></div>
     <div class="row-content">
+      <div v-if="paperLabel" class="row-paper-status" :title="paperLabel">
+        <el-icon aria-hidden="true"><CircleCheckFilled /></el-icon>
+        <span>{{ paperLabel }}</span>
+      </div>
       <template v-if="row.face && (row.face.stem.length || row.face.options.length)">
         <div ref="faceWindow" class="bank-face" :class="{ clipped }" data-testid="bank-question-face">
           <div ref="faceContent">
@@ -40,7 +46,7 @@ watch(faceContent, (content, _previous, onCleanup) => {
       <div class="row-details">
         <span>{{ row.questionType ? questionLabels[row.questionType] : '题型待确定' }}</span>
         <span v-if="row.defaultScore !== null">{{ row.defaultScore }} 分</span>
-        <span class="row-status" :class="row.status">{{ row.status === 'active' ? '可用' : row.status === 'draft' ? '草稿' : '已归档' }}</span>
+        <span v-if="!paperLabel" class="row-status" :class="row.status">{{ row.status === 'active' ? '可用' : row.status === 'draft' ? '草稿' : '已归档' }}</span>
         <slot name="paths" />
       </div>
     </div>
@@ -69,6 +75,10 @@ watch(faceContent, (content, _previous, onCleanup) => {
 .bank-row:has(> .row-selection) { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: start; gap: 6px 8px; }
 .bank-row:has(> .row-selection) .row-actions { grid-column: 2; margin-top: 0; }
 .bank-row:has(.row-selection input:checked) { border-color: #4c9c90; background: #f4faf8; }
+.bank-row.in-paper { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; border-color: #84b7a7; border-inline-start: 4px solid #0f766e; background: #eaf6f1; }
+.row-paper-status { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; margin-bottom: 7px; padding: 3px 8px; border-radius: 4px; background: #17634f; color: #fff; font-size: 12px; font-weight: 650; line-height: 1.5; }
+.row-paper-status .el-icon { flex: none; }
+.row-paper-status span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-selection :deep(.el-checkbox) { height: 22px; margin: 0; }
 .stem-preview { white-space: pre-wrap; overflow-wrap: anywhere; color: #243942; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .bank-face { max-height: 30rem; overflow: hidden; color: #243942; }
