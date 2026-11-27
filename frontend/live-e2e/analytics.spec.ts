@@ -52,7 +52,7 @@ test("任务第四标签接入真实概览，人数与正式成绩及空任务�
   await tabs.getByRole("link", { name: "分析", exact: true }).click();
   await expect(page).toHaveURL(/\/analysis/);
   await expect(page.getByRole("navigation", { name: "本次任务页面", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "学情分析分区", exact: true }).getByRole("link")).toHaveCount(4);
+  await expect(page.getByRole("navigation", { name: "学情分析分区", exact: true })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "真实服务导航", exact: true }).getByRole("link", { name: "学情分析", exact: true })).toHaveAttribute("aria-current", "page");
   const stats = page.getByTestId("live-analysis-stats");
   await expect(stats).toBeVisible();
@@ -65,9 +65,7 @@ test("任务第四标签接入真实概览，人数与正式成绩及空任务�
   expect(gradingLocation.searchParams.get("analysisReturn")).toContain(`/live/teacher/tasks/${fixture.taskId}/analysis`);
   const data = await read(page, "analysis");
   expect(data.stats).toMatchObject({ expected: 24, submitted: 22, pending: 21, graded: 1, average: 20, max: 20, min: 20, fullScore: 25 });
-  await expect(stats).toContainText("24");
-  await expect(stats).toContainText("22");
-  await expect(stats).toContainText("21");
+  await expect(stats).toHaveText(/已交\s*22\s*\/\s*24\s*·\s*已阅\s*1\s*\/\s*22/);
   await expect(page.getByTestId("live-analysis-page")).toContainText(/纳入完整已阅\s*1\s*份/);
   await expect(page.getByTestId("live-analysis-page")).toContainText("客观题满分率");
   expect(data.questions.map((q: any) => q.questionType)).toEqual(["single", "multiple", "judge", "blank", "essay"]);
@@ -87,6 +85,7 @@ test("矩阵正式零分、待阅与未交区分；只读答案核查不写入�
   await page.goto(analysisPath({ view: "matrix", pageSize: "100" }));
   const matrix = page.getByTestId("live-analysis-matrix");
   await expect(matrix).toBeVisible();
+  await expect(page.getByTestId("live-analysis-stats")).toHaveCount(0);
   await page.screenshot({ path: "artifacts/task-analysis/matrix-1440.png", fullPage: true, animations: "disabled" });
   await page.goto(analysisPath({ view: "matrix", pageSize: "100", answerId: fixture.draftAnswerId }));
   await expect(matrix).toContainText("未开始");
@@ -150,10 +149,14 @@ test("分析三桌面尺寸和两种侧栏下只局部横向滚动，图文核�
     await page.setViewportSize({ width: width!, height: height! });
     await page.goto(analysisPath({ view: "matrix", pageSize: "100" }));
     await expect(page.getByTestId("live-analysis-matrix")).toBeVisible();
+    const heading = page.getByTestId("live-analysis-heading");
     for (const compact of [false, true]) {
       await collapsed(page, compact);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      await expect(page.getByRole("button", { name: "刷新分析", exact: true })).toBeInViewport();
+      await expect(heading.getByRole("combobox", { name: "分析班级", exact: true })).toBeInViewport();
+      await expect(heading.getByRole("button", { name: "任务详情", exact: true })).toBeInViewport();
+      await expect(heading.getByRole("button", { name: "更多", exact: true })).toBeInViewport();
+      expect((await heading.boundingBox())!.height).toBeLessThanOrEqual(120);
       await page.screenshot({ path: `test-results/analysis-${width}-${compact ? "compact" : "expanded"}.png`, fullPage: true, animations: "disabled" });
     }
   }
@@ -203,8 +206,9 @@ test("切班迟到响应不覆盖新范围；同范围刷新失败保留旧结�
     else if (classId === secondClass && failed) await route.fulfill({ status: 503, json: { error: { code: "DEPENDENCY_UNAVAILABLE", message: "隔离测试读取失败" } } });
     else await route.continue();
   });
+  const heading = page.getByTestId("live-analysis-heading");
   const choose = async (className: string) => {
-    await page.getByRole("combobox", { name: "分析班级", exact: true }).press("Enter");
+    await heading.getByRole("combobox", { name: "分析班级", exact: true }).press("Enter");
     await page.getByRole("option", { name: className, exact: true }).click();
   };
   await choose(first.items[0].student.className);
@@ -216,7 +220,8 @@ test("切班迟到响应不覆盖新范围；同范围刷新失败保留旧结�
   await expect.poll(() => new URL(page.url()).searchParams.get("classId")).toBe(secondClass);
   await expect(page.getByTestId("live-analysis-matrix").getByText(first.items[0].student.name, { exact: true })).toHaveCount(0);
   failed = true;
-  await page.getByRole("button", { name: "刷新分析", exact: true }).click();
+  await heading.getByRole("button", { name: "更多", exact: true }).click();
+  await page.getByRole("menuitem", { name: "刷新分析", exact: true }).click();
   await expect(page.getByTestId("live-analysis-page")).toContainText("当前保留上次结果");
   await expect(page.getByTestId("live-analysis-matrix")).toContainText(second.items[0].student.name);
   await page.route(`**/api/v1/teacher/tasks/${fixture.taskId}/analysis?*`, route => route.fulfill({ status: 503, json: { error: { code: "DEPENDENCY_UNAVAILABLE", message: "隔离测试概览读取失败" } } }));

@@ -131,13 +131,20 @@ test("班级筛选进入分析沿用所选班级，列表仍显示整任务进�
   for (const publishedClass of detail.classes) await expect(list).toContainText(publishedClass.name);
   await list.getByRole("link", { name: "查看分析", exact: true }).click();
   await expect(page).toHaveURL(url => url.searchParams.get("view") === "overview" && url.searchParams.get("classId") === group.classId);
-  await expect(page.getByTestId("live-analysis-stats")).toBeVisible();
-  await expect(page.getByTestId("live-analysis-stats").locator(".metric").first()).toContainText(String(group.expected));
-  await expect(page.locator(".analysis-toolbar .el-select")).toContainText(group.name);
+  const response = await page.request.get(`/api/v1/teacher/tasks/${detail.taskId}/analysis?classId=${group.classId}`);
+  expect(response.status()).toBe(200);
+  const { stats } = await response.json();
+  expect(stats.expected).toBe(group.expected);
+  await expect(page.getByTestId("live-analysis-stats")).toHaveText(`已交 ${stats.submitted}/${group.expected} · 已阅 ${stats.graded}/${stats.submitted}`);
+  const heading = page.getByTestId("live-analysis-heading");
+  await expect(heading.getByRole("combobox", { name: "分析班级", exact: true })).toBeVisible();
+  await expect(heading.getByText(group.name, { exact: true })).toBeVisible();
 });
 
-test("分析采用轻外壳，旧地址与任务快捷入口可用，任务管理仍在原页面", async ({ page }) => {
+test("任务入口沿用班级，任务详情在分析页只读打开并保留分析位置", async ({ page }) => {
   await login(page);
+  const detail = await task(page);
+  const selectedClass = detail.classes.find(group => group.classId === fixture.classIds[1])!;
   await page.goto(`/live/teacher/tasks/${fixture.taskId}/overview?classId=${fixture.classIds[1]}`);
   const taskTabs = page.getByRole("navigation", { name: "本次任务页面", exact: true });
   await expect(taskTabs.getByRole("link")).toHaveCount(4);
@@ -147,16 +154,35 @@ test("分析采用轻外壳，旧地址与任务快捷入口可用，任务管�
   await activeLearning(page);
   expect(new URL(page.url()).searchParams.get("classId")).toBe(fixture.classIds[1]);
   await expect(page.getByRole("navigation", { name: "本次任务页面", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "学情分析分区", exact: true }).getByRole("link")).toHaveCount(4);
+  await expect(page.getByRole("navigation", { name: "学情分析分区", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "结束整个任务", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "查看任务试卷", exact: true })).toHaveCount(0);
   const heading = page.getByTestId("live-analysis-heading");
   await expect(heading.getByRole("link", { name: "进入阅卷", exact: true })).toBeVisible();
-  await expect(heading.getByRole("link", { name: "任务详情", exact: true })).toBeVisible();
+  await expect(heading.getByRole("combobox", { name: "分析班级", exact: true })).toBeVisible();
+  await expect(heading.getByText(selectedClass.name, { exact: true })).toBeVisible();
   await capture(page, "analysis");
-  await heading.getByRole("link", { name: "任务详情", exact: true }).click();
-  await expect(page).toHaveURL(/\/overview\?/);
-  await expect(page.getByRole("navigation", { name: "真实服务导航", exact: true }).getByRole("link", { name: "试卷任务", exact: true })).toHaveAttribute("aria-current", "page");
+  const analysisLocation = page.url();
+  const writes: string[] = [];
+  page.on("request", request => {
+    if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method()) && new URL(request.url()).pathname.startsWith("/api/v1/teacher/tasks/")) writes.push(request.method());
+  });
+  await heading.getByRole("button", { name: "任务详情", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "任务详情", exact: true });
+  await expect(dialog).toBeVisible();
+  for (const label of ["固定接收范围", "时间设置", "任务说明"]) await expect(dialog).toContainText(label);
+  for (const group of detail.classes) await expect(dialog).toContainText(group.name);
+  if (detail.instructions) await expect(dialog).toContainText(detail.instructions);
+  await expect(dialog.getByRole("textbox")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "结束整个任务", exact: true })).toHaveCount(0);
+  await expect(page).toHaveURL(analysisLocation);
+  await dialog.screenshot({ path: "artifacts/learning-entry/analysis-task-details-1440.png", animations: "disabled" });
+  await dialog.getByRole("button", { name: "关闭此对话框", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(analysisLocation);
+  await expect(heading.getByText(selectedClass.name, { exact: true })).toBeVisible();
+  await activeLearning(page);
+  expect(writes).toEqual([]);
 });
 
 test("返回任务选择恢复同教师内存查询，刷新分析后无记忆则回默认列表", async ({ page }) => {
@@ -253,7 +279,11 @@ test("三个桌面尺寸及两种侧栏下入口、分析与占位没有整页�
     await page.setViewportSize({ width: width!, height: height! });
     for (const path of [listPath(), analysisPath({ view: "matrix", pageSize: "100" }), "/live/teacher/learning/students"]) {
       await page.goto(path);
-      await expect(page.getByRole("navigation", { name: "学情分析分区", exact: true })).toBeVisible();
+      const sections = page.getByRole("navigation", { name: "学情分析分区", exact: true });
+      if (path.includes("/analysis?")) {
+        await expect(sections).toHaveCount(0);
+        await expect(page.getByTestId("live-analysis-heading")).toBeVisible();
+      } else await expect(sections.getByRole("link")).toHaveCount(4);
       for (const folded of [false, true]) {
         await compact(page, folded);
         await activeLearning(page);

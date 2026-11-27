@@ -5,9 +5,7 @@ import PaperPreview from "../papers/PaperPreview.vue";
 import { useTaskDetail, taskContext } from "./detail-flow";
 import { availabilityLabels, formatBeijing } from "./timing";
 import { gradingEntry } from "./grading-entry";
-import { analysisLocation, analysisQuery } from "../analytics/location";
 import { useLiveSession } from "../session";
-import LearningNavigation from "../learning/LearningNavigation.vue";
 import { learningListTarget } from "../learning/memory";
 const f = useTaskDetail();
 const session = useLiveSession();
@@ -16,13 +14,6 @@ const isGrading = computed(() => f.route.meta.liveGrading === true);
 const isAnalysis = computed(() => f.route.meta.liveAnalysis === true);
 watch(isAnalysis, (active) => { if (active) f.preview.value = false; }, { immediate: true });
 const entry = computed(() => f.task.value ? gradingEntry(f.task.value) : null);
-// Analysis has its own calculation time. Do not repeat older A37 counters here.
-const analysisEntry = computed(() => {
-  const task = f.task.value;
-  if (!task || !isAnalysis.value) return null;
-  const position = analysisLocation(f.route.query);
-  return { path: `/live/teacher/tasks/${task.taskId}/grading`, query: { mode: "student", reviewStatus: "all", ...(position.classId ? { classId: position.classId } : {}), analysisReturn: `/live/teacher/tasks/${task.taskId}/analysis?${new URLSearchParams(analysisQuery(position))}` } };
-});
 function manageTask(action: string) {
   if (action === "refresh") void f.load();
   if (action === "preview") f.preview.value = true;
@@ -31,17 +22,7 @@ function manageTask(action: string) {
 </script>
 <template>
   <section class="live-task-detail" :class="{ 'task-is-grading': isGrading }">
-    <div v-if="isAnalysis" class="analysis-task-heading">
-      <LearningNavigation active="tasks" />
-      <router-link :to="learningListTarget(session.principalKey)" class="task-back">← 返回任务选择</router-link>
-      <PageHeading :title="f.task.value?.title || '试卷分析'" description="查看本次发布的成绩与逐题表现。" class="task-detail-heading" data-testid="live-analysis-heading">
-        <template #actions>
-          <el-tag v-if="f.task.value" :type="f.availability.value === 'active' ? 'success' : 'info'">{{ availabilityLabels[f.availability.value!] }}</el-tag>
-          <router-link v-if="f.task.value" :to="{ path: `/live/teacher/tasks/${f.task.value.taskId}/overview`, query: analysisLocation(f.route.query).classId ? { classId: analysisLocation(f.route.query).classId } : {} }" class="el-button">任务详情</router-link>
-          <router-link v-if="analysisEntry" :to="analysisEntry" class="el-button el-button--primary task-grade-entry">进入阅卷</router-link>
-        </template>
-      </PageHeading>
-    </div>
+    <router-link v-if="isAnalysis && !f.task.value" :to="learningListTarget(session.principalKey)" class="task-back">← 返回任务选择</router-link>
     <div v-else-if="isGrading" class="grading-task-heading">
       <div class="grading-task-title"><router-link to="/live/teacher/tasks" class="task-back">← 全部任务</router-link><h1 :title="f.task.value?.title">{{ f.task.value?.title || '教师阅卷' }}</h1></div>
       <div class="grading-task-management">
@@ -56,7 +37,7 @@ function manageTask(action: string) {
         </el-dropdown>
       </div>
     </div>
-    <template v-else>
+    <template v-else-if="!isAnalysis">
       <router-link to="/live/teacher/tasks" class="task-back">← 全部试卷任务</router-link>
       <PageHeading :title="f.task.value?.title || '试卷任务'" description="围绕固定试卷与接收名单跟进本次发布。" class="task-detail-heading">
         <template #actions>
@@ -73,7 +54,7 @@ function manageTask(action: string) {
     <el-alert v-if="f.error.value" :title="f.error.value" type="error" :closable="false" class="task-alert"><el-button link type="primary" :disabled="f.closing.value" @click="f.load">重新读取任务</el-button></el-alert>
     <el-skeleton v-if="f.loading.value && !f.task.value" :rows="6" animated />
     <template v-if="f.task.value">
-      <p v-if="!isGrading" class="muted task-context">{{ f.task.value.paperTitle }} · {{ f.task.value.subject }} · {{ f.task.value.progress.questionCount }}题 · {{ f.task.value.paper.fullScore }}分 · {{ formatBeijing(f.task.value.publishedAt) }}发布</p>
+      <p v-if="!isGrading && !isAnalysis" class="muted task-context">{{ f.task.value.paperTitle }} · {{ f.task.value.subject }} · {{ f.task.value.progress.questionCount }}题 · {{ f.task.value.paper.fullScore }}分 · {{ formatBeijing(f.task.value.publishedAt) }}发布</p>
       <nav v-if="!isAnalysis" class="live-task-tabs" aria-label="本次任务页面">
         <router-link :to="{ path: `/live/teacher/tasks/${f.task.value.taskId}/overview`, query: f.route.query.classId ? { classId: f.route.query.classId } : {} }">任务概览</router-link>
         <router-link :to="{ path: `/live/teacher/tasks/${f.task.value.taskId}/collection`, query: f.route.query.classId ? { classId: f.route.query.classId } : {} }">收卷名单</router-link>
