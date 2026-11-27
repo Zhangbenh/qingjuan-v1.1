@@ -42,7 +42,7 @@ watch(() => [session.principalKey, session.workspaceEpoch] as const, ([next, epo
 }, { immediate: true });
 let stopSync: (() => void) | undefined;
 let exitCheck: (() => Promise<boolean>) | undefined;
-let loggingOut = false;
+const loggingOut = ref(false);
 let redirectingToLogin = false;
 provide(registerExitCheck, (check) => { exitCheck = check; return () => { if (exitCheck === check) exitCheck = undefined; }; });
 onMounted(() => { stopSync = session.beginBrowserSync(clearPrivateMemory, (role) => businessLoginReturn(route, role)); });
@@ -50,7 +50,7 @@ onUnmounted(() => stopSync?.());
 watch(() => (session.checking || !!session.error) && !!session.principalKey, (blocked) => document.body.classList.toggle("live-session-blocked", blocked), { immediate: true });
 onUnmounted(() => document.body.classList.remove("live-session-blocked"));
 watch(() => [session.user?.id, session.checking, session.busy, session.error, route.path], () => {
-  if (session.checking || session.busy || loggingOut) return;
+  if (session.checking || session.busy || loggingOut.value) return;
   if (session.error && session.principalKey) return;
   if (!session.user && !route.meta.livePublic) {
     if (redirectingToLogin) return;
@@ -68,7 +68,7 @@ watch(() => [session.user?.id, session.checking, session.busy, session.error, ro
 async function logout() {
   if (exitCheck && !(await exitCheck())) return;
   actionError.value = "";
-  loggingOut = true;
+  loggingOut.value = true;
   try {
     await session.logout();
     await router.replace({ path: "/live/login", query: { notice: "已退出登录。" } });
@@ -82,7 +82,7 @@ async function logout() {
         await router.replace({ path: "/live/login", query: { reason: actionError.value || session.error || "登录已失效，请重新登录。" } });
       }
     } catch (failure) { actionError.value = liveErrorMessage(failure); }
-    finally { loggingOut = false; }
+    finally { loggingOut.value = false; }
   }
 }
 </script>
@@ -107,7 +107,7 @@ async function logout() {
             <span class="live-identity" data-testid="live-identity"><b>{{ session.user.name }}</b><small> · {{ session.user.role === 'teacher' ? '教师' : '学生' }}</small></span>
             <router-link v-if="session.user.role === 'student'" to="/live/student/tasks" class="live-account-link">我的试卷</router-link>
             <router-link to="/live/account" class="live-account-link">账户</router-link>
-            <el-button :loading="session.busy" :disabled="session.checking" @click="logout">退出登录</el-button>
+            <el-button :loading="loggingOut" :disabled="session.busy || session.checking" @click="logout">退出登录</el-button>
           </template>
         </div>
       </header>

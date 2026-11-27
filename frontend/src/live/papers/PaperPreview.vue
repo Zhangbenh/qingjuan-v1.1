@@ -1,17 +1,20 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import QuestionPreview from "../questions/QuestionPreview.vue";
 import type { MediaAsset } from "../questions/types";
 import type { PaperDraft } from "./types";
 import { paperTotal } from "./model";
-const props = defineProps<{ draft: PaperDraft; assets?: Record<string, MediaAsset>; page?: number }>();
+const props = defineProps<{ draft: PaperDraft; assets?: Record<string, MediaAsset>; page?: number; active?: boolean }>();
 const emit = defineEmits<{ page: [page: number] }>();
 const references = ref(false);
+const panel = ref<HTMLElement>();
 const currentPage = computed(() => Math.max(1, Math.min(props.page || 1, Math.ceil(props.draft.items.length / 10) || 1)));
 const visibleItems = computed(() => props.draft.items.slice((currentPage.value - 1) * 10, currentPage.value * 10));
+watch(currentPage, () => panel.value?.scrollTo({ top: 0 }));
+watch(() => props.active, (active) => { if (active === false) references.value = false; });
 </script>
 <template>
-  <article class="paper-preview">
+  <article ref="panel" class="paper-preview">
     <header><h2>{{ draft.title || '未命名试卷' }}</h2><p class="muted">{{ draft.subject || '未填学科' }} · {{ draft.items.length }}题 · {{ paperTotal(draft) ?? '分值待核对' }}分</p><p class="paper-description">{{ draft.description }}</p><el-switch v-model="references" active-text="显示参考答案与评分说明" aria-label="显示试卷参考答案" /></header>
     <el-empty v-if="!draft.items.length" description="这是空草稿，尚未加入题目" />
     <section v-for="(item, index) in visibleItems" :key="item.key" class="paper-preview-item"><h3>第{{ (currentPage - 1) * 10 + index + 1 }}题 · {{ item.scoreInput }}分</h3><QuestionPreview :question="item.question" :assets="assets" :score-text="item.scoreInput" :show-reference="references" lazy-images /></section>

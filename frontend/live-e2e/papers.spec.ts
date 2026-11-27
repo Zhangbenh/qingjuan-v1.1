@@ -307,6 +307,106 @@ test("已有试卷加题后保存，提交和重读保持工作区、保存按�
   }
 });
 
+test("整卷预览等图和往返编排时保持版面与滚动位置", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page);
+  const subject = `预览位置-${suffix}`;
+  await sources(page, subject, ["essay", "judge"]);
+  await start(page, `预览位置-${suffix}`, subject);
+  await addAll(page, 2);
+
+  const firstEdit = await openQuestion(page, 1);
+  await firstEdit.getByLabel("题干上传图片", { exact: true }).setInputFiles(await pngFile(page));
+  await expect(firstEdit.locator(".asset-status")).toContainText("待上传");
+  await finishQuestion(firstEdit);
+  const secondEdit = await openQuestion(page, 2);
+  await secondEdit.getByRole("textbox", { name: "题干文字 1", exact: true }).fill(
+    Array.from({ length: 36 }, (_, index) => `实验记录 ${index + 1}。比较观察结果并说明理由。`).join("\n"),
+  );
+  await finishQuestion(secondEdit);
+  const saved = await read(page, await save(page));
+  const mediaId = saved.items[0].content.stem.find((block: { type: string }) => block.type === "image")?.mediaId;
+  expect(mediaId).toMatch(/^[0-9a-f-]+$/);
+
+  const editor = page.locator(".paper-workspace");
+  const editorImage = editor.locator(".paper-queue-row").first().getByRole("img", { name: "题目配图" });
+  const decoded = (image: Locator) => image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0);
+  await expect(editorImage).toBeVisible();
+  await expect.poll(() => decoded(editorImage)).toBe(true);
+  // Make the classic scrollbar width measurable even on platforms with overlay scrollbars.
+  await page.addStyleTag({ content: "html::-webkit-scrollbar, .paper-preview-scroll::-webkit-scrollbar { width: 14px; }" });
+
+  const bar = page.locator(".paper-bar");
+  const preview = page.locator(".paper-preview-card");
+  const viewport = preview.locator(".paper-preview-scroll");
+  const firstFigure = preview.locator(".paper-preview-item").first().locator("figure");
+  const secondQuestion = preview.locator(".paper-preview-item").nth(1);
+  const previewImage = firstFigure.getByRole("img", { name: "题目配图" });
+  async function box(locator: Locator) {
+    const rect = await locator.boundingBox();
+    expect(rect).not.toBeNull();
+    return rect!;
+  }
+  function expectSameBox(actual: Awaited<ReturnType<typeof box>>, original: Awaited<ReturnType<typeof box>>, label: string) {
+    for (const key of ["x", "y", "width", "height"] as const) {
+      expect.soft(Math.abs(actual[key] - original[key]), `${label} ${key}`).toBeLessThanOrEqual(1);
+    }
+  }
+  const editorBox = await box(editor);
+  const barBox = await box(bar);
+
+  let releaseMedia!: () => void;
+  const holdMedia = new Promise<void>((resolve) => { releaseMedia = resolve; });
+  let reads = 0;
+  const matchingImage = (url: URL) => url.pathname === `/api/v1/media/${mediaId}/content`;
+  const handler = async (route: Route) => {
+    if (route.request().method() === "GET" && ++reads === 1) await holdMedia;
+    await route.continue();
+  };
+  await page.route(matchingImage, handler);
+  try {
+    await page.getByRole("button", { name: "整卷预览", exact: true }).click();
+    await expect(preview).toBeVisible();
+    await expect(editor).toBeHidden();
+    await expect.poll(() => reads).toBe(1);
+    await expect(firstFigure.getByRole("status")).toHaveText("正在读取图片…");
+
+    const pendingFigure = await box(firstFigure);
+    const pendingSecond = await box(secondQuestion);
+    expectSameBox(await box(bar), barBox, "图片读取时的卷头");
+    expectSameBox(await box(preview), editorBox, "编排与预览外框");
+
+    releaseMedia();
+    await expect(previewImage).toBeVisible();
+    await expect.poll(() => decoded(previewImage)).toBe(true);
+    expectSameBox(await box(bar), barBox, "图片解码后的卷头");
+    expectSameBox(await box(preview), editorBox, "图片解码后的预览外框");
+    expectSameBox(await box(firstFigure), pendingFigure, "图片占位");
+    expectSameBox(await box(secondQuestion), pendingSecond, "下一题");
+
+    const imageUrl = await previewImage.getAttribute("src");
+    await viewport.evaluate((element) => element.setAttribute("data-preview-regression", "original"));
+    const scrollTop = await viewport.evaluate((element) => {
+      element.scrollTop = 275;
+      return element.scrollTop;
+    });
+    expect(scrollTop).toBeGreaterThan(0);
+    await page.getByRole("button", { name: "返回编排", exact: true }).click();
+    await expect(editor).toBeVisible();
+    await expect(preview).toBeHidden();
+    expectSameBox(await box(bar), barBox, "回到编排后的卷头");
+    await page.getByRole("button", { name: "整卷预览", exact: true }).click();
+    await expect(viewport).toBeVisible();
+    await expect(viewport).toHaveAttribute("data-preview-regression", "original");
+    await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(scrollTop);
+    await expect(previewImage).toHaveAttribute("src", imageUrl!);
+    expect(reads).toBe(1);
+  } finally {
+    releaseMedia();
+    await page.unroute(matchingImage, handler);
+  }
+});
+
 test("跨知识目录保留待加入清单，单题与批量按卷末入卷并可确认重复", async ({ page }) => {
   await login(page);
   const subject = `组卷目录-${suffix}`;

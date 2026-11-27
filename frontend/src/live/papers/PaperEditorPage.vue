@@ -27,6 +27,11 @@ const showPickerSelection = ref(false);
 const queueContent = ref<HTMLElement>();
 const editInfoOpen = ref(false), infoBusy = ref(false);
 const starting = computed(() => isNew.value && (!draft.title.trim() || !draft.subject));
+const previewVisible = computed(() => showDraft.value && !starting.value && (previewMode.value || readonly.value));
+const previewedPaper = ref<string>();
+watch([effectiveId, previewVisible], ([paperId, visible], previous) => {
+  if (visible || (previous?.[0] === "" && previewedPaper.value === "")) previewedPaper.value = paperId;
+}, { immediate: true });
 const selectedQuestionIds = computed(() => new Set(pickerSelected.value.map((row) => row.id)));
 const pickerPreviewOpen = computed(() => pickerPreviewLoading.value || !!pickerPreview.value || !!pickerPreviewError.value);
 const itemNumber = computed(() => draft.items.findIndex((item) => item.key === editingItem.value?.key) + 1);
@@ -170,8 +175,9 @@ function paperMenu(command: "reload" | "copy" | "archive" | "delete") {
     <div v-if="loading && !showDraft" role="status" class="paper-alert muted">正在读取试卷…</div>
 
     <template v-if="showDraft && !starting">
-      <el-card v-if="previewMode || readonly" shadow="never" class="paper-alert">
-        <PaperPreview :draft="draft" :assets="assets" :page="previewPage" @page="setPreviewPage" />
+      <el-card v-if="previewVisible || previewedPaper === effectiveId" v-show="previewVisible" shadow="never" class="paper-preview-card">
+        <PaperPreview class="paper-preview-scroll" tabindex="0" aria-label="整卷预览内容"
+          :draft="draft" :assets="assets" :page="previewPage" :active="previewVisible" @page="setPreviewPage" />
       </el-card>
       <div v-if="!readonly" v-show="!previewMode" ref="workspace" class="paper-workspace" :style="columnStyle">
         <section class="paper-picker" data-testid="paper-picker" aria-label="从题库选题">
@@ -291,6 +297,7 @@ function paperMenu(command: "reload" | "copy" | "archive" | "delete") {
 </template>
 
 <style scoped>
+:global(html:has(.paper-editor-page)) { scrollbar-gutter: stable; }
 .paper-editor-page { min-width: 0; }
 .paper-bar { position: sticky; top: var(--live-header-height, 72px); z-index: 12; display: flex; justify-content: space-between; align-items: center; gap: 8px 16px; flex-wrap: wrap; padding: 9px 12px; border: 1px solid #dce7e8; border-radius: 8px; background: white; }
 .paper-identification, .paper-stats, .paper-actions { display: flex; align-items: center; gap: 8px 12px; min-width: 0; }
@@ -306,7 +313,19 @@ function paperMenu(command: "reload" | "copy" | "archive" | "delete") {
 .save-status.unsaved { color: #865919; }
 .paper-menu-pending { visibility: hidden; }
 .paper-alert { margin: 10px 0; }
-.paper-workspace { display: grid; grid-template-columns: minmax(0, 1fr) var(--paper-gutter) var(--paper-width, 52%); margin-top: 12px; height: max(445px, calc(100dvh - 188px)); }
+.paper-workspace, .paper-preview-card { margin-top: 12px; height: max(445px, calc(100dvh - 188px)); }
+.paper-workspace { display: grid; grid-template-columns: minmax(0, 1fr) var(--paper-gutter) var(--paper-width, 52%); }
+.paper-preview-card :deep(.el-card__body) { height: 100%; padding: 0; }
+.paper-preview-scroll { height: 100%; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: var(--el-card-padding); }
+.paper-preview-scroll:focus-visible { outline: 2px solid #0f766e; outline-offset: -2px; }
+.paper-preview-scroll :deep(.question-image img), .paper-preview-scroll :deep(.image-placeholder) {
+  box-sizing: border-box;
+  width: 100%;
+  height: clamp(180px, 42dvh, 320px);
+  background: #f7f9f9;
+}
+.paper-preview-scroll :deep(.question-image img) { object-fit: scale-down; }
+.paper-preview-scroll :deep(.image-placeholder) { display: grid; place-items: center; }
 .paper-picker, .paper-queue { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .paper-picker { gap: 8px; }
 .picker-feedback { flex: 0 0 auto; }
@@ -357,5 +376,8 @@ function paperMenu(command: "reload" | "copy" | "archive" | "delete") {
   .paper-workspace > .paper-divider { display: none; }
   .paper-picker { height: max(490px, calc(100dvh - 190px)); }
   .paper-queue-content { max-height: 50dvh; }
+}
+@media print {
+  .paper-preview-card, .paper-preview-card :deep(.el-card__body), .paper-preview-scroll { height: auto; overflow: visible; }
 }
 </style>

@@ -1,6 +1,6 @@
 import { pointFor, inputContent } from "./knowledge-support";
 import { randomBytes } from "node:crypto";
-import { test, expect, type Locator, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page, type Route } from "@playwright/test";
 import { requestSessionCheck } from "./session-sync";
 
 const baseURL = process.env.QINGJUAN_E2E_BASE_URL || "http://127.0.0.1:5180";
@@ -184,6 +184,74 @@ test("题库与非空试卷编辑三尺寸展开折叠，保存栏属于工作�
   await description.fill(paper.description);
   await apply.click();
   await expect(info).toBeHidden();
+});
+
+test("保存整卷期间顶部工具栏与退出按钮保持尺寸", async ({ page }) => {
+  await login(page);
+  const { paper } = await seededEditors(page);
+  await page.goto(`/live/teacher/papers/${paper.id}/edit`);
+  const editInfo = page.getByRole("button", { name: "修改试卷信息", exact: true });
+  await editInfo.click();
+  const info = page.getByRole("dialog", { name: "修改试卷信息", exact: true });
+  const description = `保存期间顶部工具栏-${suffix}`;
+  await info.getByRole("textbox", { name: "试卷说明", exact: true }).fill(description);
+  await info.getByRole("button", { name: "应用修改", exact: true }).click();
+  await expect(info).toBeHidden();
+
+  const toolbar = page.locator(".live-topbar");
+  const logout = toolbar.getByRole("button", { name: "退出登录", exact: true });
+  const save = page.getByRole("button", { name: "保存整卷", exact: true });
+  const regions = [
+    { name: "顶部工具栏", locator: toolbar },
+    { name: "当前位置", locator: toolbar.getByRole("navigation", { name: "当前位置", exact: true }) },
+    { name: "身份与操作区", locator: toolbar.locator(".live-topbar-actions") },
+    { name: "退出按钮", locator: logout },
+  ];
+  async function layout() {
+    return Promise.all(regions.map(async ({ name, locator }) => {
+      const box = await locator.boundingBox();
+      expect(box, name).not.toBeNull();
+      return box!;
+    }));
+  }
+  await expect(logout).toBeEnabled();
+  const before = await layout();
+  async function expectSteady(phase: string) {
+    const current = await layout();
+    for (const [index, region] of regions.entries()) {
+      for (const key of ["x", "y", "width", "height"] as const) {
+        expect(Math.abs(current[index]![key] - before[index]![key]), `${phase}${region.name} ${key}`).toBeLessThanOrEqual(1);
+      }
+    }
+  }
+
+  const detail = (url: URL) => url.pathname === `/api/v1/teacher/papers/${paper.id}`;
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => { release = resolve; });
+  const delayWrite = async (route: Route) => {
+    if (route.request().method() === "PUT") await hold;
+    return route.continue();
+  };
+  await page.route(detail, delayWrite);
+  try {
+    const writing = page.waitForRequest((request) => request.method() === "PUT" && detail(new URL(request.url())));
+    await save.click();
+    await writing;
+    await expect(logout).toBeDisabled();
+    await expect(logout).not.toHaveClass(/\bis-loading\b/);
+    await expectSteady("提交期间");
+    const written = page.waitForResponse((response) => response.request().method() === "PUT" && detail(new URL(response.url())));
+    release();
+    expect((await written).status()).toBe(200);
+    await expect(page.getByText("整卷已保存并重新读取。", { exact: true })).toBeVisible();
+    await expect(logout).toBeEnabled();
+    await expectSteady("保存后");
+    await editInfo.click();
+    await expect(info.getByRole("textbox", { name: "试卷说明", exact: true })).toHaveValue(description);
+  } finally {
+    release();
+    await page.unroute(detail, delayWrite);
+  }
 });
 
 test("切回保持新题输入、滚动位置和工作区，不发送登录核验", async ({ page, context }) => {
