@@ -31,6 +31,7 @@ const selectedQuestionIds = computed(() => new Set(pickerSelected.value.map((row
 const pickerPreviewOpen = computed(() => pickerPreviewLoading.value || !!pickerPreview.value || !!pickerPreviewError.value);
 const itemNumber = computed(() => draft.items.findIndex((item) => item.key === editingItem.value?.key) + 1);
 const saveStatus = computed(() => saving.value ? "正在保存…" : uncertain.value ? "操作结果尚未确认"
+  : loading.value && showDraft.value ? "正在读取试卷…"
   : dirty.value ? "整卷有未保存修改" : notice.value || (isNew.value ? "新试卷尚未保存" : "当前内容已读取"));
 
 const workspace = ref<HTMLElement>();
@@ -140,11 +141,11 @@ function inPaperLabel(id: string) { return "已入卷 · 第 " + inPaperQuestion
         </el-button>
         <el-button v-if="showDraft && detail?.status !== 'archived'" size="small"
           :disabled="loading || saving || readFailed || uncertain || pickerAdding || !draft.items.length" @click="publishPaper">发布任务</el-button>
-        <el-button v-if="showDraft && !readonly" size="small" type="primary" :loading="saving" :disabled="disabled || pickerAdding" @click="save()">
+        <el-button v-if="showDraft && !readonly" size="small" type="primary" :aria-busy="saving" :disabled="disabled || pickerAdding" @click="save()">
           保存整卷
         </el-button>
-        <el-dropdown v-if="effectiveId" trigger="click" placement="bottom-end" @command="paperMenu">
-          <el-button size="small" :disabled="saving || pickerAdding">更多</el-button>
+        <el-dropdown :class="{ 'paper-menu-pending': !effectiveId }" :disabled="!effectiveId" trigger="click" placement="bottom-end" @command="paperMenu">
+          <el-button size="small" :disabled="!effectiveId || saving || pickerAdding">更多</el-button>
           <template #dropdown>
             <el-dropdown-menu>
               <el-dropdown-item command="reload">重新读取试卷</el-dropdown-item>
@@ -167,7 +168,7 @@ function inPaperLabel(id: string) { return "已入卷 · 第 " + inPaperQuestion
     </el-alert>
     <el-alert v-if="readonly && detail" :title="detail.status === 'archived' ? '试卷已归档，不能恢复。如需修改，请复制为新草稿。' : '试卷已锁定，内容只读。如需修改，请复制为新草稿。'"
       type="info" :closable="false" class="paper-alert" />
-    <div v-if="loading" role="status" class="paper-alert muted">正在读取试卷…</div>
+    <div v-if="loading && !showDraft" role="status" class="paper-alert muted">正在读取试卷…</div>
 
     <template v-if="showDraft && !starting">
       <el-card v-if="previewMode || readonly" shadow="never" class="paper-alert">
@@ -301,8 +302,9 @@ function inPaperLabel(id: string) { return "已入卷 · 第 " + inPaperQuestion
 .paper-stats span { white-space: nowrap; }
 .paper-actions { flex-wrap: wrap; justify-content: flex-end; gap: 6px 8px; }
 .paper-actions .el-button { margin: 0; }
-.save-status { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.save-status { flex: 0 0 132px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .save-status.unsaved { color: #865919; }
+.paper-menu-pending { visibility: hidden; }
 .paper-alert { margin: 10px 0; }
 .paper-workspace { display: grid; grid-template-columns: minmax(0, 1fr) var(--paper-gutter) var(--paper-width, 52%); margin-top: 12px; height: max(445px, calc(100dvh - 188px)); }
 .paper-picker, .paper-queue { min-width: 0; min-height: 0; display: flex; flex-direction: column; }

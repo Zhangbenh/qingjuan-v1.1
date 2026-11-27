@@ -94,6 +94,7 @@ export function usePaperEditor() {
     const byQuery = draft.items.find((item) => item.paperItemId === wanted || item.key === wanted);
     selectedKey.value = byQuery?.key ?? (draft.items.some((item) => item.key === selectedKey.value) ? selectedKey.value : draft.items[0]?.key ?? "");
   }
+  const paperItemKeys = () => new Map(draft.items.filter((item) => item.paperItemId).map((item) => [item.paperItemId!, item.key]));
   function apply(record: PaperDetail, keys: Map<string, string> = new Map()) {
     if (loadedId && loadedId !== "new" && loadedId !== record.id) resetPicker();
     clearAssets(); detail.value = record; confirmedId.value = record.id;
@@ -113,13 +114,21 @@ export function usePaperEditor() {
     else { clearAssets(); Object.assign(draft, newPaper()); baseline.value = signature(); selectedKey.value = ""; }
     error.value = ""; errorCode.value = "";
   }
-  const guard = useDraftGuard(dirty, computed(() => saving.value && !committed.value), () => save(false), discard);
+  const guard = useDraftGuard(dirty, computed(() => saving.value && !committed.value), () => save(false), discard,
+    // The first save switches route records while keeping this editor open.
+    (target) => !!skipRouteId && detail.value?.id === skipRouteId && target.path === `/live/teacher/papers/${skipRouteId}/edit`
+      && session.principalKey === owner && !dirty.value && !uncertain.value);
   const listLocation = computed(() => ({ path: "/live/teacher/papers", query: paperQuery(paperFilters(route.query)) }));
   function editorQuery() { return { ...paperQuery(paperFilters(route.query)), ...(selected.value ? { itemId: selected.value.paperItemId ?? selected.value.key } : {}), ...(route.query.view ? { view: route.query.view } : {}), ...(route.query.previewPage ? { previewPage: route.query.previewPage } : {}), ...(route.query.blankPage ? { blankPage: route.query.blankPage } : {}) }; }
   async function canonicalLocation() {
-    if (!confirmedId.value) return;
-    if (id.value !== confirmedId.value) skipRouteId = confirmedId.value;
-    await router.replace({ path: `/live/teacher/papers/${confirmedId.value}/edit`, query: editorQuery() });
+    const targetId = confirmedId.value;
+    if (!targetId) return;
+    if (id.value !== targetId) skipRouteId = targetId;
+    try {
+      await router.replace({ path: `/live/teacher/papers/${targetId}/edit`, query: editorQuery() });
+    } finally {
+      if (skipRouteId === targetId) skipRouteId = "";
+    }
   }
   watch(() => JSON.stringify([confirmedId.value, id.value, saving.value, session.busy, session.checking, guard.pending.value, session.principalKey, uncertain.value, dirty.value, leavingToPublish.value]), () => {
     if (canonicalTimer) clearTimeout(canonicalTimer);
@@ -159,7 +168,9 @@ export function usePaperEditor() {
       if (replaceDraft) resetPicker();
       readOnlyOnLastRead.value = result.status !== "draft" || !result.allowedActions.includes("edit");
       if (readOnlyOnLastRead.value) { cancelItemEdit(); resetPicker(); }
-      if (replaceDraft || loadedId !== wanted || !dirty.value && !editingItem.value) apply(result);
+      if (replaceDraft || loadedId !== wanted || !dirty.value && !editingItem.value) {
+        apply(result, loadedId === wanted ? paperItemKeys() : undefined);
+      }
       readFailed.value = false;
       if (afterSave) notice.value = "整卷已保存并重新读取。";
     } catch (failure) {
@@ -326,7 +337,7 @@ export function usePaperEditor() {
       // Retain a confirmed parent ID even if child mapping validation fails. Never POST the same draft again.
       if (!priorId && validId(result?.paper?.id)) confirmedId.value = result.paper.id;
       assertPaperSave(result, body, priorId || undefined);
-      const keys = new Map(draft.items.filter((item) => item.paperItemId).map((item) => [item.paperItemId!, item.key]));
+      const keys = paperItemKeys();
       result.itemIdMap.forEach((mapping) => keys.set(mapping.paperItemId, mapping.clientItemKey));
       apply(result.paper, keys); committed.value = true; notice.value = "整卷已保存。";
       if (updateLocation) { await canonicalLocation(); await load(true); }

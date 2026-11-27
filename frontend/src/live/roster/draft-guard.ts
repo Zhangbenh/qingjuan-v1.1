@@ -1,9 +1,10 @@
 import { inject, onUnmounted, ref, type InjectionKey, type Ref } from "vue";
-import { onBeforeRouteLeave } from "vue-router";
+import { onBeforeRouteLeave, type RouteLocationNormalized } from "vue-router";
 import { useUnsavedDecision } from "../../shared/composables/useUnsavedDecision";
 import { useLiveSession } from "../session";
 export const registerExitCheck: InjectionKey<(check: () => Promise<boolean>) => () => void> = Symbol("live-exit-check");
-export function useDraftGuard(dirty: Readonly<Ref<boolean>>, saving: Readonly<Ref<boolean>>, save: () => Promise<boolean>, discard: () => void) {
+export function useDraftGuard(dirty: Readonly<Ref<boolean>>, saving: Readonly<Ref<boolean>>, save: () => Promise<boolean>, discard: () => void,
+  keepsWorkspace?: (target: RouteLocationNormalized) => boolean) {
   const session = useLiveSession();
   const owner = session.principalKey;
   const decision = useUnsavedDecision();
@@ -27,7 +28,7 @@ export function useDraftGuard(dirty: Readonly<Ref<boolean>>, saving: Readonly<Re
   const unregister = inject(registerExitCheck, undefined)?.(allow);
   const onUnload = (event: BeforeUnloadEvent) => { if (dirty.value) { event.preventDefault(); event.returnValue = ""; } };
   window.addEventListener("beforeunload", onUnload);
-  onBeforeRouteLeave(allow);
+  onBeforeRouteLeave((target) => keepsWorkspace?.(target) || allow());
   onUnmounted(() => { unregister?.(); window.removeEventListener("beforeunload", onUnload); decision.settle("cancel"); });
   return { ...decision, allow, pending: pendingState };
 }

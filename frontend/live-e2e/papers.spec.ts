@@ -1,7 +1,7 @@
 import { requestSessionCheck } from "./session-sync";
 import { pointFor, inputContent } from "./knowledge-support";
 import { randomBytes } from "node:crypto";
-import { test, expect, type Locator, type Page, type Request } from "@playwright/test";
+import { test, expect, type Locator, type Page, type Request, type Route } from "@playwright/test";
 import type { KnowledgeNode } from "../src/live/knowledge/types";
 const baseURL = process.env.QINGJUAN_E2E_BASE_URL || "http://127.0.0.1:5180";
 const teacher = { login: process.env.QINGJUAN_E2E_TEACHER_A_LOGIN, password: process.env.QINGJUAN_E2E_TEACHER_A_PASSWORD };
@@ -205,6 +205,108 @@ test("五型整卷与五张图、重复来源独立副本、保存两次和三�
   expect(copied.items).toHaveLength(6); expect(copied.items.every((item: any) => !second.items.some((old: any) => old.paperItemId === item.paperItemId))).toBe(true); expect(copied.items.map((item: any) => item.sourceQuestionId)).toEqual(second.items.map((item: any) => item.sourceQuestionId));
 });
 
+test("已有试卷加题后保存，提交和重读保持工作区、保存按钮和新题卡稳定", async ({ page }) => {
+  await login(page);
+  const subject = `保存定位-${suffix}`;
+  const [first, second] = await sources(page, subject, ["essay", "judge"]);
+  await start(page, `保存保持位置-${suffix}`, subject);
+  const picker = page.getByTestId("paper-picker");
+  const queue = page.locator(".paper-queue-content");
+  const saveButton = page.getByRole("button", { name: "保存整卷", exact: true });
+  const add = (id: string) => picker.locator(`[data-question-id="${id}"]`).getByRole("button", { name: "加入卷末", exact: true }).click();
+
+  await add(first.id);
+  const question = await openQuestion(page, 1);
+  const longStem = Array.from({ length: 40 }, (_, index) => `实验记录${index + 1}：比较两组观察现象并说明证据。`).join("\n");
+  await question.getByRole("textbox", { name: "题干文字 1", exact: true }).fill(longStem);
+  await finishQuestion(question);
+  const firstCard = queue.locator(".paper-queue-row").first();
+  await firstCard.evaluate((element) => element.setAttribute("data-save-regression-card", "first"));
+  const pendingSecond = picker.locator(`[data-question-id="${second.id}"]`).getByRole("checkbox");
+  await pendingSecond.press("Space");
+  await expect(pendingSecond).toBeChecked();
+  const id = await save(page);
+  await expect(firstCard).toHaveAttribute("data-save-regression-card", "first");
+  await expect(pendingSecond).toBeChecked();
+  await add(second.id);
+  await expect(paperQuestionCount(picker, 2)).toBeVisible();
+  await expect(page).toHaveURL((url) => url.searchParams.get("itemId")?.startsWith("new-item-") ?? false);
+  const newCard = queue.locator(".paper-queue-row").filter({ hasText: second.content.stem[0].text });
+  await newCard.evaluate((element) => element.setAttribute("data-save-regression-card", "original"));
+  await queue.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+
+  async function layout() {
+    const workspace = await picker.boundingBox();
+    const save = await saveButton.boundingBox();
+    expect(workspace).not.toBeNull();
+    expect(save).not.toBeNull();
+    return {
+      workspaceTop: workspace!.y,
+      buttonX: save!.x,
+      buttonY: save!.y,
+      buttonWidth: save!.width,
+      buttonHeight: save!.height,
+      queueScroll: await queue.evaluate((element) => element.scrollTop),
+      cardMarker: await newCard.getAttribute("data-save-regression-card"),
+    };
+  }
+  const before = await layout();
+  expect(before.queueScroll).toBeGreaterThan(0);
+  const detailPath = `/api/v1/teacher/papers/${id}`;
+  const matchesPaper = (url: URL) => url.pathname === detailPath;
+  let releaseWrite!: () => void, releaseRead!: () => void;
+  const holdWrite = new Promise<void>((resolve) => { releaseWrite = resolve; });
+  const holdRead = new Promise<void>((resolve) => { releaseRead = resolve; });
+  let writeCommitted = false, rereadHeld = false;
+  const handler = async (route: Route) => {
+    const method = route.request().method();
+    if (method === "PUT") {
+      await holdWrite;
+      const response = await route.fetch();
+      writeCommitted = response.ok();
+      return route.fulfill({ response });
+    }
+    if (method === "GET" && writeCommitted && !rereadHeld) {
+      rereadHeld = true;
+      await holdRead;
+    }
+    return route.continue();
+  };
+  await page.route(matchesPaper, handler);
+  const observations: Array<{ phase: string; position: Awaited<ReturnType<typeof layout>> }> = [];
+  try {
+    const writing = page.waitForRequest((request) => request.method() === "PUT" && matchesPaper(new URL(request.url())));
+    await saveButton.click();
+    await writing;
+    await expect(saveButton).toBeDisabled();
+    observations.push({ phase: "提交期间", position: await layout() });
+    const written = page.waitForResponse((response) => response.request().method() === "PUT" && matchesPaper(new URL(response.url())));
+    const rereading = page.waitForRequest((request) => request.method() === "GET" && writeCommitted && matchesPaper(new URL(request.url())));
+    releaseWrite();
+    expect((await written).status()).toBe(200);
+    await rereading;
+    await expect(saveButton).toBeDisabled();
+    observations.push({ phase: "重读期间", position: await layout() });
+    releaseRead();
+    await expect(page.getByText("整卷已保存并重新读取。", { exact: true })).toBeVisible();
+    await expect(saveButton).toBeEnabled();
+    observations.push({ phase: "重读后", position: await layout() });
+    const persisted = await read(page, id);
+    expect(persisted.items.map((item: { sourceQuestionId: string }) => item.sourceQuestionId)).toEqual([first.id, second.id]);
+    expect(new URL(page.url()).searchParams.get("itemId")).toBe(persisted.items[1].paperItemId);
+  } finally {
+    releaseWrite();
+    releaseRead();
+    await page.unroute(matchesPaper, handler);
+  }
+  for (const { phase, position } of observations) {
+    for (const key of ["workspaceTop", "buttonX", "buttonY", "buttonWidth", "buttonHeight", "queueScroll"] as const) {
+      expect.soft(Math.abs(position[key] - before[key]), `${phase} ${key}`).toBeLessThanOrEqual(1);
+    }
+    expect.soft(position.cardMarker, `${phase}仍使用原来的新题卡 DOM`).toBe(before.cardMarker);
+  }
+});
+
 test("跨知识目录保留待加入清单，单题与批量按卷末入卷并可确认重复", async ({ page }) => {
   await login(page);
   const subject = `组卷目录-${suffix}`;
@@ -390,9 +492,10 @@ test("组卷分隔线可拖动、键盘调整和恢复默认宽度，收起或�
   await page.setViewportSize(desktop);
   await expect(directoryHandle).toBeVisible();
   await expect(paperHandle).toBeVisible();
-  const restored = await widths();
-  expectStable(restored.directory, adjusted.directory);
-  expectStable(restored.paper, adjusted.paper);
+  await expect.poll(async () => {
+    const restored = await widths();
+    return Math.max(Math.abs(restored.directory - adjusted.directory), Math.abs(restored.paper - adjusted.paper));
+  }).toBeLessThanOrEqual(2);
 
   await directoryHandle.dblclick();
   const resetDirectory = await widths();
