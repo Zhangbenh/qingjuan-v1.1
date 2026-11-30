@@ -1,7 +1,7 @@
 import type { LocationQuery } from "vue-router";
 import { validId } from "../papers/model";
 
-const keys = ["view", "matrixDisplay", "classId", "page", "pageSize", "questionPage", "answerId"] as const;
+const keys = ["view", "matrixDisplay", "classId", "page", "pageSize", "questionPage", "answerId", "detailPage"] as const;
 
 // Only a position in this task's analysis can survive grading navigation.
 // It is never a general return URL and cannot carry answer or scoring input.
@@ -15,6 +15,7 @@ export function analysisReturnPath(taskId: string, query: LocationQuery): string
   if (parsed.origin !== "http://analysis.invalid" || parsed.pathname !== path || parsed.hash) return null;
   const params = parsed.searchParams;
   if ([...params.keys()].some(key => !keys.includes(key as typeof keys[number])) || keys.some(key => params.getAll(key).length > 1)) return null;
+  if (params.has("detailPage") && (params.get("matrixDisplay") !== "table" || !validId(params.get("answerId")))) return null;
   for (const key of keys) {
     const item = params.get(key);
     if (item === null) continue;

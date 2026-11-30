@@ -75,7 +75,7 @@ watch(() => f.selection.value?.row.taskStudentId, id => {
               </el-dropdown-menu>
               <div class="analysis-menu-note">
                 <div v-if="f.overview.value">分布与逐题表现计算于 {{ formatBeijing(f.overview.value.asOf) }}</div>
-                <div v-if="f.results.value">学生得分与明细计算于 {{ formatBeijing(f.results.value.asOf) }}</div>
+                <div v-if="f.results.value">学生得分计算于 {{ formatBeijing(f.results.value.asOf) }}</div>
                 <div>范围使用发布时固定名单。仅正式评分参与统计。</div>
               </div>
             </template>
@@ -101,6 +101,7 @@ watch(() => f.selection.value?.row.taskStudentId, id => {
       <StudentScoresView :results="f.results.value ?? undefined" :full-score="task.paper.fullScore"
         :distribution="f.overview.value?.distribution" :selected-id="selectedStudentId"
         @select="id => { selectedStudentId = id; }" @inspect="f.openAnswer" />
+      <el-pagination v-if="f.results.value" class="student-pagination" :current-page="f.location.value.page" :page-size="f.location.value.pageSize" :page-sizes="[...new Set([f.location.value.pageSize,20,50,100])].sort((a,b)=>a-b)" :total="f.results.value.total" layout="total, sizes, prev, pager, next" aria-label="学生分页" @current-change="(page: number) => f.navigate({ page, answerId: undefined })" @size-change="(pageSize: number) => f.navigate({ page: 1, pageSize, answerId: undefined })" />
     </el-card>
     <template v-if="f.overview.value">
       <el-card shadow="never" class="analysis-card">
@@ -129,11 +130,18 @@ watch(() => f.selection.value?.row.taskStudentId, id => {
         @retry="f.loadPaper"
       />
     </template>
-    <el-card v-if="f.results.value" shadow="never" class="analysis-card">
-      <StudentQuestionMatrix :results="f.results.value"
+    <el-card v-if="f.details.value || f.detailError.value" shadow="never" class="analysis-card">
+      <StudentQuestionMatrix v-if="f.details.value" :results="f.details.value"
+        :selected-student-id="f.location.value.matrixDisplay === 'table' ? f.selection.value?.row.taskStudentId : undefined"
         :selected-question-id="f.location.value.matrixDisplay === 'table' ? f.selection.value?.cell.paperItemId : undefined"
-        @inspect="(row, cell) => f.openAnswer(row, cell, 'table')" />
-      <el-pagination class="student-pagination" :current-page="f.location.value.page" :page-size="f.location.value.pageSize" :page-sizes="[...new Set([f.location.value.pageSize,20,50,100])].sort((a,b)=>a-b)" :total="f.results.value.total" layout="total, sizes, prev, pager, next" aria-label="学生分页" @current-change="(page: number) => f.navigate({ page, answerId: undefined })" @size-change="(pageSize: number) => f.navigate({ page: 1, pageSize, answerId: undefined })" />
+        :has-more="f.detailsHasMore.value" :loading-more="f.detailLoading.value" :load-error="f.detailError.value"
+        @inspect="(row, cell) => f.openAnswer(row, cell, 'table')" @load-more="f.loadMoreDetails" />
+      <template v-else>
+        <h2>成绩明细</h2>
+        <el-alert :title="f.detailError.value" type="error" :closable="false">
+          <el-button link type="primary" @click="f.loadMoreDetails">重试读取成绩明细</el-button>
+        </el-alert>
+      </template>
     </el-card>
     <el-dialog v-if="task" v-model="detailsOpen" title="任务详情" width="min(760px, calc(100% - 32px))" top="6vh" append-to-body destroy-on-close>
       <div class="analysis-task-details">
@@ -145,8 +153,8 @@ watch(() => f.selection.value?.row.taskStudentId, id => {
     <el-drawer :model-value="showingInspector" title="只读答案核查" size="min(900px, calc(100vw - 48px))" destroy-on-close @update:model-value="(open: boolean) => { if (!open) f.navigate({ answerId: undefined }); }">
       <div data-testid="live-analysis-inspector" class="analysis-inspector">
         <p class="analysis-note">本窗口只核查已提交答案，不保存或放弃评分草稿。</p>
-        <el-skeleton v-if="f.answerLoading.value" :rows="8" animated />
-        <el-alert v-if="f.answerError.value || !f.selection.value && !f.resultsLoading.value" :title="f.answerError.value || '该答案不在当前页和班级范围，请返回成绩明细重新选择。'" type="error" :closable="false"><el-button v-if="f.selection.value" link type="primary" @click="f.inspect">重试读取答案</el-button></el-alert>
+        <el-skeleton v-if="f.answerLoading.value || !f.selection.value && f.inspectionLoading.value" :rows="8" animated />
+        <el-alert v-if="f.answerError.value || f.inspectionError.value || !f.selection.value && !f.inspectionLoading.value" :title="f.answerError.value || f.inspectionError.value || '该答案不在当前页和班级范围，请返回成绩明细重新选择。'" type="error" :closable="false"><el-button v-if="f.selection.value || f.inspectionError.value" link type="primary" @click="f.retryInspection">重试读取答案</el-button></el-alert>
         <template v-if="f.answer.value">
           <div class="inspector-heading"><div><h2>{{ f.answer.value.student.name }} · 第{{ f.answer.value.order }}题</h2><p>{{ f.answer.value.student.number }} · {{ f.answer.value.student.className }} · {{ questionLabels[f.answer.value.question.questionType] }}</p></div><router-link :to="f.gradingTarget()" class="el-button el-button--primary">进入阅卷</router-link></div>
           <div class="inspector-comparison"><section><h3>学生作答</h3><AnswerDisplay :question="f.answer.value.question" :value="f.answer.value.answerContent" /></section><section><h3>参考答案</h3><AnswerDisplay :question="f.answer.value.question" :value="f.answer.value.question.referenceAnswer" /></section></div>

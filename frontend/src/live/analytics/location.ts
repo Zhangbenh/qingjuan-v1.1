@@ -4,6 +4,7 @@ import type { AnalysisLocation } from "./types";
 const positive = (value: unknown, fallback: number, max = Number.MAX_SAFE_INTEGER) => typeof value === "string" && /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) <= max ? Number(value) : fallback;
 export function analysisLocation(query: LocationQuery): AnalysisLocation {
   const view = query.view === "matrix" || query.view === "overview" ? query.view : undefined;
+  const detailPage = query.matrixDisplay === "table" && validId(query.answerId) ? positive(query.detailPage, 0, 2147483647) : 0;
   return {
     ...(view ? { view } : {}),
     ...(query.matrixDisplay === "table" ? { matrixDisplay: "table" as const } : {}),
@@ -12,6 +13,7 @@ export function analysisLocation(query: LocationQuery): AnalysisLocation {
     questionPage: positive(query.questionPage, 1, 50),
     ...(validId(query.classId) ? { classId: query.classId as string } : {}),
     ...(validId(query.answerId) ? { answerId: query.answerId as string } : {}),
+    ...(detailPage ? { detailPage } : {}),
   };
 }
 export function analysisQuery(location: AnalysisLocation): Record<string, string> { return Object.fromEntries(Object.entries(location).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)])); }

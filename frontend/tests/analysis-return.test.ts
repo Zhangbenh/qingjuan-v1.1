@@ -12,6 +12,14 @@ describe("阅卷返回仅接受同任务的分析位置", () => {
     expect(analysisReturnPath(taskId, { analysisReturn: `${path}?view=overview&matrixDisplay=table&answerId=${uuid(30)}` })).toBe(`${path}?view=overview&matrixDisplay=table&answerId=${uuid(30)}`);
     expect(analysisReturnPath(taskId, { analysisReturn: path })).toBe(path);
   });
+  it("保留明细核查所属批次和得分率学生页", () => {
+    const result = analysisReturnPath(taskId, {
+      analysisReturn: `${path}?detailPage=2&matrixDisplay=table&page=3&answerId=${uuid(30)}`,
+    });
+    const returned = new URL(result!, "https://analysis.test");
+    expect(returned.pathname).toBe(path);
+    expect(Object.fromEntries(returned.searchParams)).toEqual({ detailPage: "2", matrixDisplay: "table", page: "3", answerId: uuid(30) });
+  });
   it.each([
     "https://example.com/", "//example.com/", `${path}/other`, `${path}#outside`,
     `${path}?view=matrix&view=overview`, `${path}?score=3`, `${path}?comment=hello`,
@@ -20,6 +28,10 @@ describe("阅卷返回仅接受同任务的分析位置", () => {
     `${path}?classId=bad`, `${path}?view=unknown`, `${path}?page=1.2`,
     `${path}?view=matrix&matrixDisplay=unknown`,
     `${path}?view=matrix&matrixDisplay=table&matrixDisplay=table`,
+    `${path}?detailPage=2&answerId=${uuid(30)}`, `${path}?detailPage=2&matrixDisplay=table`,
+    `${path}?detailPage=0&matrixDisplay=table&answerId=${uuid(30)}`,
+    `${path}?detailPage=2147483648&matrixDisplay=table&answerId=${uuid(30)}`,
+    `${path}?detailPage=2&detailPage=3&matrixDisplay=table&answerId=${uuid(30)}`,
     `/live/teacher/tasks/${uuid(11)}/analysis?view=matrix`,
   ])("拒绝无效或越界返回地址 %s", value => {
     expect(analysisReturnPath(taskId, { analysisReturn: value })).toBeNull();

@@ -17,6 +17,13 @@ const analysisPath = (query: Record<string, string> = {}, taskId = fixture.taskI
 const matrixPath = (query: Record<string, string> = {}, taskId = fixture.taskId) =>
   analysisPath({ view: "matrix", matrixDisplay: "table", ...query }, taskId);
 const api = (suffix: string) => `/api/v1/teacher/tasks/${fixture.taskId}/${suffix}`;
+function requestedResults<T extends { items: unknown[]; page: number; pageSize: number }>(results: T, requestUrl: string) {
+  const query = new URL(requestUrl).searchParams;
+  const page = Number(query.get("page") ?? 1);
+  const pageSize = Number(query.get("pageSize") ?? 20);
+  const first = (page - 1) * pageSize;
+  return { ...results, page, pageSize, items: results.items.slice(first, first + pageSize) };
+}
 async function login(page: Page, credentials = teacher) {
   await page.goto("/live/login");
   await page.getByLabel("账号", { exact: true }).fill(credentials.login!);
@@ -86,7 +93,7 @@ test("任务分析在同一页按顺序显示区间分布、逐题表现和成�
   const matrix = overview.getByTestId("live-analysis-matrix");
   const firstQuestion = chart.getByRole("button", { name: /^第1题/ });
   await expect(chart.getByRole("button")).toHaveCount(fixture.questionCount);
-  await expect(matrix.getByRole("table")).toBeVisible();
+  await expect(matrix.getByTestId("matrix-student-row").first()).toBeVisible();
   const [scoresBounds, questionsBounds, matrixBounds] = await Promise.all([scores.boundingBox(), questionHeading.boundingBox(), matrix.boundingBox()]);
   expect(scoresBounds!.y + scoresBounds!.height).toBeLessThanOrEqual(questionsBounds!.y);
   expect(questionsBounds!.y).toBeLessThan(matrixBounds!.y);
@@ -147,7 +154,7 @@ test("任务分析在同一页按顺序显示区间分布、逐题表现和成�
   await expect(distribution).toBeVisible();
   await expect(bands).toHaveCount(5);
   expect(await bands.evaluateAll(elements => elements.map(element => element.getAttribute("data-count")))).toEqual(["0", "0", "0", "0", "0"]);
-  await expect(matrix.getByRole("table")).toBeVisible();
+  await expect(matrix.getByTestId("matrix-student-row").first()).toBeVisible();
   await page.screenshot({ path: "test-results/analysis-empty.png", fullPage: true, animations: "disabled" });
   await firstQuestion.click();
   await expect(firstDialog).toContainText("暂无评分");
@@ -372,13 +379,16 @@ test("颜色矩阵区分正式得分、待阅和未交；只读答案核查不�
   await expect(matrix.locator('[aria-label="成绩标记"]')).toBeVisible();
   const full = matrix.locator(".result-cell.score-full").first();
   const pending = matrix.locator(".result-cell.score-pending").first();
-  const empty = matrix.locator("tbody .score-empty").first();
+  const rows = matrix.getByTestId("matrix-student-row");
+  const empty = rows.locator(".score-empty").first();
   const zero = matrix.getByRole("button", { name: `${fixture.students[2].name} 第1题 0分`, exact: true });
   await expect(full).toBeVisible();
-  expect((await matrix.locator("tbody tr").first().boundingBox())!.height).toBeLessThanOrEqual(43);
+  expect((await rows.first().boundingBox())!.height).toBeLessThanOrEqual(55);
   await expect(pending).toHaveAccessibleName(/待阅/);
   await expect(empty).toHaveAttribute("title", /未交|未提交/);
+  await expect(empty).toHaveText(/^\d+$/);
   await expect(zero).toHaveClass(/\bscore-zero\b/);
+  await expect(zero).toHaveText("1");
   await expect(zero).toHaveAttribute("title", /0\s*\/\s*5\s*分/);
   await expect(zero).toHaveAttribute("data-score-rate", "0");
   await expect(full).toHaveAttribute("data-score-rate", "100");
@@ -489,21 +499,29 @@ test("分析教师隔离、学生拒绝；错误任务深链不展示旧答案",
   }
 });
 
-test("学生翻页不重读分布；局部失败只影响对应数据，切班隔离旧结果", async ({ page }) => {
+test("得分图翻页保留连续明细与分布；局部失败和切班隔离旧结果", async ({ page }) => {
   await login(page);
-  let summaryReads = 0;
+  let summaryReads = 0, detailReads = 0;
   page.on("request", request => {
-    if (request.method() === "GET" && new URL(request.url()).pathname === api("analysis")) summaryReads++;
+    if (request.method() !== "GET") return;
+    const url = new URL(request.url());
+    if (url.pathname === api("analysis")) summaryReads++;
+    if (url.pathname === api("results") && url.searchParams.get("pageSize") === "50") detailReads++;
   });
   await page.goto(analysisPath({ pageSize: "1" }));
   const matrix = page.getByTestId("live-analysis-matrix");
+  const detailRows = matrix.getByTestId("matrix-student-row");
   const performance = page.getByTestId("question-performance-chart");
   const distribution = page.getByTestId("student-score-distribution");
   const bands = distribution.getByTestId("student-score-distribution-band");
   const bandCounts = () => bands.evaluateAll(elements => elements.map(element => element.getAttribute("data-count")));
   await expect(distribution).toBeVisible();
   await expect(matrix).toBeVisible();
+  await expect(detailRows).toHaveCount(24);
+  await expect(matrix.locator('[aria-label="学生分页"]')).toHaveCount(0);
+  const beforePagingRows = await detailRows.allTextContents();
   expect(summaryReads).toBe(1);
+  expect(detailReads).toBe(1);
   const beforePaging = await bandCounts();
   const nextResults = page.waitForResponse(response => {
     const url = new URL(response.url());
@@ -512,8 +530,10 @@ test("学生翻页不重读分布；局部失败只影响对应数据，切班�
   await page.locator('[aria-label="学生分页"]').getByRole("button", { name: "下一页", exact: true }).click();
   expect((await nextResults).ok()).toBe(true);
   await expect(matrix).toBeVisible();
+  expect(await detailRows.allTextContents()).toEqual(beforePagingRows);
   expect(await bandCounts()).toEqual(beforePaging);
   expect(summaryReads).toBe(1);
+  expect(detailReads).toBe(1);
 
   await page.goto(matrixPath({ pageSize: "100" }));
   await expect(matrix).toBeVisible();
@@ -526,8 +546,13 @@ test("学生翻页不重读分布；局部失败只影响对应数据，切班�
   const gate = new Promise<void>(resolve => { release = resolve; });
   const seen = new Promise<void>(resolve => { captured = resolve; });
   await page.route(`**/api/v1/teacher/tasks/${fixture.taskId}/results?*`, async route => {
-    const classId = new URL(route.request().url()).searchParams.get("classId");
-    if (classId === firstClass) { captured(); await gate; await route.fulfill({ status: 200, json: first }).catch(() => undefined); }
+    const url = route.request().url();
+    const classId = new URL(url).searchParams.get("classId");
+    if (classId === firstClass) {
+      captured();
+      await gate;
+      await route.fulfill({ status: 200, json: requestedResults(first, url) }).catch(() => undefined);
+    }
     else if (classId === secondClass && failedResults) await route.fulfill({ status: 503, json: { error: { code: "DEPENDENCY_UNAVAILABLE", message: "隔离测试读取失败" } } });
     else await route.continue();
   });
@@ -590,7 +615,7 @@ test("同人核验保留分析位置；共享会话换成学生清除统计、�
   await expect(page.getByTestId("live-sidebar")).toHaveCount(0);
 });
 
-test("70题在桌面无需横滚，999题可连续滚动定位答案；仅前端容量模拟", async ({ page }) => {
+test("学生逐行独立横拖，超长试卷和后续学生仍能定位作答", async ({ page }) => {
   await login(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await collapsed(page, false);
@@ -650,17 +675,48 @@ test("70题在桌面无需横滚，999题可连续滚动定位答案；仅前端
   let simulated = simulatePaper(70, 70);
   await page.route(`**/api/v1/teacher/tasks/${fixture.taskId}`, route => route.fulfill({ status: 200, json: simulated.task }));
   await page.route(url => url.pathname === api("analysis"), route => route.fulfill({ status: 200, json: simulated.analysis }));
-  await page.route(`**/api/v1/teacher/tasks/${fixture.taskId}/results?*`, route => route.fulfill({ status: 200, json: simulated.results }));
+  await page.route(`**/api/v1/teacher/tasks/${fixture.taskId}/results?*`, route => route.fulfill({
+    status: 200,
+    json: requestedResults(simulated.results, route.request().url()),
+  }));
   await page.goto(matrixPath({ pageSize: "100" }));
   const matrix = page.getByTestId("live-analysis-matrix");
+  const rows = matrix.getByTestId("matrix-student-row");
+  const row = (name: string) => rows.filter({ has: page.getByText(name, { exact: true }) });
+  const question = (student: string, order: number, score: number) => row(student).getByRole("button", { name: `${student} 第${order}题 ${score}分`, exact: true });
+  const strip = (student: string) => row(student).getByTestId("student-question-scroll");
+  const first = "容量学生1", second = "容量学生2", last = "容量学生100";
+  const firstStrip = strip(first), secondStrip = strip(second);
+  const fixedName = row(first).getByText(first, { exact: true });
   await expect(page.getByTestId("student-score-distribution")).toBeVisible();
   const scroll = matrix.getByTestId("matrix-scroll");
-  const questionHeader = (order: number) => matrix.getByRole("columnheader", { name: `第${order}题`, exact: true });
-  await expect(matrix.locator('[aria-label="题目分组"]')).toHaveCount(0);
-  await expect(questionHeader(1)).toBeVisible();
-  await expect(questionHeader(70)).toBeVisible();
-  await expect.poll(() => scroll.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
-  await expect(matrix.getByRole("button", { name: "容量学生1 第70题 2.5分", exact: true })).toHaveAttribute("data-score-rate", "50");
+  await expect(matrix.locator('[aria-label="题目分组"], [aria-label="学生分页"]')).toHaveCount(0);
+  await expect(question(first, 1, 0)).toHaveText("1");
+  await expect(question(second, 1, 0)).toHaveText("1");
+  await expect.poll(() => firstStrip.evaluate(element => element.scrollWidth - element.clientWidth)).toBeGreaterThan(0);
+  const dragTarget = question(first, 20, 0);
+  await dragTarget.scrollIntoViewIfNeeded();
+  const nameBefore = (await fixedName.boundingBox())!;
+  const bounds = (await dragTarget.boundingBox())!;
+  const x = bounds.x + bounds.width / 2, y = bounds.y + bounds.height / 2;
+  const drawer = page.getByTestId("live-analysis-inspector");
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 160, y, { steps: 10 });
+  await page.mouse.up();
+  await expect.poll(() => firstStrip.evaluate(element => element.scrollLeft)).toBeGreaterThan(100);
+  const afterDrag = await firstStrip.evaluate(element => element.scrollLeft);
+  await page.mouse.down();
+  await page.mouse.move(x - 80, y, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(() => firstStrip.evaluate(element => element.scrollLeft)).toBeLessThan(afterDrag - 40);
+  expect(await secondStrip.evaluate(element => element.scrollLeft)).toBe(0);
+  expect(Math.abs((await fixedName.boundingBox())!.x - nameBefore.x)).toBeLessThanOrEqual(2);
+  await expect(drawer).toBeHidden();
+  expect(new URL(page.url()).searchParams.has("answerId")).toBe(false);
+  await firstStrip.evaluate(element => { element.scrollLeft = element.scrollWidth; });
+  await expect(question(first, 70, 2.5)).toHaveText("70");
+  await expect(question(first, 70, 2.5)).toHaveAttribute("data-score-rate", "50");
   await matrix.screenshot({ path: "artifacts/task-analysis/matrix-70-questions.png", animations: "disabled" });
 
   simulated = simulatePaper(999, 981);
@@ -670,36 +726,31 @@ test("70题在桌面无需横滚，999题可连续滚动定位答案；仅前端
     status: 200,
     json: { ...answerTemplate, answerId: lastCell.answerId, taskStudentId: lastRow.taskStudentId, student: lastRow.student, paperItemId: lastCell.paperItemId, order: 999, score: 0 },
   }));
-  await page.goto(matrixPath({ pageSize: "100", questionPage: "50" }));
-  await expect(matrix.locator('[aria-label="题目分组"]')).toHaveCount(0);
-  await expect(questionHeader(1)).toBeVisible();
-  await expect(questionHeader(999)).toHaveCount(0);
+  await page.goto(matrixPath({ pageSize: "20", questionPage: "50" }));
+  await expect(rows).toHaveCount(50);
+  await expect(question(first, 1, 0)).toBeVisible();
+  await expect(question(last, 999, 0)).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
-  const fixedStudent = matrix.getByText("容量学生1", { exact: true });
-  await fixedStudent.scrollIntoViewIfNeeded();
-  await expect(fixedStudent).toBeInViewport();
-  await expect(questionHeader(30)).toBeInViewport();
-  const studentBefore = (await fixedStudent.boundingBox())!;
-  await scroll.evaluate(element => { element.scrollLeft = 240; });
-  await expect(questionHeader(1)).toHaveCount(0);
-  expect(Math.abs((await fixedStudent.boundingBox())!.x - studentBefore.x)).toBeLessThanOrEqual(2);
-  const headerBefore = (await questionHeader(30).boundingBox())!;
-  await scroll.evaluate(element => { element.scrollTop = 240; });
-  await expect.poll(async () => (await fixedStudent.boundingBox())!.y).toBeLessThan(studentBefore.y - 20);
-  expect(Math.abs((await questionHeader(30).boundingBox())!.y - headerBefore.y)).toBeLessThanOrEqual(2);
-
-  await scroll.evaluate(element => { element.scrollTop = 0; element.scrollLeft = element.scrollWidth; });
-  await expect(questionHeader(999)).toBeInViewport();
-  const partial = matrix.getByRole("button", { name: "容量学生1 第981题 2.5分", exact: true });
+  await firstStrip.evaluate(element => { element.scrollLeft = element.scrollWidth; });
+  await expect(question(first, 999, 0)).toHaveText("999");
+  const partial = question(first, 981, 2.5);
   await expect(partial).toHaveClass(/\bscore-partial\b/);
   await expect(partial).toHaveAttribute("data-score-rate", "50");
   await expect(partial).toHaveAttribute("title", /2\.5\s*\/\s*5\s*分/);
-  await scroll.evaluate(element => { element.scrollTop = element.scrollHeight; });
-  await matrix.getByRole("button", { name: "容量学生100 第999题 0分", exact: true }).click();
-  const drawer = page.getByTestId("live-analysis-inspector");
-  await expect(drawer).toContainText("容量学生100");
+  expect(await secondStrip.evaluate(element => element.scrollLeft)).toBe(0);
+  await scroll.scrollIntoViewIfNeeded();
+  await scroll.evaluate(element => { element.scrollTop = element.scrollHeight - element.clientHeight; });
+  await expect(rows).toHaveCount(studentCount);
+  await expect(row(first)).toBeAttached();
+  await strip(last).scrollIntoViewIfNeeded();
+  await strip(last).evaluate(element => { element.scrollLeft = element.scrollWidth; });
+  await question(last, 999, 0).click();
+  await expect(drawer).toContainText(last);
+  const savedLocation = new URL(page.url());
+  expect(savedLocation.searchParams.get("detailPage")).toBe("2");
+  expect(savedLocation.searchParams.get("page")).toBe("1");
   await page.reload();
-  await expect(drawer).toContainText("容量学生100");
-  await expect(questionHeader(999)).toBeVisible();
+  await expect(drawer).toContainText(last);
+  await expect(question(last, 999, 0)).toHaveText("999");
 });
