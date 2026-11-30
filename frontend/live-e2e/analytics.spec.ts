@@ -269,7 +269,7 @@ test("题目人数可按需打开真实学生名单，保持班级范围和各�
   await expect(list).toBeHidden();
 });
 
-test("成绩矩阵默认显示学生总分图，失分题直达只读作答并可切换完整明细", async ({ page }) => {
+test("成绩矩阵默认上下显示得分率与逐题明细，两处可查看只读作答", async ({ page }) => {
   await login(page);
   let resultReads = 0, ratingWrites = 0;
   page.on("request", request => {
@@ -283,7 +283,10 @@ test("成绩矩阵默认显示学生总分图，失分题直达只读作答并�
   const matrix = page.getByTestId("live-analysis-matrix");
   const losses = page.getByTestId("student-score-losses");
   await expect(chart).toBeVisible();
-  await expect(matrix).toHaveCount(0);
+  await expect(matrix.getByRole("heading", { name: "成绩明细", exact: true })).toBeVisible();
+  const [chartBounds, matrixBounds] = await Promise.all([chart.boundingBox(), matrix.boundingBox()]);
+  expect(matrixBounds!.y).toBeGreaterThanOrEqual(chartBounds!.y + chartBounds!.height);
+  expect(new URL(page.url()).searchParams.has("matrixDisplay")).toBe(false);
   await expect(losses).toBeHidden();
   const axis = chart.locator(".scores-axis-row");
   await expect(axis.getByText("0%", { exact: true })).toBeVisible();
@@ -311,6 +314,16 @@ test("成绩矩阵默认显示学生总分图，失分题直达只读作答并�
   expect(barCenterY).toBeLessThanOrEqual(nameBounds.y + nameBounds.height);
   expect(Math.abs(barBounds.x - trackBounds.x)).toBeLessThanOrEqual(2);
   expect(Math.abs(barBounds.x + barBounds.width - (trackBounds.x + trackBounds.width * 20 / 25))).toBeLessThanOrEqual(2);
+
+  const drawer = page.getByTestId("live-analysis-inspector");
+  const readsBeforeDetail = resultReads;
+  await matrix.getByRole("button", { name: `${gradedName} 第1题 0分`, exact: true }).click();
+  await expect(drawer.getByRole("heading", { name: `${gradedName} · 第1题`, exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+  await expect(losses).toBeHidden();
+  expect(resultReads).toBe(readsBeforeDetail);
+
   await bar.click();
   await expect(bar).toHaveAttribute("aria-pressed", "true");
   const firstLoss = losses.getByRole("button", { name: /第1题/ });
@@ -318,7 +331,6 @@ test("成绩矩阵默认显示学生总分图，失分题直达只读作答并�
   await expect(firstLoss).toContainText(/失\s*5\s*分/);
   await page.screenshot({ path: "artifacts/task-analysis/student-score-chart-1440.png", fullPage: true, animations: "disabled" });
   await firstLoss.click();
-  const drawer = page.getByTestId("live-analysis-inspector");
   await expect(drawer.getByRole("heading", { name: `${gradedName} · 第1题`, exact: true })).toBeVisible();
   await expect(drawer).toContainText("学生作答");
   await expect(drawer).toContainText("参考答案");
@@ -327,16 +339,8 @@ test("成绩矩阵默认显示学生总分图，失分题直达只读作答并�
   await page.keyboard.press("Escape");
   await expect(drawer).toBeHidden();
 
-  const readsBeforeToggle = resultReads;
-  await page.getByRole("button", { name: "成绩明细", exact: true }).click();
-  await expect(matrix).toBeVisible();
-  await expect(chart).toHaveCount(0);
-  expect(new URL(page.url()).searchParams.get("matrixDisplay")).toBe("table");
-  await page.getByRole("button", { name: "返回成绩图", exact: true }).click();
   await expect(chart).toBeVisible();
-  await expect(matrix).toHaveCount(0);
-  expect(new URL(page.url()).searchParams.get("matrixDisplay")).not.toBe("table");
-  expect(resultReads).toBe(readsBeforeToggle);
+  await expect(matrix).toBeVisible();
   expect(ratingWrites).toBe(0);
 });
 
@@ -349,6 +353,7 @@ test("矩阵正式零分、待阅与未交区分；只读答案核查不写入�
   await page.goto(matrixPath({ pageSize: "100" }));
   const matrix = page.getByTestId("live-analysis-matrix");
   await expect(matrix).toBeVisible();
+  await expect(page.getByTestId("student-score-chart")).toBeVisible();
   await expect(page.getByTestId("live-analysis-stats")).toHaveCount(0);
   await expect(matrix.locator('[aria-label="成绩标记"]')).toBeVisible();
   const full = matrix.locator(".result-cell.score-full").first();
@@ -356,12 +361,20 @@ test("矩阵正式零分、待阅与未交区分；只读答案核查不写入�
   const empty = matrix.locator("span.score-empty").first();
   const zero = matrix.getByRole("button", { name: `${fixture.students[2].name} 第1题 0分`, exact: true });
   await expect(full).toBeVisible();
+  expect((await matrix.locator(".el-table__row").first().boundingBox())!.height).toBeLessThanOrEqual(43);
   await expect(pending).toContainText("待阅");
   await expect(empty).toHaveText("未交");
   await expect(zero).toHaveClass(/\bscore-zero\b/);
   await expect(zero).toHaveText(/^0\s*分?$/);
-  const markerBackgrounds = await Promise.all([full, pending, empty, zero].map(cell => cell.evaluate(element => getComputedStyle(element).backgroundColor)));
-  expect(new Set(markerBackgrounds).size).toBe(markerBackgrounds.length);
+  await expect(pending.locator(".matrix-score-track")).toHaveCount(0);
+  await expect(empty.locator(".matrix-score-track")).toHaveCount(0);
+  const fullTrack = full.locator(".matrix-score-track");
+  const zeroTrack = zero.locator(".matrix-score-track");
+  await expect(fullTrack).toBeVisible();
+  await expect(zeroTrack).toBeVisible();
+  const fullWidth = await fullTrack.evaluate(track => track.querySelector("i")!.getBoundingClientRect().width / track.getBoundingClientRect().width);
+  expect(fullWidth).toBeCloseTo(1, 2);
+  expect(await zeroTrack.locator("i").evaluate(fill => fill.getBoundingClientRect().width)).toBe(0);
   await page.screenshot({ path: "artifacts/task-analysis/matrix-1440.png", fullPage: true, animations: "disabled" });
   await page.goto(matrixPath({ pageSize: "100", answerId: fixture.draftAnswerId }));
   await expect(matrix).toContainText("未开始");
@@ -552,11 +565,15 @@ test("999题100学生只渲染当前20题组，答案可定位；仅前端容量
   await expect(matrix).not.toContainText("第1题");
   await expect(matrix.getByRole("button", { name: /^容量学生/ })).toHaveCount(1900);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await expect(matrix.getByRole("button", { name: "容量学生1 第981题 2.5分", exact: true })).toHaveClass(/\bscore-partial\b/);
+  const partial = matrix.getByRole("button", { name: "容量学生1 第981题 2.5分", exact: true });
+  await expect(partial).toHaveClass(/\bscore-partial\b/);
+  const partialWidth = await partial.locator(".matrix-score-track").evaluate(track => track.querySelector("i")!.getBoundingClientRect().width / track.getBoundingClientRect().width);
+  expect(partialWidth).toBeCloseTo(0.5, 2);
 
   const scroll = matrix.locator(".el-table__body-wrapper .el-scrollbar__wrap");
   const fixedStudent = matrix.getByText("容量学生1", { exact: true });
   const questionHeader = matrix.getByRole("columnheader").filter({ hasText: "第981题" });
+  await fixedStudent.scrollIntoViewIfNeeded();
   await expect(fixedStudent).toBeInViewport();
   await expect(questionHeader).toBeInViewport();
   await scroll.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));

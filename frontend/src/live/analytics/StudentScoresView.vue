@@ -51,7 +51,6 @@ function scoreLabel(score: number) {
           {{ results.total > results.items.length ? '本页' : '' }}已阅 <strong>{{ graded }}</strong> / 已交 <strong>{{ submitted }}</strong>
         </span>
       </div>
-      <slot name="actions" />
     </header>
     <el-empty v-if="!results.items.length" description="该范围暂无固定接收学生" :image-size="52" />
     <template v-else>
