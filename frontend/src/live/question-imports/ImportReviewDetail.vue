@@ -3,7 +3,7 @@ import { computed } from "vue";
 import QuestionFields from "../questions/QuestionFields.vue";
 import type { ReviewRow, useImportReview } from "./review-flow";
 import { reviewChoices, reviewBlankIndices } from "./review-model";
-const props = defineProps<{ row: ReviewRow; bookId: string; disabled: boolean; review: ReturnType<typeof useImportReview> }>();
+const props = defineProps<{ row: ReviewRow; disabled: boolean; review: ReturnType<typeof useImportReview> }>();
 const emit = defineEmits<{ save: [] }>();
 const suggestions = computed(() => props.row.detail?.importMatching?.suggestions ?? props.row.item.suggestions);
 const warnings = computed(() => [...new Set([...(props.row.detail?.importMatching?.warnings ?? []), ...props.row.item.warnings])]);
@@ -22,7 +22,7 @@ const blankIndices = computed(() => reviewBlankIndices(props.row.form, props.row
     <div class="review-edit-layout">
       <div class="review-fields">
         <h3>更正题目</h3>
-        <QuestionFields v-if="row.form" :draft="row.form" :assets="row.assets" :choices="choices" :score-input="row.scoreInput" :disabled="editingDisabled" :blank-page="row.blankPage" :blank-indices="blankIndices" :blank-control-key="row.blankControlKey" incomplete :knowledge-book-id="bookId"
+        <QuestionFields v-if="row.form" :draft="row.form" :assets="row.assets" :choices="choices" :score-input="row.scoreInput" :disabled="editingDisabled" :blank-page="row.blankPage" :blank-indices="blankIndices" :blank-control-key="row.blankControlKey" incomplete hide-knowledge
           @update:score-input="review.setScore(row.key, $event)" @change-type="review.changeType(row.key, $event)" @change-blank-count="review.changeBlankCount(row.key, $event)"
           @add-option="review.addOption(row.key)" @remove-option="review.removeOption(row.key, $event)" @move-option="(index, delta) => review.moveOption(row.key, index, delta)"
           @blank-group="review.blankGroup(row.key, $event)" @files="(blocks, files) => review.addFiles(row.key, blocks, files)" @retry-asset="review.retryAsset(row.key, $event)" />
@@ -32,12 +32,10 @@ const blankIndices = computed(() => reviewBlankIndices(props.row.form, props.row
       <aside class="review-knowledge">
         <h3>知识点参考</h3>
         <template v-if="suggestions.length">
-          <p class="muted">{{ row.selectionMode === 'suggestion' ? '知识点已默认填入题目表单，需要更改时直接调整。' : '以下为AI推荐依据，当前采用的知识点以题目表单为准。' }}</p>
           <details class="review-explanations"><summary>推荐理由与题目依据（{{ suggestions.length }}项）</summary><div v-for="suggestion in suggestions" :key="suggestion.knowledgePointId"><strong>{{ suggestion.path.at(-1) }}</strong><p>推荐理由：{{ suggestion.reason }}</p><p>题目依据：{{ suggestion.evidence }}</p><small>{{ suggestion.path.join(' / ') }}</small></div></details>
         </template>
-        <p v-else class="muted">{{ row.item.status === 'queued' || row.item.status === 'running' ? 'AI仍在匹配。你也可以先手工选择知识点。' : '本题暂无可采用的建议，请在题目表单中手工选择知识点。' }}</p>
+        <p v-else class="muted">{{ row.item.status === 'queued' || row.item.status === 'running' ? 'AI仍在匹配。' : '本题暂无可采用的建议。' }}</p>
         <details v-if="warnings.length || row.item.error" class="review-warnings"><summary>需关注的疑点与错误（{{ warnings.length + (row.item.error ? 1 : 0) }}条）</summary><p v-if="row.item.error" class="item-error">{{ row.item.error.message }}</p><p v-for="warning in warnings" :key="warning">{{ warning }}</p></details>
-        <p class="muted">{{ row.selectionMode === 'suggestion' ? '知识点由AI默认匹配，确认前请核对。' : row.selectionMode === 'manual' ? '当前知识点已按教师手工选择处理。' : '可在题目表单中手工选择知识点。' }}题目确认后保留原编号。</p>
       </aside>
     </div>
   </section>

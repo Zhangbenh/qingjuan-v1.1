@@ -46,6 +46,7 @@ async function record(page: Page, item: Item) {
   return response.json();
 }
 const mediaRequest = (url: string) => /\/api\/v1\/media\/[^/]+\/content/.test(new URL(url).pathname);
+const knowledgeCatalogRequest = (url: string) => new URL(url).pathname === "/api/v1/teacher/knowledge-nodes";
 
 test("关闭审核标签后，从我的题库页面入口继续剩余草稿，刷新与查看全部仍可用", async ({ page, context }) => {
   await login(page);
@@ -244,8 +245,11 @@ test("未知地址可以原址刷新或返回真实入口", async ({ page }) => 
 });
 
 test("默认连续展示完整题面选项答案和知识点，每题一个确认主操作，筛选更改位置可恢复", async ({ page }) => {
-  let mediaReads = 0;
-  page.on("request", (request) => { if (mediaRequest(request.url())) mediaReads++; });
+  let mediaReads = 0, catalogReads = 0;
+  page.on("request", (request) => {
+    if (mediaRequest(request.url())) mediaReads++;
+    if (knowledgeCatalogRequest(request.url())) catalogReads++;
+  });
   await open(page);
   const summary = page.getByTestId("import-review-summary"), fresh = card(page, fixture!.items.fresh);
   await expect(summary.locator("article[data-import-key]")).toHaveCount(6);
@@ -255,7 +259,12 @@ test("默认连续展示完整题面选项答案和知识点，每题一个确�
   await expect(fresh.getByText("只凭印象，不保留记录。", { exact: true })).toBeVisible();
   await expect(fresh.getByRole("heading", { name: "参考答案", exact: true })).toBeVisible();
   await expect(fresh.locator(".reference-panel p").first()).toHaveText("A");
-  await expect(fresh.getByText(fixture!.points[0]!.name, { exact: true })).toBeVisible();
+  await expect(fresh.locator(".review-decision").getByText(fixture!.points[0]!.name, { exact: true })).toBeVisible();
+  const selector = fresh.getByRole("combobox", { name: "题目知识点", exact: true });
+  await expect(selector).toBeVisible();
+  await expect(fresh.locator(".review-knowledge-edit")).toContainText(fixture!.points[0]!.name);
+  await expect(card(page, fixture!.items.active).getByRole("combobox", { name: "题目知识点", exact: true })).toHaveCount(0);
+  expect(catalogReads).toBe(0);
   await expect(fresh.locator(".el-button--primary")).toHaveCount(1);
   await expect(fresh.getByRole("button", { name: "确认此题", exact: true })).toBeEnabled();
   await expect(fresh.getByRole("link", { name: "编辑题目", exact: true })).toHaveCount(0);
@@ -263,9 +272,12 @@ test("默认连续展示完整题面选项答案和知识点，每题一个确�
   await expect(summary.getByRole("button", { name: /采用/ })).toHaveCount(0);
   await expect(page.locator(".review-dirty-notice")).toHaveCount(0);
   await expect(summary.getByText(fixture!.longWarning, { exact: true })).toHaveCount(0);
-  for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
+  for (const [width, height] of [[1024, 800], [1280, 720], [1440, 900], [1920, 1080]]) {
     await page.setViewportSize({ width: width!, height: height! });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const knowledge = (await fresh.locator(".review-knowledge-edit").boundingBox())!;
+    const decision = (await fresh.locator(".review-decision").boundingBox())!;
+    expect(knowledge.y + knowledge.height).toBeLessThan(decision.y);
     await page.screenshot({ path: `test-results/import-review-cards-${width}.png`, animations: "disabled" });
   }
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -304,9 +316,7 @@ test("默认填入推荐但不写库不提示未保存，离开返回后单击�
     if (request.method() === "POST" && new URL(request.url()).pathname.includes("question-import-jobs")) aiWrites++;
     if (["PUT", "PATCH"].includes(request.method()) && new URL(request.url()).pathname.includes(`/teacher/questions/${item.questionId}`)) questionWrites++;
   });
-  await expand(page, item);
-  const detail = card(page, item).getByTestId("import-review-detail");
-  await expect(detail.locator(".knowledge-selector .el-select")).toContainText(fixture!.points[0]!.name);
+  await expect(card(page, item).locator(".knowledge-selector .el-select")).toContainText(fixture!.points[0]!.name);
   await expect(page.getByRole("button", { name: /采用/ })).toHaveCount(0);
   await expect(page.locator(".review-dirty-notice")).toHaveCount(0);
   expect((await record(page, item)).content.knowledgePointIds).toEqual([]);
@@ -348,7 +358,7 @@ test("需要更改时原位修正题干选项答案分值和知识点，再一�
     if (await checkbox.isChecked() !== checked) await answers.locator("label.el-checkbox").filter({ hasText: new RegExp(`^${letter}$`) }).click();
     await expect(checkbox).toBeChecked({ checked });
   }
-  await setKnowledgeNode(page, fixture!.points[2]!);
+  await setKnowledgeNode(page, fixture!.points[2]!, true, "题目知识点", card(page, item));
   await card(page, item).getByRole("button", { name: "确认此题", exact: true }).click();
   await expect(card(page, item).getByRole("button", { name: "已确认", exact: true })).toBeDisabled();
   const question = await record(page, item);
@@ -364,12 +374,14 @@ test("需要更改时原位修正题干选项答案分值和知识点，再一�
   await expect(card(page, item).getByRole("button", { name: "已确认", exact: true })).toBeDisabled();
 });
 
-test("失败题可展开手选后确认，过期推荐不能通过确认此题静默采用", async ({ page }) => {
+test("失败题可直接手选后确认，切题复用目录，过期推荐不能静默采用", async ({ page }) => {
   await open(page);
+  let catalogReads = 0;
+  page.on("request", (request) => { if (knowledgeCatalogRequest(request.url())) catalogReads++; });
   const failed = fixture!.items.failed;
   await page.getByRole("radiogroup", { name: "审核范围", exact: true }).getByText(/^失败/).click();
-  await expand(page, failed);
-  await setKnowledgeNode(page, fixture!.points[0]!);
+  await expect(card(page, failed).getByTestId("import-review-detail")).toHaveCount(0);
+  await setKnowledgeNode(page, fixture!.points[0]!, true, "题目知识点", card(page, failed));
   await expect(card(page, failed).getByRole("button", { name: "确认此题", exact: true })).toBeEnabled();
   await card(page, failed).getByRole("button", { name: "确认此题", exact: true }).click();
   await expect(card(page, failed)).toHaveCount(0);
@@ -380,11 +392,12 @@ test("失败题可展开手选后确认，过期推荐不能通过确认此题�
   await expect(card(page, stale).getByRole("button", { name: "确认此题", exact: true })).toBeDisabled();
   await expand(page, stale);
   await expect(card(page, stale).getByTestId("import-review-detail").getByRole("button", { name: /采用/ })).toHaveCount(0);
-  const staleSelector = card(page, stale).getByTestId("import-review-detail").getByRole("combobox", { name: "题目知识点", exact: true });
+  const staleSelector = card(page, stale).getByRole("combobox", { name: "题目知识点", exact: true });
   await staleSelector.fill(fixture!.points[1]!.name);
   await expect(knowledgeNodeRow(page, fixture!.points[1]!.id).getByRole("checkbox")).not.toBeChecked();
   await staleSelector.press("Escape");
   if (await staleSelector.getAttribute("aria-expanded") === "true") await staleSelector.press("Escape");
+  expect(catalogReads).toBe(1);
 });
 
 test("题面更正沿用可见知识点，收起刷新保留输入，保存冲突不覆盖也不重复提交", async ({ page }) => {
@@ -396,7 +409,7 @@ test("题面更正沿用可见知识点，收起刷新保留输入，保存冲�
   await expect(detail.getByRole("button", { name: /采用/ })).toHaveCount(0);
   // A teacher can correct the wording and approve the visible, prefilled points with the same confirmation button.
   await expect(card(page, item).getByRole("button", { name: "确认此题", exact: true })).toBeEnabled();
-  await setKnowledgeNode(page, fixture!.points[1]!);
+  await setKnowledgeNode(page, fixture!.points[1]!, true, "题目知识点", card(page, item));
   await card(page, item).locator("details.review-correction > summary").click();
   const refreshed = page.waitForResponse((response) => response.request().method() === "GET"
     && new URL(response.url()).pathname === `/api/v1/teacher/question-import-jobs/${fixture!.jobId}`);

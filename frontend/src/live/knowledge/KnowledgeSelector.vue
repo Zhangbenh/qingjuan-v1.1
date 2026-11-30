@@ -5,13 +5,14 @@ import { useLiveSession } from "../session";
 import { useKnowledgeApi } from "./api";
 import { knowledgePath, compareKnowledgeIds } from "./ordering";
 import { canAddKnowledgeNode, canChangeKnowledgeSelection, sameKnowledgeSelection } from "./picker-model";
-import { displayKnowledgeTag, emptyKnowledgeGroups, groupsForPoints, knowledgeGroupLabels, nodeContext, orderedKnowledgeGroups, orderedKnowledgeIds, type KnowledgeGroups, type KnowledgeNode } from "./types";
-const props = withDefaults(defineProps<{ modelValue: string[]; groups?: KnowledgeGroups; legacyTags?: string[]; subject?: string; bookId?: string; disabled?: boolean; filterMode?: boolean; label?: string }>(), { disabled: false, filterMode: false, label: "题目知识点" });
+import { displayKnowledgeTag, emptyKnowledgeGroups, groupsForPoints, knowledgeGroupLabels, nodeContext, orderedKnowledgeGroups, orderedKnowledgeIds, type KnowledgeGroups, type KnowledgeList, type KnowledgeNode } from "./types";
+const props = withDefaults(defineProps<{ modelValue: string[]; groups?: KnowledgeGroups; legacyTags?: string[]; subject?: string; bookId?: string; disabled?: boolean; filterMode?: boolean; label?: string; compact?: boolean; selectedLabels?: { id: string; name: string }[]; loadCatalog?: () => Promise<KnowledgeList> }>(), { disabled: false, filterMode: false, label: "题目知识点" });
 const emit = defineEmits<{ 'update:modelValue': [ids: string[]]; 'groupsChange': [groups: KnowledgeGroups] }>();
 const api = useKnowledgeApi(), session = useLiveSession();
 interface PickerTreeNode { expanded: boolean; expand: () => void; collapse: () => void }
 const picker = ref<{ setCheckedKeys: (ids: string[]) => void; getNode: (id: string) => PickerTreeNode | undefined }>();
 const catalog = shallowRef<KnowledgeNode[]>([]), loading = ref(false), error = ref("");
+let loaded = false;
 let controller: AbortController | undefined, sequence = 0;
 const snapshotNodes = computed(() => new Map<string, KnowledgeNode>(Object.values(props.groups ?? emptyKnowledgeGroups()).flat().map((node) => [node.id, node])));
 const nodes = computed(() => {
@@ -25,6 +26,7 @@ const displayNodes = computed(() => {
 });
 const selectedIds = computed(() => orderedKnowledgeIds(props.modelValue, displayNodes.value));
 const selectedGroups = computed(() => orderedKnowledgeGroups(props.groups ?? emptyKnowledgeGroups()));
+const cachedLabels = computed(() => (props.selectedLabels ?? []).map(({ id, name }) => ({ id, label: displayKnowledgeTag(name) })));
 const rules = computed(() => ({ filterMode: props.filterMode, subject: props.subject, bookId: props.bookId, availableIds: new Set(catalog.value.map((node) => node.id)) }));
 const labels = { book: "册书", unit: "单元", lesson: "课时", point: "知识点" };
 interface PickerNode { id: string; label: string; knowledge: KnowledgeNode; disabled: boolean; children: PickerNode[] }
@@ -91,24 +93,33 @@ async function load() {
   if (!session.user || session.checking || session.error) return;
   controller?.abort(); const abort = new AbortController(); controller = abort; const ticket = ++sequence;
   loading.value = true; error.value = "";
-  try { const result = await api.list(abort.signal); if (ticket === sequence) catalog.value = result.items; }
+  try {
+    const result = await (props.loadCatalog ? props.loadCatalog() : api.list(abort.signal));
+    if (ticket === sequence) { catalog.value = result.items; loaded = true; }
+  }
   catch (failure) { if (ticket === sequence && !abort.signal.aborted && !(failure instanceof StaleSessionError)) error.value = liveErrorMessage(failure); }
   finally { if (ticket === sequence) loading.value = false; }
 }
-watch(() => JSON.stringify([session.user?.id, session.scopeEpoch]), () => { sequence++; controller?.abort(); catalog.value = []; void load(); }, { immediate: true });
+function openCatalog(visible: boolean) {
+  if (visible && props.loadCatalog && !loaded && !loading.value) void load();
+}
+watch(() => JSON.stringify([session.user?.id, session.scopeEpoch]), () => {
+  sequence++; controller?.abort(); catalog.value = []; loaded = false; loading.value = false; error.value = "";
+  if (!props.loadCatalog) void load();
+}, { immediate: true });
 onUnmounted(() => { sequence++; controller?.abort(); });
 </script>
 <template>
   <div class="knowledge-selector">
-    <el-tree-select ref="picker" popper-class="knowledge-options" :model-value="selectedIds" :data="tree" node-key="id" :props="{ value: 'id', label: 'label', children: 'children', disabled: 'disabled', class: directoryClass }" multiple show-checkbox check-strictly filterable :filter-node-method="filterNode" :render-after-expand="false" :default-expanded-keys="expandedIds" :check-on-click-node="false" :check-on-click-leaf="true" :expand-on-click-node="true" :loading="loading" :disabled="disabled" :multiple-limit="20" :aria-label="label" :placeholder="filterMode ? '逐层选择或搜索册书、单元、课时、知识点' : '逐层查找或搜索具体知识点（1—20个）'" clearable @keydown.capture="directoryKeydown" @update:model-value="change">
+    <el-tree-select ref="picker" popper-class="knowledge-options" :model-value="selectedIds" :data="tree" :cache-data="cachedLabels" node-key="id" :props="{ value: 'id', label: 'label', children: 'children', disabled: 'disabled', class: directoryClass }" multiple show-checkbox check-strictly filterable :filter-node-method="filterNode" :render-after-expand="!!loadCatalog" :default-expanded-keys="expandedIds" :check-on-click-node="false" :check-on-click-leaf="true" :expand-on-click-node="true" :loading="loading" :disabled="disabled" :multiple-limit="20" :collapse-tags="compact" :collapse-tags-tooltip="compact" :aria-label="label" :placeholder="compact ? '选择或搜索知识点' : filterMode ? '逐层选择或搜索册书、单元、课时、知识点' : '逐层查找或搜索具体知识点（1—20个）'" clearable @keydown.capture="directoryKeydown" @update:model-value="change" @visible-change="openCatalog">
       <template #header><div class="knowledge-options-hint">{{ filterMode ? '点击目录展开，勾选框独立选择，支持跨课筛选' : '点击目录行展开，点击知识点行勾选，支持跨课多选' }}</div></template>
       <template #default="{ data }"><span class="knowledge-option" :data-knowledge-id="data.id" :title="context(data.knowledge)"><span class="knowledge-option-name">{{ displayKnowledgeTag(data.knowledge.name) }}</span><small>{{ labels[data.knowledge.nodeType as KnowledgeNode['nodeType']] }}</small><small v-if="inactiveLabel(data.knowledge)" class="knowledge-inactive">{{ inactiveLabel(data.knowledge) }}</small></span></template>
     </el-tree-select>
     <el-alert v-if="error" :title="'知识点目录读取失败：' + error" type="error" :closable="false"><el-button link @click="load">重试读取目录</el-button></el-alert>
-    <template v-if="!filterMode && groups">
+    <template v-if="!compact && !filterMode && groups">
       <div v-for="(title, key) in knowledgeGroupLabels" :key="key" class="knowledge-group"><span class="group-name">{{ title }}</span><div><el-tag v-for="node in selectedGroups[key]" :key="node.id" :title="snapshotContext(node)" type="info" size="small">{{ displayKnowledgeTag(node.name) }}</el-tag><span v-if="!selectedGroups[key].length" class="muted">未选择</span></div></div>
     </template>
-    <div v-if="!filterMode && !modelValue.length && legacyTags?.length" class="legacy-knowledge"><p class="muted">此题保留原有知识点快照；重新选择后使用标准目录。</p><el-tag v-for="tag in legacyTags" :key="tag" type="info" size="small">{{ displayKnowledgeTag(tag) }}</el-tag></div>
+    <div v-if="!compact && !filterMode && !modelValue.length && legacyTags?.length" class="legacy-knowledge"><p class="muted">此题保留原有知识点快照；重新选择后使用标准目录。</p><el-tag v-for="tag in legacyTags" :key="tag" type="info" size="small">{{ displayKnowledgeTag(tag) }}</el-tag></div>
   </div>
 </template>
 <style scoped>

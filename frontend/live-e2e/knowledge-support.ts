@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import type { KnowledgeNode } from "../src/live/knowledge/types";
 /** Test-only directory setup through the same curator API; never writes outside disposable E2E runs. */
 export async function pointFor(page: Page, subject = "科学", name = "目录验收知识点"): Promise<KnowledgeNode> {
@@ -21,8 +21,8 @@ export async function pointFor(page: Page, subject = "科学", name = "目录验
 export function knowledgeNodeRow(page: Page, id: string) {
   return page.locator(`.knowledge-options:visible .knowledge-option[data-knowledge-id="${id}"]`).locator("xpath=ancestor::*[contains(concat(' ', normalize-space(@class), ' '), ' el-tree-node__content ')][1]");
 }
-export async function setKnowledgeNode(page: Page, node: Pick<KnowledgeNode, "id" | "name">, checked = true, label = "题目知识点") {
-  const selector = page.getByRole("combobox", { name: label, exact: true });
+export async function setKnowledgeNode(page: Page, node: Pick<KnowledgeNode, "id" | "name">, checked = true, label = "题目知识点", scope: Locator | Page = page) {
+  const selector = scope.getByRole("combobox", { name: label, exact: true });
   await selector.fill(node.name);
   const row = knowledgeNodeRow(page, node.id), checkbox = row.getByRole("checkbox");
   // Element Plus visually renders the checkbox label; its native input has no

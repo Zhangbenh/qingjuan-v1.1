@@ -54,8 +54,8 @@ test("V3选择册书后上传，批次持久化，人工校对确认保持原题
   await expect(page).toHaveURL(new RegExp(`/live/teacher/questions/imports/${result.job.id}$`)); await expect(page.getByRole("heading", { name: "导入批次校对", exact: true })).toBeVisible();
   const importedCard = page.locator('article[data-import-key="science-01"]'); await expect(importedCard).toBeVisible(); await page.reload(); await expect(importedCard.locator("details.review-correction > summary")).toBeVisible();
   for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) { await page.setViewportSize({ width: width!, height: height! }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); await page.screenshot({ path: `test-results/live-import-matching-${width}.png`, animations: "disabled" }); }
-  await page.setViewportSize({ width: 1440, height: 900 }); await importedCard.locator("details.review-correction > summary").click(); await expect(importedCard.getByTestId("import-review-detail")).toBeVisible();
-  await setKnowledgeNode(page, data.point); await importedCard.getByRole("button", { name: "确认此题", exact: true }).click();
+  await page.setViewportSize({ width: 1440, height: 900 }); await expect(importedCard.getByTestId("import-review-detail")).toHaveCount(0);
+  await setKnowledgeNode(page, data.point, true, "题目知识点", importedCard); await importedCard.getByRole("button", { name: "确认此题", exact: true }).click();
   await expect(importedCard.getByRole("button", { name: "已确认", exact: true })).toBeDisabled(); expect(new URL(page.url()).pathname).toContain(result.job.id);
   const record = await (await page.request.get(`/api/v1/teacher/questions/${questionId}`)).json(); expect(record.status).toBe("active"); expect(record.content.knowledgePointIds).toEqual([data.point.id]);
   await choose(page, data); const replayResponse = await submit(page); expect(replayResponse.status()).toBe(200); const replay = await replayResponse.json() as ImportJobCreated; expect(replay.replayed).toBe(true); expect(replay.createdQuestionCount).toBe(0); expect(replay.job.id).toBe(result.job.id); expect(replay.job.items[0]!.questionId).toBe(questionId); expect(writes).toBe(2);

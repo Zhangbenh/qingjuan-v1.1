@@ -3,6 +3,9 @@ import { computed, nextTick, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessageBox } from "element-plus";
 import PageHeading from "../../shared/components/PageHeading.vue";
+import KnowledgeSelector from "../knowledge/KnowledgeSelector.vue";
+import { useKnowledgeApi } from "../knowledge/api";
+import { groupTags } from "../knowledge/types";
 import DraftDecision from "../roster/DraftDecision.vue";
 import QuestionPreview from "../questions/QuestionPreview.vue";
 import ImportReviewDetail from "./ImportReviewDetail.vue";
@@ -16,6 +19,24 @@ const session = useLiveSession();
 const { job, loading, saving, error, notice, paused, busy, pendingRun, load, run } = useImportJob();
 const waitingForProvider = computed(() => !!job.value && importJobWaitingForProvider(job.value));
 const review = useImportReview(job, { onSaved: load });
+const knowledgeApi = useKnowledgeApi();
+let knowledgeRequest: ReturnType<typeof knowledgeApi.list> | undefined;
+let knowledgeController: AbortController | undefined;
+function loadKnowledgeCatalog() {
+  if (knowledgeRequest) return knowledgeRequest;
+  knowledgeController = new AbortController();
+  const request = knowledgeApi.list(knowledgeController.signal);
+  knowledgeRequest = request;
+  void request.catch(() => { if (knowledgeRequest === request) knowledgeRequest = undefined; });
+  return request;
+}
+function clearKnowledgeCatalog() {
+  knowledgeController?.abort();
+  knowledgeController = undefined;
+  knowledgeRequest = undefined;
+}
+watch([() => session.scopeEpoch, () => job.value?.id], clearKnowledgeCatalog);
+onUnmounted(clearKnowledgeCatalog);
 const pageElement = ref<HTMLElement | null>(null);
 const questionElements = new Map<string, HTMLElement>();
 let positionSequence = 0, alive = true;
@@ -112,12 +133,12 @@ function confirmHint(row: ReviewRow) {
   if (status(row) === "active" || status(row) === "archived") return "已完成校对，题目编号保持不变。";
   if (row.uncertain) return "保存结果待核对，请展开更改区处理。";
   if (row.conflict) return "题目已有新版本，请展开核对。";
-  if (row.selectionMode === "suggestion" && row.stale && !row.contentDirty) return "建议已过期，请展开手工校对知识点。";
-  if (!row.selectedIds.length) return "知识点待补充，可展开更改。";
+  if (row.selectionMode === "suggestion" && row.stale && !row.contentDirty) return "建议已过期，请手工校对知识点。";
+  if (!row.selectedIds.length) return "请选择知识点后确认。";
   return row.dirty ? "确认时保存当前题面和知识点。" : row.selectionMode === "suggestion" ? "已默认匹配知识点，核对无误即可确认。" : "题面与知识点无误，点击即可确认。";
 }
 function emptyPointHint(status: ImportItemStatus, matchingAvailable: boolean) {
-  if (importMatchingPaused(status, matchingAvailable)) return "可展开更改，手工选择知识点。";
+  if (importMatchingPaused(status, matchingAvailable)) return "可先手工选择知识点。";
   if (status === "queued" && waitingForProvider.value) return "可先手工选择知识点。";
   return importMatchingPending(status) ? "等待匹配，也可以手工选择。" : "尚未选择知识点。";
 }
@@ -166,25 +187,35 @@ async function rematch(row: ReviewRow) {
               <details class="review-correction" :open="expanded === row.key">
                 <summary @click.prevent="toggle(row)">{{ expanded === row.key ? '收起更改' : '需要更改' }}</summary>
                 <template v-if="expanded === row.key">
-                  <ImportReviewDetail :row="row" :book-id="job.bookId" :disabled="paused || saving" :review="review" @save="saveQuestion(row)" />
+                  <ImportReviewDetail :row="row" :disabled="paused || saving" :review="review" @save="saveQuestion(row)" />
                   <div class="expanded-extra-actions"><el-button v-if="row.error && row.dirty && !row.uncertain" link type="warning" :disabled="row.saving || paused" @click="review.discard(row.key)">放弃修改并重读</el-button><el-button v-if="row.item.questionStatus === 'draft' && !importJobPending(job) && !pendingRun" link :disabled="busy || review.saving.value || !job.matchingAvailable" @click="rematch(row)">重新匹配知识点</el-button></div>
                 </template>
               </details>
             </div>
-            <aside class="review-decision" aria-label="本题知识点与确认">
-              <div class="review-point-heading">{{ row.selectionMode === 'suggestion' ? '默认匹配的知识点' : row.dirty ? '当前知识点' : '已保存的知识点' }}</div>
-              <div class="review-point-tags"><el-tag v-for="point in pointNames(row)" :key="point.id" :title="point.path" size="small" effect="plain" :type="row.selectedIds.length ? 'success' : 'info'">{{ point.name }}</el-tag><p v-if="!pointNames(row).length" class="muted">{{ emptyPointHint(row.item.status, job.matchingAvailable) }}</p></div>
-              <el-button v-if="status(row) === 'draft'" type="primary" class="confirm-question" :disabled="!canConfirm(row)" :loading="row.saving" @click="confirmQuestion(row)">确认此题</el-button>
-              <el-button v-else class="confirm-question" type="success" plain disabled>{{ status(row) === 'active' || status(row) === 'archived' ? '已确认' : '题目已丢弃' }}</el-button>
-              <p class="review-confirm-hint">{{ confirmHint(row) }}</p>
-              <p v-if="row.error || row.item.error" class="row-feedback item-error" role="alert">{{ row.error || row.item.error?.message }}</p><p v-else-if="row.notice" class="row-feedback" role="status">{{ row.notice }}</p>
+            <aside class="review-side" aria-label="本题知识点与确认">
+              <div v-if="status(row) === 'draft' && row.form" class="review-knowledge-edit">
+                <h3>修改知识点</h3>
+                <KnowledgeSelector v-model="row.form.content.knowledgePointIds" :groups="row.form.content.knowledgeGroups"
+                  :selected-labels="pointNames(row)" :subject="row.form.content.subject" :book-id="job.bookId"
+                  :disabled="paused || saving || row.loading || row.saving || row.uncertain || row.conflict || !row.detail?.allowedActions.includes('edit')"
+                  :load-catalog="loadKnowledgeCatalog" compact
+                  @groups-change="(groups) => { if (row.form) { row.form.content.knowledgeGroups = groups; row.form.content.knowledgeTags = groupTags(groups); } }" />
+              </div>
+              <div class="review-decision">
+                <div class="review-point-heading">{{ row.selectionMode === 'suggestion' ? '默认匹配的知识点' : row.dirty ? '当前知识点' : '已保存的知识点' }}</div>
+                <div class="review-point-tags"><el-tag v-for="point in pointNames(row)" :key="point.id" :title="point.path" size="small" effect="plain" :type="row.selectedIds.length ? 'success' : 'info'">{{ point.name }}</el-tag><p v-if="!row.selectedIds.length" class="muted">{{ emptyPointHint(row.item.status, job.matchingAvailable) }}</p></div>
+                <el-button v-if="status(row) === 'draft'" type="primary" class="confirm-question" :disabled="!canConfirm(row)" :loading="row.saving" @click="confirmQuestion(row)">确认此题</el-button>
+                <el-button v-else class="confirm-question" type="success" plain disabled>{{ status(row) === 'active' || status(row) === 'archived' ? '已确认' : '题目已丢弃' }}</el-button>
+                <p class="review-confirm-hint">{{ confirmHint(row) }}</p>
+                <p v-if="row.error || row.item.error" class="row-feedback item-error" role="alert">{{ row.error || row.item.error?.message }}</p><p v-else-if="row.notice" class="row-feedback" role="status">{{ row.notice }}</p>
+              </div>
             </aside>
           </div>
 
         </article>
         <p v-if="!filteredRows.length" class="empty-review">{{ loading ? '正在读取题目…' : '没有符合条件的题目。' }}</p>
       </div>
-      <p class="review-footer">显示 {{ filteredRows.length }} / {{ job.questionCount }} 题。题面、答案与知识点无误时，点击一次“确认此题”；需要修改再展开。</p>
+      <p class="review-footer">显示 {{ filteredRows.length }} / {{ job.questionCount }} 题。题面、答案与知识点无误时，点击“确认此题”。</p>
     </template>
     <p v-else-if="loading" role="status">正在读取批次…</p>
     <DraftDecision :model-value="review.guard.visible.value" @choose="review.guard.settle" />
@@ -196,8 +227,11 @@ async function rematch(row: ReviewRow) {
 .review-toolbar { display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;background:white;border:1px solid #dfe9e4;border-radius:8px; }.review-search { display:flex;gap:8px;flex:0 1 340px;min-width:240px; }
 .review-question-list { display:grid;gap:24px;min-width:0; }.review-question-card { background:#fff;border:1px solid #dfe8e3;border-radius:10px;min-width:0;overflow:clip; }.review-question-card.confirmed { border-color:#bfd8cb; }.review-card-heading { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:17px 24px;border-bottom:1px solid #e8eeeb;background:#fbfcfb; }.review-card-heading h2 { margin:0;font-size:17px;color:#2d4c44; }.review-card-state { display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:#7f928a; }
 .review-card-body { display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:28px;padding:24px;align-items:start; }.review-content,.review-question { min-width:0; }.review-question :deep(.real-question-preview) { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px; }.review-question :deep(.real-question-preview > .preview-heading),.review-question :deep(.real-question-preview > .blocks-view),.review-question :deep(.real-question-preview > .reference-panel),.review-question :deep(.real-question-preview > .muted) { grid-column:1/-1; }.review-question :deep(.preview-option) { min-width:0;margin:4px 0 10px;align-items:start; }.review-question :deep(.reference-panel) { margin-top:12px;padding:14px 16px; }.review-question :deep(.reference-panel h3) { margin:0 0 6px;font-size:13px;color:#5a7468; }.review-question :deep(.reference-panel p) { margin:0 0 14px; }.review-question :deep(.reference-panel p:last-child) { margin-bottom:0; }.review-question :deep(.preview-heading) { margin-bottom:16px;font-size:13px; }.review-question :deep(.question-image img) { max-height:280px; }.review-question :deep(.block-text) { font-size:16px;line-height:1.8; }
-.review-decision { position:sticky;top:calc(var(--live-header-height,72px) + 16px);min-width:0;padding:18px;border:1px solid #e2ebe5;background:#f7faf8;border-radius:8px; }.review-point-heading { font-size:12px;color:#6b8276;margin-bottom:12px; }.review-point-tags { display:flex;flex-wrap:wrap;align-items:flex-start;gap:7px;max-height:min(45vh,360px);overflow-y:auto;scrollbar-gutter:stable; }.review-point-tags .el-tag { max-width:100%;height:auto;min-height:24px;white-space:normal;line-height:1.7;padding:3px 7px; }.review-point-tags :deep(.el-tag__content) { white-space:normal;overflow-wrap:anywhere; }.confirm-question { width:100%;margin:18px 0 0;height:36px; }.review-confirm-hint { font-size:12px;color:#7c9083;line-height:1.8;margin:10px 0 0; }.row-feedback { font-size:12px;line-height:1.8;color:#548574;overflow-wrap:anywhere;margin:12px 0 0; }.item-error { color:#b44438; }.muted { color:#7b9084;font-size:13px;margin:0;line-height:1.8; }.review-loading { color:#7b9084;padding:24px 0; }
+.review-side { position:sticky;top:calc(var(--live-header-height,72px) + 16px);display:grid;gap:12px;min-width:0; }
+.review-knowledge-edit { min-width:0;padding:12px 14px;background:#fff;border:1px solid #dfe9e4;border-radius:8px; }
+.review-knowledge-edit h3 { margin:0 0 8px;color:#294b44;font-size:13px; }
+.review-decision { min-width:0;padding:18px;border:1px solid #e2ebe5;background:#f7faf8;border-radius:8px; }.review-point-heading { font-size:12px;color:#6b8276;margin-bottom:12px; }.review-point-tags { display:flex;flex-wrap:wrap;align-items:flex-start;gap:7px;max-height:min(45vh,360px);overflow-y:auto;scrollbar-gutter:stable; }.review-point-tags .el-tag { max-width:100%;height:auto;min-height:24px;white-space:normal;line-height:1.7;padding:3px 7px; }.review-point-tags :deep(.el-tag__content) { white-space:normal;overflow-wrap:anywhere; }.confirm-question { width:100%;margin:18px 0 0;height:36px; }.review-confirm-hint { font-size:12px;color:#7c9083;line-height:1.8;margin:10px 0 0; }.row-feedback { font-size:12px;line-height:1.8;color:#548574;overflow-wrap:anywhere;margin:12px 0 0; }.item-error { color:#b44438; }.muted { color:#7b9084;font-size:13px;margin:0;line-height:1.8; }.review-loading { color:#7b9084;padding:24px 0; }
 .review-correction { border-top:1px solid #edf1ee;margin-top:18px; }.review-correction > summary { padding:12px 0;color:#5a8071;font-size:13px;display:flex;justify-content:flex-end;align-items:center;gap:6px;cursor:pointer;user-select:none;list-style:none; }.review-correction > summary::before { content:'▸';color:#7c988a; }.review-correction[open] > summary::before { content:'▾'; }.review-correction > summary::-webkit-details-marker { display:none; }.review-correction[open] > summary { background:#f7faf8; }.expanded-extra-actions { background:#f7faf9;padding:0 18px 18px;display:flex;gap:18px;flex-wrap:wrap; }.expanded-extra-actions .el-button { margin:0; }.empty-review { padding:40px 20px;text-align:center;color:#81958e; }.review-footer { color:#81958e;font-size:12px;line-height:1.8;margin:0; }
 @media(max-width:1200px){.review-search { flex:1 1 280px; }.review-card-body { grid-template-columns:minmax(0,1fr) 220px;gap:20px;padding:20px; }.review-decision { padding:14px; }}
-@media(max-width:900px){.review-card-body { grid-template-columns:minmax(0,1fr); }.review-decision { position:static; }.review-question :deep(.real-question-preview) { grid-template-columns:minmax(0,1fr); }.review-question :deep(.preview-option) { grid-column:1/-1; }}
+@media(max-width:900px){.review-card-body { grid-template-columns:minmax(0,1fr); }.review-side { position:static; }.review-question :deep(.real-question-preview) { grid-template-columns:minmax(0,1fr); }.review-question :deep(.preview-option) { grid-column:1/-1; }}
 </style>
