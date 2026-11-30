@@ -34,4 +34,12 @@ export function importQuestionState(item: Pick<ImportJobItem, "questionStatus" |
   return item.status === "discarded" || item.questionStatus === null ? "草稿已删除" : "待校对草稿";
 }
 export const importMatchingLabels: Record<ImportItemStatus, string> = { queued: "等待匹配", running: "匹配中", matched: "已完成匹配", failed: "匹配失败", discarded: "不再匹配", confirmed: "人工确认，跳过匹配" };
-export const importJobPending = (job: Pick<ImportJobSummary, "status">) => job.status === "queued" || job.status === "running";
+type ImportMatchingStatus = ImportJobStatus | ImportItemStatus;
+const matchingStatusLabels = { ...importJobLabels, ...importMatchingLabels };
+export const importMatchingPending = (status: ImportMatchingStatus): boolean => status === "queued" || status === "running";
+export const importJobPending = (job: Pick<ImportJobSummary, "status">): boolean => importMatchingPending(job.status);
+export const importJobShouldPoll = (job: Pick<ImportJobSummary, "status" | "matchingAvailable">): boolean => job.matchingAvailable && importJobPending(job);
+export const importMatchingPaused = (status: ImportMatchingStatus, matchingAvailable: boolean): boolean => !matchingAvailable && importMatchingPending(status);
+export function importMatchingStatusLabel(status: ImportMatchingStatus, matchingAvailable: boolean): string {
+  return importMatchingPaused(status, matchingAvailable) ? "匹配暂停" : matchingStatusLabels[status];
+}

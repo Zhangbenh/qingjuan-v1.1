@@ -8,7 +8,7 @@ import QuestionPreview from "../questions/QuestionPreview.vue";
 import ImportReviewDetail from "./ImportReviewDetail.vue";
 import { useImportJob } from "./flow";
 import { useImportReview, type ReviewRow } from "./review-flow";
-import { importMatchingLabels, importQuestionState, importJobLabels, importJobPending } from "./types";
+import { importJobPending, importMatchingPaused, importMatchingPending, importMatchingStatusLabel, importQuestionState, type ImportItemStatus } from "./types";
 import { useLiveSession } from "../session";
 
 const route = useRoute(), router = useRouter();
@@ -115,6 +115,10 @@ function confirmHint(row: ReviewRow) {
   if (!row.selectedIds.length) return "知识点待补充，可展开更改。";
   return row.dirty ? "确认时保存当前题面和知识点。" : row.selectionMode === "suggestion" ? "已默认匹配知识点，核对无误即可确认。" : "题面与知识点无误，点击即可确认。";
 }
+function emptyPointHint(status: ImportItemStatus, matchingAvailable: boolean) {
+  if (importMatchingPaused(status, matchingAvailable)) return "可展开更改，手工选择知识点。";
+  return importMatchingPending(status) ? "等待匹配，也可以手工选择。" : "尚未选择知识点。";
+}
 async function rematch(row: ReviewRow) {
   try {
     await ElMessageBox.confirm("重新匹配会调用AI生成新建议，保留当前题面和已选择的知识点。继续？", "重新匹配知识点", { confirmButtonText: "重新匹配", cancelButtonText: "取消", closeOnClickModal: false });
@@ -128,8 +132,8 @@ async function rematch(row: ReviewRow) {
     <PageHeading title="导入批次校对" :description="job ? `${job.book.subject} · ${job.book.gradeLevel}年级 · ${job.book.name} · 直接看题，逐题确认` : '读取导入与匹配进度'">
       <template #actions>
         <el-tag v-if="dirtyCount" type="warning">{{ dirtyCount }}题有未保存修改</el-tag>
-        <el-tag v-if="job" effect="plain">{{ importJobLabels[job.status] }}</el-tag>
-        <el-button :loading="loading" :disabled="saving || review.saving.value" @click="load">刷新进度</el-button>
+        <el-tag v-if="job" effect="plain" :type="importMatchingPaused(job.status, job.matchingAvailable) ? 'warning' : undefined">{{ importMatchingStatusLabel(job.status, job.matchingAvailable) }}</el-tag>
+        <el-button :aria-busy="loading" :disabled="loading || paused || saving || review.saving.value" @click="load()">刷新进度</el-button>
         <el-button v-if="job?.failedCount && !importJobPending(job) && !pendingRun" :disabled="busy || review.saving.value || !job.matchingAvailable" :loading="saving" @click="run('retry_failed')">重试失败匹配</el-button>
       </template>
     </PageHeading>
@@ -139,7 +143,7 @@ async function rematch(row: ReviewRow) {
       <div class="import-job-metrics" aria-label="导入校对汇总">
         <span>共 <strong>{{ job.questionCount }}</strong> 题</span><span>已匹配 <strong>{{ job.matchedCount }}</strong></span><span>待校对 <strong>{{ job.draftCount }}</strong></span><span>已确认 <strong>{{ job.activeCount }}</strong></span>
       </div>
-      <el-alert v-if="!job.matchingAvailable" title="AI匹配服务暂不可用；草稿已经保存，可手工选择知识点并确认。" type="warning" :closable="false" />
+      <el-alert v-if="!job.matchingAvailable" title="AI匹配服务暂不可用；草稿已经保存，可手工选择知识点并确认。服务恢复后可点击「刷新进度」查看。" type="warning" :closable="false" />
       <el-alert v-if="job.error" :title="job.error.message" type="warning" :closable="false" />
       <div class="review-toolbar">
         <el-radio-group :model-value="currentView" aria-label="审核范围" size="small" @update:model-value="selectView"><el-radio-button v-for="view in views" :key="view" :value="view">{{ labels[view] }} {{ counts[view] }}</el-radio-button></el-radio-group>
@@ -149,7 +153,7 @@ async function rematch(row: ReviewRow) {
         <article v-for="row in filteredRows" :key="row.key" :ref="(element) => setQuestionElement(row.key, element)" class="review-question-card" :class="{ confirmed: status(row) === 'active' || status(row) === 'archived' }" :data-import-key="row.key" :aria-label="`第${row.item.sourceNumber ?? row.key}题校对`">
           <header class="review-card-heading">
             <h2>第 {{ row.item.sourceNumber ?? '—' }} 题</h2>
-            <div class="review-card-state"><el-tag :type="status(row) === 'active' ? 'success' : status(row) === 'draft' ? 'warning' : 'info'" size="small">{{ importQuestionState({ ...row.item, questionStatus: status(row) }) }}</el-tag><span>{{ importMatchingLabels[row.item.status] }}</span><el-tag v-if="warnings(row).length" type="warning" size="small">{{ warnings(row).length }}条疑点</el-tag><el-tag v-if="row.stale && status(row) === 'draft'" type="warning" size="small">建议过期</el-tag><el-tag v-if="row.dirty" type="info" size="small">未保存</el-tag></div>
+            <div class="review-card-state"><el-tag :type="status(row) === 'active' ? 'success' : status(row) === 'draft' ? 'warning' : 'info'" size="small">{{ importQuestionState({ ...row.item, questionStatus: status(row) }) }}</el-tag><span>{{ importMatchingStatusLabel(row.item.status, job.matchingAvailable) }}</span><el-tag v-if="warnings(row).length" type="warning" size="small">{{ warnings(row).length }}条疑点</el-tag><el-tag v-if="row.stale && status(row) === 'draft'" type="warning" size="small">建议过期</el-tag><el-tag v-if="row.dirty" type="info" size="small">未保存</el-tag></div>
           </header>
           <div class="review-card-body">
             <div class="review-content">
@@ -167,7 +171,7 @@ async function rematch(row: ReviewRow) {
             </div>
             <aside class="review-decision" aria-label="本题知识点与确认">
               <div class="review-point-heading">{{ row.selectionMode === 'suggestion' ? '默认匹配的知识点' : row.dirty ? '当前知识点' : '已保存的知识点' }}</div>
-              <div class="review-point-tags"><el-tag v-for="point in pointNames(row)" :key="point.id" :title="point.path" size="small" effect="plain" :type="row.selectedIds.length ? 'success' : 'info'">{{ point.name }}</el-tag><p v-if="!pointNames(row).length" class="muted">{{ row.item.status === 'running' || row.item.status === 'queued' ? '等待匹配，也可以手工选择。' : '尚未选择知识点。' }}</p></div>
+              <div class="review-point-tags"><el-tag v-for="point in pointNames(row)" :key="point.id" :title="point.path" size="small" effect="plain" :type="row.selectedIds.length ? 'success' : 'info'">{{ point.name }}</el-tag><p v-if="!pointNames(row).length" class="muted">{{ emptyPointHint(row.item.status, job.matchingAvailable) }}</p></div>
               <el-button v-if="status(row) === 'draft'" type="primary" class="confirm-question" :disabled="!canConfirm(row)" :loading="row.saving" @click="confirmQuestion(row)">确认此题</el-button>
               <el-button v-else class="confirm-question" type="success" plain disabled>{{ status(row) === 'active' || status(row) === 'archived' ? '已确认' : '题目已丢弃' }}</el-button>
               <p class="review-confirm-hint">{{ confirmHint(row) }}</p>

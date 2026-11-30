@@ -1,6 +1,7 @@
 import { requestSessionCheck } from "./session-sync";
 import { expect, test, type Page } from "@playwright/test";
 import { knowledgeNodeRow, setKnowledgeNode } from "./knowledge-support";
+import type { ImportJob } from "../src/live/question-imports/types";
 
 interface Item { questionId: string; importKey: string; sourceNumber: string; title: string }
 interface Fixture {
@@ -94,6 +95,73 @@ test("关闭审核标签后，从我的题库页面入口继续剩余草稿，�
     await reopened.screenshot({ path: "test-results/import-review-reentry.png", animations: "disabled" });
     expect(writes).toBe(0);
   } finally { await reopened.close(); }
+});
+
+test("匹配暂停时不自动轮询，手动重读恢复后后台刷新不扰动校对位置", async ({ page }) => {
+  await login(page);
+  const target = fixture!.items.failed;
+  const jobPath = `/api/v1/teacher/question-import-jobs/${fixture!.jobId}`;
+  const response = await page.request.get(jobPath);
+  expect(response.ok()).toBe(true);
+  const batch = await response.json() as ImportJob;
+  const completedItems = batch.items.map(item => item.status === "failed" ? { ...item, status: "matched" as const, error: null } : item);
+  const completed: ImportJob = { ...batch, status: "completed", matchingAvailable: true, error: null,
+    failedCount: 0, matchedCount: completedItems.filter(item => item.status === "matched").length, items: completedItems };
+  const pending = (status: "queued" | "running", matchingAvailable: boolean): ImportJob => ({
+    ...completed, status, matchingAvailable, matchedCount: completed.matchedCount - 1,
+    items: completed.items.map(item => item.importKey === target.importKey ? { ...item, status } : item),
+  });
+
+  let reads = 0, releasePoll!: () => void;
+  const heldPoll = new Promise<void>(resolve => { releasePoll = resolve; });
+  await page.route(url => url.pathname === jobPath, async route => {
+    if (route.request().method() !== "GET") return route.continue();
+    const current = ++reads;
+    if (current === 3) await heldPoll;
+    await route.fulfill({ json: current === 1 ? pending("queued", false) : current === 2 ? pending("running", true) : completed });
+  });
+
+  try {
+    await page.goto(`/live/teacher/questions/imports/${fixture!.jobId}`);
+    const header = page.locator(".page-heading"), current = card(page, target);
+    const refresh = header.getByRole("button", { name: "刷新进度", exact: true });
+    await expect(header.getByText("匹配暂停", { exact: true })).toBeVisible();
+    await expect(current.getByText("匹配暂停", { exact: true })).toBeVisible();
+    await expect(page.waitForRequest(request => request.method() === "GET" && new URL(request.url()).pathname === jobPath, { timeout: 3_000 }))
+      .rejects.toThrow(/Timeout/);
+    expect(reads).toBe(1);
+    await expect(refresh).toBeEnabled();
+    const refreshWidth = (await refresh.boundingBox())!.width;
+
+    // Load the preceding card's images first so their size does not affect the measured position.
+    const imageCard = card(page, fixture!.items.image);
+    await imageCard.locator(".review-question .question-image").last().scrollIntoViewIfNeeded();
+    const images = imageCard.locator(".review-question img");
+    await expect(images).toHaveCount(2);
+    await expect.poll(() => images.evaluateAll(nodes => nodes.every(node => (node as HTMLImageElement).complete && (node as HTMLImageElement).naturalWidth > 0)))
+      .toBe(true);
+
+    await refresh.click();
+    await expect(header.getByText("匹配中", { exact: true })).toBeVisible();
+    await expect(current.getByText("匹配中", { exact: true })).toBeVisible();
+    const heading = current.locator(".review-card-heading");
+    await heading.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
+    const scroll = await page.evaluate(() => window.scrollY);
+    const top = (await heading.boundingBox())!.y;
+    expect(scroll).toBeGreaterThan(0);
+
+    await expect.poll(() => reads).toBe(3);
+    await expect(refresh).not.toHaveClass(/\bis-loading\b/);
+    expect((await refresh.boundingBox())!.width).toBeCloseTo(refreshWidth, 0);
+    await expect(heading).toBeInViewport();
+    expect(Math.abs((await heading.boundingBox())!.y - top)).toBeLessThanOrEqual(2);
+    expect(Math.abs(await page.evaluate(() => window.scrollY) - scroll)).toBeLessThanOrEqual(2);
+
+    releasePoll();
+    await expect(header.getByText("匹配完成", { exact: true })).toBeVisible();
+    await expect(current.getByText("已完成匹配", { exact: true })).toBeVisible();
+    expect(Math.abs(await page.evaluate(() => window.scrollY) - scroll)).toBeLessThanOrEqual(2);
+  } finally { releasePoll(); }
 });
 
 test("匿名直接打开批次或审核深链，登录后恢复原批次筛选与展开位置", async ({ browser }) => {

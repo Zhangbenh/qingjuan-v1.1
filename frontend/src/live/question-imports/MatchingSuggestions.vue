@@ -1,9 +1,15 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
-import type { ImportMatchingContext } from "./types";
+import { computed, ref, watch } from "vue";
+import { importMatchingPaused, importMatchingPending, type ImportMatchingContext } from "./types";
 const props = defineProps<{ context: ImportMatchingContext; stale: boolean; disabled: boolean; draft: boolean; adopted: boolean }>();
 const emit = defineEmits<{ adopt: [ids: string[]]; manual: [] }>();
 const selected = ref<string[]>([]);
+const matchingPaused = computed(() => importMatchingPaused(props.context.status, props.context.matchingAvailable));
+const emptyHint = computed(() => {
+  if (matchingPaused.value) return "匹配暂停，服务恢复后可到来源批次刷新进度。";
+  if (importMatchingPending(props.context.status)) return "正在匹配，题目内容已保存。可去来源批次查看进度，或直接手工选择。";
+  return "暂无可采用的建议，请在本册目录中手工选择。";
+});
 watch(() => JSON.stringify([props.context.runId, props.context.suggestions]), () => { selected.value = props.context.suggestions.map((s) => s.knowledgePointId); }, { immediate: true });
 function manualSelect() { document.querySelector<HTMLElement>('[data-quality-field="knowledgePointIds"]')?.scrollIntoView({ behavior: "smooth", block: "center" }); }
 </script>
@@ -14,8 +20,8 @@ function manualSelect() { document.querySelector<HTMLElement>('[data-quality-fie
     <el-alert v-if="context.error" :title="context.error.message" type="warning" :closable="false" />
     <p v-for="warning in context.warnings" :key="warning" class="matching-warning">{{ warning }}</p>
     <el-checkbox-group v-if="context.suggestions.length" v-model="selected" :disabled="disabled || stale || !draft" aria-label="AI知识点建议"><div v-for="suggestion in context.suggestions" :key="suggestion.knowledgePointId" class="matching-proposal"><el-checkbox :value="suggestion.knowledgePointId"><strong>{{ suggestion.path.join(' / ') }}</strong></el-checkbox><p><span>推荐理由：</span>{{ suggestion.reason }}</p><p><span>题目依据：</span>{{ suggestion.evidence }}</p></div></el-checkbox-group>
-    <p v-else class="muted">{{ context.status === 'queued' || context.status === 'running' ? '正在匹配，题目内容已保存。可去来源批次查看进度，或直接手工选择。' : '暂无可采用的建议，请在本册目录中手工选择。' }}</p>
-    <div v-if="draft" class="matching-actions"><el-button v-if="context.suggestions.length" type="primary" plain :disabled="disabled || stale || !selected.length" @click="emit('adopt', selected)">采用所选知识点</el-button><el-button :disabled="disabled" @click="manualSelect">手工选择知识点</el-button><el-button v-if="adopted && stale" :disabled="disabled" @click="emit('manual')">改为人工校对</el-button><router-link :to="`/live/teacher/questions/imports/${context.jobId}`">去批次重新匹配</router-link></div>
+    <p v-else class="muted">{{ emptyHint }}</p>
+    <div v-if="draft" class="matching-actions"><el-button v-if="context.suggestions.length" type="primary" plain :disabled="disabled || stale || !selected.length" @click="emit('adopt', selected)">采用所选知识点</el-button><el-button :disabled="disabled" @click="manualSelect">手工选择知识点</el-button><el-button v-if="adopted && stale" :disabled="disabled" @click="emit('manual')">改为人工校对</el-button><router-link :to="`/live/teacher/questions/imports/${context.jobId}`">{{ matchingPaused ? '去批次查看进度' : '去批次重新匹配' }}</router-link></div>
     <p class="muted">采用只填入当前表单；保存草稿后仍需“确认为可用”，同一道题才能组卷。</p>
   </el-card>
 </template>
