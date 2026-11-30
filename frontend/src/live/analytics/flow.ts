@@ -18,11 +18,9 @@ export function useAnalytics() {
   const location = computed(() => analysisLocation(route.query)), overview = shallowRef<TaskAnalysis | null>(null), results = shallowRef<TaskResultsPage | null>(null), answer = shallowRef<TeacherAnswer | null>(null), paper = shallowRef<PaperDetail | null>(null);
   const loading = ref(false), error = ref(""), answerLoading = ref(false), answerError = ref(""), paperLoading = ref(false), paperError = ref("");
   let sequence = 0, answerSequence = 0, paperSequence = 0, controller: AbortController | undefined, answerController: AbortController | undefined, paperController: AbortController | undefined, loadedKey = "";
-  const columns = computed(() => results.value?.questions ?? overview.value?.questions ?? []);
-  const questionPages = computed(() => Math.max(1, Math.ceil(columns.value.length / 20)));
+  const questionPages = computed(() => Math.max(1, Math.ceil((overview.value?.questions.length ?? 0) / 20)));
   const questionPage = computed(() => Math.min(location.value.questionPage, questionPages.value));
   const visibleQuestions = computed(() => overview.value?.questions.slice((questionPage.value - 1) * 20, questionPage.value * 20) ?? []);
-  const visibleColumns = computed(() => results.value?.questions.slice((questionPage.value - 1) * 20, questionPage.value * 20) ?? []);
   const asOf = computed(() => location.value.view === "overview" ? overview.value?.asOf : results.value?.asOf);
   const selection = computed(() => { const id = location.value.answerId; if (!id || location.value.view !== "matrix") return null; for (const row of results.value?.items ?? []) { const cell = row.cells.find(c => c.answerId === id); if (cell) return { row, cell }; } return null; });
   function clearAnswers() { answerSequence++; answerController?.abort(); answer.value = null; answerLoading.value = false; answerError.value = ""; }
@@ -68,5 +66,5 @@ export function useAnalytics() {
   watch(() => JSON.stringify([task.value?.taskId, location.value.view, location.value.classId, ...(location.value.view === "matrix" ? [location.value.page, location.value.pageSize] : []), session.scopeEpoch, session.checking, session.error]), load, { immediate: true });
   watch(() => JSON.stringify([location.value.answerId, selection.value?.row.taskStudentId, results.value?.asOf, session.checking, session.scopeEpoch]), inspect);
   onUnmounted(clear);
-  return { task, location, overview, results, answer, paper, loading, error, answerLoading, answerError, paperLoading, paperError, questionPages, questionPage, visibleQuestions, visibleColumns, asOf, selection, load, inspect, loadPaper, navigate, changeClass, changeView, openAnswer, gradingTarget };
+  return { task, location, overview, results, answer, paper, loading, error, answerLoading, answerError, paperLoading, paperError, questionPages, questionPage, visibleQuestions, asOf, selection, load, inspect, loadPaper, navigate, changeClass, changeView, openAnswer, gradingTarget };
 }

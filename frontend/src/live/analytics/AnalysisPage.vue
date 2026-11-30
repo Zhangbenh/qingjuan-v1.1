@@ -4,7 +4,6 @@ import BarChart from "../../shared/components/BarChart.vue";
 import BlocksView from "../questions/BlocksView.vue";
 import AnswerDisplay from "../grading/AnswerDisplay.vue";
 import { questionLabels } from "../questions/types";
-import { answerLabels, gradingLabels } from "../tasks/model";
 import { availabilityLabels, formatBeijing } from "../tasks/timing";
 import { useTaskContext } from "../tasks/detail-flow";
 import TaskOverviewPage from "../tasks/TaskOverviewPage.vue";
@@ -12,10 +11,9 @@ import { useLiveSession } from "../session";
 import { learningListTarget } from "../learning/memory";
 import QuestionPerformanceChart from "./QuestionPerformanceChart.vue";
 import QuestionPerformanceDialog from "./QuestionPerformanceDialog.vue";
+import StudentQuestionMatrix from "./StudentQuestionMatrix.vue";
 import StudentScoresView from "./StudentScoresView.vue";
 import { useAnalytics } from "./flow";
-import { cellLabel } from "./model";
-import type { ResultCell, ResultRow } from "./types";
 const f = useAnalytics();
 const session = useLiveSession();
 const { task, availability } = useTaskContext();
@@ -28,31 +26,10 @@ const questionIndex = computed(() => questions.value.findIndex(question => quest
 const selectedQuestion = computed(() => questions.value[questionIndex.value]);
 const questionContent = computed(() => f.paper.value?.items.find(item => item.paperItemId === selectedQuestionId.value)?.content);
 const showingInspector = computed(() => f.location.value.view === "matrix" && !!f.location.value.answerId);
-const groupLabel = computed(() => { const count = f.task.value?.questions.length ?? 0, start = (f.questionPage.value - 1) * 20 + 1; return `第${start}—${Math.min(start + 19, count)}题 / 共${count}题`; });
-const matrixRows = computed(() => {
-  const start = (f.questionPage.value - 1) * 20;
-  return f.results.value?.items.map(row => ({
-    ...row,
-    visibleCells: row.cells.slice(start, start + f.visibleColumns.value.length),
-  })) ?? [];
+const groupLabel = computed(() => {
+  const start = (f.questionPage.value - 1) * 20 + 1;
+  return `第${start}—${Math.min(start + 19, questions.value.length)}题 / 共${questions.value.length}题`;
 });
-const matrixLegend = [
-  { tone: "full", label: "满分" },
-  { tone: "partial", label: "部分得分" },
-  { tone: "zero", label: "0分" },
-  { tone: "pending", label: "待阅" },
-  { tone: "empty", label: "未交" },
-];
-
-function scoreTone(cell: ResultCell, fullScore: number) {
-  if (cell.gradingState === "pending") return "score-pending";
-  if (cell.score === 0) return "score-zero";
-  return cell.score === fullScore ? "score-full" : "score-partial";
-}
-
-function matrixStatus(row: ResultRow) {
-  return row.answerStatus === "submitted" ? gradingLabels[row.gradingStatus] : answerLabels[row.answerStatus];
-}
 
 function openQuestion(id: string) {
   selectedQuestionId.value = id;
@@ -157,62 +134,9 @@ watch(() => f.selection.value?.row.taskStudentId, id => {
     <el-card v-if="task && f.location.value.view === 'matrix' && f.results.value" shadow="never" class="analysis-card matrix-card">
       <StudentScoresView :results="f.results.value" :full-score="task.paper.fullScore" :selected-id="selectedStudentId"
         @select="id => { selectedStudentId = id; }" @inspect="f.openAnswer" />
-      <section class="matrix-details" aria-labelledby="matrix-details-title" data-testid="live-analysis-matrix">
-        <div class="matrix-toolbar">
-          <h2 id="matrix-details-title">成绩明细</h2>
-          <ul class="matrix-legend" aria-label="成绩标记">
-            <li v-for="{ tone, label } in matrixLegend" :key="tone" :class="'score-' + tone">
-              <i aria-hidden="true" />{{ label }}
-            </li>
-          </ul>
-          <div class="matrix-question-range">
-            <strong v-if="f.results.value.questions.length">{{ groupLabel }}</strong>
-            <el-pagination v-if="f.questionPages.value > 1" size="small" :current-page="f.questionPage.value" :page-size="20" :total="f.results.value.questions.length" layout="prev, pager, next" aria-label="题目分组" @current-change="(page: number) => f.navigate({ questionPage: page })" />
-          </div>
-        </div>
-        <el-table :data="matrixRows" max-height="clamp(320px, calc(100dvh - 330px), 840px)" border stripe row-key="taskStudentId" empty-text="该范围暂无固定接收学生" class="result-table">
-          <el-table-column label="学生" width="132" fixed="left">
-            <template #default="{ row }">
-              <strong class="matrix-student-name" :title="row.student.name">{{ row.student.name }}</strong>
-              <div class="matrix-student-meta" :title="`${row.student.className} · ${row.student.number}`">{{ row.student.className }} · {{ row.student.number }}</div>
-            </template>
-          </el-table-column>
-          <el-table-column label="状态" width="66" fixed="left" align="center">
-            <template #default="{ row }">
-              <span class="matrix-status" :class="`status-${row.gradingStatus}`">{{ matrixStatus(row) }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="总分" width="58" fixed="left" align="center">
-            <template #header><span title="整卷完整已阅后显示总分">总分</span></template>
-            <template #default="{ row }">
-              <strong v-if="row.totalScore !== null" class="matrix-total">{{ row.totalScore }}</strong>
-              <span v-else class="matrix-total-empty" :title="matrixStatus(row)">—</span>
-            </template>
-          </el-table-column>
-          <el-table-column v-for="(column, index) in f.visibleColumns.value" :key="column.paperItemId" :label="`第${column.order}题`" min-width="76" align="center">
-            <template #header>
-              <div class="matrix-column-heading">
-                <strong>第{{ column.order }}题</strong>
-                <small>满分 {{ column.fullScore }}</small>
-              </div>
-            </template>
-            <template #default="{ row }">
-              <button v-if="row.visibleCells[index]?.answerId" type="button" class="result-cell"
-                :class="scoreTone(row.visibleCells[index], column.fullScore)"
-                :aria-label="`${row.student.name} 第${column.order}题 ${cellLabel(row.visibleCells[index])}`"
-                :title="cellLabel(row.visibleCells[index])"
-                @click="f.openAnswer(row, row.visibleCells[index], 'table')">
-                <span>{{ row.visibleCells[index].score === null ? '待阅' : `${row.visibleCells[index].score}分` }}</span>
-                <span v-if="row.visibleCells[index].score !== null && column.fullScore > 0" class="matrix-score-track" aria-hidden="true">
-                  <i :style="{ width: `${row.visibleCells[index].score / column.fullScore * 100}%` }" />
-                </span>
-                <small v-if="row.visibleCells[index].answerState === 'unanswered'">未作答</small>
-              </button>
-              <span v-else class="matrix-unsubmitted score-empty" title="尚未提交">未交</span>
-            </template>
-          </el-table-column>
-        </el-table>
-      </section>
+      <StudentQuestionMatrix :results="f.results.value"
+        :selected-question-id="f.location.value.matrixDisplay === 'table' ? f.selection.value?.cell.paperItemId : undefined"
+        @inspect="(row, cell) => f.openAnswer(row, cell, 'table')" />
       <el-pagination class="student-pagination" :current-page="f.location.value.page" :page-size="f.location.value.pageSize" :page-sizes="[...new Set([f.location.value.pageSize,20,50,100])].sort((a,b)=>a-b)" :total="f.results.value.total" layout="total, sizes, prev, pager, next" aria-label="学生分页" @current-change="(page: number) => f.navigate({ page, answerId: undefined })" @size-change="(pageSize: number) => f.navigate({ page: 1, pageSize, answerId: undefined })" />
     </el-card>
     <el-dialog v-if="task" v-model="detailsOpen" title="任务详情" width="min(760px, calc(100% - 32px))" top="6vh" append-to-body destroy-on-close>
@@ -258,44 +182,7 @@ watch(() => f.selection.value?.row.taskStudentId, id => {
 .performance-heading { justify-content: space-between; margin-bottom: 12px; }
 .performance-pagination { color: #536a72; font-size: 13px; }
 .performance-pagination :deep(.el-pagination) { margin-top: 0; }
-.matrix-details { margin-top: 16px; border-top: 1px solid #e1e9e7; padding-top: 12px; }
-.matrix-toolbar, .matrix-legend, .matrix-question-range { display: flex; align-items: center; flex-wrap: wrap; }
-.matrix-toolbar { gap: 6px 14px; margin-bottom: 8px; }
-.matrix-toolbar h2 { white-space: nowrap; }
-.matrix-legend { list-style: none; gap: 5px 14px; padding: 0; margin: 0; }
-.matrix-legend li { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--score-ink); font-size: 12px; }
-.matrix-legend i { width: 10px; height: 10px; border: 1px solid var(--score-ink); border-radius: 2px; background: var(--score-bg); }
-.matrix-question-range { gap: 6px 10px; margin-left: auto; color: #536a72; font-size: 12px; }
-.matrix-question-range strong { font-weight: 600; }
-.matrix-question-range :deep(.el-pagination) { margin-top: 0; }
 .matrix-card :deep(.el-card__body) { min-width: 0; padding: 16px; }
-.result-table { width: 100%; max-width: 100%; --el-table-header-bg-color: #f2f6f6; --el-table-row-hover-bg-color: #edf6f4; }
-.result-table :deep(.el-table__cell) { padding: 3px 0; }
-.result-table :deep(th.el-table__cell), .result-table :deep(td.el-table__cell) { height: 36px; }
-.result-table :deep(.cell) { padding: 0 6px; line-height: 1.3; }
-.matrix-student-name, .matrix-student-meta { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.matrix-student-name, .matrix-total, .matrix-column-heading strong { color: #294b47; font-size: 13px; }
-.matrix-student-meta { color: #647c83; font-size: 11px; }
-.matrix-total { font-weight: 700; font-variant-numeric: tabular-nums; }
-.matrix-total-empty, .matrix-column-heading small { color: #647c83; }
-.matrix-column-heading { display: grid; gap: 2px; padding: 2px 0; }
-.matrix-column-heading strong, .matrix-column-heading small { white-space: nowrap; }
-.matrix-column-heading small { font-size: 11px; font-weight: 400; font-variant-numeric: tabular-nums; }
-.matrix-status { display: inline-block; padding: 1px 5px; border-radius: 4px; background: #eef2f3; color: #556970; font-size: 11px; white-space: nowrap; }
-.matrix-status.status-graded { background: #e7f3eb; color: #276148; }
-.matrix-status.status-pending { background: #fff2d6; color: #78500d; }
-.score-full { --score-bg: #e3f3e9; --score-ink: #215b43; }
-.score-partial { --score-bg: #e9f0fa; --score-ink: #344f75; }
-.score-zero { --score-bg: #fae9e6; --score-ink: #923e35; }
-.score-pending { --score-bg: #fff2d6; --score-ink: #78500d; }
-.score-empty { --score-bg: #eef2f3; --score-ink: #556970; }
-.result-cell, .matrix-unsubmitted { display: inline-grid; box-sizing: border-box; width: 100%; min-height: 26px; align-content: center; gap: 1px; border-radius: 4px; padding: 2px 4px; background: var(--score-bg); color: var(--score-ink); text-align: center; white-space: nowrap; }
-.result-cell { border: 1px solid transparent; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.result-cell:hover { border-color: currentColor; }
-.result-cell:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
-.result-cell small, .matrix-unsubmitted { font-size: 11px; font-weight: 400; }
-.matrix-score-track { height: 4px; margin: 1px 2px 0; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, currentColor 16%, transparent); }
-.matrix-score-track i { display: block; height: 100%; border-radius: inherit; background: currentColor; }
 .student-pagination { justify-content: flex-end; margin-top: 12px; max-width: 100%; overflow-x: auto; padding-bottom: 4px; }
 .analysis-note,.section-heading p{font-size:12px;color:#71878f;line-height:1.75}
 .analysis-note{margin:12px 0}.analysis-alert{margin:16px 0}
