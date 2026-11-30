@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import StudentQuestionRow from "./StudentQuestionRow.vue";
-import type { ResultCell, ResultRow, TaskResultsPage } from "./types";
+import type { ResultCell, ResultRow, StudentResultSort, TaskResultsPage } from "./types";
 
 const props = defineProps<{
   results: Pick<TaskResultsPage, "questions" | "items" | "total">;
@@ -10,8 +10,9 @@ const props = defineProps<{
   hasMore?: boolean;
   loadingMore?: boolean;
   loadError?: string;
+  sort?: StudentResultSort;
 }>();
-const emit = defineEmits<{ inspect: [row: ResultRow, cell: ResultCell]; "load-more": [] }>();
+const emit = defineEmits<{ inspect: [row: ResultRow, cell: ResultCell]; "load-more": []; "sort-change": [sort: StudentResultSort] }>();
 const legend = [
   { tone: "zero", label: "0%" },
   { tone: "low", label: "<60%" },
@@ -48,6 +49,12 @@ watch([scroller, sentinel, shouldObserve], ([root, target, active], _, onCleanup
       <div class="matrix-range">
         <span class="matrix-drag-hint">每行可左右拖动</span>
         <span v-if="questionCount">共 {{ questionCount }} 题</span>
+        <select aria-label="成绩明细排序" :value="sort ?? 'number'"
+          @change="emit('sort-change', ($event.target as HTMLSelectElement).value as StudentResultSort)">
+          <option value="number">按学号</option>
+          <option value="score_asc">总分从低到高</option>
+          <option value="score_desc">总分从高到低</option>
+        </select>
       </div>
     </header>
     <el-empty v-if="!results.items.length && !hasMore && !loadingMore && !loadError" description="该范围暂无固定接收学生" :image-size="52" />
@@ -75,7 +82,8 @@ watch([scroller, sentinel, shouldObserve], ([root, target, active], _, onCleanup
 .matrix-legend { list-style: none; gap: 5px 10px; padding: 0; margin: 0; }
 .matrix-legend li { display: inline-flex; align-items: center; gap: 4px; color: #536a72; font-size: 11px; white-space: nowrap; }
 .matrix-legend i { width: 10px; height: 10px; border: 1px solid #173e3824; border-radius: 2px; background: var(--score-color); }
-.matrix-range { display: flex; gap: 10px; margin-left: auto; color: #536a72; font-size: 12px; white-space: nowrap; }
+.matrix-range { display: flex; align-items: center; gap: 10px; margin-left: auto; color: #536a72; font-size: 12px; white-space: nowrap; }
+.matrix-range select { max-width: 100%; padding: 3px 5px; border: 1px solid #d6e1de; border-radius: 4px; color: #385962; background: #fff; font: inherit; }
 .matrix-drag-hint { display: none; }
 .matrix-details:has(.can-drag) .matrix-drag-hint { display: inline; }
 .matrix-scroll { max-width: 100%; max-height: clamp(300px, 62dvh, 650px); overflow: hidden auto; border-top: 1px solid #e3ebe8; }

@@ -12,7 +12,7 @@ class AnalysisFilters(BaseModel):
     classId: UUID | None = None
 
 
-class ResultsFilters(AnalysisFilters):
+class PageFilters(AnalysisFilters):
     page: int = Field(default=1, ge=1)
     pageSize: int = Field(default=20, ge=1, le=100)
 
@@ -24,7 +24,11 @@ class ResultsFilters(AnalysisFilters):
         return value
 
 
-class RespondentFilters(ResultsFilters):
+class ResultsFilters(PageFilters):
+    sort: Literal["number", "score_asc", "score_desc"] = "number"
+
+
+class RespondentFilters(PageFilters):
     group: Literal["option", "answered", "unanswered"]
     optionId: OptionId | None = None
 

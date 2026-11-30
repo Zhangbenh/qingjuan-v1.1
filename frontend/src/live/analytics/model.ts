@@ -2,14 +2,14 @@ import { LiveApiError } from "../http";
 import { validId } from "../papers/model";
 import { timeToken } from "../tasks/model";
 import type { TaskDetail } from "../tasks/types";
-import type { AnalysisLocation, ResultCell, TaskAnalysis, TaskResultsPage } from "./types";
+import type { AnalysisLocation, ResultCell, StudentResultsFilters, TaskAnalysis, TaskResultsPage } from "./types";
 export function invalidAnalysis(): never { throw new LiveApiError(200, "INVALID_RESPONSE", "分析数据不完整或范围不匹配，请重新读取核对。"); }
 const integer = (value: unknown, max = Number.MAX_SAFE_INTEGER) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= max;
 const decimal = (value: unknown, max = Number.MAX_SAFE_INTEGER) => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= max && Math.abs(value * 100 - Math.round(value * 100)) <= Math.max(.000001, Math.abs(value * 100) * Number.EPSILON * 2);
 const nullable = (value: unknown, max?: number) => value === null || decimal(value, max);
 const word = (value: unknown, min: number, max: number) => typeof value === "string" && Array.from(value).length >= min && Array.from(value).length <= max;
 function only(value: unknown, keys: string[]) { if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).some(key => !keys.includes(key)) || keys.some(key => !(key in value))) invalidAnalysis(); }
-function scope(value: { scope: { taskId: string; classId: string | null }; asOf: string }, task: TaskDetail, location: AnalysisLocation) {
+function scope(value: { scope: { taskId: string; classId: string | null }; asOf: string }, task: TaskDetail, location: Pick<AnalysisLocation, "classId">) {
   only(value.scope, ["taskId", "classId"]);
   const classes = location.classId ? task.classes.filter(group => group.classId === location.classId) : task.classes;
   if (!classes.length || value.scope.taskId !== task.taskId || value.scope.classId !== (location.classId ?? null) || !timeToken(value.asOf)) invalidAnalysis();
@@ -31,7 +31,7 @@ export function assertAnalysis(value: unknown, task: TaskDetail, location: Analy
     if (a.distribution.reduce((sum, band) => sum + band.count, 0) !== s.graded) invalidAnalysis();
   } catch { invalidAnalysis(); }
 }
-export function assertResults(value: unknown, task: TaskDetail, location: AnalysisLocation): asserts value is TaskResultsPage {
+export function assertResults(value: unknown, task: TaskDetail, location: StudentResultsFilters): asserts value is TaskResultsPage {
   try {
     only(value, ["scope", "asOf", "questions", "items", "page", "pageSize", "total"]); const a = value as TaskResultsPage, expected = scope(a, task, location);
     if (a.page !== location.page || a.pageSize !== location.pageSize || a.total !== expected || !Array.isArray(a.questions) || a.questions.length !== task.questions.length || !Array.isArray(a.items) || a.items.length !== Math.max(0, Math.min(location.pageSize, expected - (location.page - 1) * location.pageSize)) || new Set(a.items.map(row => row.taskStudentId)).size !== a.items.length) invalidAnalysis();

@@ -1,17 +1,29 @@
 <script setup lang="ts">
-import { computed } from "vue";
-import type { DistributionBand, ResultCell, ResultRow, TaskResultsPage } from "./types";
+import { computed, ref, watch } from "vue";
+import { useDragScroll } from "./drag-scroll";
+import type { DistributionBand, ResultCell, ResultRow, StudentResultSort, TaskResultsPage } from "./types";
 
 const props = defineProps<{
-  results?: TaskResultsPage;
+  results?: Pick<TaskResultsPage, "items" | "questions" | "total">;
   distribution?: DistributionBand[];
   fullScore: number;
   selectedId?: string;
+  sort?: StudentResultSort;
+  hasMore?: boolean;
+  loadingMore?: boolean;
+  loadError?: string;
 }>();
-const emit = defineEmits<{ select: [id: string]; inspect: [row: ResultRow, cell: ResultCell] }>();
+const emit = defineEmits<{
+  select: [id: string];
+  inspect: [row: ResultRow, cell: ResultCell];
+  "sort-change": [sort: StudentResultSort];
+  "load-more": [];
+}>();
+const scroller = ref<HTMLElement>();
+const sentinel = ref<HTMLElement>();
+const { dragging, dragEvents, stopDragClick } = useDragScroll(scroller, "y");
 
 const rows = computed(() => props.results?.items ?? []);
-const submitted = computed(() => rows.value.filter(row => row.answerStatus === "submitted").length);
 const graded = computed(() => rows.value.filter(row => row.totalScore !== null).length);
 const selected = computed(() => rows.value.find(row => row.taskStudentId === props.selectedId && row.totalScore !== null));
 const distributionCount = computed(() => props.distribution?.reduce((total, band) => total + band.count, 0) ?? 0);
@@ -43,6 +55,20 @@ function scoreRate(score: number) {
 function scoreLabel(score: number) {
   return props.fullScore > 0 ? percent.format(scoreRate(score)) : "—";
 }
+
+watch(() => props.sort, () => {
+  if (scroller.value) scroller.value.scrollTop = 0;
+}, { flush: "post" });
+
+const shouldLoad = computed(() => props.hasMore && !props.loadingMore && !props.loadError);
+watch([scroller, sentinel, shouldLoad], ([root, target, active], _, onCleanup) => {
+  if (!root || !target || !active) return;
+  const observer = new IntersectionObserver(entries => {
+    if (entries.some(entry => entry.isIntersecting)) emit("load-more");
+  }, { root, rootMargin: "0px 0px 60px" });
+  observer.observe(target);
+  onCleanup(() => observer.disconnect());
+}, { flush: "post" });
 </script>
 
 <template>
@@ -50,15 +76,21 @@ function scoreLabel(score: number) {
     <header class="scores-heading">
       <div class="scores-intro">
         <h2>学生得分率</h2>
-        <span v-if="results && results.total > rows.length" class="scores-progress">
-          本页已阅 <strong>{{ graded }}</strong> / 已交 <strong>{{ submitted }}</strong>
-        </span>
+        <span v-if="results && results.total > 20" class="scores-note">上下拖动查看更多学生</span>
       </div>
+      <select class="scores-sort" aria-label="学生得分排序" :value="sort ?? 'number'"
+        @change="emit('sort-change', ($event.target as HTMLSelectElement).value as StudentResultSort)">
+        <option value="number">按学号</option>
+        <option value="score_asc">总分从低到高</option>
+        <option value="score_desc">总分从高到低</option>
+      </select>
     </header>
     <div class="scores-comparison" :class="{ 'has-distribution': results && distribution }">
       <div v-if="results" class="scores-roster">
         <el-empty v-if="!rows.length" description="该范围暂无固定接收学生" :image-size="52" />
-        <div v-else class="scores-scroll">
+        <div v-else ref="scroller" class="scores-scroll" role="region" data-testid="student-scores-scroll"
+          aria-label="学生得分率列表" tabindex="0" :class="{ 'is-dragging': dragging, 'is-scrollable': results.total > 20 }"
+          v-on="dragEvents" @click.capture="stopDragClick">
           <div class="scores-axis-row" aria-hidden="true">
             <span>学生姓名</span>
             <div class="scores-track">
@@ -89,8 +121,15 @@ function scoreLabel(score: number) {
               </span>
             </div>
           </div>
+          <div v-if="hasMore || loadingMore || loadError" ref="sentinel" class="scores-load">
+            <template v-if="loadError">
+              <span>{{ loadError }}</span>
+              <el-button link type="primary" @click="emit('load-more')">重试</el-button>
+            </template>
+            <span v-else-if="loadingMore" role="status">正在加载更多学生</span>
+          </div>
         </div>
-        <p v-if="rows.length && !graded && !distribution" class="scores-note">本页暂无完整已阅答卷。</p>
+        <p v-if="rows.length && !graded && !distribution" class="scores-note">暂无完整已阅答卷。</p>
       </div>
       <section v-if="distribution" class="scores-distribution" aria-label="得分区间分布" data-testid="student-score-distribution">
         <h3>得分区间分布</h3>
@@ -130,18 +169,24 @@ function scoreLabel(score: number) {
 </template>
 
 <style scoped>
-.student-scores { --score-label-width: 56px; min-width: 0; }
+.student-scores { --score-label-width: 56px; --score-row-height: 30px; --score-axis-height: 28px; min-width: 0; }
 .scores-heading, .scores-intro { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; }
 .scores-heading { justify-content: space-between; align-items: center; }
 .scores-heading h2, .scores-heading h3 { margin: 0; color: #294b47; }
 .scores-heading h2 { font-size: 17px; }
 .scores-heading h3 { font-size: 16px; }
-.scores-progress, .scores-note { color: #526870; font-size: 12px; }
-.scores-progress strong { color: #315c57; font-variant-numeric: tabular-nums; }
+.scores-note { color: #526870; font-size: 12px; }
+.scores-sort { min-height: 28px; padding-inline: 8px; border: 1px solid #dce8e4; border-radius: 5px; color: #315c57; background: #fff; font: inherit; font-size: 12px; }
 .scores-comparison { display: grid; margin-top: 12px; gap: 16px; }
 .scores-comparison.has-distribution { grid-template-columns: minmax(0, 1fr) clamp(228px, 25%, 282px); align-items: start; }
 .scores-roster { min-width: 0; }
-.scores-scroll { max-height: clamp(210px, 44dvh, 424px); overflow: auto; }
+.scores-scroll { max-block-size: calc(var(--score-axis-height) + 20 * var(--score-row-height)); overflow: hidden auto; user-select: none; }
+.scores-scroll:focus-visible { outline: 2px solid #0f766e; outline-offset: -2px; }
+.scores-scroll.is-scrollable { cursor: grab; }
+.scores-scroll.is-dragging, .scores-scroll.is-dragging button { cursor: grabbing; }
+.scores-load { min-height: 1px; color: #526870; font-size: 12px; text-align: center; }
+.scores-load:has(span) { padding: 6px 0; }
+.scores-load .el-button { margin-left: 8px; }
 .scores-distribution { box-sizing: border-box; min-width: 0; width: 100%; max-width: 360px; padding: 13px 14px 14px; background: #f3f7f6; border-radius: 6px; }
 .scores-distribution h3 { margin: 0; color: #294b47; font-size: 13px; }
 .scores-distribution p { margin: 4px 0 10px; }
@@ -155,6 +200,7 @@ function scoreLabel(score: number) {
   grid-template-columns: clamp(72px, 19%, 168px) minmax(0, 1fr);
   align-items: center;
   gap: 8px;
+  box-sizing: border-box;
   padding-inline: 8px;
   border-bottom: 1px solid #e4ecea;
 }
@@ -162,16 +208,16 @@ function scoreLabel(score: number) {
   position: sticky;
   top: 0;
   z-index: 1;
-  min-height: 28px;
+  block-size: var(--score-axis-height);
   background: #f3f7f6;
   color: #546c74;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-.scores-row { min-height: 35px; }
-.scores-student { min-width: 0; color: #294b47; font-size: 13px; }
+.scores-row { block-size: var(--score-row-height); }
+.scores-student { min-width: 0; color: #294b47; font-size: 13px; line-height: 15px; }
 .scores-name, .scores-student-number { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.scores-student-number { color: #526870; font-size: 11px; }
+.scores-student-number { color: #526870; font-size: 11px; line-height: 12px; }
 .scores-track { position: relative; align-self: stretch; min-width: 0; margin-inline: 13px var(--score-label-width); }
 .score-tick { position: absolute; top: 50%; transform: translate(-50%, -50%); white-space: nowrap; }
 .score-guide { position: absolute; inset-block: 0; border-left: 1px solid #e4ecea; pointer-events: none; }

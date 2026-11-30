@@ -20,15 +20,11 @@ const detailsOpen = ref(false);
 const questionDialogOpen = ref(false);
 const selectedQuestionId = ref<string>();
 const selectedStudentId = ref<string>();
-const questions = computed(() => f.overview.value?.questions ?? []);
+const questions = f.sortedQuestions;
 const questionIndex = computed(() => questions.value.findIndex(question => question.paperItemId === selectedQuestionId.value));
 const selectedQuestion = computed(() => questions.value[questionIndex.value]);
 const questionContent = computed(() => f.paper.value?.items.find(item => item.paperItemId === selectedQuestionId.value)?.content);
 const showingInspector = computed(() => !!f.location.value.answerId);
-const groupLabel = computed(() => {
-  const start = (f.questionPage.value - 1) * 20 + 1;
-  return `第${start}—${Math.min(start + 19, questions.value.length)}题 / 共${questions.value.length}题`;
-});
 
 function openQuestion(id: string) {
   selectedQuestionId.value = id;
@@ -47,7 +43,7 @@ watch([() => session.workspaceEpoch, () => task.value?.taskId, () => f.location.
 });
 watch([
   () => session.workspaceEpoch, () => task.value?.taskId,
-  () => f.location.value.classId, () => f.location.value.page, () => f.location.value.pageSize,
+  () => f.location.value.classId, () => f.location.value.scoreSort, () => f.location.value.pageSize,
 ], () => { selectedStudentId.value = undefined; }, { flush: "sync" });
 watch(() => f.selection.value?.row.taskStudentId, id => {
   if (id && f.location.value.matrixDisplay !== "table") selectedStudentId.value = id;
@@ -100,19 +96,17 @@ watch(() => f.selection.value?.row.taskStudentId, id => {
     <el-card v-if="task && (f.overview.value || f.results.value)" shadow="never" class="analysis-card">
       <StudentScoresView :results="f.results.value ?? undefined" :full-score="task.paper.fullScore"
         :distribution="f.overview.value?.distribution" :selected-id="selectedStudentId"
-        @select="id => { selectedStudentId = id; }" @inspect="f.openAnswer" />
-      <el-pagination v-if="f.results.value" class="student-pagination" :current-page="f.location.value.page" :page-size="f.location.value.pageSize" :page-sizes="[...new Set([f.location.value.pageSize,20,50,100])].sort((a,b)=>a-b)" :total="f.results.value.total" layout="total, sizes, prev, pager, next" aria-label="学生分页" @current-change="(page: number) => f.navigate({ page, answerId: undefined })" @size-change="(pageSize: number) => f.navigate({ page: 1, pageSize, answerId: undefined })" />
+        :sort="f.location.value.scoreSort" :has-more="f.scoresHasMore.value" :loading-more="f.scoresLoading.value"
+        :load-error="f.scoreError.value"
+        @sort-change="sort => f.navigate({ scoreSort: sort === 'number' ? undefined : sort, page: 1, answerId: undefined })"
+        @load-more="f.loadMoreScores" @select="id => { selectedStudentId = id; }" @inspect="f.openAnswer" />
     </el-card>
     <template v-if="f.overview.value">
       <el-card shadow="never" class="analysis-card">
-        <div class="performance-heading">
-          <h2>逐题表现</h2>
-          <div v-if="f.questionPages.value > 1" class="performance-pagination">
-            <span>{{ groupLabel }}</span>
-            <el-pagination :current-page="f.questionPage.value" :page-size="20" :total="questions.length" layout="prev, pager, next" aria-label="题目分组" @current-change="(page: number) => f.navigate({ questionPage: page })" />
-          </div>
-        </div>
-        <QuestionPerformanceChart :questions="f.visibleQuestions.value" :submitted="f.overview.value.stats.submitted" @select="openQuestion" />
+        <h2 class="performance-heading">逐题表现</h2>
+        <QuestionPerformanceChart :questions="questions" :submitted="f.overview.value.stats.submitted"
+          :sort="f.location.value.questionSort" :initial-index="f.location.value.questionSort ? 0 : (f.location.value.questionPage - 1) * 20"
+          @sort-change="sort => f.navigate({ questionSort: sort === 'paper' ? undefined : sort, questionPage: 1 })" @select="openQuestion" />
       </el-card>
       <QuestionPerformanceDialog
         v-model="questionDialogOpen"
@@ -135,6 +129,7 @@ watch(() => f.selection.value?.row.taskStudentId, id => {
         :selected-student-id="f.location.value.matrixDisplay === 'table' ? f.selection.value?.row.taskStudentId : undefined"
         :selected-question-id="f.location.value.matrixDisplay === 'table' ? f.selection.value?.cell.paperItemId : undefined"
         :has-more="f.detailsHasMore.value" :loading-more="f.detailLoading.value" :load-error="f.detailError.value"
+        :sort="f.location.value.detailSort" @sort-change="sort => f.navigate({ detailSort: sort === 'number' ? undefined : sort, answerId: undefined })"
         @inspect="(row, cell) => f.openAnswer(row, cell, 'table')" @load-more="f.loadMoreDetails" />
       <template v-else>
         <h2>成绩明细</h2>
@@ -154,7 +149,7 @@ watch(() => f.selection.value?.row.taskStudentId, id => {
       <div data-testid="live-analysis-inspector" class="analysis-inspector">
         <p class="analysis-note">本窗口只核查已提交答案，不保存或放弃评分草稿。</p>
         <el-skeleton v-if="f.answerLoading.value || !f.selection.value && f.inspectionLoading.value" :rows="8" animated />
-        <el-alert v-if="f.answerError.value || f.inspectionError.value || !f.selection.value && !f.inspectionLoading.value" :title="f.answerError.value || f.inspectionError.value || '该答案不在当前页和班级范围，请返回成绩明细重新选择。'" type="error" :closable="false"><el-button v-if="f.selection.value || f.inspectionError.value" link type="primary" @click="f.retryInspection">重试读取答案</el-button></el-alert>
+        <el-alert v-if="f.answerError.value || f.inspectionError.value || !f.inspectionTarget.value && !f.inspectionLoading.value" :title="f.answerError.value || f.inspectionError.value || '该答案不在当前页和班级范围，请返回成绩明细重新选择。'" type="error" :closable="false"><el-button v-if="f.inspectionTarget.value || f.inspectionError.value" link type="primary" @click="f.retryInspection">重试读取答案</el-button></el-alert>
         <template v-if="f.answer.value">
           <div class="inspector-heading"><div><h2>{{ f.answer.value.student.name }} · 第{{ f.answer.value.order }}题</h2><p>{{ f.answer.value.student.number }} · {{ f.answer.value.student.className }} · {{ questionLabels[f.answer.value.question.questionType] }}</p></div><router-link :to="f.gradingTarget()" class="el-button el-button--primary">进入阅卷</router-link></div>
           <div class="inspector-comparison"><section><h3>学生作答</h3><AnswerDisplay :question="f.answer.value.question" :value="f.answer.value.answerContent" /></section><section><h3>参考答案</h3><AnswerDisplay :question="f.answer.value.question" :value="f.answer.value.question.referenceAnswer" /></section></div>
@@ -183,12 +178,8 @@ watch(() => f.selection.value?.row.taskStudentId, id => {
 .analysis-menu-note { max-width: 270px; border-top: 1px solid #dfe7e5; padding: 8px 12px; font-size: 12px; line-height: 1.6; color: #546c74; }
 .analysis-task-details { max-height: 74vh; overflow-y: auto; }
 .analysis-detail-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; overflow-wrap: anywhere; }
-.performance-heading, .performance-pagination { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
-.performance-heading { justify-content: space-between; margin-bottom: 12px; }
-.performance-pagination { color: #536a72; font-size: 13px; }
-.performance-pagination :deep(.el-pagination) { margin-top: 0; }
+.performance-heading { margin-bottom: 12px; }
 .analysis-card :deep(.el-card__body) { min-width: 0; padding: 16px; }
-.student-pagination { justify-content: flex-end; margin-top: 12px; max-width: 100%; overflow-x: auto; padding-bottom: 4px; }
 .analysis-note{font-size:12px;color:#71878f;line-height:1.75}
 .analysis-note{margin:12px 0}.analysis-alert{margin:16px 0}
 .analysis-card{margin:20px 0;min-width:0}h2{font-size:17px;margin:0;color:#294b47}h3{font-size:14px;margin:0 0 14px}.option-distribution{display:flex;gap:12px;align-items:flex-start;margin:12px 0}.option-distribution :deep(.blocks-view){flex:1}.option-distribution>span{white-space:nowrap}.analysis-link{color:#0f766e;display:inline-flex;padding:6px 0}.inspector-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:16px 0 24px}.inspector-heading p{font-size:13px;color:#71878f}.inspector-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.inspector-comparison section{background:#f6f9f8;border:1px solid #e0e8e6;border-radius:8px;padding:20px;min-width:0}.inspector-comparison h3{color:#0f766e}.confirmed-grade{margin:24px 0;font-size:14px;line-height:1.9;white-space:pre-wrap}.confirmed-grade b{font-size:22px;color:#0f766e;margin-left:12px}.rubric{white-space:pre-wrap;line-height:1.8}.analysis-inspector{min-width:0}

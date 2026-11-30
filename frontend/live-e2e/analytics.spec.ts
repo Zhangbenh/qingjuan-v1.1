@@ -1,6 +1,7 @@
 import { requestSessionCheck } from "./session-sync";
 import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
+import type { TaskResultsPage } from "../src/live/analytics/types";
 
 mkdirSync("artifacts/task-analysis", { recursive: true });
 
@@ -499,16 +500,22 @@ test("分析教师隔离、学生拒绝；错误任务深链不展示旧答案",
   }
 });
 
-test("得分图翻页保留连续明细与分布；局部失败和切班隔离旧结果", async ({ page }) => {
+test("得分图滚动续载和独立排序，局部失败与切班隔离旧结果", async ({ page }) => {
   await login(page);
   let summaryReads = 0, detailReads = 0;
+  const scoreQueries: URLSearchParams[] = [];
   page.on("request", request => {
     if (request.method() !== "GET") return;
     const url = new URL(request.url());
     if (url.pathname === api("analysis")) summaryReads++;
-    if (url.pathname === api("results") && url.searchParams.get("pageSize") === "50") detailReads++;
+    if (url.pathname !== api("results")) return;
+    if (url.searchParams.get("pageSize") === "50") detailReads++;
+    else scoreQueries.push(url.searchParams);
   });
-  await page.goto(analysisPath({ pageSize: "1" }));
+  await page.goto(analysisPath());
+  const scores = page.getByTestId("student-score-chart");
+  const scoreScroll = scores.getByTestId("student-scores-scroll");
+  const scoreNames = scores.getByTestId("student-score-name");
   const matrix = page.getByTestId("live-analysis-matrix");
   const detailRows = matrix.getByTestId("matrix-student-row");
   const performance = page.getByTestId("question-performance-chart");
@@ -518,22 +525,78 @@ test("得分图翻页保留连续明细与分布；局部失败和切班隔离�
   await expect(distribution).toBeVisible();
   await expect(matrix).toBeVisible();
   await expect(detailRows).toHaveCount(24);
-  await expect(matrix.locator('[aria-label="学生分页"]')).toHaveCount(0);
-  const beforePagingRows = await detailRows.allTextContents();
+  await expect(page.locator('[aria-label="学生分页"], [aria-label="题目分组"]')).toHaveCount(0);
+  const originalDetailRows = await detailRows.allTextContents();
   expect(summaryReads).toBe(1);
   expect(detailReads).toBe(1);
-  const beforePaging = await bandCounts();
-  const nextResults = page.waitForResponse(response => {
-    const url = new URL(response.url());
-    return url.pathname === api("results") && url.searchParams.get("page") === "2";
+  const originalBands = await bandCounts();
+  await expect(scoreNames.nth(19)).toBeAttached();
+  await scoreScroll.evaluate(element => { element.scrollTop = element.scrollHeight - element.clientHeight; });
+  await expect(scoreNames).toHaveCount(24);
+  expect(scoreQueries.some(query => query.get("page") === "2" && query.get("pageSize") === "20")).toBe(true);
+  await scoreScroll.evaluate(element => { element.scrollTop = 0; });
+  const visibleRows = await scoreScroll.evaluate(element => {
+    const viewport = element.getBoundingClientRect();
+    return [...element.querySelectorAll('[data-testid="student-score-name"]')].filter(row => {
+      const bounds = row.getBoundingClientRect();
+      return bounds.top >= viewport.top && bounds.bottom <= viewport.bottom;
+    }).length;
   });
-  await page.locator('[aria-label="学生分页"]').getByRole("button", { name: "下一页", exact: true }).click();
-  expect((await nextResults).ok()).toBe(true);
+  expect(visibleRows).toBe(20);
+  const dragBy = scoreNames.nth(8);
+  await dragBy.scrollIntoViewIfNeeded();
+  const dragBounds = (await dragBy.boundingBox())!;
+  const dragX = dragBounds.x + dragBounds.width / 2;
+  const dragY = dragBounds.y + dragBounds.height / 2;
+  await page.mouse.move(dragX, dragY);
+  await page.mouse.down();
+  await page.mouse.move(dragX, dragY - 88, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(() => scoreScroll.evaluate(element => element.scrollTop)).toBeGreaterThan(44);
+  await expect(page.getByTestId("live-analysis-inspector")).toBeHidden();
   await expect(matrix).toBeVisible();
-  expect(await detailRows.allTextContents()).toEqual(beforePagingRows);
-  expect(await bandCounts()).toEqual(beforePaging);
+  expect(await detailRows.allTextContents()).toEqual(originalDetailRows);
+  expect(await bandCounts()).toEqual(originalBands);
   expect(summaryReads).toBe(1);
   expect(detailReads).toBe(1);
+
+  const expectResultsSort = (pageSize: string, sort: string) => page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return response.ok() && url.pathname === api("results") && url.searchParams.get("page") === "1"
+      && url.searchParams.get("pageSize") === pageSize && url.searchParams.get("sort") === sort;
+  });
+  const roster: TaskResultsPage = await read(page, "results?pageSize=100");
+  const complete = roster.items.filter(row => row.totalScore !== null);
+  const lowest = [...complete].sort((a, b) => a.totalScore! - b.totalScore!)[0]!;
+  const highest = [...complete].sort((a, b) => b.totalScore! - a.totalScore!)[0]!;
+  const scoreAscending = expectResultsSort("20", "score_asc");
+  await page.getByRole("combobox", { name: "学生得分排序", exact: true }).selectOption("score_asc");
+  await scoreAscending;
+  await expect(scoreNames.first()).toHaveText(lowest.student.name);
+  expect(await detailRows.allTextContents()).toEqual(originalDetailRows);
+  expect(detailReads).toBe(1);
+
+  const firstScoreReads = () => scoreQueries.filter(query => query.get("page") === "1").length;
+  const scoreReads = firstScoreReads();
+  const detailsDescending = expectResultsSort("50", "score_desc");
+  await page.getByRole("combobox", { name: "成绩明细排序", exact: true }).selectOption("score_desc");
+  await detailsDescending;
+  await expect(detailRows.first()).toContainText(highest.student.name);
+  expect(firstScoreReads()).toBe(scoreReads);
+
+  const secondDetailReads = detailReads;
+  const summary = await read(page, "analysis");
+  const ratesAscending = [...summary.questions].sort((a, b) =>
+    (a.rate ?? Infinity) - (b.rate ?? Infinity) || a.order - b.order);
+  await page.getByRole("combobox", { name: "逐题表现排序", exact: true }).selectOption("rate_asc");
+  await expect(performance.locator(".question-number")).toHaveText(ratesAscending.map(question => `第${question.order}题`));
+  expect(firstScoreReads()).toBe(scoreReads);
+  expect(detailReads).toBe(secondDetailReads);
+  expect(summaryReads).toBe(1);
+  expect(await bandCounts()).toEqual(originalBands);
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({
+    scoreSort: "score_asc", questionSort: "rate_asc", detailSort: "score_desc",
+  });
 
   await page.goto(matrixPath({ pageSize: "100" }));
   await expect(matrix).toBeVisible();
@@ -581,6 +644,7 @@ test("得分图翻页保留连续明细与分布；局部失败和切班隔离�
   await heading.getByRole("button", { name: "更多", exact: true }).click();
   await page.getByRole("menuitem", { name: "刷新分析", exact: true }).click();
   await expect(page.getByTestId("live-analysis-page")).toContainText("当前保留上次结果");
+  await expect(scores.getByText(second.items[0].student.name, { exact: true })).toBeAttached();
   await expect(matrix).toContainText(second.items[0].student.name);
   await expect(performance).toBeVisible();
 
@@ -680,6 +744,34 @@ test("学生逐行独立横拖，超长试卷和后续学生仍能定位作答",
     json: requestedResults(simulated.results, route.request().url()),
   }));
   await page.goto(matrixPath({ pageSize: "100" }));
+  const performance = page.getByTestId("question-performance-chart");
+  const questionScroll = performance.getByTestId("question-performance-scroll");
+  const chartColumns = performance.locator(".question-column");
+  await expect.poll(() => questionScroll.evaluate(element => element.scrollWidth - element.clientWidth)).toBeGreaterThan(0);
+  await expect.poll(() => questionScroll.evaluate(element => {
+    const viewport = element.getBoundingClientRect();
+    return [...element.querySelectorAll(".question-column")].filter(column => {
+      const bounds = column.getBoundingClientRect();
+      return bounds.left >= viewport.left - 1 && bounds.right <= viewport.right + 1;
+    }).length;
+  })).toBe(20);
+  expect(await chartColumns.count()).toBeLessThan(70);
+  const nearbyQuestion = chartColumns.nth(9);
+  await nearbyQuestion.scrollIntoViewIfNeeded();
+  const barBounds = (await nearbyQuestion.boundingBox())!;
+  const barX = barBounds.x + barBounds.width / 2;
+  const barY = barBounds.y + barBounds.height / 2;
+  await page.mouse.move(barX, barY);
+  await page.mouse.down();
+  await page.mouse.move(barX - 155, barY, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(() => questionScroll.evaluate(element => element.scrollLeft)).toBeGreaterThan(100);
+  await expect(page.getByRole("dialog", { name: /^第\d+题/ })).toHaveCount(0);
+  await questionScroll.evaluate(element => { element.scrollLeft = element.scrollWidth - element.clientWidth; });
+  await expect(chartColumns.last()).toHaveAccessibleName(/^第70题 ·/);
+  await page.getByRole("combobox", { name: "逐题表现排序", exact: true }).selectOption("rate_desc");
+  await expect(chartColumns.first()).toHaveAccessibleName(/^第70题 ·/);
+  await expect.poll(() => questionScroll.evaluate(element => element.scrollLeft)).toBe(0);
   const matrix = page.getByTestId("live-analysis-matrix");
   const rows = matrix.getByTestId("matrix-student-row");
   const row = (name: string) => rows.filter({ has: page.getByText(name, { exact: true }) });

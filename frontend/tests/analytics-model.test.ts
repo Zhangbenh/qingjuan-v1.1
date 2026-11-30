@@ -8,6 +8,14 @@ it("统一分析位置无需视图参数，保留明细核查来源与工作位�
   expect(analysisQuery(parsed)).toEqual({ matrixDisplay: "table", page: "2", pageSize: "20", questionPage: "3", answerId: uuid(61) });
   expect(analysisQuery(analysisLocation({ view: "overview", matrixDisplay: "table" }))).toMatchObject({ view: "overview", matrixDisplay: "table" });
 });
+it("仅保存三个板块各自支持的排序参数", () => {
+  const sorted = analysisQuery(analysisLocation({ scoreSort: "score_asc", detailSort: "score_desc", questionSort: "rate_desc" }));
+  expect(sorted).toMatchObject({ scoreSort: "score_asc", detailSort: "score_desc", questionSort: "rate_desc" });
+  const unsupported = analysisQuery(analysisLocation({ scoreSort: "rate_asc", detailSort: ["number", "score_asc"], questionSort: "score_desc" }));
+  expect(unsupported).not.toHaveProperty("scoreSort");
+  expect(unsupported).not.toHaveProperty("detailSort");
+  expect(unsupported).not.toHaveProperty("questionSort");
+});
 it("接受正式零分及未提交，二者不混淆", () => { expect(() => assertAnalysis(analysis(), task(), analysisLocation({}))).not.toThrow(); expect(() => assertResults(results(), task(), analysisLocation({ view: "matrix" }))).not.toThrow(); expect(cellLabel(results().items[0]!.cells[0]!)).toBe("未作答·0分"); expect(cellLabel(results().items[1]!.cells[0]!)).toBe("尚未提交"); });
 it("待阅分与未作答独立，不能当零分", () => { const page = results(), row = page.items[0]!; row.gradingStatus = "pending"; row.totalScore = null; row.cells[0]!.score = null; row.cells[0]!.gradingState = "pending"; expect(() => assertResults(page, task(), analysisLocation({ view: "matrix" }))).not.toThrow(); expect(cellLabel(row.cells[0]!)).toBe("未作答·待阅"); });
 it("无人完整已阅时允许单题已经正式评分，整卷指标为空", () => { const a = analysis(); a.stats.graded = 0; a.stats.pending = 1; a.stats.average = a.stats.max = a.stats.min = null; a.distribution.forEach(b => b.count = 0); expect(() => assertAnalysis(a, task(), analysisLocation({}))).not.toThrow(); });

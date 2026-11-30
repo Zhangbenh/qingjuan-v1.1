@@ -1535,7 +1535,7 @@
 
 **成绩矩阵**　`GET /api/v1/teacher/tasks/{taskId}/results`
 
-按固定接收学生分页，题列按锁定题序。同一class过滤应与A47一致；未提交不公开草稿，待阅分数null；answerId定位已提交的具体答案。
+按固定接收学生分页，题列按锁定题序。可按快照学号或所选范围的正式总分排序。按分数排序时待阅和未交排在末尾。班级过滤与A47一致，未提交不公开草稿，待阅分数为null。answerId定位已提交的具体答案。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -1547,6 +1547,7 @@
 | `page` | query | integer | 否 | 默认 `1`；最小 `1` |
 | `pageSize` | query | integer | 否 | 默认 `20`；最小 `1`；最大 `100` |
 | `classId` | query | [UUID](api-models.md#uuid) | 否 | 必须属于该任务固定接收班级；为空表示全部授权班级。 |
+| `sort` | query | string | 否 | 取值 `["number","score_asc","score_desc"]`；默认 `"number"`；可按快照学号（number）、正式总分从低到高（score_asc）或从高到低（score_desc）。同分和无完整正式总分的学生按快照学号及任务学生编号稳定排序。 |
 
 请求体：无。
 

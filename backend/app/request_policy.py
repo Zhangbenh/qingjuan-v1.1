@@ -82,7 +82,7 @@ POLICIES = (
     ),
     policy("A46", "PUT", "/teacher/tasks/{taskId}/answers/{answerId}/grade", body=True),
     policy("A47", "GET", "/teacher/tasks/{taskId}/analysis", query="classId"),
-    policy("A48", "GET", "/teacher/tasks/{taskId}/results", query="classId page pageSize"),
+    policy("A48", "GET", "/teacher/tasks/{taskId}/results", query="classId page pageSize sort"),
     policy(
         "A74",
         "GET",

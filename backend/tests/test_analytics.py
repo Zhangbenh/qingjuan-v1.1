@@ -147,6 +147,44 @@ def test_partial_zero_and_full_grades_have_independent_denominators(client, reco
     assert scoped_matrix["total"] == 1 and len(scoped_matrix["items"]) == 1
 
 
+def test_matrix_sorts_full_scope_before_pagination_with_stable_ties(client, records, database):
+    zero, tied_a, tied_b, pending, _ = add_students(database, records["class_a"], count=5)
+    task, paper = published(client, records)
+    seed_recipient_answers(
+        database,
+        task,
+        paper,
+        submitted_scores={
+            records["student"]: [4] * 5,
+            records["student_b"]: [5] * 5,
+            zero: [0] * 5,
+            tied_a: [2] * 5,
+            tied_b: [2] * 5,
+            pending: [5, 5, 5, 5, None],
+        },
+    )
+    default = read(client, task, "results")
+    assert stable(read(client, task, "results", sort="number")) == stable(default)
+    graded = [row for row in default["items"] if row["totalScore"] is not None]
+    ungraded = [row for row in default["items"] if row["totalScore"] is None]
+    assert {row["gradingStatus"] for row in ungraded} == {"pending", "not_submitted"}
+    for sort in ("score_asc", "score_desc"):
+        ranked = sorted(graded, key=lambda row: row["totalScore"], reverse=(sort == "score_desc"))
+        actual = []
+        for page in range(1, 5):
+            packet = read(client, task, "results", sort=sort, pageSize=2, page=page)
+            assert packet["total"] == default["total"]
+            actual.extend(packet["items"])
+        assert actual == ranked + ungraded
+
+    scoped = read(
+        client, task, "results", classId=records["class_a"], sort="score_desc", pageSize=1
+    )
+    assert scoped["total"] == 6 and scoped["items"][0]["totalScore"] == 20
+    path = API + f"/teacher/tasks/{task['taskId']}/results"
+    assert_error(client.get(path, params={"sort": "unknown"}), 422, "VALIDATION_ERROR")
+
+
 def test_drafts_do_not_change_statistics_and_formal_regrade_does(client, records, database):
     task, paper = published(client, records, both=False)
     seed_recipient_answers(

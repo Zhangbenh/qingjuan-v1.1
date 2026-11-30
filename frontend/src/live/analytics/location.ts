@@ -5,6 +5,9 @@ const positive = (value: unknown, fallback: number, max = Number.MAX_SAFE_INTEGE
 export function analysisLocation(query: LocationQuery): AnalysisLocation {
   const view = query.view === "matrix" || query.view === "overview" ? query.view : undefined;
   const detailPage = query.matrixDisplay === "table" && validId(query.answerId) ? positive(query.detailPage, 0, 2147483647) : 0;
+  const { scoreSort, detailSort, questionSort } = query;
+  const answerSort = detailPage ? detailSort : scoreSort;
+  const sortedAnswer = validId(query.answerId) && (answerSort === "score_asc" || answerSort === "score_desc");
   return {
     ...(view ? { view } : {}),
     ...(query.matrixDisplay === "table" ? { matrixDisplay: "table" as const } : {}),
@@ -14,6 +17,11 @@ export function analysisLocation(query: LocationQuery): AnalysisLocation {
     ...(validId(query.classId) ? { classId: query.classId as string } : {}),
     ...(validId(query.answerId) ? { answerId: query.answerId as string } : {}),
     ...(detailPage ? { detailPage } : {}),
+    ...(scoreSort === "score_asc" || scoreSort === "score_desc" ? { scoreSort } : {}),
+    ...(detailSort === "score_asc" || detailSort === "score_desc" ? { detailSort } : {}),
+    ...(questionSort === "rate_asc" || questionSort === "rate_desc" ? { questionSort } : {}),
+    ...(sortedAnswer && validId(query.taskStudentId) && validId(query.paperItemId)
+      ? { taskStudentId: query.taskStudentId as string, paperItemId: query.paperItemId as string } : {}),
   };
 }
 export function analysisQuery(location: AnalysisLocation): Record<string, string> { return Object.fromEntries(Object.entries(location).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)])); }

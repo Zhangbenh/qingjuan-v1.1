@@ -107,10 +107,30 @@ def analysis(conn, actor_id, task_id, filters):
 
 
 def results(conn, actor_id, task_id, filters):
+    order = 's.student_number_snapshot COLLATE "C",s.id'
+    if filters.sort == "number":
+        ctes = (
+            f", page AS (SELECT s.* FROM scoped s ORDER BY {order} LIMIT %s OFFSET %s)"
+            + score_ctes("page")
+        )
+        page_answers = "answers"
+    else:
+        direction = "ASC" if filters.sort == "score_asc" else "DESC"
+        order = f"c.total_score {direction} NULLS LAST,{order}"
+        ctes = (
+            score_ctes("scoped")
+            + f""", page AS (
+              SELECT s.* FROM scoped s LEFT JOIN complete c ON c.id=s.id
+              ORDER BY {order} LIMIT %s OFFSET %s
+            ), page_answers AS MATERIALIZED (
+              SELECT a.* FROM answers a JOIN page s ON s.id=a.task_student_id
+            )"""
+        )
+        page_answers = "page_answers"
+
     return conn.execute(
         SCOPE
-        + ', page AS (SELECT * FROM scoped ORDER BY student_number_snapshot COLLATE "C",id LIMIT %s OFFSET %s)'
-        + score_ctes("page")
+        + ctes
         + """ SELECT (SELECT id FROM visible) AS visible_task_id,
         EXISTS(SELECT 1 FROM scoped) AS scope_exists,statement_timestamp() AS as_of,
         (SELECT count(*) FROM scoped) AS total,
@@ -129,12 +149,12 @@ def results(conn, actor_id, task_id, filters):
             'paperItemId',i.id,'answerId',a.id,'answerState',CASE
               WHEN s.status<>'submitted' THEN 'not_submitted' WHEN """
         + UNANSWERED
-        + """ THEN 'unanswered' ELSE 'answered' END,
+        + f""" THEN 'unanswered' ELSE 'answered' END,
             'gradingState',CASE WHEN s.status<>'submitted' THEN 'not_applicable'
               WHEN a.score IS NULL THEN 'pending' ELSE 'graded' END,
             'score',a.score::text) ORDER BY i.sort_order,i.id)
-            FROM items i LEFT JOIN answers a ON a.paper_item_id=i.id AND a.task_student_id=s.id)
-        ) ORDER BY s.student_number_snapshot COLLATE "C",s.id) FROM page s LEFT JOIN complete c ON c.id=s.id),
+            FROM items i LEFT JOIN {page_answers} a ON a.paper_item_id=i.id AND a.task_student_id=s.id)
+        ) ORDER BY {order}) FROM page s LEFT JOIN complete c ON c.id=s.id),
         '[]'::jsonb) AS students""",
         [*parameters(actor_id, task_id, filters), filters.pageSize, page_offset(filters)],
     ).fetchone()
