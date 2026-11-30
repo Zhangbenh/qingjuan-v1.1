@@ -14,7 +14,7 @@ import QuestionPerformanceChart from "./QuestionPerformanceChart.vue";
 import QuestionPerformanceDialog from "./QuestionPerformanceDialog.vue";
 import { useAnalytics } from "./flow";
 import { cellLabel } from "./model";
-import type { ResultRow } from "./types";
+import type { ResultCell, ResultRow } from "./types";
 const f = useAnalytics();
 const session = useLiveSession();
 const { task, availability } = useTaskContext();
@@ -27,7 +27,30 @@ const selectedQuestion = computed(() => questions.value[questionIndex.value]);
 const questionContent = computed(() => f.paper.value?.items.find(item => item.paperItemId === selectedQuestionId.value)?.content);
 const showingInspector = computed(() => f.location.value.view === "matrix" && !!f.location.value.answerId);
 const groupLabel = computed(() => { const count = f.task.value?.questions.length ?? 0, start = (f.questionPage.value - 1) * 20 + 1; return `第${start}—${Math.min(start + 19, count)}题 / 共${count}题`; });
-const cellFor = (row: ResultRow, id: string) => row.cells.find(cell => cell.paperItemId === id)!;
+const matrixRows = computed(() => {
+  const start = (f.questionPage.value - 1) * 20;
+  return f.results.value?.items.map(row => ({
+    ...row,
+    visibleCells: row.cells.slice(start, start + f.visibleColumns.value.length),
+  })) ?? [];
+});
+const matrixLegend = [
+  { tone: "full", label: "满分" },
+  { tone: "partial", label: "部分得分" },
+  { tone: "zero", label: "0分" },
+  { tone: "pending", label: "待阅" },
+  { tone: "empty", label: "未交" },
+];
+
+function scoreTone(cell: ResultCell, fullScore: number) {
+  if (cell.gradingState === "pending") return "score-pending";
+  if (cell.score === 0) return "score-zero";
+  return cell.score === fullScore ? "score-full" : "score-partial";
+}
+
+function matrixStatus(row: ResultRow) {
+  return row.answerStatus === "submitted" ? gradingLabels[row.gradingStatus] : answerLabels[row.answerStatus];
+}
 
 function openQuestion(id: string) {
   selectedQuestionId.value = id;
@@ -123,13 +146,55 @@ watch([() => f.location.value.view, () => f.location.value.classId], () => {
       />
     </template>
     <el-card v-if="f.location.value.view === 'matrix' && f.results.value" shadow="never" class="analysis-card matrix-card" data-testid="live-analysis-matrix">
-      <div class="section-heading"><div><h2>学生 × 题目成绩矩阵</h2><p>总分仅在整卷完整已阅后显示。点击已交答案先只读核查，需要改分时再进入阅卷。</p></div></div>
-      <div class="question-group"><strong>{{ groupLabel }}</strong><el-pagination :current-page="f.questionPage.value" :page-size="20" :total="f.results.value.questions.length" layout="prev, pager, next" aria-label="题目分组" @current-change="(page: number) => f.navigate({ questionPage: page })" /></div>
-      <el-table :data="f.results.value.items" :height="560" border row-key="taskStudentId" empty-text="该范围暂无固定接收学生" class="result-table">
-        <el-table-column label="学生（发布快照）" width="160" fixed="left"><template #default="{ row }"><strong>{{ row.student.name }}</strong><p class="student-secondary">{{ row.student.number }} · {{ row.student.className }}</p></template></el-table-column>
-        <el-table-column label="状态" width="105" fixed="left"><template #default="{ row }"><span>{{ answerLabels[row.answerStatus as keyof typeof answerLabels] }}</span><p class="student-secondary">{{ gradingLabels[row.gradingStatus as keyof typeof gradingLabels] }}</p></template></el-table-column>
-        <el-table-column label="总分" width="85" fixed="left"><template #default="{ row }"><b>{{ row.totalScore !== null ? row.totalScore : row.answerStatus === 'submitted' ? '待阅' : '—' }}</b></template></el-table-column>
-        <el-table-column v-for="column in f.visibleColumns.value" :key="column.paperItemId" :label="`第${column.order}题 / ${column.fullScore}分`" width="132" align="center"><template #default="{ row }"><button v-if="cellFor(row,column.paperItemId).answerId" class="result-cell" :class="{ 'cell-pending':cellFor(row,column.paperItemId).gradingState === 'pending', 'cell-zero':cellFor(row,column.paperItemId).score === 0 }" :aria-label="`${row.student.name} 第${column.order}题 ${cellLabel(cellFor(row,column.paperItemId))}`" @click="f.openAnswer(row, cellFor(row,column.paperItemId))">{{ cellLabel(cellFor(row,column.paperItemId)) }}</button><span v-else class="not-submitted">尚未提交</span></template></el-table-column>
+      <div class="matrix-toolbar">
+        <ul class="matrix-legend" aria-label="成绩标记">
+          <li v-for="{ tone, label } in matrixLegend" :key="tone" :class="'score-' + tone">
+            <i aria-hidden="true" />{{ label }}
+          </li>
+        </ul>
+        <div v-if="f.results.value.questions.length" class="matrix-question-range">
+          <strong>{{ groupLabel }}</strong>
+          <el-pagination v-if="f.questionPages.value > 1" size="small" :current-page="f.questionPage.value" :page-size="20" :total="f.results.value.questions.length" layout="prev, pager, next" aria-label="题目分组" @current-change="(page: number) => f.navigate({ questionPage: page })" />
+        </div>
+      </div>
+      <el-table :data="matrixRows" max-height="clamp(320px, calc(100dvh - 330px), 840px)" border stripe row-key="taskStudentId" empty-text="该范围暂无固定接收学生" class="result-table">
+        <el-table-column label="学生" width="156" fixed="left">
+          <template #default="{ row }">
+            <strong class="matrix-student-name" :title="row.student.name">{{ row.student.name }}</strong>
+            <div class="matrix-student-meta" :title="`${row.student.className} · ${row.student.number}`">{{ row.student.className }} · {{ row.student.number }}</div>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="78" fixed="left" align="center">
+          <template #default="{ row }">
+            <span class="matrix-status" :class="`status-${row.gradingStatus}`">{{ matrixStatus(row) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="总分" width="76" fixed="left" align="center">
+          <template #header><span title="整卷完整已阅后显示总分">总分</span></template>
+          <template #default="{ row }">
+            <strong v-if="row.totalScore !== null" class="matrix-total">{{ row.totalScore }}</strong>
+            <span v-else class="matrix-total-empty" :title="matrixStatus(row)">—</span>
+          </template>
+        </el-table-column>
+        <el-table-column v-for="(column, index) in f.visibleColumns.value" :key="column.paperItemId" :label="`第${column.order}题`" min-width="86" align="center">
+          <template #header>
+            <div class="matrix-column-heading">
+              <strong>第{{ column.order }}题</strong>
+              <small>满分 {{ column.fullScore }}</small>
+            </div>
+          </template>
+          <template #default="{ row }">
+            <button v-if="row.visibleCells[index]?.answerId" type="button" class="result-cell"
+              :class="scoreTone(row.visibleCells[index], column.fullScore)"
+              :aria-label="`${row.student.name} 第${column.order}题 ${cellLabel(row.visibleCells[index])}`"
+              :title="cellLabel(row.visibleCells[index])"
+              @click="f.openAnswer(row, row.visibleCells[index])">
+              <span>{{ row.visibleCells[index].score === null ? '待阅' : `${row.visibleCells[index].score}分` }}</span>
+              <small v-if="row.visibleCells[index].answerState === 'unanswered'">未作答</small>
+            </button>
+            <span v-else class="matrix-unsubmitted score-empty" title="尚未提交">未交</span>
+          </template>
+        </el-table-column>
       </el-table>
       <el-pagination class="student-pagination" :current-page="f.location.value.page" :page-size="f.location.value.pageSize" :page-sizes="[...new Set([f.location.value.pageSize,20,50,100])].sort((a,b)=>a-b)" :total="f.results.value.total" layout="total, sizes, prev, pager, next" aria-label="学生分页" @current-change="(page: number) => f.navigate({ page, answerId: undefined })" @size-change="(pageSize: number) => f.navigate({ page: 1, pageSize, answerId: undefined })" />
     </el-card>
@@ -176,9 +241,44 @@ watch([() => f.location.value.view, () => f.location.value.classId], () => {
 .performance-heading { justify-content: space-between; margin-bottom: 12px; }
 .performance-pagination { color: #536a72; font-size: 13px; }
 .performance-pagination :deep(.el-pagination) { margin-top: 0; }
-.analysis-note,.section-heading p,.student-secondary{font-size:12px;color:#71878f;line-height:1.75}
+.matrix-toolbar, .matrix-legend, .matrix-question-range { display: flex; align-items: center; flex-wrap: wrap; }
+.matrix-toolbar { justify-content: space-between; gap: 8px 20px; margin-bottom: 10px; }
+.matrix-legend { list-style: none; gap: 5px 14px; padding: 0; margin: 0; }
+.matrix-legend li { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--score-ink); font-size: 12px; }
+.matrix-legend i { width: 10px; height: 10px; border: 1px solid var(--score-ink); border-radius: 2px; background: var(--score-bg); }
+.matrix-question-range { gap: 8px 12px; color: #536a72; font-size: 13px; }
+.matrix-question-range strong { font-weight: 600; }
+.matrix-question-range :deep(.el-pagination) { margin-top: 0; }
+.matrix-card :deep(.el-card__body) { min-width: 0; padding: 16px; }
+.result-table { width: 100%; max-width: 100%; --el-table-header-bg-color: #f2f6f6; --el-table-row-hover-bg-color: #edf6f4; }
+.result-table :deep(.el-table__cell) { padding: 4px 0; }
+.result-table :deep(.cell) { padding: 0 8px; line-height: 1.4; }
+.matrix-student-name, .matrix-student-meta { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.matrix-student-name, .matrix-total, .matrix-column-heading strong { color: #294b47; font-size: 14px; }
+.matrix-student-meta { margin-top: 2px; color: #647c83; font-size: 11px; }
+.matrix-total { font-weight: 700; font-variant-numeric: tabular-nums; }
+.matrix-total-empty, .matrix-column-heading small { color: #647c83; }
+.matrix-column-heading { display: grid; gap: 2px; padding: 2px 0; }
+.matrix-column-heading strong, .matrix-column-heading small { white-space: nowrap; }
+.matrix-column-heading small { font-size: 11px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.matrix-status { display: inline-block; padding: 2px 7px; border-radius: 4px; background: #eef2f3; color: #556970; font-size: 12px; white-space: nowrap; }
+.matrix-status.status-graded { background: #e7f3eb; color: #276148; }
+.matrix-status.status-pending { background: #fff2d6; color: #78500d; }
+.score-full { --score-bg: #e3f3e9; --score-ink: #215b43; }
+.score-partial { --score-bg: #e9f0fa; --score-ink: #344f75; }
+.score-zero { --score-bg: #fae9e6; --score-ink: #923e35; }
+.score-pending { --score-bg: #fff2d6; --score-ink: #78500d; }
+.score-empty { --score-bg: #eef2f3; --score-ink: #556970; }
+.result-cell, .matrix-unsubmitted { display: inline-grid; width: 100%; min-height: 30px; place-content: center; gap: 1px; border-radius: 4px; padding: 3px 4px; background: var(--score-bg); color: var(--score-ink); white-space: nowrap; }
+.result-cell { border: 1px solid transparent; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.result-cell:hover { border-color: currentColor; }
+.result-cell:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.result-cell small, .matrix-unsubmitted { font-size: 11px; font-weight: 400; }
+.matrix-unsubmitted { min-height: 28px; }
+.student-pagination { justify-content: flex-end; margin-top: 12px; max-width: 100%; overflow-x: auto; padding-bottom: 4px; }
+.analysis-note,.section-heading p{font-size:12px;color:#71878f;line-height:1.75}
 .analysis-note{margin:12px 0}.analysis-alert{margin:16px 0}
-.analysis-card{margin:20px 0;min-width:0}.section-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}h2{font-size:17px;margin:0;color:#294b47}h3{font-size:14px;margin:0 0 14px}.section-heading p{margin:8px 0}.score-metrics{display:flex;gap:22px;font-size:13px;color:#71878f}.score-metrics b{font-size:22px;color:#315c57;margin-left:7px}.question-group{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:16px 0;flex-wrap:wrap;font-size:13px}.option-distribution{display:flex;gap:12px;align-items:flex-start;margin:12px 0}.option-distribution :deep(.blocks-view){flex:1}.option-distribution>span{white-space:nowrap}.analysis-link{color:#0f766e;display:inline-flex;padding:6px 0}.student-secondary{margin:6px 0 0;overflow-wrap:anywhere}.result-cell{background:transparent;border:1px solid transparent;border-radius:4px;color:#0f766e;cursor:pointer;padding:8px 5px;font-size:13px;white-space:normal;line-height:1.6}.result-cell:hover{border-color:#a1c7c2;background:#edf7f4}.result-cell:focus-visible{outline:2px solid #0f766e;outline-offset:2px}.result-cell.cell-pending{color:#a16207}.result-cell.cell-zero{font-weight:600}.not-submitted{color:#9aa8ab;font-size:12px}.student-pagination{justify-content:flex-end;margin-top:20px;max-width:100%;overflow-x:auto;padding-bottom:5px}.result-table{width:100%;max-width:100%}.matrix-card:deep(.el-card__body){min-width:0}.inspector-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:16px 0 24px}.inspector-heading p{font-size:13px;color:#71878f}.inspector-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.inspector-comparison section{background:#f6f9f8;border:1px solid #e0e8e6;border-radius:8px;padding:20px;min-width:0}.inspector-comparison h3{color:#0f766e}.confirmed-grade{margin:24px 0;font-size:14px;line-height:1.9;white-space:pre-wrap}.confirmed-grade b{font-size:22px;color:#0f766e;margin-left:12px}.rubric{white-space:pre-wrap;line-height:1.8}.analysis-inspector{min-width:0}@media(max-width:1280px){.score-metrics{gap:16px}}
+.analysis-card{margin:20px 0;min-width:0}.section-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}h2{font-size:17px;margin:0;color:#294b47}h3{font-size:14px;margin:0 0 14px}.section-heading p{margin:8px 0}.score-metrics{display:flex;gap:22px;font-size:13px;color:#71878f}.score-metrics b{font-size:22px;color:#315c57;margin-left:7px}.option-distribution{display:flex;gap:12px;align-items:flex-start;margin:12px 0}.option-distribution :deep(.blocks-view){flex:1}.option-distribution>span{white-space:nowrap}.analysis-link{color:#0f766e;display:inline-flex;padding:6px 0}.inspector-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:16px 0 24px}.inspector-heading p{font-size:13px;color:#71878f}.inspector-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.inspector-comparison section{background:#f6f9f8;border:1px solid #e0e8e6;border-radius:8px;padding:20px;min-width:0}.inspector-comparison h3{color:#0f766e}.confirmed-grade{margin:24px 0;font-size:14px;line-height:1.9;white-space:pre-wrap}.confirmed-grade b{font-size:22px;color:#0f766e;margin-left:12px}.rubric{white-space:pre-wrap;line-height:1.8}.analysis-inspector{min-width:0}@media(max-width:1280px){.score-metrics{gap:16px}}
 @media (max-width: 760px) {
   .analysis-header-row { flex-wrap: wrap; }
   .analysis-header-actions { max-width: 100%; flex-wrap: wrap; }

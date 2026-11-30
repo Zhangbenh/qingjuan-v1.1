@@ -180,10 +180,12 @@ test("题目人数可按需打开真实学生名单，保持班级范围和各�
   const distributionPane = firstDialog.locator(".question-dialog-distribution-scroll");
   const originalHeading = questionPane.getByRole("heading", { name: "原题", exact: true });
   const optionA = firstDialog.getByRole("button", { name: /选项 A 学生名单/ });
-  await optionA.click({ trial: true });
   await expect(questionPane).toHaveAttribute("role", "region");
   await expect(originalHeading).toBeInViewport();
-  const originalTop = (await originalHeading.boundingBox())!.y;
+  const originalTopInDialog = () => originalHeading.evaluate(element =>
+    element.getBoundingClientRect().top - element.closest("[role=dialog]")!.getBoundingClientRect().top,
+  );
+  const originalTop = await originalTopInDialog();
   await expect(optionA).toHaveAttribute("aria-expanded", "false");
   await expect(list).toBeHidden();
   expect(listRequests).toBe(0);
@@ -195,7 +197,7 @@ test("题目人数可按需打开真实学生名单，保持班级范围和各�
   await expect(list.getByText(firstPage.items[0]!.name, { exact: true })).toBeVisible();
   await expect(distributionPane).toHaveAttribute("role", "region");
   await expect(originalHeading).toBeInViewport();
-  expect((await originalHeading.boundingBox())!.y).toBeCloseTo(originalTop, 0);
+  expect(await originalTopInDialog()).toBeCloseTo(originalTop, 0);
   const questionBounds = (await questionPane.boundingBox())!;
   const distributionBounds = (await distributionPane.boundingBox())!;
   expect(questionBounds.x + questionBounds.width).toBeLessThan(distributionBounds.x);
@@ -210,7 +212,7 @@ test("题目人数可按需打开真实学生名单，保持班级范围和各�
   await page.mouse.wheel(0, 220);
   await expect.poll(() => distributionPane.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
   expect(await questionPane.evaluate(element => element.scrollTop)).toBe(0);
-  expect((await originalHeading.boundingBox())!.y).toBeCloseTo(originalTop, 0);
+  expect(await originalTopInDialog()).toBeCloseTo(originalTop, 0);
   expect((await optionA.boundingBox())!.y).toBeCloseTo(optionTop, 0);
 
   const rosterOffset = await distributionPane.evaluate(element => element.scrollTop);
@@ -275,6 +277,18 @@ test("矩阵正式零分、待阅与未交区分；只读答案核查不写入�
   const matrix = page.getByTestId("live-analysis-matrix");
   await expect(matrix).toBeVisible();
   await expect(page.getByTestId("live-analysis-stats")).toHaveCount(0);
+  await expect(matrix.locator('[aria-label="成绩标记"]')).toBeVisible();
+  const full = matrix.locator(".result-cell.score-full").first();
+  const pending = matrix.locator(".result-cell.score-pending").first();
+  const empty = matrix.locator("span.score-empty").first();
+  const zero = matrix.getByRole("button", { name: `${fixture.students[2].name} 第1题 0分`, exact: true });
+  await expect(full).toBeVisible();
+  await expect(pending).toContainText("待阅");
+  await expect(empty).toHaveText("未交");
+  await expect(zero).toHaveClass(/\bscore-zero\b/);
+  await expect(zero).toHaveText(/^0\s*分?$/);
+  const markerBackgrounds = await Promise.all([full, pending, empty, zero].map(cell => cell.evaluate(element => getComputedStyle(element).backgroundColor)));
+  expect(new Set(markerBackgrounds).size).toBe(markerBackgrounds.length);
   await page.screenshot({ path: "artifacts/task-analysis/matrix-1440.png", fullPage: true, animations: "disabled" });
   await page.goto(analysisPath({ view: "matrix", pageSize: "100", answerId: fixture.draftAnswerId }));
   await expect(matrix).toContainText("未开始");
@@ -451,6 +465,8 @@ test("999题100学生只渲染当前20题组，答案可定位；仅前端容量
   const questions = Array.from({ length: 999 }, (_, index) => ({ ...original.questions[index % 5], paperItemId: uuid(index + 1), order: index + 1 }));
   const model = original.items.find((row: any) => row.answerStatus === "submitted");
   const items = Array.from({ length: 100 }, (_, index) => ({ ...model, taskStudentId: uuid(2000 + index), student: { ...model.student, studentId: uuid(3000 + index), name: `容量学生${index + 1}`, number: String(index + 1).padStart(4, "0") }, gradingStatus: "graded", totalScore: 0, cells: questions.map((question, column) => ({ paperItemId: question.paperItemId, answerId: uuid(10000 + index * 999 + column), answerState: "answered", gradingState: "graded", score: 0 })) }));
+  items[0]!.cells[980]!.score = 2.5;
+  items[0]!.totalScore = 2.5;
   const mockedTask = { ...originalTask, classes: [{ ...originalTask.classes.find((group: any) => group.classId === model.student.classId), expected: 100 }], paper: { ...originalTask.paper, fullScore: 4995, questionCount: 999 }, progress: { expected: 100, submitted: 100, pending: 0, graded: 100, questionCount: 999, pendingAnswers: 0, gradedAnswers: 99900 }, questions: questions.map(question => ({ paperItemId: question.paperItemId, order: question.order, questionType: question.questionType, score: question.fullScore })) };
   await page.route(`**/api/v1/teacher/tasks/${fixture.taskId}`, route => route.fulfill({ status: 200, json: mockedTask }));
   await page.route(`**/api/v1/teacher/tasks/${fixture.taskId}/results?*`, route => route.fulfill({ status: 200, json: { ...original, questions, items, page: 1, pageSize: 100, total: 100 } }));
@@ -463,6 +479,29 @@ test("999题100学生只渲染当前20题组，答案可定位；仅前端容量
   await expect(matrix).not.toContainText("第1题");
   await expect(matrix.getByRole("button", { name: /^容量学生/ })).toHaveCount(1900);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expect(matrix.getByRole("button", { name: "容量学生1 第981题 2.5分", exact: true })).toHaveClass(/\bscore-partial\b/);
+
+  const scroll = matrix.locator(".el-table__body-wrapper .el-scrollbar__wrap");
+  const fixedStudent = matrix.getByText("容量学生1", { exact: true });
+  const questionHeader = matrix.getByRole("columnheader").filter({ hasText: "第981题" });
+  await expect(fixedStudent).toBeInViewport();
+  await expect(questionHeader).toBeInViewport();
+  await scroll.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  const studentBefore = (await fixedStudent.boundingBox())!;
+  const headerBefore = (await questionHeader.boundingBox())!;
+  await scroll.evaluate(element => { element.scrollLeft = 240; });
+  await expect.poll(() => scroll.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
+  await expect.poll(async () => (await questionHeader.boundingBox())!.x).toBeLessThan(headerBefore.x - 20);
+  expect(Math.abs((await fixedStudent.boundingBox())!.x - studentBefore.x)).toBeLessThanOrEqual(2);
+  await scroll.evaluate(element => { element.scrollTop = 240; });
+  await expect.poll(async () => (await fixedStudent.boundingBox())!.y).toBeLessThan(studentBefore.y - 20);
+  expect(Math.abs((await questionHeader.boundingBox())!.y - headerBefore.y)).toBeLessThanOrEqual(2);
+
+  const questionGroup = matrix.locator('[aria-label="题目分组"]');
+  await questionGroup.getByRole("button", { name: "上一页", exact: true }).click();
+  await expect(matrix.getByRole("button", { name: "容量学生1 第961题 0分", exact: true })).toBeAttached();
+  await questionGroup.getByRole("button", { name: "下一页", exact: true }).click();
+  await expect(matrix.getByRole("button", { name: "容量学生1 第981题 2.5分", exact: true })).toBeAttached();
   await page.reload();
   await expect(matrix).toContainText("第999题");
   await matrix.getByRole("button", { name: "容量学生100 第999题 0分", exact: true }).click();
