@@ -1,4 +1,4 @@
-"""A47/A48: immutable scopes, exact decimals and sparse/current-page matrices."""
+"""Task analyses preserve frozen scopes, exact decimals and consistent pagination."""
 
 from copy import deepcopy
 from decimal import Decimal
@@ -23,6 +23,17 @@ def read(client, task, endpoint="analysis", **params):
     response = client.get(API + f"/teacher/tasks/{task['taskId']}/{endpoint}", params=params)
     assert response.status_code == 200, response.text
     assert_contract(response, "TaskAnalysis" if endpoint == "analysis" else "TaskResultsPage")
+    return response.json()
+
+
+def respondents_path(task_id, paper_item_id):
+    return API + f"/teacher/tasks/{task_id}/analysis/questions/{paper_item_id}/respondents"
+
+
+def read_respondents(client, task, item, **params):
+    response = client.get(respondents_path(task["taskId"], item["paperItemId"]), params=params)
+    assert response.status_code == 200, response.text
+    assert_contract(response, "QuestionRespondentsPage")
     return response.json()
 
 
@@ -168,7 +179,8 @@ def test_drafts_do_not_change_statistics_and_formal_regrade_does(client, records
 def test_unanswered_partial_blank_and_false_use_answer_content_only(
     client, records, database, settings
 ):
-    task, paper = published(client, records, both=False)
+    task, paper = published(client, records)
+    seed_recipient_answers(database, task, paper, draft_ids=[records["student_b"]])
     with student_client(settings) as student:
         start(student, task)
         current = {}
@@ -182,7 +194,10 @@ def test_unanswered_partial_blank_and_false_use_answer_content_only(
         assert response.status_code == 200, response.text
     analysis = read(client, task)
     assert [q["unanswered"] for q in analysis["questions"]] == [1, 1, 0, 0, 1]
-    cells = read(client, task, "results")["items"][0]["cells"]
+    row = next(
+        row for row in read(client, task, "results")["items"] if row["answerStatus"] == "submitted"
+    )
+    cells = row["cells"]
     assert [cell["answerState"] for cell in cells] == [
         "unanswered",
         "unanswered",
@@ -192,6 +207,142 @@ def test_unanswered_partial_blank_and_false_use_answer_content_only(
     ]
     assert cells[0]["gradingState"] == "graded" and cells[0]["score"] == 0
     assert cells[4]["gradingState"] == "pending" and cells[4]["score"] is None
+    for item, question in zip(paper["items"], analysis["questions"], strict=True):
+        for group, count in (
+            ("unanswered", question["unanswered"]),
+            ("answered", analysis["stats"]["submitted"] - question["unanswered"]),
+        ):
+            page = read_respondents(client, task, item, group=group)
+            assert page["total"] == count
+            assert [student["taskStudentId"] for student in page["items"]] == [
+                row["taskStudentId"]
+            ] * count
+            assert page["scope"]["optionId"] is None
+
+
+def test_respondents_option_membership_and_frozen_scope_paginate_before_returning_names(
+    client, records, database, settings
+):
+    first, draft = add_students(database, records["class_a"], count=2)
+    task, paper = published(client, records)
+    seed_recipient_answers(
+        database,
+        task,
+        paper,
+        draft_ids=[draft],
+        submitted_scores={records["student"]: [5, 5, 0, None, None], first: [5, 5, 0, 0, 0]},
+    )
+    with student_client(settings, name="fixture.student.b") as student:
+        start(student, task)
+        current = {}
+        for item, value in zip(paper["items"], ["B", ["B"], "true", ["", ""], ""], strict=True):
+            response = save(student, task, item, value)
+            assert response.status_code == 201, response.text
+            current[item["paperItemId"]] = response.json()["version"]
+        response = submit(student, task, versions(paper, current))
+        assert response.status_code == 200, response.text
+
+    names = {
+        row["student"]["studentId"]: {
+            "taskStudentId": row["taskStudentId"],
+            **{key: row["student"][key] for key in ["name", "number", "classId", "className"]},
+        }
+        for row in read(client, task, "results")["items"]
+    }
+    class_a = str(records["class_a"])
+    a_students = [names[str(student)] for student in [records["student"], first]]
+    b_student = names[str(records["student_b"])]
+
+    def sort_key(row):
+        return row["className"], row["number"], row["taskStudentId"]
+
+    expected_all = sorted([*a_students, b_student], key=sort_key)
+    single, multiple, judge, _, _ = paper["items"]
+
+    scoped_analysis = read(client, task, classId=class_a)
+    analysis = read(client, task)
+    multiple_a = read_respondents(client, task, multiple, group="option", optionId="A")
+    assert multiple_a["total"] == analysis["questions"][1]["optionCounts"]["A"] == 2
+    assert multiple_a["items"] == sorted(a_students, key=sort_key)
+    assert multiple_a["scope"] == {
+        "taskId": task["taskId"],
+        "classId": None,
+        "paperItemId": multiple["paperItemId"],
+        "group": "option",
+        "optionId": "A",
+    }
+    assert (multiple_a["page"], multiple_a["pageSize"]) == (1, 20)
+
+    pages = [
+        read_respondents(
+            client, task, multiple, group="option", optionId="B", page=page, pageSize=1
+        )
+        for page in (1, 2, 3, 4)
+    ]
+    assert all(
+        page["total"] == analysis["questions"][1]["optionCounts"]["B"] == 3 for page in pages
+    )
+    assert [row for page in pages for row in page["items"]] == expected_all
+    assert pages[-1]["items"] == []
+    assert pages[-1]["page"] == 4 and pages[-1]["pageSize"] == 1
+
+    scoped = read_respondents(client, task, multiple, group="option", optionId="B", classId=class_a)
+    assert scoped["scope"]["classId"] == class_a
+    assert scoped["total"] == scoped_analysis["questions"][1]["optionCounts"]["B"] == 2
+    assert scoped["items"] == sorted(a_students, key=sort_key)
+    empty = read_respondents(client, task, single, group="option", optionId="B", classId=class_a)
+    assert empty["total"] == scoped_analysis["questions"][0]["optionCounts"]["B"] == 0
+    assert empty["items"] == []
+    false = read_respondents(client, task, judge, group="option", optionId="false")
+    assert false["total"] == analysis["questions"][2]["optionCounts"]["false"] == 2
+    assert false["items"] == sorted(a_students, key=sort_key)
+
+
+def test_respondents_rejects_outside_scope_and_invalid_filters(client, records, settings):
+    task, paper = published(client, records)
+    path = respondents_path(task["taskId"], paper["items"][0]["paperItemId"])
+    valid = {"group": "answered"}
+    assert_error(
+        client.get(path, params={**valid, "classId": str(records["class_private"])}),
+        409,
+        "SCOPE_CONFLICT",
+    )
+    assert_error(
+        client.get(respondents_path(task["taskId"], uuid4()), params=valid), 409, "SCOPE_CONFLICT"
+    )
+    assert_error(
+        client.get(respondents_path(uuid4(), paper["items"][0]["paperItemId"]), params=valid),
+        404,
+        "RESOURCE_NOT_FOUND",
+    )
+    option = {"group": "option", "optionId": "A"}
+    assert_error(
+        client.get(
+            respondents_path(task["taskId"], paper["items"][3]["paperItemId"]), params=option
+        ),
+        409,
+        "SCOPE_CONFLICT",
+    )
+    assert_error(
+        client.get(path, params={"group": "option", "optionId": "Z"}), 409, "SCOPE_CONFLICT"
+    )
+    for params in (
+        {},
+        {"group": "option"},
+        {"group": "unanswered", "optionId": "A"},
+        {"group": "other"},
+        {"group": "option", "optionId": ""},
+        {"group": "option", "optionId": "A B"},
+        {**valid, "page": 0},
+        {**valid, "pageSize": 101},
+    ):
+        assert_error(client.get(path, params=params), 422, "VALIDATION_ERROR")
+    with TestClient(create_app(settings), base_url=ORIGIN) as other:
+        assert_error(other.get(path, params=valid), 401, "SESSION_REQUIRED")
+        login(other, "fixture.teacher.b")
+        assert_error(other.get(path, params=valid), 404, "RESOURCE_NOT_FOUND")
+    with student_client(settings) as student:
+        assert_error(student.get(path, params=valid), 403, "FORBIDDEN")
 
 
 def test_five_bands_use_unrounded_rates_and_include_full_score(client, records, database):

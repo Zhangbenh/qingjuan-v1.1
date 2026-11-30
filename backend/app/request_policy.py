@@ -83,6 +83,12 @@ POLICIES = (
     policy("A46", "PUT", "/teacher/tasks/{taskId}/answers/{answerId}/grade", body=True),
     policy("A47", "GET", "/teacher/tasks/{taskId}/analysis", query="classId"),
     policy("A48", "GET", "/teacher/tasks/{taskId}/results", query="classId page pageSize"),
+    policy(
+        "A74",
+        "GET",
+        "/teacher/tasks/{taskId}/analysis/questions/{paperItemId}/respondents",
+        query="classId group optionId page pageSize",
+    ),
     policy("A49", "GET", "/student/tasks", query="page pageSize keyword taskStatus answerStatus"),
     policy("A50", "GET", "/student/tasks/{taskId}"),
     policy("A51", "POST", "/student/tasks/{taskId}/start"),

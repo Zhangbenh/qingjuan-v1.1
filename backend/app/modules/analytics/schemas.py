@@ -1,7 +1,10 @@
 import re
+from typing import Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from ..questions.schemas import OptionId
 
 
 class AnalysisFilters(BaseModel):
@@ -19,3 +22,14 @@ class ResultsFilters(AnalysisFilters):
         if isinstance(value, str) and not re.fullmatch(r"[0-9]+", value):
             raise ValueError("integer query required")
         return value
+
+
+class RespondentFilters(ResultsFilters):
+    group: Literal["option", "answered", "unanswered"]
+    optionId: OptionId | None = None
+
+    @model_validator(mode="after")
+    def require_option_for_option_group(self) -> Self:
+        if (self.group == "option") != (self.optionId is not None):
+            raise ValueError("optionId is required only for the option group")
+        return self

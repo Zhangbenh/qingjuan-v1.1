@@ -108,6 +108,8 @@ watch([() => f.location.value.view, () => f.location.value.classId], () => {
       </el-card>
       <QuestionPerformanceDialog
         v-model="questionDialogOpen"
+        :task="task ?? undefined"
+        :class-id="f.location.value.classId"
         :question="selectedQuestion"
         :content="questionContent"
         :submitted="f.overview.value.stats.submitted"

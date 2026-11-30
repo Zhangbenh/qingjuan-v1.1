@@ -1,13 +1,22 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useId, watch } from "vue";
 import type { RouteLocationRaw } from "vue-router";
 import AnswerDisplay from "../grading/AnswerDisplay.vue";
+import { liveErrorMessage, StaleSessionError } from "../http";
+import { validId } from "../papers/model";
 import BlocksView from "../questions/BlocksView.vue";
 import { questionLabels, type QuestionContent } from "../questions/types";
-import type { QuestionAnalysis } from "./types";
+import { useLiveSession } from "../session";
+import { timeToken } from "../tasks/model";
+import type { TaskDetail } from "../tasks/types";
+import { useAnalyticsApi } from "./api";
+import { invalidAnalysis } from "./model";
+import type { QuestionAnalysis, QuestionRespondentFilters, QuestionRespondentSelection, QuestionRespondentsPage } from "./types";
 
 const open = defineModel<boolean>({ required: true });
 const props = defineProps<{
+  task?: TaskDetail;
+  classId?: string;
   question?: QuestionAnalysis;
   content?: QuestionContent;
   submitted: number;
@@ -18,7 +27,19 @@ const props = defineProps<{
   gradingTarget?: RouteLocationRaw;
 }>();
 const emit = defineEmits<{ step: [direction: -1 | 1]; retry: [] }>();
+const session = useLiveSession();
+const api = useAnalyticsApi();
 const scrollArea = ref<HTMLElement>();
+const respondentsId = useId();
+const respondentsPageSize = 20;
+const respondentSelection = shallowRef<QuestionRespondentSelection>();
+const respondents = shallowRef<QuestionRespondentsPage>();
+const respondentsPanel = ref<HTMLElement>();
+const respondentsTotal = ref<number>();
+const respondentsPage = ref(1);
+const respondentsLoading = ref(false);
+const respondentsError = ref("");
+let respondentsRequest: AbortController | undefined;
 const title = computed(() => props.question ? `第${props.question.order}题 · ${questionLabels[props.question.questionType]}` : "题目表现");
 const correctOptions = computed(() => {
   const reference = props.content?.referenceAnswer;
@@ -34,6 +55,89 @@ const optionPercent = (count: number) => props.submitted ? (count / props.submit
 const optionLabel = (id: string) => id === "true" ? "正确" : id === "false" ? "错误" : id;
 const percent = (value: number | null) => value === null ? "暂无评分" : `${value}%`;
 
+function respondentLabel(selection: QuestionRespondentSelection) {
+  if (selection.group === "option") return `选项 ${optionLabel(selection.optionId)} 学生名单`;
+  return selection.group === "answered" ? "已作答学生名单" : "未作答学生名单";
+}
+
+function isRespondentSelection(group: QuestionRespondentSelection["group"], optionId?: string) {
+  return respondentSelection.value?.group === group && respondentSelection.value.optionId === optionId;
+}
+
+function clearRespondents() {
+  respondentsRequest?.abort();
+  respondentsRequest = undefined;
+  respondentSelection.value = undefined;
+  respondents.value = undefined;
+  respondentsTotal.value = undefined;
+  respondentsPage.value = 1;
+  respondentsLoading.value = false;
+  respondentsError.value = "";
+}
+
+function validRespondents(result: QuestionRespondentsPage, task: TaskDetail, questionId: string, filters: QuestionRespondentFilters) {
+  const scope = result?.scope;
+  if (!scope || scope.taskId !== task.taskId || scope.paperItemId !== questionId ||
+    scope.classId !== (filters.classId ?? null) || scope.group !== filters.group || scope.optionId !== (filters.optionId ?? null) ||
+    !timeToken(result.asOf) || result.page !== filters.page || result.pageSize !== filters.pageSize ||
+    !Number.isSafeInteger(result.total) || result.total < 0 || !Array.isArray(result.items)) return false;
+  const classes = task.classes.filter(group => !filters.classId || group.classId === filters.classId);
+  const expected = classes.reduce((count, group) => count + group.expected, 0);
+  const pageCount = Math.max(0, Math.min(filters.pageSize, result.total - (filters.page - 1) * filters.pageSize));
+  return classes.length > 0 && result.total <= expected && result.items.length === pageCount &&
+    result.items.every(item => item && validId(item.taskStudentId) && typeof item.name === "string" && item.name.trim() &&
+      typeof item.number === "string" && item.number.trim() &&
+      classes.some(group => group.classId === item.classId && group.name === item.className)) &&
+    new Set(result.items.map(item => item.taskStudentId)).size === result.items.length;
+}
+
+async function loadRespondents(page = respondentsPage.value) {
+  const task = props.task, questionId = props.question?.paperItemId, selection = respondentSelection.value;
+  if (!open.value || !task || !questionId || !selection || !session.user || session.checking || session.error) return;
+  respondentsRequest?.abort();
+  const abort = new AbortController();
+  respondentsRequest = abort;
+  const workspace = session.workspaceEpoch, epoch = session.scopeEpoch;
+  const filters = { ...selection, classId: props.classId, page, pageSize: respondentsPageSize };
+  const current = () => open.value && respondentsRequest === abort && !abort.signal.aborted &&
+    respondentSelection.value === selection && props.task?.taskId === task.taskId && props.question?.paperItemId === questionId &&
+    props.classId === filters.classId && session.workspaceEpoch === workspace && session.scopeEpoch === epoch;
+  respondentsPage.value = page;
+  respondentsLoading.value = true;
+  respondentsError.value = "";
+  respondents.value = undefined;
+  try {
+    const result = await api.respondents(task.taskId, questionId, filters, abort.signal);
+    if (!current()) return;
+    if (!validRespondents(result, task, questionId, filters)) invalidAnalysis();
+    respondentsTotal.value = result.total;
+    const lastPage = Math.max(1, Math.ceil(result.total / result.pageSize));
+    if (page > lastPage) { void loadRespondents(lastPage); return; }
+    respondents.value = result;
+  } catch (failure) {
+    if (current() && !(failure instanceof StaleSessionError)) respondentsError.value = liveErrorMessage(failure);
+  } finally {
+    if (current()) {
+      respondentsLoading.value = false;
+      respondentsRequest = undefined;
+    }
+  }
+}
+
+function toggleRespondents(selection: QuestionRespondentSelection) {
+  const wasSelected = isRespondentSelection(selection.group, selection.optionId);
+  clearRespondents();
+  if (wasSelected) return;
+  respondentSelection.value = selection;
+  void loadRespondents();
+  void nextTick(() => respondentsPanel.value?.scrollIntoView({ block: "nearest" }));
+}
+
+watch([
+  open, () => props.task?.taskId, () => props.question?.paperItemId, () => props.classId,
+  () => session.workspaceEpoch, () => session.scopeEpoch,
+], clearRespondents, { flush: "sync" });
+onBeforeUnmount(clearRespondents);
 watch(() => props.question?.paperItemId, () => { if (scrollArea.value) scrollArea.value.scrollTop = 0; });
 </script>
 
@@ -46,6 +150,7 @@ watch(() => props.question?.paperItemId, () => { if (scrollArea.value) scrollAre
     top="3dvh"
     append-to-body
     destroy-on-close
+    @close="clearRespondents"
   >
     <div v-if="question" ref="scrollArea" class="performance-detail">
       <div class="performance-summary">
@@ -82,18 +187,53 @@ watch(() => props.question?.paperItemId, () => { if (scrollArea.value) scrollAre
           <section class="performance-panel">
             <h3>作答分布</h3>
             <div class="performance-counts">
-              <span>已作答 <strong>{{ submitted - question.unanswered }}</strong> 人</span>
-              <span>未作答 <strong>{{ question.unanswered }}</strong> 人</span>
+              <button type="button" class="respondents-button" aria-label="已作答学生名单"
+                :aria-expanded="isRespondentSelection('answered')" :aria-controls="isRespondentSelection('answered') ? respondentsId : undefined"
+                @click="toggleRespondents({ group: 'answered' })">
+                已作答 <strong>{{ submitted - question.unanswered }}</strong> 人
+              </button>
+              <button type="button" class="respondents-button" aria-label="未作答学生名单"
+                :aria-expanded="isRespondentSelection('unanswered')" :aria-controls="isRespondentSelection('unanswered') ? respondentsId : undefined"
+                @click="toggleRespondents({ group: 'unanswered' })">
+                未作答 <strong>{{ question.unanswered }}</strong> 人
+              </button>
             </div>
             <ul v-if="optionCounts.length" class="performance-distribution">
               <li v-for="[id, count] in optionCounts" :key="id" class="performance-distribution-row" :class="{ 'is-reference': correctOptions.has(id) }">
                 <strong>{{ optionLabel(id) }}</strong>
                 <div class="performance-track" aria-hidden="true"><span :style="{ width: `${optionPercent(count)}%` }" /></div>
-                <span>{{ count }} 人</span>
+                <button type="button" class="respondents-button" :aria-label="respondentLabel({ group: 'option', optionId: id })"
+                  :aria-expanded="isRespondentSelection('option', id)" :aria-controls="isRespondentSelection('option', id) ? respondentsId : undefined"
+                  @click="toggleRespondents({ group: 'option', optionId: id })">{{ count }} 人</button>
                 <span v-if="correctOptions.has(id)" class="performance-reference-tag">正确选项</span>
               </li>
             </ul>
             <p v-if="question.questionType === 'multiple' && optionCounts.length" class="performance-note">多选题按选项分别计数。</p>
+            <section v-if="respondentSelection" :id="respondentsId" ref="respondentsPanel" class="respondents-panel" data-testid="question-respondents"
+              :aria-label="respondentLabel(respondentSelection)" :aria-busy="respondentsLoading">
+              <div class="respondents-heading">
+                <h4>{{ respondentLabel(respondentSelection) }}</h4>
+                <span v-if="respondentsTotal !== undefined">共 {{ respondentsTotal }} 人</span>
+              </div>
+              <p v-if="respondentsLoading" role="status" class="performance-note">正在读取名单…</p>
+              <el-alert v-else-if="respondentsError" type="error" :closable="false" :title="respondentsError">
+                <el-button link type="primary" @click="loadRespondents()">重试读取名单</el-button>
+              </el-alert>
+              <template v-else-if="respondents">
+                <p v-if="!respondents.total" class="performance-note">该组暂无学生</p>
+                <table v-else class="respondents-table">
+                  <thead><tr><th scope="col">姓名</th><th scope="col">学号</th><th v-if="!classId" scope="col">班级</th></tr></thead>
+                  <tbody>
+                    <tr v-for="student in respondents.items" :key="student.taskStudentId">
+                      <td>{{ student.name }}</td><td>{{ student.number }}</td><td v-if="!classId">{{ student.className }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </template>
+              <el-pagination v-if="respondentsTotal !== undefined && respondentsTotal > respondentsPageSize"
+                :current-page="respondentsPage" :page-size="respondentsPageSize" :total="respondentsTotal"
+                layout="prev, pager, next" aria-label="学生名单分页" @current-change="loadRespondents" />
+            </section>
           </section>
         </div>
       </div>
@@ -144,12 +284,23 @@ h3 { color: #294b47; font-size: var(--performance-text-size); margin: 0 0 12px; 
 .performance-rubric summary { color: #0f766e; cursor: pointer; }
 .performance-rubric p { white-space: pre-wrap; }
 .performance-counts { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.respondents-button { padding: .22em .5em; border: 1px solid #c7dfd9; border-radius: 5px; background: #f0f8f5; color: #0f6258; font: inherit; line-height: 1.4; white-space: nowrap; cursor: pointer; }
+.respondents-button:hover, .respondents-button[aria-expanded="true"] { border-color: #78afa5; background: #e4f2ed; }
+.respondents-button:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
 .performance-distribution { display: grid; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
 .performance-distribution-row { display: grid; grid-template-columns: 2.25em minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; }
 .performance-track { height: .65em; border-radius: 6px; background: #edf1f2; overflow: hidden; }
 .performance-track > span { display: block; height: 100%; border-radius: inherit; background: #829aa5; }
 .is-reference .performance-track > span { background: #18847b; }
 .performance-reference-tag { grid-column: 2 / -1; justify-self: start; color: #0f766e; font-size: .9em; }
+.respondents-panel { margin-top: 16px; padding-top: 12px; border-top: 1px solid #dfe7e5; }
+.respondents-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; color: #536a72; }
+.respondents-heading h4 { margin: 0; color: #294b47; font-size: inherit; }
+.respondents-panel > .el-alert { margin-top: 8px; }
+.respondents-table { width: 100%; margin-top: 6px; text-align: left; border-collapse: collapse; }
+.respondents-table th, .respondents-table td { padding: .32em .45em; border-bottom: 1px solid #e5edeb; }
+.respondents-table th { color: #536a72; font-weight: 500; }
+.respondents-panel > .el-pagination { margin-top: 8px; }
 .performance-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; width: 100%; }
 .performance-footer > div { display: flex; gap: 8px; }
 .performance-footer .el-button { height: auto; min-height: 36px; font-size: var(--performance-ui-size); }

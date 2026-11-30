@@ -3,7 +3,7 @@
   "info": {
     "title": "青卷 API 契约",
     "version": "1.0.0",
-    "description": "2026-11-17契约：保留A01—A73共73个操作编号，其中68项当前可用，图片识题A62—A66共5项已归档并返回503 RECOGNITION_ARCHIVED。题库手工草稿和标准ZIP批量导入继续可用，班级与年级学情2项另行预留。"
+    "description": "2026-11-17契约：保留A01—A74共74个操作编号，其中69项当前可用，图片识题A62—A66共5项已归档并返回503 RECOGNITION_ARCHIVED。题库手工草稿和标准ZIP批量导入继续可用，班级与年级学情2项另行预留。"
   },
   "servers": [
     {
@@ -7729,6 +7729,151 @@
           }
         },
         "description": "requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终返回该请求最初登记的运行编号，job是当前批次状态。每批最多100次主动新运行。仅未确认、未丢弃草稿可执行；运行忙时409。原题号不变，不重新建题，不覆盖教师正文或已选知识点。runId及题目更新时间隔离迟到响应。未配置AI返回503，未知计费结果不自动重发。"
+      }
+    },
+    "/teacher/tasks/{taskId}/analysis/questions/{paperItemId}/respondents": {
+      "get": {
+        "operationId": "A74",
+        "summary": "读取逐题作答分组名单",
+        "description": "发布教师按卷内固定题目、可选接收班级和作答分组分页读取名单。选项查询接受单选、多选和判断题的卷内选项。多选按单个选项筛选，同一学生在同组选项只返回一次。已作答和未作答适用所有题型，范围为已交卷答卷。返回字段使用发布时的名单快照。",
+        "tags": [
+          "分析"
+        ],
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            },
+            "description": "资源唯一编号；校验其属于当前身份可访问范围。"
+          },
+          {
+            "name": "paperItemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            },
+            "description": "本次任务所用试卷的固定题目编号。"
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "option",
+                "answered",
+                "unanswered"
+              ]
+            },
+            "description": "按选项、已作答或未作答查询。"
+          },
+          {
+            "name": "optionId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "description": "仅 option 分组可提供且必填。判断题使用 true 或 false。"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "classId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            },
+            "description": "必须属于该任务固定接收班级；为空表示全部授权班级。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionRespondentsPage"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "no-store；二进制图片也使用private,no-store。"
+              },
+              "X-Trace-Id": {
+                "schema": {
+                  "$ref": "#/components/schemas/UUID"
+                },
+                "description": "服务器请求追踪编号。"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/CommonError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/CommonError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/CommonError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/CommonError409"
+          },
+          "422": {
+            "$ref": "#/components/responses/CommonError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/CommonError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/CommonError503"
+          }
+        },
+        "x-error-codes": [
+          "SESSION_EXPIRED",
+          "SESSION_REQUIRED",
+          "SESSION_REVOKED",
+          "ACCOUNT_DISABLED",
+          "FORBIDDEN",
+          "RESOURCE_NOT_FOUND",
+          "SCOPE_CONFLICT",
+          "VALIDATION_ERROR",
+          "INTERNAL_ERROR",
+          "DEPENDENCY_UNAVAILABLE"
+        ]
       }
     }
   },
@@ -19494,6 +19639,127 @@
           "requestId",
           "action"
         ]
+      },
+      "QuestionRespondentsPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "scope": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "taskId": {
+                "$ref": "#/components/schemas/UUID"
+              },
+              "classId": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/UUID"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "paperItemId": {
+                "$ref": "#/components/schemas/UUID"
+              },
+              "group": {
+                "type": "string",
+                "enum": [
+                  "option",
+                  "answered",
+                  "unanswered"
+                ]
+              },
+              "optionId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16,
+                    "pattern": "^[A-Za-z0-9_-]+$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "taskId",
+              "classId",
+              "paperItemId",
+              "group",
+              "optionId"
+            ]
+          },
+          "asOf": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "taskStudentId": {
+                  "$ref": "#/components/schemas/UUID"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80,
+                  "description": "发布时姓名"
+                },
+                "number": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32,
+                  "description": "发布时学号"
+                },
+                "classId": {
+                  "$ref": "#/components/schemas/UUID"
+                },
+                "className": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "taskStudentId",
+                "name",
+                "number",
+                "classId",
+                "className"
+              ]
+            },
+            "minItems": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "scope",
+          "asOf",
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "description": "名单及总数使用同一次读取。按发布时班级名称、学号及学生任务编号稳定分页。option 分组的 scope.optionId 返回选项编号，其余分组返回 null。"
       }
     }
   },
@@ -19809,10 +20075,10 @@
   "x-implementation-prerequisites": [
     "002已建立auth.sessions技术会话表并赋予应用最小会话权限，应用不读取infra迁移记录。",
     "002已保证updated_at严格递增，相关服务在同一事务维护子项变化对应的父记录更新时间及旧令牌比较。",
-    "当前68项业务操作执行真实身份、对象权限、CSRF、状态、跨字段校验和事务规则；A62—A66已归档并返回不可用错误。"
+    "当前69项业务操作执行真实身份、对象权限、CSRF、状态、跨字段校验和事务规则；A62—A66已归档并返回不可用错误。"
   ],
   "x-runtime-inventory": {
-    "available": 68,
+    "available": 69,
     "archivedOperationIds": [
       "A62",
       "A63",

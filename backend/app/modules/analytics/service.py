@@ -107,3 +107,24 @@ class AnalyticsService:
                 "pageSize": filters.pageSize,
                 "total": packet["total"],
             }
+
+    def respondents(self, raw, task_id, paper_item_id, filters):
+        with self.auth.authorized(raw, teacher=True) as (conn, actor, _):
+            packet = repository.respondents(conn, actor["id"], task_id, paper_item_id, filters)
+            require_scope(packet, filters)
+            if not packet["item_exists"] or not packet["option_exists"]:
+                raise ApiError("SCOPE_CONFLICT")
+            return {
+                "scope": {
+                    "taskId": str(task_id),
+                    "classId": None if filters.classId is None else str(filters.classId),
+                    "paperItemId": str(paper_item_id),
+                    "group": filters.group,
+                    "optionId": filters.optionId,
+                },
+                "asOf": timestamp(packet["as_of"]),
+                "page": filters.page,
+                "pageSize": filters.pageSize,
+                "total": packet["total"],
+                "items": packet["students"],
+            }

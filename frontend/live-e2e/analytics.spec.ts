@@ -138,6 +138,97 @@ test("任务分析概览按真实数据绘制逐题图表，柱子和题号可�
   await expect(firstDialog).toContainText(/未作答\s*0\s*人/);
 });
 
+test("题目人数可按需打开真实学生名单，保持班级范围和各选项独立计数", async ({ page }) => {
+  await login(page);
+  const chart = page.getByTestId("question-performance-chart");
+  const firstDialog = page.getByRole("dialog", { name: "第1题 · 单选题", exact: true });
+  const secondDialog = page.getByRole("dialog", { name: "第2题 · 多选题", exact: true });
+  const list = page.getByTestId("question-respondents");
+  const respondentsPath = (order: number) => api(`analysis/questions/${fixture.paperItemIds[order - 1]}/respondents`);
+  const submitted = (fixture.students as { taskStudentId: string; name: string; classId: string; status: string }[])
+    .filter(student => student.status === "submitted");
+  let listRequests = 0;
+  page.on("request", request => { if (new URL(request.url()).pathname.endsWith("/respondents")) listRequests++; });
+
+  async function respondentsAfter(
+    click: () => Promise<void>, order: number, group: "option" | "answered" | "unanswered",
+    { optionId = null, classId = null, currentPage = 1 }: { optionId?: string | null; classId?: string | null; currentPage?: number } = {},
+  ) {
+    const pending = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return response.request().method() === "GET" && url.pathname === respondentsPath(order)
+        && url.searchParams.get("group") === group && url.searchParams.get("optionId") === optionId;
+    });
+    await click();
+    const response = await pending;
+    expect(response.status()).toBe(200);
+    const body = await response.json() as {
+      scope: { taskId: string; classId: string | null; paperItemId: string; group: string; optionId: string | null };
+      page: number; pageSize: number; total: number;
+      items: { taskStudentId: string; name: string; number: string; classId: string; className: string }[];
+    };
+    expect(body.scope).toEqual({ taskId: fixture.taskId, classId, paperItemId: fixture.paperItemIds[order - 1], group, optionId });
+    expect(body).toMatchObject({ page: currentPage, pageSize: 20 });
+    await expect(list).toBeVisible();
+    return body;
+  }
+
+  await page.goto(analysisPath());
+  await chart.getByRole("button", { name: /^第1题/ }).click();
+  const optionA = firstDialog.getByRole("button", { name: /选项 A 学生名单/ });
+  await expect(optionA).toHaveAttribute("aria-expanded", "false");
+  await expect(list).toBeHidden();
+  expect(listRequests).toBe(0);
+
+  const firstPage = await respondentsAfter(() => optionA.click(), 1, "option", { optionId: "A" });
+  await expect(optionA).toHaveAttribute("aria-expanded", "true");
+  expect(firstPage.total).toBe(22);
+  expect(firstPage.items).toHaveLength(20);
+  await expect(list.getByText(firstPage.items[0]!.name, { exact: true })).toBeVisible();
+  const next = list.getByRole("button", { name: "下一页", exact: true });
+  const secondPage = await respondentsAfter(() => next.click(), 1, "option", { optionId: "A", currentPage: 2 });
+  expect(secondPage.total).toBe(22);
+  expect(secondPage.items).toHaveLength(2);
+  await expect(list.getByText(secondPage.items[0]!.name, { exact: true })).toBeVisible();
+  await expect(list.getByText(firstPage.items[0]!.name, { exact: true })).toHaveCount(0);
+  expect(new Set([...firstPage.items, ...secondPage.items].map(student => student.taskStudentId)))
+    .toEqual(new Set(submitted.map(student => student.taskStudentId)));
+
+  const optionB = firstDialog.getByRole("button", { name: /选项 B 学生名单/ });
+  const emptyOption = await respondentsAfter(() => optionB.click(), 1, "option", { optionId: "B" });
+  expect(emptyOption).toMatchObject({ total: 0, items: [] });
+  await expect(optionA).toHaveAttribute("aria-expanded", "false");
+  await expect(optionB).toHaveAttribute("aria-expanded", "true");
+  await expect(list).toContainText(/暂无|没有|无人/);
+  const unanswered = firstDialog.getByRole("button", { name: /未作答学生名单/ });
+  expect(await respondentsAfter(() => unanswered.click(), 1, "unanswered")).toMatchObject({ total: 0, items: [] });
+  const answered = firstDialog.getByRole("button", { name: /已作答学生名单/ });
+  expect(await respondentsAfter(() => answered.click(), 1, "answered")).toMatchObject({ total: 22 });
+  await firstDialog.getByRole("button", { name: "下一题", exact: true }).click();
+  await expect(secondDialog).toBeVisible();
+  await expect(list).toBeHidden();
+
+  const classId = fixture.classIds[0] as string;
+  const expectedClass = submitted.filter(student => student.classId === classId);
+  const comparedStudent = expectedClass[0]!;
+  await page.goto(analysisPath({ classId }));
+  const secondQuestion = chart.getByRole("button", { name: /^第2题/ });
+  await secondQuestion.click();
+  for (const optionId of ["A", "B"]) {
+    const button = secondDialog.getByRole("button", { name: new RegExp(`选项 ${optionId} 学生名单`) });
+    const result = await respondentsAfter(() => button.click(), 2, "option", { classId, optionId });
+    expect(result.total).toBe(expectedClass.length);
+    expect(result.items.every(student => student.classId === classId)).toBe(true);
+    expect(new Set(result.items.map(student => student.taskStudentId))).toEqual(new Set(expectedClass.map(student => student.taskStudentId)));
+    await expect(list.getByText(comparedStudent.name, { exact: true })).toBeVisible();
+  }
+  await secondDialog.getByRole("button", { name: "关闭此对话框", exact: true }).click();
+  await expect(secondDialog).toBeHidden();
+  await secondQuestion.click();
+  await expect(secondDialog.getByRole("button", { name: /选项 B 学生名单/ })).toHaveAttribute("aria-expanded", "false");
+  await expect(list).toBeHidden();
+});
+
 test("矩阵正式零分、待阅与未交区分；只读答案核查不写入或清除评分草稿", async ({ page }) => {
   await login(page);
   const draftBefore = await read(page, `answers/${fixture.draftAnswerId}`);

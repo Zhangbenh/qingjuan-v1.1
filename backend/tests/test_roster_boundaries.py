@@ -13,7 +13,7 @@ from .test_foundation_api import API, assert_error, bootstrap, headers, login
 
 def test_registered_operations_policy_and_openapi_have_identical_implemented_operation_ids(app):
     spec = json.loads((ROOT / "docs/openapi.json").read_text())
-    ids = {f"A{n:02}" for n in range(1, 74)}
+    ids = {f"A{n:02}" for n in range(1, 75)}
     declared = {
         (operation["operationId"], method.upper(), API + path)
         for path, methods in spec["paths"].items()
@@ -31,7 +31,7 @@ def test_registered_operations_policy_and_openapi_have_identical_implemented_ope
     policy = {
         (item.operation_id, item.method, item.path) for item in POLICIES if item.operation_id in ids
     }
-    assert len(declared) == 73
+    assert len(declared) == 74
     assert registered == policy == declared
 
 

@@ -2,7 +2,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Request
 
-from .schemas import AnalysisFilters, ResultsFilters
+from .schemas import AnalysisFilters, RespondentFilters, ResultsFilters
 
 
 def build_router(service, settings):
@@ -22,6 +22,15 @@ def build_router(service, settings):
             request.cookies.get(settings.cookie_name),
             taskId,
             ResultsFilters.model_validate(dict(request.query_params)),
+        )
+
+    @router.get("/{taskId}/analysis/questions/{paperItemId}/respondents", operation_id="A74")
+    def respondents(request: Request, taskId: UUID, paperItemId: UUID):
+        return service.respondents(
+            request.cookies.get(settings.cookie_name),
+            taskId,
+            paperItemId,
+            RespondentFilters.model_validate(dict(request.query_params)),
         )
 
     return router

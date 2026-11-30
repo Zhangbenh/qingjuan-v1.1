@@ -43,6 +43,17 @@ UNANSWERED = f"""(CASE WHEN jsonb_typeof(a.answer_content)='array' THEN
    WHERE btrim(e.value, {WHITESPACE})<>'')
  ELSE coalesce(btrim(a.answer_content #>> '{{}}', {WHITESPACE}),'')='' END)"""
 
+ANSWER_OPTIONS = """CASE i.question_snapshot->>'question_type'
+ WHEN 'single' THEN jsonb_build_array(a.answer_content)
+ WHEN 'judge' THEN jsonb_build_array(a.answer_content)
+ WHEN 'multiple' THEN a.answer_content ELSE '[]'::jsonb END"""
+
+QUESTION_OPTIONS = """CASE i.question_snapshot->>'question_type'
+ WHEN 'judge' THEN '[{"id":"true"},{"id":"false"}]'::jsonb
+ WHEN 'single' THEN i.question_snapshot->'options'
+ WHEN 'multiple' THEN i.question_snapshot->'options'
+ ELSE '[]'::jsonb END"""
+
 
 def parameters(actor_id, task_id, filters):
     return [task_id, actor_id, filters.classId, filters.classId]
@@ -60,20 +71,14 @@ def analysis(conn, actor_id, task_id, filters):
         + UNANSWERED
         + ") AS unanswered "
         + "FROM items i LEFT JOIN answers a ON a.paper_item_id=i.id GROUP BY i.id,"
-        + """i.sort_order,i.score,i.question_snapshot), option_counts AS (
-          SELECT a.paper_item_id,e.option_id,count(*) AS count
+        + f"""i.sort_order,i.score,i.question_snapshot), option_counts AS (
+          SELECT a.paper_item_id,e.option_id,count(DISTINCT a.task_student_id) AS count
           FROM answers a JOIN items i ON i.id=a.paper_item_id
-          CROSS JOIN LATERAL jsonb_array_elements_text(CASE i.question_snapshot->>'question_type'
-            WHEN 'single' THEN jsonb_build_array(a.answer_content)
-            WHEN 'judge' THEN jsonb_build_array(a.answer_content)
-            WHEN 'multiple' THEN a.answer_content ELSE '[]'::jsonb END) e(option_id)
+          CROSS JOIN LATERAL jsonb_array_elements_text({ANSWER_OPTIONS}) e(option_id)
           GROUP BY a.paper_item_id,e.option_id
         ), option_packets AS (
           SELECT i.id,jsonb_object_agg(o.value->>'id',coalesce(c.count,0)) AS counts
-          FROM items i CROSS JOIN LATERAL jsonb_array_elements(
-            CASE WHEN i.question_snapshot->>'question_type'='judge'
-              THEN '[{"id":"true"},{"id":"false"}]'::jsonb
-              ELSE i.question_snapshot->'options' END) o
+          FROM items i CROSS JOIN LATERAL jsonb_array_elements({QUESTION_OPTIONS}) o
           LEFT JOIN option_counts c ON c.paper_item_id=i.id AND c.option_id=o.value->>'id'
           GROUP BY i.id
         ) """
@@ -132,4 +137,52 @@ def results(conn, actor_id, task_id, filters):
         ) ORDER BY s.student_number_snapshot COLLATE "C",s.id) FROM page s LEFT JOIN complete c ON c.id=s.id),
         '[]'::jsonb) AS students""",
         [*parameters(actor_id, task_id, filters), filters.pageSize, page_offset(filters)],
+    ).fetchone()
+
+
+def respondents(conn, actor_id, task_id, paper_item_id, filters):
+    return conn.execute(
+        SCOPE
+        + f""", selected_item AS (
+          SELECT id,question_snapshot FROM items WHERE id=%s
+        ), criteria AS (
+          SELECT %s::text AS response_group,%s::text AS option_id
+        ), matched AS (
+          SELECT s.id,s.student_name_snapshot,s.student_number_snapshot,
+            s.class_id,s.class_name_snapshot
+          FROM scoped s
+          JOIN public.answer_records a ON a.task_student_id=s.id
+          JOIN selected_item i ON i.id=a.paper_item_id
+          CROSS JOIN criteria c
+          WHERE s.status='submitted' AND CASE WHEN c.response_group='option'
+            THEN ({ANSWER_OPTIONS}) @> jsonb_build_array(c.option_id)
+            ELSE {UNANSWERED}=(c.response_group='unanswered') END
+        ), page AS (
+          SELECT * FROM matched
+          ORDER BY class_name_snapshot COLLATE "C",student_number_snapshot COLLATE "C",id
+          LIMIT %s OFFSET %s
+        )
+        SELECT (SELECT id FROM visible) AS visible_task_id,
+          EXISTS(SELECT 1 FROM scoped) AS scope_exists,
+          EXISTS(SELECT 1 FROM selected_item) AS item_exists,
+          (SELECT c.option_id IS NULL OR EXISTS(
+            SELECT 1 FROM selected_item i
+            CROSS JOIN LATERAL jsonb_array_elements({QUESTION_OPTIONS}) o
+            WHERE o.value->>'id'=c.option_id
+          ) FROM criteria c) AS option_exists,
+          statement_timestamp() AS as_of,
+          (SELECT count(*) FROM matched) AS total,
+          coalesce((SELECT jsonb_agg(jsonb_build_object(
+            'taskStudentId',id,'name',student_name_snapshot,'number',student_number_snapshot,
+            'classId',class_id,'className',class_name_snapshot)
+            ORDER BY class_name_snapshot COLLATE "C",student_number_snapshot COLLATE "C",id
+          ) FROM page),'[]'::jsonb) AS students""",
+        [
+            *parameters(actor_id, task_id, filters),
+            paper_item_id,
+            filters.group,
+            filters.optionId,
+            filters.pageSize,
+            page_offset(filters),
+        ],
     ).fetchone()

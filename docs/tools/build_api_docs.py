@@ -6,7 +6,8 @@ ROOT=Path(__file__).resolve().parents[2]
 spec=json.loads((ROOT/'docs/openapi.json').read_text())
 schemas=spec['components']['schemas']
 archived_ids={operation['operationId'] for methods in spec['paths'].values() for operation in methods.values() if operation.get('x-runtime-status')=='archived'}
-available_count=sum(len(methods) for methods in spec['paths'].values())-len(archived_ids)
+operation_count=sum(len(methods) for methods in spec['paths'].values())
+available_count=operation_count-len(archived_ids)
 
 def deref(value):
     if '$ref' not in value:return value
@@ -117,7 +118,7 @@ def inline_tables(value):
 
 model_lines=['# API 字段模型 V1',
 '',
-f'日期：2026-11-17。由 [OpenAPI](openapi.json) 的字段定义整理；接口使用位置见 [接口参考](api-reference.md)。保留68个历史操作编号，当前{available_count}项可用，图片识题A62—A66共{len(archived_ids)}项已归档。历史识题模型只供追溯，见[归档说明](question-recognition-archive.md)。',
+f'日期：2026-11-17。由 [OpenAPI](openapi.json) 的字段定义整理；接口使用位置见 [接口参考](api-reference.md)。保留{operation_count}个操作编号，当前{available_count}项可用，图片识题A62—A66共{len(archived_ids)}项已归档。历史识题模型只供追溯，见[归档说明](question-recognition-archive.md)。',
 '',
 '固定对象均拒绝未知字段。必填与可空分别判断：字段可以“必填且可空”。数组和嵌套对象沿引用展开；额外跨字段、权限与状态规则仍须后端执行。',
 '',
@@ -169,7 +170,7 @@ common_errors={'INVALID_JSON',
 'RATE_LIMITED'}
 reference=['# 青卷 API 请求与返回字段参考 V1',
 '',
-f'日期：2026-11-17。保留**68个操作编号**，其中**{available_count}项当前可用**，**图片识题A62—A66共{len(archived_ids)}项已归档**；另有班级与年级2个学情接口预留。归档接口当前只返回统一不可用错误，原请求模型用于追溯，见[归档说明](question-recognition-archive.md)。',
+f'日期：2026-11-17。保留**{operation_count}个操作编号**，其中**{available_count}项当前可用**，**图片识题A62—A66共{len(archived_ids)}项已归档**；另有班级与年级2个学情接口预留。归档接口当前只返回统一不可用错误，原请求模型用于追溯，见[归档说明](question-recognition-archive.md)。',
 '',
 '- [接口清单与业务规则](api-contract.md)',
 '- [全部字段模型](api-models.md)',
@@ -295,7 +296,7 @@ for item in spec['x-reserved-endpoints']:
 reference+=['',
 '## 第一阶段校验范围',
 '',
-'静态检查覆盖OpenAPI结构、模型引用、68项操作计数、参数位置、正反例及学生字段白名单。第一阶段历史记录见[校验记录](api-stage1-checks.md)；首轮收尾结果见[收尾验收](first-round-cleanup-acceptance.md)。权限、事务、会话和浏览器的运行验证见[后端验收](../backend/ACCEPTANCE.md)。',
+'静态检查覆盖OpenAPI结构、模型引用、操作计数、参数位置、正反例及学生字段白名单。第一阶段历史记录见[校验记录](api-stage1-checks.md)；首轮收尾结果见[收尾验收](first-round-cleanup-acceptance.md)。权限、事务、会话和浏览器的运行验证见[后端验收](../backend/ACCEPTANCE.md)。',
 '']
 (ROOT/'docs/api-reference.md').write_text('\n'.join(reference)+'\n')
 

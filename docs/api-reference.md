@@ -1,6 +1,6 @@
 # 青卷 API 请求与返回字段参考 V1
 
-日期：2026-11-17。保留**68个操作编号**，其中**68项当前可用**，**图片识题A62—A66共5项已归档**；另有班级与年级2个学情接口预留。归档接口当前只返回统一不可用错误，原请求模型用于追溯，见[归档说明](question-recognition-archive.md)。
+日期：2026-11-17。保留**74个操作编号**，其中**69项当前可用**，**图片识题A62—A66共5项已归档**；另有班级与年级2个学情接口预留。归档接口当前只返回统一不可用错误，原请求模型用于追溯，见[归档说明](question-recognition-archive.md)。
 
 - [接口清单与业务规则](api-contract.md)
 - [全部字段模型](api-models.md)
@@ -105,6 +105,7 @@
 | [A71](#a71) | GET | `/teacher/question-import-jobs/{jobId}` | 读取匹配批次、逐题建议及疑点 |
 | [A72](#a72) | POST | `/teacher/question-import-jobs/{jobId}/runs` | 主动重试失败项或重新匹配 |
 | [A73](#a73) | GET | `/teacher/questions/catalog` | 读取本人题库已关联的知识点 |
+| [A74](#a74) | GET | `/teacher/tasks/{taskId}/analysis/questions/{paperItemId}/respondents` | 读取逐题作答分组名单 |
 
 ## A01
 
@@ -2304,6 +2305,38 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 
 声明的错误HTTP状态：401、403、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
 
+## A74
+
+**读取逐题作答分组名单**　`GET /api/v1/teacher/tasks/{taskId}/analysis/questions/{paperItemId}/respondents`
+
+发布教师按卷内固定题目、可选接收班级和作答分组分页读取名单。选项查询接受单选、多选和判断题的卷内选项。多选按单个选项筛选，同一学生在同组选项只返回一次。已作答和未作答适用所有题型，范围为已交卷答卷。返回字段使用发布时的名单快照。
+
+会话：须有效登录，并按对象范围检查权限。
+
+参数：
+
+| 名称 | 位置 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- | --- |
+| `taskId` | path | [UUID](api-models.md#uuid) | 是 | 资源唯一编号；校验其属于当前身份可访问范围。 |
+| `paperItemId` | path | [UUID](api-models.md#uuid) | 是 | 本次任务所用试卷的固定题目编号。 |
+| `group` | query | string | 是 | 取值 `["option","answered","unanswered"]`；按选项、已作答或未作答查询。 |
+| `optionId` | query | string | 否 | 最短 `1`；最长 `16`；格式规则 `"^[A-Za-z0-9_-]+$"`；仅 option 分组可提供且必填。判断题使用 true 或 false。 |
+| `page` | query | integer | 否 | 默认 `1`；最小 `1` |
+| `pageSize` | query | integer | 否 | 默认 `20`；最小 `1`；最大 `100` |
+| `classId` | query | [UUID](api-models.md#uuid) | 否 | 必须属于该任务固定接收班级；为空表示全部授权班级。 |
+
+请求体：无。
+
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 200 | [QuestionRespondentsPage](api-models.md#questionrespondentspage) | 成功 |
+
+本接口业务错误：`FORBIDDEN`、`RESOURCE_NOT_FOUND`、`SCOPE_CONFLICT`、`VALIDATION_ERROR`。
+
+声明的错误HTTP状态：401、403、404、409、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
 ## 后续预留接口
 
 以下仅保留方向，不生成空响应接口，也不计入已实现业务验收。
@@ -2315,5 +2348,5 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 
 ## 第一阶段校验范围
 
-静态检查覆盖OpenAPI结构、模型引用、68项操作计数、参数位置、正反例及学生字段白名单。第一阶段历史记录见[校验记录](api-stage1-checks.md)；首轮收尾结果见[收尾验收](first-round-cleanup-acceptance.md)。权限、事务、会话和浏览器的运行验证见[后端验收](../backend/ACCEPTANCE.md)。
+静态检查覆盖OpenAPI结构、模型引用、操作计数、参数位置、正反例及学生字段白名单。第一阶段历史记录见[校验记录](api-stage1-checks.md)；首轮收尾结果见[收尾验收](first-round-cleanup-acceptance.md)。权限、事务、会话和浏览器的运行验证见[后端验收](../backend/ACCEPTANCE.md)。
 

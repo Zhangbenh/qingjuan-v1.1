@@ -6,6 +6,25 @@ export interface AnalysisStats { expected: number; submitted: number; pending: n
 export interface QuestionAnalysis { paperItemId: string; order: number; questionType: QuestionType; stem: ContentBlock[]; fullScore: number; gradedCount: number; average: number | null; rate: number | null; correctRate: number | null; unanswered: number; optionCounts: Record<string, number> }
 export interface DistributionBand { label: string; lowerRate: number; upperRate: number; upperInclusive: boolean; count: number }
 export interface TaskAnalysis { scope: { taskId: string; classId: string | null }; asOf: string; stats: AnalysisStats; questions: QuestionAnalysis[]; distribution: DistributionBand[] }
+export type QuestionRespondentSelection =
+  | { group: "option"; optionId: string }
+  | { group: "answered" | "unanswered"; optionId?: never };
+export type QuestionRespondentFilters = QuestionRespondentSelection & { classId?: string; page: number; pageSize: number };
+export interface QuestionRespondent {
+  taskStudentId: string;
+  name: string;
+  number: string;
+  classId: string;
+  className: string;
+}
+export interface QuestionRespondentsPage {
+  scope: { taskId: string; classId: string | null; paperItemId: string; group: QuestionRespondentSelection["group"]; optionId: string | null };
+  asOf: string;
+  page: number;
+  pageSize: number;
+  total: number;
+  items: QuestionRespondent[];
+}
 export interface ResultQuestionHeader { paperItemId: string; order: number; questionType: QuestionType; fullScore: number }
 export interface ResultCell { paperItemId: string; answerId: string | null; answerState: "not_submitted" | "unanswered" | "answered"; gradingState: "not_applicable" | "pending" | "graded"; score: number | null }
 export interface ResultRow { taskStudentId: string; student: StudentSnapshot; answerStatus: AnswerStatus; gradingStatus: GradingStatus; totalScore: number | null; cells: ResultCell[] }

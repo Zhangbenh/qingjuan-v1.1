@@ -1,6 +1,6 @@
 # API 字段模型 V1
 
-日期：2026-11-17。由 [OpenAPI](openapi.json) 的字段定义整理；接口使用位置见 [接口参考](api-reference.md)。保留68个历史操作编号，当前68项可用，图片识题A62—A66共5项已归档。历史识题模型只供追溯，见[归档说明](question-recognition-archive.md)。
+日期：2026-11-17。由 [OpenAPI](openapi.json) 的字段定义整理；接口使用位置见 [接口参考](api-reference.md)。保留74个操作编号，当前69项可用，图片识题A62—A66共5项已归档。历史识题模型只供追溯，见[归档说明](question-recognition-archive.md)。
 
 固定对象均拒绝未知字段。必填与可空分别判断：字段可以“必填且可空”。数组和嵌套对象沿引用展开；额外跨字段、权限与状态规则仍须后端执行。
 
@@ -3954,4 +3954,39 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | `importKeys` | 数组＜string＞ | 否 | 默认 `[]`；最少项 `0`；最多项 `100`；项目不可重复；省略或空数组表示全部当前可处理项；显式选中的题必须全部符合条件。 |
 
 未知字段：拒绝。
+
+## QuestionRespondentsPage
+
+名单及总数使用同一次读取。按发布时班级名称、学号及学生任务编号稳定分页。option 分组的 scope.optionId 返回选项编号，其余分组返回 null。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `scope` | object | 是 | 见引用模型及业务规则 |
+| `asOf` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `items` | 数组＜object＞ | 是 | 最少项 `0` |
+| `page` | integer | 是 | 最小 `1` |
+| `pageSize` | integer | 是 | 最小 `1`；最大 `100` |
+| `total` | integer | 是 | 最小 `0` |
+
+未知字段：拒绝。
+
+内嵌字段 `scope`（该对象存在时）：
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `taskId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `classId` | [UUID](api-models.md#uuid) 或 null | 是 | 见引用模型及业务规则 |
+| `paperItemId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `group` | string | 是 | 取值 `["option","answered","unanswered"]` |
+| `optionId` | string 或 null | 是 | 见引用模型及业务规则 |
+
+内嵌字段 `items[]`（该对象存在时）：
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `taskStudentId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `name` | string | 是 | 最短 `1`；最长 `80`；发布时姓名 |
+| `number` | string | 是 | 最短 `1`；最长 `32`；发布时学号 |
+| `classId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `className` | string | 是 | 最短 `1`；最长 `80` |
 
