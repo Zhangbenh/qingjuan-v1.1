@@ -46,7 +46,7 @@ async function collapsed(page: Page, compact: boolean) {
   await expect.poll(async () => Math.round((await page.getByTestId("live-sidebar").boundingBox())?.width || 0)).toBe(compact ? 72 : 224);
 }
 
-test("任务分析概览按真实数据绘制逐题图表，柱子和题号可打开题目详情", async ({ page }) => {
+test("任务分析在同一页按顺序显示区间分布、逐题表现和成绩明细", async ({ page }) => {
   await login(page);
   await page.goto(`/live/teacher/tasks/${fixture.taskId}/overview`);
   const tabs = page.getByRole("navigation", { name: "本次任务页面" });
@@ -68,15 +68,28 @@ test("任务分析概览按真实数据绘制逐题图表，柱子和题号可�
   const data = await read(page, "analysis");
   expect(data.stats).toMatchObject({ expected: 24, submitted: 22, pending: 21, graded: 1, average: 20, max: 20, min: 20, fullScore: 25 });
   await expect(stats).toHaveText(/已交\s*22\s*\/\s*24\s*·\s*已阅\s*1\s*\/\s*22/);
-  await expect(page.getByTestId("live-analysis-page")).toContainText(/纳入完整已阅\s*1\s*份/);
+  await expect(header.getByText(/^(统计概览|成绩矩阵)$/)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "本次成绩", exact: true })).toHaveCount(0);
   expect(data.questions.map((q: any) => q.questionType)).toEqual(["single", "multiple", "judge", "blank", "essay"]);
   expect(data.questions[0]).toMatchObject({ rate: 95.45, correctRate: 95.45, unanswered: 0, optionCounts: { A: 22, B: 0 } });
   expect(data.distribution.map((band: any) => band.count)).toEqual([0, 0, 0, 0, 1]);
   const overview = page.getByTestId("live-analysis-page");
+  const scores = overview.getByTestId("student-score-chart");
+  const distribution = scores.getByTestId("student-score-distribution");
+  const bands = distribution.getByTestId("student-score-distribution-band");
+  await expect(bands).toHaveCount(5);
+  expect(await bands.evaluateAll(elements => elements.map(element => [
+    Number(element.getAttribute("data-lower-rate")), Number(element.getAttribute("data-count")),
+  ]))).toEqual(data.distribution.map((band: any) => [band.lowerRate, band.count]));
   const chart = overview.getByTestId("question-performance-chart");
+  const questionHeading = overview.getByRole("heading", { name: "逐题表现", exact: true });
+  const matrix = overview.getByTestId("live-analysis-matrix");
   const firstQuestion = chart.getByRole("button", { name: /^第1题/ });
   await expect(chart.getByRole("button")).toHaveCount(fixture.questionCount);
-  await expect(overview.getByRole("table")).toHaveCount(0);
+  await expect(matrix.getByRole("table")).toBeVisible();
+  const [scoresBounds, questionsBounds, matrixBounds] = await Promise.all([scores.boundingBox(), questionHeading.boundingBox(), matrix.boundingBox()]);
+  expect(scoresBounds!.y + scoresBounds!.height).toBeLessThanOrEqual(questionsBounds!.y);
+  expect(questionsBounds!.y).toBeLessThan(matrixBounds!.y);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(overview.getByText("作答分布", { exact: true })).toHaveCount(0);
   await page.screenshot({ path: "artifacts/task-analysis/overview-1440.png", fullPage: true, animations: "disabled" });
@@ -116,7 +129,6 @@ test("任务分析概览按真实数据绘制逐题图表，柱子和题号可�
   expect(answersLocation.searchParams.get("paperItemId")).toBe(fixture.paperItemIds[1]);
   const returnLocation = new URL(answersLocation.searchParams.get("analysisReturn")!, baseURL);
   expect(returnLocation.pathname).toBe(new URL(overviewUrl).pathname);
-  expect(returnLocation.searchParams.get("view")).toBe("overview");
   expect(returnLocation.searchParams.get("questionPage")).toBe("1");
   await secondDialog.getByRole("button", { name: "上一题", exact: true }).click();
   await firstDialog.getByRole("button", { name: "关闭此对话框", exact: true }).click();
@@ -131,8 +143,11 @@ test("任务分析概览按真实数据绘制逐题图表，柱子和题号可�
   await expect(firstDialog).toBeHidden();
   await expect(firstQuestion).toBeFocused();
 
-  await page.goto(analysisPath({}, fixture.otherTaskId));
-  await expect(overview).toContainText("暂无完整已阅答卷");
+  await page.goto(analysisPath({ view: "overview" }, fixture.otherTaskId));
+  await expect(distribution).toBeVisible();
+  await expect(bands).toHaveCount(5);
+  expect(await bands.evaluateAll(elements => elements.map(element => element.getAttribute("data-count")))).toEqual(["0", "0", "0", "0", "0"]);
+  await expect(matrix.getByRole("table")).toBeVisible();
   await page.screenshot({ path: "test-results/analysis-empty.png", fullPage: true, animations: "disabled" });
   await firstQuestion.click();
   await expect(firstDialog).toContainText("暂无评分");
@@ -269,7 +284,7 @@ test("题目人数可按需打开真实学生名单，保持班级范围和各�
   await expect(list).toBeHidden();
 });
 
-test("成绩矩阵默认上下显示得分率与逐题明细，两处可查看只读作答", async ({ page }) => {
+test("学生得分率和成绩明细都可打开同一份只读作答", async ({ page }) => {
   await login(page);
   let resultReads = 0, ratingWrites = 0;
   page.on("request", request => {
@@ -278,7 +293,6 @@ test("成绩矩阵默认上下显示得分率与逐题明细，两处可查看�
     if (["PUT", "DELETE"].includes(request.method()) && /\/(?:grade|grading-draft)$/.test(path)) ratingWrites++;
   });
   await page.goto(analysisPath({ pageSize: "100" }));
-  await page.getByText("成绩矩阵", { exact: true }).click();
   const chart = page.getByTestId("student-score-chart");
   const matrix = page.getByTestId("live-analysis-matrix");
   const losses = page.getByTestId("student-score-losses");
@@ -354,7 +368,7 @@ test("颜色矩阵区分正式得分、待阅和未交；只读答案核查不�
   const matrix = page.getByTestId("live-analysis-matrix");
   await expect(matrix).toBeVisible();
   await expect(page.getByTestId("student-score-chart")).toBeVisible();
-  await expect(page.getByTestId("live-analysis-stats")).toHaveCount(0);
+  await expect(page.getByTestId("live-analysis-stats")).toBeVisible();
   await expect(matrix.locator('[aria-label="成绩标记"]')).toBeVisible();
   const full = matrix.locator(".result-cell.score-full").first();
   const pending = matrix.locator(".result-cell.score-pending").first();
@@ -475,20 +489,51 @@ test("分析教师隔离、学生拒绝；错误任务深链不展示旧答案",
   }
 });
 
-test("切班迟到响应不覆盖新范围；同范围刷新失败保留旧结果，换视图失败清空旧值", async ({ page }) => {
+test("学生翻页不重读分布；局部失败只影响对应数据，切班隔离旧结果", async ({ page }) => {
   await login(page);
+  let summaryReads = 0;
+  page.on("request", request => {
+    if (request.method() === "GET" && new URL(request.url()).pathname === api("analysis")) summaryReads++;
+  });
+  await page.goto(analysisPath({ pageSize: "1" }));
+  const matrix = page.getByTestId("live-analysis-matrix");
+  const performance = page.getByTestId("question-performance-chart");
+  const distribution = page.getByTestId("student-score-distribution");
+  const bands = distribution.getByTestId("student-score-distribution-band");
+  const bandCounts = () => bands.evaluateAll(elements => elements.map(element => element.getAttribute("data-count")));
+  await expect(distribution).toBeVisible();
+  await expect(matrix).toBeVisible();
+  expect(summaryReads).toBe(1);
+  const beforePaging = await bandCounts();
+  const nextResults = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === api("results") && url.searchParams.get("page") === "2";
+  });
+  await page.locator('[aria-label="学生分页"]').getByRole("button", { name: "下一页", exact: true }).click();
+  expect((await nextResults).ok()).toBe(true);
+  await expect(matrix).toBeVisible();
+  expect(await bandCounts()).toEqual(beforePaging);
+  expect(summaryReads).toBe(1);
+
   await page.goto(matrixPath({ pageSize: "100" }));
-  await expect(page.getByTestId("live-analysis-matrix")).toBeVisible();
+  await expect(matrix).toBeVisible();
   const firstClass = fixture.classIds[0], secondClass = fixture.classIds[1];
   const first = await read(page, `results?pageSize=100&classId=${firstClass}`);
   const second = await read(page, `results?pageSize=100&classId=${secondClass}`);
-  let release!: () => void, captured!: () => void, failed = false;
+  const firstSummary = await read(page, `analysis?classId=${firstClass}`);
+  const secondSummary = await read(page, `analysis?classId=${secondClass}`);
+  let release!: () => void, captured!: () => void, failedResults = false, failedSummary = false;
   const gate = new Promise<void>(resolve => { release = resolve; });
   const seen = new Promise<void>(resolve => { captured = resolve; });
   await page.route(`**/api/v1/teacher/tasks/${fixture.taskId}/results?*`, async route => {
     const classId = new URL(route.request().url()).searchParams.get("classId");
     if (classId === firstClass) { captured(); await gate; await route.fulfill({ status: 200, json: first }).catch(() => undefined); }
-    else if (classId === secondClass && failed) await route.fulfill({ status: 503, json: { error: { code: "DEPENDENCY_UNAVAILABLE", message: "隔离测试读取失败" } } });
+    else if (classId === secondClass && failedResults) await route.fulfill({ status: 503, json: { error: { code: "DEPENDENCY_UNAVAILABLE", message: "隔离测试读取失败" } } });
+    else await route.continue();
+  });
+  await page.route(`**/api/v1/teacher/tasks/${fixture.taskId}/analysis?*`, async route => {
+    const classId = new URL(route.request().url()).searchParams.get("classId");
+    if (classId === firstClass && failedSummary) await route.fulfill({ status: 503, json: { error: { code: "DEPENDENCY_UNAVAILABLE", message: "隔离测试概览读取失败" } } });
     else await route.continue();
   });
   const heading = page.getByTestId("live-analysis-heading");
@@ -498,21 +543,29 @@ test("切班迟到响应不覆盖新范围；同范围刷新失败保留旧结�
   };
   await choose(first.items[0].student.className);
   await seen;
-  await expect(page.getByTestId("live-analysis-matrix")).toHaveCount(0);
+  await expect(matrix).toHaveCount(0);
+  await expect(performance).toBeVisible();
+  await expect.poll(bandCounts).toEqual(firstSummary.distribution.map((band: any) => String(band.count)));
   await choose(second.items[0].student.className);
-  await expect(page.getByTestId("live-analysis-matrix")).toContainText(second.items[0].student.name);
+  await expect(matrix).toContainText(second.items[0].student.name);
+  await expect.poll(bandCounts).toEqual(secondSummary.distribution.map((band: any) => String(band.count)));
   release();
   await expect.poll(() => new URL(page.url()).searchParams.get("classId")).toBe(secondClass);
-  await expect(page.getByTestId("live-analysis-matrix").getByText(first.items[0].student.name, { exact: true })).toHaveCount(0);
-  failed = true;
+  await expect(matrix.getByText(first.items[0].student.name, { exact: true })).toHaveCount(0);
+  failedResults = true;
   await heading.getByRole("button", { name: "更多", exact: true }).click();
   await page.getByRole("menuitem", { name: "刷新分析", exact: true }).click();
   await expect(page.getByTestId("live-analysis-page")).toContainText("当前保留上次结果");
-  await expect(page.getByTestId("live-analysis-matrix")).toContainText(second.items[0].student.name);
-  await page.route(`**/api/v1/teacher/tasks/${fixture.taskId}/analysis?*`, route => route.fulfill({ status: 503, json: { error: { code: "DEPENDENCY_UNAVAILABLE", message: "隔离测试概览读取失败" } } }));
-  await page.getByText("统计概览", { exact: true }).click();
+  await expect(matrix).toContainText(second.items[0].student.name);
+  await expect(performance).toBeVisible();
+
+  failedSummary = true;
+  await choose(first.items[0].student.className);
   await expect(page.getByTestId("live-analysis-page")).toContainText("服务暂时不可用");
-  await expect(page.getByTestId("live-analysis-matrix")).toHaveCount(0);
+  await expect(matrix).toContainText(first.items[0].student.name);
+  await expect(matrix.getByText(second.items[0].student.name, { exact: true })).toHaveCount(0);
+  await expect(performance).toHaveCount(0);
+  await expect(distribution).toHaveCount(0);
   await expect(page.getByTestId("live-analysis-stats")).toHaveCount(0);
 });
 
@@ -542,6 +595,7 @@ test("70题在桌面无需横滚，999题可连续滚动定位答案；仅前端
   await page.setViewportSize({ width: 1440, height: 900 });
   await collapsed(page, false);
   const original = await read(page, "results?pageSize=100");
+  const originalAnalysis = await read(page, "analysis");
   const taskResponse = await page.request.get(`/api/v1/teacher/tasks/${fixture.taskId}`);
   const originalTask = await taskResponse.json();
   const answerTemplate = await read(page, `answers/${fixture.students[2].answerIds[3]}`);
@@ -573,14 +627,33 @@ test("70题在桌面无需横滚，999题可连续滚动定位答案；仅前端
       progress: { expected: studentCount, submitted: studentCount, pending: 0, graded: studentCount, questionCount, pendingAnswers: 0, gradedAnswers: questionCount * studentCount },
       questions: questions.map(question => ({ paperItemId: question.paperItemId, order: question.order, questionType: question.questionType, score: question.fullScore })),
     };
-    return { task, results: { ...original, questions, items, page: 1, pageSize: studentCount, total: studentCount } };
+    const analysis = {
+      ...originalAnalysis,
+      stats: {
+        expected: studentCount, submitted: studentCount, pending: 0, graded: studentCount,
+        average: 0.03, max: 2.5, min: 0, fullScore: questionCount * 5,
+      },
+      questions: questions.map((question, index) => {
+        const template = originalAnalysis.questions[index % originalAnalysis.questions.length];
+        const hasPartialScore = index + 1 === partialQuestion;
+        return {
+          ...template, ...question, gradedCount: studentCount,
+          average: hasPartialScore ? 0.03 : 0, rate: hasPartialScore ? 0.5 : 0,
+          correctRate: template.correctRate === null ? null : 0, unanswered: 0,
+        };
+      }),
+      distribution: originalAnalysis.distribution.map((band: any) => ({ ...band, count: band.lowerRate === 0 ? studentCount : 0 })),
+    };
+    return { task, analysis, results: { ...original, questions, items, page: 1, pageSize: studentCount, total: studentCount } };
   }
 
   let simulated = simulatePaper(70, 70);
   await page.route(`**/api/v1/teacher/tasks/${fixture.taskId}`, route => route.fulfill({ status: 200, json: simulated.task }));
+  await page.route(url => url.pathname === api("analysis"), route => route.fulfill({ status: 200, json: simulated.analysis }));
   await page.route(`**/api/v1/teacher/tasks/${fixture.taskId}/results?*`, route => route.fulfill({ status: 200, json: simulated.results }));
   await page.goto(matrixPath({ pageSize: "100" }));
   const matrix = page.getByTestId("live-analysis-matrix");
+  await expect(page.getByTestId("student-score-distribution")).toBeVisible();
   const scroll = matrix.getByTestId("matrix-scroll");
   const questionHeader = (order: number) => matrix.getByRole("columnheader", { name: `第${order}题`, exact: true });
   await expect(matrix.locator('[aria-label="题目分组"]')).toHaveCount(0);

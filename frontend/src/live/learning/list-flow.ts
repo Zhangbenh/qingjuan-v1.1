@@ -56,8 +56,8 @@ export function useLearningTaskList() {
     if (previous === JSON.stringify(next)) await load();
   }
   function page(nextPage: number, pageSize = filters.value.pageSize) { return router.replace({ query: toQuery({ ...filters.value, page: nextPage, pageSize }) }); }
-  function analysisTarget(task: TaskSummary, view: "overview" | "matrix") {
-    return { path: `/live/teacher/tasks/${task.taskId}/analysis`, query: { view, ...(filters.value.classId ? { classId: filters.value.classId } : {}) } };
+  function analysisTarget(task: TaskSummary) {
+    return { path: `/live/teacher/tasks/${task.taskId}/analysis`, query: { ...(filters.value.classId ? { classId: filters.value.classId } : {}) } };
   }
   function clear() { sequence++; controller?.abort(); data.value = null; error.value = ""; loading.value = false; loadedKey = ""; }
   watch(() => session.principalKey, next => { if (next !== owner) clear(); });

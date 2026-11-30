@@ -82,7 +82,7 @@ const refreshTitle = computed(() => f.data.value ? `列表更新于 ${formatBeij
         </el-table-column>
         <el-table-column label="操作" width="108" fixed="right" align="right">
           <template #default="{ row }">
-            <router-link class="learning-row-action" :to="f.analysisTarget(row, 'overview')">查看分析</router-link>
+            <router-link class="learning-row-action" :to="f.analysisTarget(row)">查看分析</router-link>
           </template>
         </el-table-column>
       </el-table>

@@ -1,30 +1,33 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import type { ResultCell, ResultRow, TaskResultsPage } from "./types";
+import type { DistributionBand, ResultCell, ResultRow, TaskResultsPage } from "./types";
 
 const props = defineProps<{
-  results: TaskResultsPage;
+  results?: TaskResultsPage;
+  distribution?: DistributionBand[];
   fullScore: number;
   selectedId?: string;
 }>();
 const emit = defineEmits<{ select: [id: string]; inspect: [row: ResultRow, cell: ResultCell] }>();
 
-const submitted = computed(() => props.results.items.filter(row => row.answerStatus === "submitted").length);
-const graded = computed(() => props.results.items.filter(row => row.totalScore !== null).length);
-const selected = computed(() => props.results.items.find(row => row.taskStudentId === props.selectedId && row.totalScore !== null));
+const rows = computed(() => props.results?.items ?? []);
+const submitted = computed(() => rows.value.filter(row => row.answerStatus === "submitted").length);
+const graded = computed(() => rows.value.filter(row => row.totalScore !== null).length);
+const selected = computed(() => rows.value.find(row => row.taskStudentId === props.selectedId && row.totalScore !== null));
+const distributionCount = computed(() => props.distribution?.reduce((total, band) => total + band.count, 0) ?? 0);
 const nameCounts = computed(() => {
   const counts = new Map<string, number>();
-  for (const { student } of props.results.items) {
+  for (const { student } of rows.value) {
     counts.set(student.name, (counts.get(student.name) ?? 0) + 1);
   }
   return counts;
 });
 const ticks = [0, 25, 50, 75, 100];
 const percent = new Intl.NumberFormat("zh-CN", { style: "percent", maximumFractionDigits: 1 });
-const maxQuestionScore = computed(() => props.results.questions.reduce((max, question) => Math.max(max, question.fullScore), 0));
+const maxQuestionScore = computed(() => props.results?.questions.reduce((max, question) => Math.max(max, question.fullScore), 0) ?? 0);
 const losses = computed(() => {
   const row = selected.value;
-  if (!row) return [];
+  if (!row || !props.results) return [];
   return props.results.questions.flatMap((question, index) => {
     const cell = row.cells[index];
     if (!cell || cell.score === null || cell.gradingState !== "graded" || !cell.answerId) return [];
@@ -47,68 +50,82 @@ function scoreLabel(score: number) {
     <header class="scores-heading">
       <div class="scores-intro">
         <h2>学生得分率</h2>
-        <span v-if="results.items.length" class="scores-progress">
-          {{ results.total > results.items.length ? '本页' : '' }}已阅 <strong>{{ graded }}</strong> / 已交 <strong>{{ submitted }}</strong>
+        <span v-if="results && results.total > rows.length" class="scores-progress">
+          本页已阅 <strong>{{ graded }}</strong> / 已交 <strong>{{ submitted }}</strong>
         </span>
       </div>
     </header>
-    <el-empty v-if="!results.items.length" description="该范围暂无固定接收学生" :image-size="52" />
-    <template v-else>
-      <div class="scores-scroll">
-        <div class="scores-axis-row" aria-hidden="true">
-          <span>学生姓名</span>
-          <div class="scores-track">
-            <span v-for="tick in ticks" :key="tick" class="score-tick" :style="{ left: `${tick}%` }">
-              {{ tick }}%
-            </span>
+    <div class="scores-comparison" :class="{ 'has-distribution': results && distribution }">
+      <div v-if="results" class="scores-roster">
+        <el-empty v-if="!rows.length" description="该范围暂无固定接收学生" :image-size="52" />
+        <div v-else class="scores-scroll">
+          <div class="scores-axis-row" aria-hidden="true">
+            <span>学生姓名</span>
+            <div class="scores-track">
+              <span v-for="tick in ticks" :key="tick" class="score-tick" :style="{ left: `${tick}%` }">
+                {{ tick }}%
+              </span>
+            </div>
+          </div>
+          <div v-for="row in rows" :key="row.taskStudentId" class="scores-row">
+            <div class="scores-student" :title="`${row.student.name} · ${row.student.className} · 学号 ${row.student.number}`">
+              <span class="scores-name" data-testid="student-score-name">{{ row.student.name }}</span>
+              <small v-if="(nameCounts.get(row.student.name) ?? 0) > 1" class="scores-student-number">{{ row.student.number }}</small>
+            </div>
+            <div class="scores-track">
+              <i v-for="tick in ticks" :key="tick" class="score-guide" :style="{ left: `${tick}%` }" aria-hidden="true" />
+              <button v-if="row.totalScore !== null" type="button" class="score-bar-button" data-testid="student-score-bar"
+                :style="{ '--score-width': `${scoreRate(row.totalScore) * 100}%` }"
+                :aria-label="`${row.student.name} · 学号 ${row.student.number} · 得分率 ${scoreLabel(row.totalScore)} · 总分 ${row.totalScore} 分`"
+                :title="`${row.student.name} · ${row.totalScore} / ${fullScore} 分`"
+                :aria-pressed="selected?.taskStudentId === row.taskStudentId"
+                @click="emit('select', row.taskStudentId)">
+                <i class="score-bar" aria-hidden="true" />
+                <span>{{ scoreLabel(row.totalScore) }}</span>
+              </button>
+              <span v-else class="scores-status" :class="{ 'is-pending': row.answerStatus === 'submitted' }"
+                data-testid="student-score-not-graded" :title="`${row.student.name} · ${row.student.className}`">
+                {{ row.answerStatus === 'submitted' ? '待阅' : '未交' }}
+              </span>
+            </div>
           </div>
         </div>
-        <div v-for="row in results.items" :key="row.taskStudentId" class="scores-row">
-          <div class="scores-student" :title="`${row.student.name} · ${row.student.className} · 学号 ${row.student.number}`">
-            <span class="scores-name" data-testid="student-score-name">{{ row.student.name }}</span>
-            <small v-if="(nameCounts.get(row.student.name) ?? 0) > 1" class="scores-student-number">{{ row.student.number }}</small>
-          </div>
-          <div class="scores-track">
-            <i v-for="tick in ticks" :key="tick" class="score-guide" :style="{ left: `${tick}%` }" aria-hidden="true" />
-            <button v-if="row.totalScore !== null" type="button" class="score-bar-button" data-testid="student-score-bar"
-              :style="{ '--score-width': `${scoreRate(row.totalScore) * 100}%` }"
-              :aria-label="`${row.student.name} · 学号 ${row.student.number} · 得分率 ${scoreLabel(row.totalScore)} · 总分 ${row.totalScore} 分`"
-              :title="`${row.student.name} · ${row.totalScore} / ${fullScore} 分`"
-              :aria-pressed="selected?.taskStudentId === row.taskStudentId"
-              @click="emit('select', row.taskStudentId)">
-              <i class="score-bar" aria-hidden="true" />
-              <span>{{ scoreLabel(row.totalScore) }}</span>
-            </button>
-            <span v-else class="scores-status" :class="{ 'is-pending': row.answerStatus === 'submitted' }"
-              data-testid="student-score-not-graded" :title="`${row.student.name} · ${row.student.className}`">
-              {{ row.answerStatus === 'submitted' ? '待阅' : '未交' }}
-            </span>
-          </div>
-        </div>
+        <p v-if="rows.length && !graded && !distribution" class="scores-note">本页暂无完整已阅答卷。</p>
       </div>
-      <p v-if="!graded" class="scores-note">当前范围暂无完整已阅答卷。</p>
-      <section v-if="selected" class="student-losses" data-testid="student-score-losses" aria-label="学生失分重点">
-        <div class="scores-heading student-losses-heading">
-          <div class="scores-intro">
-            <h3>{{ selected.student.name }}</h3>
-            <span class="scores-note">{{ selected.student.className }} · {{ selected.student.number }}</span>
-          </div>
-          <strong class="student-total">{{ selected.totalScore }} / {{ fullScore }} 分</strong>
-        </div>
-        <h4 v-if="losses.length">失分最多的{{ losses.length === 3 ? '三道题' : losses.length === 2 ? '两道题' : '一道题' }}</h4>
-        <ul v-if="losses.length" class="losses-list">
-          <li v-for="item in losses" :key="item.question.paperItemId">
-            <button class="loss-button" type="button" @click="emit('inspect', selected, item.cell)">
-              <strong>第{{ item.question.order }}题</strong>
-              <span class="loss-track" aria-hidden="true"><i :style="{ width: `${item.lost / maxQuestionScore * 100}%` }" /></span>
-              <span class="loss-score">{{ item.score }} / {{ item.question.fullScore }} 分</span>
-              <strong class="loss-total">失 {{ item.lost }} 分</strong>
-            </button>
+      <section v-if="distribution" class="scores-distribution" aria-label="得分区间分布" data-testid="student-score-distribution">
+        <h3>得分区间分布</h3>
+        <p class="scores-note">{{ distributionCount ? `完整已阅 ${distributionCount} 人` : '暂无完整已阅答卷' }}</p>
+        <ul class="distribution-bands" role="list">
+          <li v-for="band in distribution" :key="band.lowerRate" class="distribution-band" data-testid="student-score-distribution-band"
+            :data-lower-rate="band.lowerRate" :data-count="band.count">
+            <span>{{ band.lowerRate }}%–{{ band.upperInclusive ? '' : '<' }}{{ band.upperRate }}%</span>
+            <span class="distribution-track" aria-hidden="true"><i :style="{ width: `${band.count / Math.max(1, distributionCount) * 100}%` }" /></span>
+            <strong>{{ band.count }} 人</strong>
           </li>
         </ul>
-        <p v-else class="scores-note">本次各题均未失分。</p>
       </section>
-    </template>
+    </div>
+    <section v-if="selected" class="student-losses" data-testid="student-score-losses" aria-label="学生失分重点">
+      <div class="scores-heading student-losses-heading">
+        <div class="scores-intro">
+          <h3>{{ selected.student.name }}</h3>
+          <span class="scores-note">{{ selected.student.className }} · {{ selected.student.number }}</span>
+        </div>
+        <strong class="student-total">{{ selected.totalScore }} / {{ fullScore }} 分</strong>
+      </div>
+      <h4 v-if="losses.length">失分最多的{{ losses.length === 3 ? '三道题' : losses.length === 2 ? '两道题' : '一道题' }}</h4>
+      <ul v-if="losses.length" class="losses-list">
+        <li v-for="item in losses" :key="item.question.paperItemId">
+          <button class="loss-button" type="button" @click="emit('inspect', selected, item.cell)">
+            <strong>第{{ item.question.order }}题</strong>
+            <span class="loss-track" aria-hidden="true"><i :style="{ width: `${item.lost / maxQuestionScore * 100}%` }" /></span>
+            <span class="loss-score">{{ item.score }} / {{ item.question.fullScore }} 分</span>
+            <strong class="loss-total">失 {{ item.lost }} 分</strong>
+          </button>
+        </li>
+      </ul>
+      <p v-else class="scores-note">本次各题均未失分。</p>
+    </section>
   </section>
 </template>
 
@@ -121,7 +138,18 @@ function scoreLabel(score: number) {
 .scores-heading h3 { font-size: 16px; }
 .scores-progress, .scores-note { color: #526870; font-size: 12px; }
 .scores-progress strong { color: #315c57; font-variant-numeric: tabular-nums; }
-.scores-scroll { max-height: clamp(210px, 44dvh, 424px); overflow: auto; margin-top: 12px; }
+.scores-comparison { display: grid; margin-top: 12px; gap: 16px; }
+.scores-comparison.has-distribution { grid-template-columns: minmax(0, 1fr) clamp(228px, 25%, 282px); align-items: start; }
+.scores-roster { min-width: 0; }
+.scores-scroll { max-height: clamp(210px, 44dvh, 424px); overflow: auto; }
+.scores-distribution { box-sizing: border-box; min-width: 0; width: 100%; max-width: 360px; padding: 13px 14px 14px; background: #f3f7f6; border-radius: 6px; }
+.scores-distribution h3 { margin: 0; color: #294b47; font-size: 13px; }
+.scores-distribution p { margin: 4px 0 10px; }
+.distribution-bands { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.distribution-band { display: grid; grid-template-columns: 6.4em minmax(18px, 1fr) auto; align-items: center; gap: 8px; color: #526870; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.distribution-band strong { min-width: 3em; color: #315c57; text-align: right; }
+.distribution-track { height: 8px; overflow: hidden; background: #e0ebe8; border-radius: 4px; }
+.distribution-track i { display: block; height: 100%; background: #278379; border-radius: inherit; }
 .scores-axis-row, .scores-row {
   display: grid;
   grid-template-columns: clamp(72px, 19%, 168px) minmax(0, 1fr);
@@ -198,6 +226,9 @@ function scoreLabel(score: number) {
 .loss-track i { display: block; height: 100%; border-radius: inherit; background: #278379; }
 .loss-score { color: #546c74; font-variant-numeric: tabular-nums; }
 .loss-score, .loss-total { text-align: right; }
+@media (max-width: 1060px) {
+  .scores-comparison.has-distribution { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 640px) {
   .loss-button { grid-template-columns: 4em minmax(0, 1fr) auto; gap: 4px 8px; }
   .loss-track { grid-row: 2; grid-column: 1 / -1; }

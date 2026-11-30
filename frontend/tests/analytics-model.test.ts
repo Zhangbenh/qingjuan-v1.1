@@ -1,9 +1,13 @@
 import { expect, it } from "vitest";
 import { assertAnalysis, assertResults, cellLabel, stemSummary } from "../src/live/analytics/model";
-import { analysisLocation, analysisQuery, requestKey } from "../src/live/analytics/location";
+import { analysisLocation, analysisQuery } from "../src/live/analytics/location";
 import { analysis, results, task, uuid } from "./analytics-support";
 it("分析位置仅接受已约定的工作参数，保留100行和第50题组", () => { const parsed = analysisLocation({ view: "matrix", page: "2", pageSize: "100", questionPage: "50", classId: uuid(30), answerId: uuid(61), score: "5", returnTo: "https://bad.example" }); expect(parsed).toEqual({ view: "matrix", page: 2, pageSize: 100, questionPage: 50, classId: uuid(30), answerId: uuid(61) }); expect(analysisQuery(parsed)).not.toHaveProperty("score"); expect(analysisLocation({ page: "2147483648", pageSize: "101", questionPage: "51" })).toMatchObject({ page: 1, pageSize: 20, questionPage: 1 }); });
-it("预览与题组变化不重新拉取分析列表；切班和矩阵页码产生新范围", () => { const a = analysisLocation({ view: "matrix" }); expect(requestKey(uuid(20), a)).toBe(requestKey(uuid(20), { ...a, questionPage: 2, answerId: uuid(61) })); expect(requestKey(uuid(20), a)).not.toBe(requestKey(uuid(20), { ...a, page: 2 })); });
+it("统一分析位置无需视图参数，保留明细核查来源与工作位置", () => {
+  const parsed = analysisLocation({ view: "unknown", matrixDisplay: "table", page: "2", questionPage: "3", answerId: uuid(61) });
+  expect(analysisQuery(parsed)).toEqual({ matrixDisplay: "table", page: "2", pageSize: "20", questionPage: "3", answerId: uuid(61) });
+  expect(analysisQuery(analysisLocation({ view: "overview", matrixDisplay: "table" }))).toMatchObject({ view: "overview", matrixDisplay: "table" });
+});
 it("接受正式零分及未提交，二者不混淆", () => { expect(() => assertAnalysis(analysis(), task(), analysisLocation({}))).not.toThrow(); expect(() => assertResults(results(), task(), analysisLocation({ view: "matrix" }))).not.toThrow(); expect(cellLabel(results().items[0]!.cells[0]!)).toBe("未作答·0分"); expect(cellLabel(results().items[1]!.cells[0]!)).toBe("尚未提交"); });
 it("待阅分与未作答独立，不能当零分", () => { const page = results(), row = page.items[0]!; row.gradingStatus = "pending"; row.totalScore = null; row.cells[0]!.score = null; row.cells[0]!.gradingState = "pending"; expect(() => assertResults(page, task(), analysisLocation({ view: "matrix" }))).not.toThrow(); expect(cellLabel(row.cells[0]!)).toBe("未作答·待阅"); });
 it("无人完整已阅时允许单题已经正式评分，整卷指标为空", () => { const a = analysis(); a.stats.graded = 0; a.stats.pending = 1; a.stats.average = a.stats.max = a.stats.min = null; a.distribution.forEach(b => b.count = 0); expect(() => assertAnalysis(a, task(), analysisLocation({}))).not.toThrow(); });

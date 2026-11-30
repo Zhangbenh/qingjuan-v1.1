@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import BarChart from "../../shared/components/BarChart.vue";
 import BlocksView from "../questions/BlocksView.vue";
 import AnswerDisplay from "../grading/AnswerDisplay.vue";
 import { questionLabels } from "../questions/types";
@@ -25,7 +24,7 @@ const questions = computed(() => f.overview.value?.questions ?? []);
 const questionIndex = computed(() => questions.value.findIndex(question => question.paperItemId === selectedQuestionId.value));
 const selectedQuestion = computed(() => questions.value[questionIndex.value]);
 const questionContent = computed(() => f.paper.value?.items.find(item => item.paperItemId === selectedQuestionId.value)?.content);
-const showingInspector = computed(() => f.location.value.view === "matrix" && !!f.location.value.answerId);
+const showingInspector = computed(() => !!f.location.value.answerId);
 const groupLabel = computed(() => {
   const start = (f.questionPage.value - 1) * 20 + 1;
   return `第${start}—${Math.min(start + 19, questions.value.length)}题 / 共${questions.value.length}题`;
@@ -42,12 +41,12 @@ function stepQuestion(direction: -1 | 1) {
   if (next) openQuestion(next.paperItemId);
 }
 
-watch([() => f.location.value.view, () => f.location.value.classId], () => {
+watch([() => session.workspaceEpoch, () => task.value?.taskId, () => f.location.value.classId], () => {
   questionDialogOpen.value = false;
   selectedQuestionId.value = undefined;
 });
 watch([
-  () => session.workspaceEpoch, () => task.value?.taskId, () => f.location.value.view,
+  () => session.workspaceEpoch, () => task.value?.taskId,
   () => f.location.value.classId, () => f.location.value.page, () => f.location.value.pageSize,
 ], () => { selectedStudentId.value = undefined; }, { flush: "sync" });
 watch(() => f.selection.value?.row.taskStudentId, id => {
@@ -75,36 +74,35 @@ watch(() => f.selection.value?.row.taskStudentId, id => {
                 <el-dropdown-item command="refresh" :disabled="f.loading.value">刷新分析</el-dropdown-item>
               </el-dropdown-menu>
               <div class="analysis-menu-note">
-                <div>{{ f.asOf.value ? `计算于 ${formatBeijing(f.asOf.value)}` : '等待读取本次统计' }}</div>
+                <div v-if="f.overview.value">分布与逐题表现计算于 {{ formatBeijing(f.overview.value.asOf) }}</div>
+                <div v-if="f.results.value">学生得分与明细计算于 {{ formatBeijing(f.results.value.asOf) }}</div>
                 <div>范围使用发布时固定名单。仅正式评分参与统计。</div>
               </div>
             </template>
           </el-dropdown>
         </div>
       </div>
-      <div class="analysis-header-row">
-        <el-radio-group :model-value="f.location.value.view" aria-label="分析视图" size="small" @change="(value: unknown) => f.changeView(value === 'matrix' ? 'matrix' : 'overview')">
-          <el-radio-button value="overview">统计概览</el-radio-button>
-          <el-radio-button value="matrix">成绩矩阵</el-radio-button>
-        </el-radio-group>
-        <div class="analysis-header-actions">
-          <span v-if="f.location.value.view === 'overview' && f.overview.value" class="analysis-progress" data-testid="live-analysis-stats">
-            已交 <strong>{{ f.overview.value.stats.submitted }}/{{ f.overview.value.stats.expected }}</strong> ·
-            已阅 <strong>{{ f.overview.value.stats.graded }}/{{ f.overview.value.stats.submitted }}</strong>
-          </span>
-          <router-link :to="f.gradingTarget()" class="analysis-link">进入阅卷</router-link>
-        </div>
+      <div class="analysis-header-row analysis-summary-row">
+        <span v-if="f.overview.value" class="analysis-progress" data-testid="live-analysis-stats">
+          已交 <strong>{{ f.overview.value.stats.submitted }}/{{ f.overview.value.stats.expected }}</strong> ·
+          已阅 <strong>{{ f.overview.value.stats.graded }}/{{ f.overview.value.stats.submitted }}</strong>
+        </span>
+        <router-link :to="f.gradingTarget()" class="analysis-link">进入阅卷</router-link>
       </div>
     </header>
-    <el-alert v-if="f.error.value" :title="f.error.value" type="error" :closable="false" class="analysis-alert"><span v-if="f.asOf.value">当前保留上次结果（计算于 {{ formatBeijing(f.asOf.value) }}）。</span><el-button link type="primary" @click="f.load">重试读取分析</el-button></el-alert>
-    <el-skeleton v-if="f.loading.value && !f.asOf.value" :rows="7" animated />
-    <template v-if="f.location.value.view === 'overview' && f.overview.value">
-      <el-card shadow="never" class="analysis-card">
-        <div class="section-heading"><div><h2>本次成绩</h2><p>纳入完整已阅 {{ f.overview.value.stats.graded }} 份 · 满分 {{ f.overview.value.stats.fullScore }} 分</p></div><div class="score-metrics"><span>平均分 <b>{{ f.overview.value.stats.average ?? '—' }}</b></span><span>最高分 <b>{{ f.overview.value.stats.max ?? '—' }}</b></span><span>最低分 <b>{{ f.overview.value.stats.min ?? '—' }}</b></span></div></div>
-        <el-empty v-if="!f.overview.value.stats.graded" description="暂无完整已阅答卷" :image-size="64" />
-        <BarChart v-else :labels="f.overview.value.distribution.map(band => band.label)" :values="f.overview.value.distribution.map(band => band.count)" title="完整已阅答卷成绩分布" />
-        <p class="analysis-note">分段按满分的20%划分，左侧分数包含、右侧分数不包含；最后一段包含满分。</p>
-      </el-card>
+    <div v-if="f.failures.value.length" class="analysis-alert">
+      <el-alert v-for="failure in f.failures.value" :key="failure.section" :title="`${failure.section}：${failure.message}`" type="error" :closable="false">
+        <span v-if="failure.asOf">当前保留上次结果（计算于 {{ formatBeijing(failure.asOf) }}）。</span>
+      </el-alert>
+      <el-button link type="primary" :disabled="f.loading.value" @click="f.load">重试读取分析</el-button>
+    </div>
+    <el-skeleton v-if="f.loading.value && !f.overview.value && !f.results.value" :rows="7" animated />
+    <el-card v-if="task && (f.overview.value || f.results.value)" shadow="never" class="analysis-card">
+      <StudentScoresView :results="f.results.value ?? undefined" :full-score="task.paper.fullScore"
+        :distribution="f.overview.value?.distribution" :selected-id="selectedStudentId"
+        @select="id => { selectedStudentId = id; }" @inspect="f.openAnswer" />
+    </el-card>
+    <template v-if="f.overview.value">
       <el-card shadow="never" class="analysis-card">
         <div class="performance-heading">
           <h2>逐题表现</h2>
@@ -131,9 +129,7 @@ watch(() => f.selection.value?.row.taskStudentId, id => {
         @retry="f.loadPaper"
       />
     </template>
-    <el-card v-if="task && f.location.value.view === 'matrix' && f.results.value" shadow="never" class="analysis-card matrix-card">
-      <StudentScoresView :results="f.results.value" :full-score="task.paper.fullScore" :selected-id="selectedStudentId"
-        @select="id => { selectedStudentId = id; }" @inspect="f.openAnswer" />
+    <el-card v-if="f.results.value" shadow="never" class="analysis-card">
       <StudentQuestionMatrix :results="f.results.value"
         :selected-question-id="f.location.value.matrixDisplay === 'table' ? f.selection.value?.cell.paperItemId : undefined"
         @inspect="(row, cell) => f.openAnswer(row, cell, 'table')" />
@@ -150,7 +146,7 @@ watch(() => f.selection.value?.row.taskStudentId, id => {
       <div data-testid="live-analysis-inspector" class="analysis-inspector">
         <p class="analysis-note">本窗口只核查已提交答案，不保存或放弃评分草稿。</p>
         <el-skeleton v-if="f.answerLoading.value" :rows="8" animated />
-        <el-alert v-if="f.answerError.value || !f.selection.value && !f.loading.value" :title="f.answerError.value || '该答案不在当前页和班级范围，请返回成绩视图重新选择。'" type="error" :closable="false"><el-button v-if="f.selection.value" link type="primary" @click="f.inspect">重试读取答案</el-button></el-alert>
+        <el-alert v-if="f.answerError.value || !f.selection.value && !f.resultsLoading.value" :title="f.answerError.value || '该答案不在当前页和班级范围，请返回成绩明细重新选择。'" type="error" :closable="false"><el-button v-if="f.selection.value" link type="primary" @click="f.inspect">重试读取答案</el-button></el-alert>
         <template v-if="f.answer.value">
           <div class="inspector-heading"><div><h2>{{ f.answer.value.student.name }} · 第{{ f.answer.value.order }}题</h2><p>{{ f.answer.value.student.number }} · {{ f.answer.value.student.className }} · {{ questionLabels[f.answer.value.question.questionType] }}</p></div><router-link :to="f.gradingTarget()" class="el-button el-button--primary">进入阅卷</router-link></div>
           <div class="inspector-comparison"><section><h3>学生作答</h3><AnswerDisplay :question="f.answer.value.question" :value="f.answer.value.answerContent" /></section><section><h3>参考答案</h3><AnswerDisplay :question="f.answer.value.question" :value="f.answer.value.question.referenceAnswer" /></section></div>
@@ -168,6 +164,7 @@ watch(() => f.selection.value?.row.taskStudentId, id => {
 .analysis-title,
 .analysis-header-actions { display: flex; align-items: center; gap: 12px; }
 .analysis-header-row { justify-content: space-between; min-height: 28px; }
+.analysis-summary-row { justify-content: flex-end; }
 .analysis-title { min-width: 0; }
 .analysis-title h1 { margin: 0; font-size: 19px; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .analysis-header-actions { flex-shrink: 0; }
@@ -182,11 +179,11 @@ watch(() => f.selection.value?.row.taskStudentId, id => {
 .performance-heading { justify-content: space-between; margin-bottom: 12px; }
 .performance-pagination { color: #536a72; font-size: 13px; }
 .performance-pagination :deep(.el-pagination) { margin-top: 0; }
-.matrix-card :deep(.el-card__body) { min-width: 0; padding: 16px; }
+.analysis-card :deep(.el-card__body) { min-width: 0; padding: 16px; }
 .student-pagination { justify-content: flex-end; margin-top: 12px; max-width: 100%; overflow-x: auto; padding-bottom: 4px; }
-.analysis-note,.section-heading p{font-size:12px;color:#71878f;line-height:1.75}
+.analysis-note{font-size:12px;color:#71878f;line-height:1.75}
 .analysis-note{margin:12px 0}.analysis-alert{margin:16px 0}
-.analysis-card{margin:20px 0;min-width:0}.section-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}h2{font-size:17px;margin:0;color:#294b47}h3{font-size:14px;margin:0 0 14px}.section-heading p{margin:8px 0}.score-metrics{display:flex;gap:22px;font-size:13px;color:#71878f}.score-metrics b{font-size:22px;color:#315c57;margin-left:7px}.option-distribution{display:flex;gap:12px;align-items:flex-start;margin:12px 0}.option-distribution :deep(.blocks-view){flex:1}.option-distribution>span{white-space:nowrap}.analysis-link{color:#0f766e;display:inline-flex;padding:6px 0}.inspector-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:16px 0 24px}.inspector-heading p{font-size:13px;color:#71878f}.inspector-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.inspector-comparison section{background:#f6f9f8;border:1px solid #e0e8e6;border-radius:8px;padding:20px;min-width:0}.inspector-comparison h3{color:#0f766e}.confirmed-grade{margin:24px 0;font-size:14px;line-height:1.9;white-space:pre-wrap}.confirmed-grade b{font-size:22px;color:#0f766e;margin-left:12px}.rubric{white-space:pre-wrap;line-height:1.8}.analysis-inspector{min-width:0}@media(max-width:1280px){.score-metrics{gap:16px}}
+.analysis-card{margin:20px 0;min-width:0}h2{font-size:17px;margin:0;color:#294b47}h3{font-size:14px;margin:0 0 14px}.option-distribution{display:flex;gap:12px;align-items:flex-start;margin:12px 0}.option-distribution :deep(.blocks-view){flex:1}.option-distribution>span{white-space:nowrap}.analysis-link{color:#0f766e;display:inline-flex;padding:6px 0}.inspector-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:16px 0 24px}.inspector-heading p{font-size:13px;color:#71878f}.inspector-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.inspector-comparison section{background:#f6f9f8;border:1px solid #e0e8e6;border-radius:8px;padding:20px;min-width:0}.inspector-comparison h3{color:#0f766e}.confirmed-grade{margin:24px 0;font-size:14px;line-height:1.9;white-space:pre-wrap}.confirmed-grade b{font-size:22px;color:#0f766e;margin-left:12px}.rubric{white-space:pre-wrap;line-height:1.8}.analysis-inspector{min-width:0}
 @media (max-width: 760px) {
   .analysis-header-row { flex-wrap: wrap; }
   .analysis-header-actions { max-width: 100%; flex-wrap: wrap; }

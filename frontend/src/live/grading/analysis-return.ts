@@ -19,7 +19,7 @@ export function analysisReturnPath(taskId: string, query: LocationQuery): string
     const item = params.get(key);
     if (item === null) continue;
     if (key === "view") { if (item !== "overview" && item !== "matrix") return null; }
-    else if (key === "matrixDisplay") { if (item !== "table" || params.get("view") !== "matrix") return null; }
+    else if (key === "matrixDisplay") { if (item !== "table") return null; }
     else if (key === "classId" || key === "answerId") { if (!validId(item)) return null; }
     else if (!/^[1-9]\d*$/.test(item) || !Number.isSafeInteger(Number(item)) || Number(item) > (key === "pageSize" ? 100 : key === "questionPage" ? 50 : 2147483647)) return null;
   }

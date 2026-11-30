@@ -25,9 +25,7 @@ async function task(page: Page, id = fixture.taskId): Promise<TaskDetail> {
   expect(response.status()).toBe(200);
   return response.json();
 }
-async function openMatrix(page: Page) {
-  await page.getByRole("radiogroup", { name: "分析视图", exact: true }).getByText("成绩矩阵", { exact: true }).click();
-  await expect(page).toHaveURL(url => url.searchParams.get("view") === "matrix");
+async function findMatrix(page: Page) {
   const matrix = page.getByTestId("live-analysis-matrix");
   await expect(matrix).toBeVisible();
   return matrix;
@@ -108,7 +106,7 @@ test("列表默认收起高级筛选，每次发布只有一个分析入口且�
     return [url.pathname, url.searchParams.get("view")];
   }));
   expect(new Set(locations.map(([pathname]) => pathname))).toEqual(new Set([`/live/teacher/tasks/${fixture.taskId}/analysis`, `/live/teacher/tasks/${fixture.otherTaskId}/analysis`]));
-  expect(locations.map(([, view]) => view)).toEqual(["overview", "overview"]);
+  expect(locations.map(([, view]) => view)).toEqual([null, null]);
   await capture(page, "tasks");
   await details.and(list.locator(`a[href*="${fixture.otherTaskId}/analysis"]`)).click();
   await expect(page.getByTestId("live-analysis-page")).toContainText("暂无完整已阅答卷");
@@ -130,7 +128,7 @@ test("班级筛选进入分析沿用所选班级，列表仍显示整任务进�
   await expect(list).toContainText(`已交 ${submitted}/${expected} · 已阅 ${graded}/${submitted}`);
   for (const publishedClass of detail.classes) await expect(list).toContainText(publishedClass.name);
   await list.getByRole("link", { name: "查看分析", exact: true }).click();
-  await expect(page).toHaveURL(url => url.searchParams.get("view") === "overview" && url.searchParams.get("classId") === group.classId);
+  await expect(page).toHaveURL(url => url.pathname.endsWith("/analysis") && !url.searchParams.has("view") && url.searchParams.get("classId") === group.classId);
   const response = await page.request.get(`/api/v1/teacher/tasks/${detail.taskId}/analysis?classId=${group.classId}`);
   expect(response.status()).toBe(200);
   const { stats } = await response.json();
@@ -199,7 +197,7 @@ test("返回任务选择恢复同教师内存查询，刷新分析后无记忆�
   expect(restored.searchParams.get("pageSize")).toBe("1");
   expect(restored.searchParams.get("subject")).toBe("科学");
   await details.click();
-  await openMatrix(page);
+  await findMatrix(page);
   await page.reload();
   await expect(page.getByTestId("live-analysis-matrix")).toBeVisible();
   await page.getByRole("link", { name: /返回任务选择/ }).click();
@@ -214,7 +212,7 @@ test("只读核查进入阅卷，取消与保存草稿回跳保持原位置而�
   const row = fixture.students.find((student: any) => student.answerIds.includes(fixture.draftAnswerId));
   await page.goto(listPath({ classId: row.classId, keyword: "真实教师阅卷验证" }));
   await page.getByTestId("live-learning-task-list").getByRole("link", { name: "查看分析", exact: true }).click();
-  const matrix = await openMatrix(page);
+  const matrix = await findMatrix(page);
   expect(new URL(page.url()).searchParams.get("classId")).toBe(row.classId);
   let formalWrites = 0;
   page.on("request", request => { if (request.method() === "PUT" && /\/grade(?:\?|$)/.test(request.url())) formalWrites++; });
@@ -235,7 +233,8 @@ test("只读核查进入阅卷，取消与保存草稿回跳保持原位置而�
   await activeLearning(page);
   expect(new URL(page.url()).searchParams.get("answerId")).toBe(fixture.draftAnswerId);
   expect(new URL(page.url()).searchParams.get("classId")).toBe(row.classId);
-  expect(new URL(page.url()).searchParams.get("view")).toBe("matrix");
+  expect(new URL(page.url()).searchParams.get("matrixDisplay")).toBe("table");
+  expect(new URL(page.url()).searchParams.has("view")).toBe(false);
   expect(formalWrites).toBe(0);
 });
 

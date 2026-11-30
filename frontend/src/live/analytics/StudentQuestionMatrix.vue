@@ -148,7 +148,6 @@ watch([() => props.selectedQuestionId, plotWidth], ([id, width]) => {
 </template>
 
 <style scoped>
-.matrix-details { margin-top: 16px; border-top: 1px solid #e1e9e7; padding-top: 12px; }
 .matrix-toolbar, .matrix-legend { display: flex; align-items: center; flex-wrap: wrap; }
 .matrix-toolbar { gap: 6px 14px; margin-bottom: 8px; }
 .matrix-toolbar h2 { margin: 0; color: #294b47; font-size: 17px; white-space: nowrap; }

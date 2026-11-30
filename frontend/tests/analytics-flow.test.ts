@@ -2,6 +2,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { effectScope, nextTick, reactive, shallowRef, type EffectScope } from "vue";
 import { LiveApiError } from "../src/live/http";
 import { analysis, results, task, time, uuid } from "./analytics-support";
+import { paper } from "./task-support";
+import type { AnalysisLocation } from "../src/live/analytics/types";
 import type { TeacherAnswer } from "../src/live/grading/types";
 const ctx = vi.hoisted(() => ({ route: {} as any, session: {} as any, api: {} as any, grading: {} as any, papers: {} as any, task: {} as any, replace: vi.fn(), resolve: vi.fn() }));
 vi.mock("vue-router", () => ({ useRoute: () => ctx.route, useRouter: () => ({ replace: ctx.replace, resolve: ctx.resolve }) }));
@@ -14,20 +16,161 @@ import { useAnalytics } from "../src/live/analytics/flow";
 let scope: EffectScope;
 const flush = async () => { for (let i = 0; i < 5; i++) { await Promise.resolve(); await nextTick(); } };
 function answer(): TeacherAnswer { const row = results().items[0]!; return { taskId: uuid(20), answerId: uuid(61), taskStudentId: row.taskStudentId, paperItemId: uuid(11), student: Object.fromEntries(Object.entries(row.student).reverse()) as typeof row.student, order: 1, question: { questionType: "essay", subject: "科学", stem: [{ type: "text", text: "题干" }], options: [], blankCount: 0, referenceAnswer: "参考", rubric: "依据证据", knowledgePointIds: [], knowledgeTags: [] }, fullScore: 5, answerContent: "", version: 3, score: 0, comment: "已确认零分", gradedBy: uuid(1), gradedAt: time, gradingSource: "teacher", gradingDraft: { score: 1, comment: "已有草稿", authorId: uuid(1), savedAt: time }, updatedAt: time }; }
+const unavailable = () => new LiveApiError(503, "DEPENDENCY_UNAVAILABLE", "连接失败");
 beforeEach(() => {
   vi.spyOn(console, "warn").mockImplementation(() => {}); scope = effectScope(); ctx.task = shallowRef(task()); ctx.route = reactive({ query: {} });
   ctx.session = reactive({ user: { id: uuid(1) }, checking: false, error: "", scopeEpoch: 1, workspaceEpoch: 1 });
-  ctx.api = { analysis: vi.fn().mockImplementation(async () => analysis()), results: vi.fn().mockImplementation(async () => results()) }; ctx.grading = { answer: vi.fn().mockImplementation(async () => answer()), draft: vi.fn(), discard: vi.fn(), confirm: vi.fn() }; ctx.papers = { get: vi.fn() };
+  ctx.api = {
+    analysis: vi.fn(async (_taskId: string, { classId }: AnalysisLocation) => {
+      const data = analysis();
+      return { ...data, scope: { ...data.scope, classId: classId ?? null } };
+    }),
+    results: vi.fn(async (_taskId: string, { classId, page, pageSize }: AnalysisLocation) => {
+      const data = results();
+      const start = (page - 1) * pageSize;
+      return { ...data, scope: { ...data.scope, classId: classId ?? null }, page, pageSize, items: data.items.slice(start, start + pageSize) };
+    }),
+  };
+  ctx.grading = { answer: vi.fn(async () => answer()), draft: vi.fn(), discard: vi.fn(), confirm: vi.fn() };
+  ctx.papers = { get: vi.fn(async () => paper("locked")) };
   ctx.replace.mockReset().mockImplementation(async ({ query }) => { ctx.route.query = query; }); ctx.resolve.mockReset().mockImplementation(({ path, query }) => ({ fullPath: `${path}?${new URLSearchParams(query)}` }));
 });
 afterEach(() => { scope.stop(); vi.restoreAllMocks(); });
-it("相同范围刷新失败保留已知数据与计算时间，切换范围失败不展示旧结果", async () => { const f = scope.run(useAnalytics)!; await flush(); const old = f.overview.value; ctx.api.analysis.mockRejectedValue(new LiveApiError(503, "DEPENDENCY_UNAVAILABLE", "连接失败")); await f.load(); expect(f.overview.value).toBe(old); expect(f.error.value).toContain("服务暂时不可用"); await f.changeClass(uuid(30)); await flush(); expect(f.overview.value).toBeNull(); expect(f.error.value).toContain("服务暂时不可用"); });
-it("切题组或打开核查只读取答案，不重复查询矩阵且不写评分", async () => { ctx.route.query = { view: "matrix" }; const f = scope.run(useAnalytics)!; await flush(); const reads = ctx.api.results.mock.calls.length; const row = f.results.value!.items[0]!; await f.openAnswer(row, row.cells[0]!); await flush(); expect(f.answer.value?.score).toBe(0); expect(f.answer.value?.gradingDraft?.score).toBe(1); expect(ctx.api.results).toHaveBeenCalledTimes(reads); expect(ctx.grading.answer).toHaveBeenCalledTimes(1); expect(ctx.grading.draft).not.toHaveBeenCalled(); expect(ctx.grading.discard).not.toHaveBeenCalled(); expect(ctx.grading.confirm).not.toHaveBeenCalled(); await f.navigate({ questionPage: 2 }); await flush(); expect(ctx.api.results).toHaveBeenCalledTimes(reads); });
-it("只读核查容忍student对象键顺序差异，阅卷链接携带当前位置", async () => { ctx.route.query = { view: "matrix", answerId: uuid(61), classId: uuid(30) }; ctx.api.results.mockImplementation(async () => ({ ...results(), scope: { taskId: uuid(20), classId: uuid(30) } })); const f = scope.run(useAnalytics)!; await flush(); expect(f.answerError.value).toBe(""); expect(f.answer.value?.answerId).toBe(uuid(61)); const target = f.gradingTarget(); expect(target.query).toMatchObject({ mode: "student", reviewStatus: "all", classId: uuid(30), answerId: uuid(61), paperItemId: uuid(11) }); expect(target.query.analysisReturn).toContain(`/live/teacher/tasks/${uuid(20)}/analysis?`); expect(target.query.analysisReturn).toContain("view=matrix"); });
-it("用户核验期间保留工作区并在同人核验完成后重读", async () => { const f = scope.run(useAnalytics)!; await flush(); const original = f.overview.value; const reads = ctx.api.analysis.mock.calls.length; ctx.session.checking = true; ctx.session.scopeEpoch++; await flush(); expect(f.overview.value).toBe(original); expect(ctx.api.analysis).toHaveBeenCalledTimes(reads); ctx.session.checking = false; await flush(); expect(ctx.api.analysis).toHaveBeenCalledTimes(reads + 1); });
-it("身份变化立即清除统计、核查和图片缓存，迟到响应不回填", async () => { let resolve!: (v: unknown) => void; ctx.api.analysis.mockImplementation(() => new Promise(r => resolve = r)); const f = scope.run(useAnalytics)!; await flush(); ctx.session.workspaceEpoch++; ctx.session.user = null; await flush(); resolve(analysis()); await flush(); expect(f.overview.value).toBeNull(); expect(f.answer.value).toBeNull(); expect(f.paper.value).toBeNull(); });
-it("快速切换视图后迟到概览不能覆盖矩阵", async () => { let resolve!: (v: unknown) => void; ctx.api.analysis.mockImplementation(() => new Promise(r => resolve = r)); const f = scope.run(useAnalytics)!; await flush(); await f.changeView("matrix"); await flush(); expect(f.results.value?.total).toBe(2); resolve(analysis()); await flush(); expect(f.results.value?.total).toBe(2); expect(f.overview.value).toBeNull(); });
+
+it("同范围刷新失败各自保留数据与计算时间，换班失败清除两个旧包", async () => {
+  const f = scope.run(useAnalytics)!;
+  await flush();
+  const overview = f.overview.value, page = f.results.value;
+  expect(overview?.asOf).toBe(time);
+  expect(page?.asOf).toBe(time);
+
+  ctx.api.analysis.mockRejectedValue(unavailable());
+  await f.load();
+  expect(f.overview.value).toBe(overview);
+  expect(f.results.value).not.toBe(page);
+  expect(f.failures.value).toEqual([
+    expect.objectContaining({ section: "得分分布与逐题表现", asOf: time, message: expect.stringContaining("服务暂时不可用") }),
+  ]);
+
+  const latestPage = f.results.value;
+  ctx.api.results.mockRejectedValue(unavailable());
+  await f.load();
+  expect(f.overview.value).toBe(overview);
+  expect(f.results.value).toBe(latestPage);
+  expect(f.failures.value).toHaveLength(2);
+  await f.changeClass(uuid(30));
+  await flush();
+  expect(f.overview.value).toBeNull();
+  expect(f.results.value).toBeNull();
+  expect(f.failures.value).toHaveLength(2);
+  expect(f.failures.value.every(failure => !failure.asOf)).toBe(true);
+});
+
+it("切题组或打开核查不重复查询两类数据，学生翻页只读取结果", async () => {
+  const f = scope.run(useAnalytics)!;
+  await flush();
+  expect(ctx.api.analysis).toHaveBeenCalledTimes(1);
+  expect(ctx.api.results).toHaveBeenCalledTimes(1);
+  const overview = f.overview.value;
+  const row = f.results.value!.items[0]!;
+  await f.openAnswer(row, row.cells[0]!);
+  await flush();
+  expect(f.answer.value?.score).toBe(0);
+  expect(f.answer.value?.gradingDraft?.score).toBe(1);
+  expect(ctx.grading.answer).toHaveBeenCalledTimes(1);
+  expect(ctx.grading.draft).not.toHaveBeenCalled();
+  expect(ctx.grading.discard).not.toHaveBeenCalled();
+  expect(ctx.grading.confirm).not.toHaveBeenCalled();
+
+  await f.navigate({ questionPage: 2 });
+  await flush();
+  expect(ctx.api.analysis).toHaveBeenCalledTimes(1);
+  expect(ctx.api.results).toHaveBeenCalledTimes(1);
+  await f.navigate({ page: 2, pageSize: 1, answerId: undefined });
+  await flush();
+  expect(ctx.api.analysis).toHaveBeenCalledTimes(1);
+  expect(ctx.api.results).toHaveBeenCalledTimes(2);
+  expect(f.overview.value).toBe(overview);
+  expect(f.results.value).toMatchObject({ page: 2, items: [{ taskStudentId: uuid(42) }] });
+  expect(f.answer.value).toBeNull();
+});
+
+it("只读核查容忍student对象键顺序差异，阅卷链接携带当前位置", async () => { ctx.route.query = { view: "matrix", answerId: uuid(61), classId: uuid(30) }; const f = scope.run(useAnalytics)!; await flush(); expect(f.answerError.value).toBe(""); expect(f.answer.value?.answerId).toBe(uuid(61)); const target = f.gradingTarget(); expect(target.query).toMatchObject({ mode: "student", reviewStatus: "all", classId: uuid(30), answerId: uuid(61), paperItemId: uuid(11) }); expect(target.query.analysisReturn).toContain(`/live/teacher/tasks/${uuid(20)}/analysis?`); expect(target.query.analysisReturn).toContain("view=matrix"); });
+
+it("用户核验期间保留工作区并在同人核验完成后重读", async () => {
+  const f = scope.run(useAnalytics)!;
+  await flush();
+  const overview = f.overview.value, page = f.results.value;
+  ctx.session.checking = true;
+  ctx.session.scopeEpoch++;
+  await flush();
+  expect(f.overview.value).toBe(overview);
+  expect(f.results.value).toBe(page);
+  expect(ctx.api.analysis).toHaveBeenCalledTimes(1);
+  expect(ctx.api.results).toHaveBeenCalledTimes(1);
+  ctx.session.checking = false;
+  await flush();
+  expect(ctx.api.analysis).toHaveBeenCalledTimes(2);
+  expect(ctx.api.results).toHaveBeenCalledTimes(2);
+});
+
+it("身份变化立即清除统计、核查和图片缓存，迟到响应不回填", async () => {
+  ctx.route.query = { answerId: uuid(61) };
+  const f = scope.run(useAnalytics)!;
+  await flush();
+  await f.loadPaper();
+  expect(f.answer.value?.answerId).toBe(uuid(61));
+  expect(f.paper.value?.id).toBe(uuid(10));
+  let resolveOverview!: (value: unknown) => void, resolveResults!: (value: unknown) => void;
+  ctx.api.analysis.mockImplementationOnce(() => new Promise(resolve => { resolveOverview = resolve; }));
+  ctx.api.results.mockImplementationOnce(() => new Promise(resolve => { resolveResults = resolve; }));
+  const pending = f.load();
+  ctx.session.workspaceEpoch++;
+  ctx.session.user = null;
+  expect(f.overview.value).toBeNull();
+  expect(f.results.value).toBeNull();
+  expect(f.answer.value).toBeNull();
+  expect(f.paper.value).toBeNull();
+  resolveOverview(analysis());
+  resolveResults(results());
+  await pending;
+  await flush();
+  expect(f.overview.value).toBeNull();
+  expect(f.results.value).toBeNull();
+  expect(f.answer.value).toBeNull();
+  expect(f.paper.value).toBeNull();
+});
+
+it("概览迟到时结果可先显示，换班后旧概览不能覆盖新范围", async () => {
+  let resolveOverview!: (value: unknown) => void;
+  ctx.api.analysis.mockImplementationOnce(() => new Promise(resolve => { resolveOverview = resolve; }));
+  const f = scope.run(useAnalytics)!;
+  await flush();
+  expect(f.results.value?.total).toBe(2);
+  expect(f.overview.value).toBeNull();
+  await f.changeClass(uuid(30));
+  await flush();
+  expect(ctx.api.analysis).toHaveBeenCalledTimes(2);
+  expect(ctx.api.results).toHaveBeenCalledTimes(2);
+  expect(f.overview.value?.scope.classId).toBe(uuid(30));
+  expect(f.results.value?.scope.classId).toBe(uuid(30));
+  resolveOverview(analysis());
+  await flush();
+  expect(f.overview.value?.scope.classId).toBe(uuid(30));
+  expect(f.results.value?.scope.classId).toBe(uuid(30));
+});
+
 it("切班重置学生页码并关闭核查，保留题组", async () => { ctx.route.query = { view: "matrix", page: "3", questionPage: "2", answerId: uuid(61) }; ctx.api.results.mockReturnValue(new Promise(() => {})); const f = scope.run(useAnalytics)!; await f.changeClass(uuid(30)); expect(ctx.route.query).toMatchObject({ classId: uuid(30), page: "1", questionPage: "2" }); expect(ctx.route.query).not.toHaveProperty("answerId"); });
 it("不能通过深链读取当前页没有的答案", async () => { ctx.route.query = { view: "matrix", answerId: uuid(99) }; const f = scope.run(useAnalytics)!; await flush(); expect(f.selection.value).toBeNull(); expect(ctx.grading.answer).not.toHaveBeenCalled(); });
 
-it("父任务在同一身份和同一编号刷新时保留已读取分析", async () => { const f = scope.run(useAnalytics)!; await flush(); const original = f.overview.value; ctx.task.value = task(); await flush(); expect(f.overview.value).toBe(original); expect(f.asOf.value).toBe(time); });
+it("父任务在同一身份和同一编号刷新时保留两个数据包", async () => {
+  const f = scope.run(useAnalytics)!;
+  await flush();
+  const overview = f.overview.value, page = f.results.value;
+  ctx.task.value = task();
+  await flush();
+  expect(f.overview.value).toBe(overview);
+  expect(f.results.value).toBe(page);
+  expect(ctx.api.analysis).toHaveBeenCalledTimes(1);
+  expect(ctx.api.results).toHaveBeenCalledTimes(1);
+});
