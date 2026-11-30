@@ -89,14 +89,21 @@ def checked_result(result, candidates):
 
 
 def prepared_image(data):
-    with Image.open(BytesIO(data)) as source:
-        source.load()
-        image = source.convert("RGB")
-        image.thumbnail((2000, 2000))
-        output = BytesIO()
-        image.save(output, format="JPEG", quality=88)
-        image.close()
-    return "data:image/jpeg;base64," + base64.b64encode(output.getvalue()).decode("ascii")
+    with Image.open(BytesIO(data)) as source, BytesIO() as output:
+        mode = "RGBA" if source.has_transparency_data else "RGB"
+        with source.convert(mode) as image:
+            image.thumbnail((2000, 2000))
+            if mode == "RGBA":
+                # JPEG cannot preserve transparency. Composite before dropping alpha.
+                with (
+                    Image.new("RGB", image.size, "white") as background,
+                    image.getchannel("A") as alpha,
+                ):
+                    background.paste(image, mask=alpha)
+                    background.save(output, format="JPEG", quality=88)
+            else:
+                image.save(output, format="JPEG", quality=88)
+        return "data:image/jpeg;base64," + base64.b64encode(output.getvalue()).decode("ascii")
 
 
 class MatchingProvider:

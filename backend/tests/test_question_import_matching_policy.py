@@ -2,12 +2,16 @@
 
 import copy
 import json
+from base64 import b64decode
 from dataclasses import replace
+from io import BytesIO
 
 import httpx
 import pytest
+from PIL import Image, features
 from psycopg.types.json import Jsonb
 
+from app.config import Settings
 from app.modules.question_import_jobs.provider import (
     MAX_AI_KNOWLEDGE_POINTS,
     MatchingFailure,
@@ -61,6 +65,50 @@ def completed_response(value):
             "usage": {"prompt_tokens": 3, "completion_tokens": 2, "total_tokens": 5},
         },
     )
+
+
+@pytest.mark.parametrize(
+    ("mode", "image_format"),
+    [("RGBA", "PNG"), ("P", "PNG"), ("RGBA", "WEBP"), ("RGB", "PNG")],
+)
+def test_provider_sends_readable_diagram_as_jpeg(mode, image_format):
+    if image_format == "WEBP" and not features.check("webp"):
+        pytest.skip("Pillow was built without WebP support")
+
+    opaque_color = (40, 100, 160)
+    backgrounds = {"RGBA": (0, 0, 0, 0), "P": 0, "RGB": opaque_color}
+    ink = {"RGBA": (0, 0, 0, 255), "P": 1, "RGB": (0, 0, 0)}
+    with Image.new(mode, (64, 64), backgrounds[mode]) as source, BytesIO() as buffer:
+        if mode == "P":
+            source.putpalette([0, 0, 0] * 256)
+            source.info["transparency"] = 0
+        source.paste(ink[mode], (8, 24, 56, 40))
+        options = {"lossless": True} if image_format == "WEBP" else {}
+        source.save(buffer, format=image_format, **options)
+        data = buffer.getvalue()
+
+    captured = []
+
+    def transport(request):
+        parts = json.loads(request.content)["messages"][1]["content"]
+        captured.extend(part["image_url"]["url"] for part in parts if part["type"] == "image_url")
+        return completed_response(output(1))
+
+    provider = MatchingProvider(
+        Settings(db_dsn="", matching_api_key="test-only"),
+        transport=httpx.MockTransport(transport),
+    )
+    result = provider.match(
+        {}, [candidate(0)], [{"mediaId": "diagram", "fields": ["stem.0"], "data": data}]
+    )
+    assert len(captured) == result["usage"]["callCount"] == 1
+    prefix, encoded = captured[0].split(",", 1)
+    assert prefix == "data:image/jpeg;base64"
+    with Image.open(BytesIO(b64decode(encoded))) as jpeg:
+        assert jpeg.format == "JPEG" and jpeg.mode == "RGB"
+        expected_background = opaque_color if mode == "RGB" else (255, 255, 255)
+        assert jpeg.getpixel((4, 4)) == pytest.approx(expected_background, abs=5)
+        assert jpeg.getpixel((32, 32)) == pytest.approx((0, 0, 0), abs=5)
 
 
 @pytest.mark.parametrize("count", [0, 1, 2, 3])
