@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useDragScroll } from "./drag-scroll";
-import type { DistributionBand, ResultCell, ResultRow, StudentResultSort, TaskResultsPage } from "./types";
+import { formatHundredScore } from "./model";
+import type { AnalysisStats, DistributionBand, ResultCell, ResultRow, StudentResultSort, TaskResultsPage } from "./types";
 
 const props = defineProps<{
   results?: Pick<TaskResultsPage, "items" | "questions" | "total">;
   distribution?: DistributionBand[];
+  summary?: Pick<AnalysisStats, "average" | "max" | "min">;
   fullScore: number;
   selectedId?: string;
   sort?: StudentResultSort;
@@ -27,6 +29,11 @@ const rows = computed(() => props.results?.items ?? []);
 const graded = computed(() => rows.value.filter(row => row.totalScore !== null).length);
 const selected = computed(() => rows.value.find(row => row.taskStudentId === props.selectedId && row.totalScore !== null));
 const distributionCount = computed(() => props.distribution?.reduce((total, band) => total + band.count, 0) ?? 0);
+const summaryMetrics = [
+  { key: "average", label: "平均分" },
+  { key: "max", label: "最高分" },
+  { key: "min", label: "最低分" },
+] as const;
 const nameCounts = computed(() => {
   const counts = new Map<string, number>();
   for (const { student } of rows.value) {
@@ -142,6 +149,15 @@ watch([scroller, sentinel, shouldLoad], ([root, target, active], _, onCleanup) =
             <strong>{{ band.count }} 人</strong>
           </li>
         </ul>
+        <section v-if="summary" class="scores-summary" aria-label="整体统计" data-testid="student-score-summary">
+          <h4>整体统计 <small>百分制</small></h4>
+          <dl>
+            <div v-for="{ key, label } in summaryMetrics" :key="key">
+              <dt>{{ label }}</dt>
+              <dd>{{ formatHundredScore(summary[key], fullScore) ?? '—' }}</dd>
+            </div>
+          </dl>
+        </section>
       </section>
     </div>
     <section v-if="selected" class="student-losses" data-testid="student-score-losses" aria-label="学生失分重点">
@@ -195,6 +211,12 @@ watch([scroller, sentinel, shouldLoad], ([root, target, active], _, onCleanup) =
 .distribution-band strong { min-width: 3em; color: #315c57; text-align: right; }
 .distribution-track { height: 8px; overflow: hidden; background: #e0ebe8; border-radius: 4px; }
 .distribution-track i { display: block; height: 100%; background: #278379; border-radius: inherit; }
+.scores-summary { margin-top: 14px; padding-top: 10px; border-top: 1px solid #dce8e4; }
+.scores-summary h4 { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; margin: 0; color: #294b47; font-size: 13px; }
+.scores-summary h4 small { color: #526870; font-size: 11px; font-weight: 400; }
+.scores-summary dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 8px 0 0; }
+.scores-summary dt { color: #526870; font-size: 11px; }
+.scores-summary dd { margin: 2px 0 0; color: #315c57; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .scores-axis-row, .scores-row {
   display: grid;
   grid-template-columns: clamp(72px, 19%, 168px) minmax(0, 1fr);

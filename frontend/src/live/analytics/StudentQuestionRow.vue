@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { answerLabels, gradingLabels } from "../tasks/model";
-import { cellLabel } from "./model";
+import { cellLabel, formatHundredScore } from "./model";
 import type { ResultCell, ResultQuestionHeader, ResultRow } from "./types";
 
-const props = defineProps<{ row: ResultRow; questions: ResultQuestionHeader[]; selectedQuestionId?: string }>();
+const props = defineProps<{ row: ResultRow; questions: ResultQuestionHeader[]; fullScore: number; selectedQuestionId?: string }>();
 const emit = defineEmits<{ inspect: [row: ResultRow, cell: ResultCell] }>();
 const scroller = ref<HTMLElement>();
 const viewportWidth = ref(0);
@@ -12,13 +12,13 @@ const scrollLeft = ref(0);
 const isDragging = ref(false);
 const overscan = 8;
 const dragThreshold = 5;
-const percent = new Intl.NumberFormat("zh-CN", { style: "percent", maximumFractionDigits: 2 });
 let pointerStart: { id: number; x: number; scrollLeft: number } | undefined;
 let ignoreMouseClick = false;
 
 const status = computed(() => props.row.answerStatus === "submitted"
   ? gradingLabels[props.row.gradingStatus]
   : answerLabels[props.row.answerStatus]);
+const total = computed(() => formatHundredScore(props.row.totalScore, props.fullScore));
 const cellWidth = computed(() => Math.max(22, Math.min(30, Math.floor(viewportWidth.value / Math.max(1, props.questions.length)))));
 const stripWidth = computed(() => props.questions.length * cellWidth.value);
 const canDrag = computed(() => stripWidth.value > viewportWidth.value);
@@ -27,9 +27,10 @@ const end = computed(() => Math.min(props.questions.length, Math.ceil((scrollLef
 const cells = computed(() => props.questions.slice(first.value, end.value).map((question, index) => {
   const cell = props.row.cells[first.value + index]!;
   const rate = cell.score !== null && question.fullScore > 0 ? cell.score / question.fullScore : undefined;
-  const description = cellLabel(cell);
+  const converted = formatHundredScore(cell.score, question.fullScore);
+  const description = cellLabel(cell, converted ?? "—");
   const score = cell.score === null ? description
-    : `${cell.score} / ${question.fullScore}分${rate === undefined ? "" : ` · ${percent.format(rate)}`}${cell.answerState === "unanswered" ? " · 未作答" : ""}`;
+    : `${converted === null ? "" : `百分制 ${converted} · `}原始 ${cell.score} / ${question.fullScore}分${cell.answerState === "unanswered" ? " · 未作答" : ""}`;
   return { question, cell, rate, tone: scoreTone(cell, rate), description, score };
 }));
 
@@ -125,7 +126,8 @@ watch([() => props.selectedQuestionId, viewportWidth], ([id, width]) => {
         <strong>{{ row.student.name }}</strong>
         <small>{{ row.student.className }} · {{ row.student.number }}</small>
       </div>
-      <strong v-if="row.totalScore !== null" class="matrix-total" :title="`总分 ${row.totalScore}分`">{{ row.totalScore }}分</strong>
+      <strong v-if="row.totalScore !== null" class="matrix-total" data-testid="matrix-total-score"
+        :title="`${total === null ? '' : `百分制总分 ${total} · `}原始 ${row.totalScore} / ${fullScore}分`">{{ total ?? '—' }}</strong>
       <span v-else class="matrix-status" :class="`status-${row.gradingStatus}`">{{ status }}</span>
     </div>
     <div ref="scroller" class="questions-scroll" :class="{ 'can-drag': canDrag, 'is-dragging': isDragging }"

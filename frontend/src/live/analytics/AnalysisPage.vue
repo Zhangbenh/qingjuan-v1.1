@@ -95,7 +95,7 @@ watch(() => f.selection.value?.row.taskStudentId, id => {
     <el-skeleton v-if="f.loading.value && !f.overview.value && !f.results.value" :rows="7" animated />
     <el-card v-if="task && (f.overview.value || f.results.value)" shadow="never" class="analysis-card">
       <StudentScoresView :results="f.results.value ?? undefined" :full-score="task.paper.fullScore"
-        :distribution="f.overview.value?.distribution" :selected-id="selectedStudentId"
+        :distribution="f.overview.value?.distribution" :summary="f.overview.value?.stats" :selected-id="selectedStudentId"
         :sort="f.location.value.scoreSort" :has-more="f.scoresHasMore.value" :loading-more="f.scoresLoading.value"
         :load-error="f.scoreError.value"
         @sort-change="sort => f.navigate({ scoreSort: sort === 'number' ? undefined : sort, page: 1, answerId: undefined })"
@@ -124,8 +124,8 @@ watch(() => f.selection.value?.row.taskStudentId, id => {
         @retry="f.loadPaper"
       />
     </template>
-    <el-card v-if="f.details.value || f.detailError.value" shadow="never" class="analysis-card">
-      <StudentQuestionMatrix v-if="f.details.value" :results="f.details.value"
+    <el-card v-if="task && (f.details.value || f.detailError.value)" shadow="never" class="analysis-card">
+      <StudentQuestionMatrix v-if="f.details.value" :results="f.details.value" :full-score="task.paper.fullScore"
         :selected-student-id="f.location.value.matrixDisplay === 'table' ? f.selection.value?.row.taskStudentId : undefined"
         :selected-question-id="f.location.value.matrixDisplay === 'table' ? f.selection.value?.cell.paperItemId : undefined"
         :has-more="f.detailsHasMore.value" :loading-more="f.detailLoading.value" :load-error="f.detailError.value"

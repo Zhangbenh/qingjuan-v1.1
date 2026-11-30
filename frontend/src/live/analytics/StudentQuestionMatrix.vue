@@ -5,6 +5,7 @@ import type { ResultCell, ResultRow, StudentResultSort, TaskResultsPage } from "
 
 const props = defineProps<{
   results: Pick<TaskResultsPage, "questions" | "items" | "total">;
+  fullScore: number;
   selectedStudentId?: string;
   selectedQuestionId?: string;
   hasMore?: boolean;
@@ -48,6 +49,7 @@ watch([scroller, sentinel, shouldObserve], ([root, target, active], _, onCleanup
       </ul>
       <div class="matrix-range">
         <span class="matrix-drag-hint">每行可左右拖动</span>
+        <span>百分制</span>
         <span v-if="questionCount">共 {{ questionCount }} 题</span>
         <select aria-label="成绩明细排序" :value="sort ?? 'number'"
           @change="emit('sort-change', ($event.target as HTMLSelectElement).value as StudentResultSort)">
@@ -61,7 +63,8 @@ watch([scroller, sentinel, shouldObserve], ([root, target, active], _, onCleanup
     <div v-else ref="scroller" class="matrix-scroll" data-testid="matrix-scroll" role="region" tabindex="0" aria-label="逐题得分率">
       <ol class="matrix-list" role="list">
         <StudentQuestionRow v-for="row in results.items" :key="row.taskStudentId" :row="row"
-          :questions="results.questions" :selected-question-id="selectedStudentId === row.taskStudentId ? selectedQuestionId : undefined"
+          :questions="results.questions" :full-score="fullScore"
+          :selected-question-id="selectedStudentId === row.taskStudentId ? selectedQuestionId : undefined"
           @inspect="(student, cell) => emit('inspect', student, cell)" />
       </ol>
       <div v-if="hasMore || loadingMore || loadError" ref="sentinel" class="matrix-load-status">
@@ -82,7 +85,7 @@ watch([scroller, sentinel, shouldObserve], ([root, target, active], _, onCleanup
 .matrix-legend { list-style: none; gap: 5px 10px; padding: 0; margin: 0; }
 .matrix-legend li { display: inline-flex; align-items: center; gap: 4px; color: #536a72; font-size: 11px; white-space: nowrap; }
 .matrix-legend i { width: 10px; height: 10px; border: 1px solid #173e3824; border-radius: 2px; background: var(--score-color); }
-.matrix-range { display: flex; align-items: center; gap: 10px; margin-left: auto; color: #536a72; font-size: 12px; white-space: nowrap; }
+.matrix-range { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-left: auto; color: #536a72; font-size: 12px; white-space: nowrap; }
 .matrix-range select { max-width: 100%; padding: 3px 5px; border: 1px solid #d6e1de; border-radius: 4px; color: #385962; background: #fff; font: inherit; }
 .matrix-drag-hint { display: none; }
 .matrix-details:has(.can-drag) .matrix-drag-hint { display: inline; }

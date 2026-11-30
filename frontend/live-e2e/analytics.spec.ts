@@ -85,10 +85,18 @@ test("任务分析在同一页按顺序显示区间分布、逐题表现和成�
   const scores = overview.getByTestId("student-score-chart");
   const distribution = scores.getByTestId("student-score-distribution");
   const bands = distribution.getByTestId("student-score-distribution-band");
+  const summary = scores.getByTestId("student-score-summary");
   await expect(bands).toHaveCount(5);
   expect(await bands.evaluateAll(elements => elements.map(element => [
     Number(element.getAttribute("data-lower-rate")), Number(element.getAttribute("data-count")),
   ]))).toEqual(data.distribution.map((band: any) => [band.lowerRate, band.count]));
+  await expect(summary).toBeVisible();
+  for (const label of ["平均分", "最高分", "最低分"]) {
+    await expect(summary.getByText(label, { exact: true })).toBeVisible();
+  }
+  await expect(summary.getByText(/^80\s*分$/)).toHaveCount(3);
+  const [lastBandBounds, summaryBounds] = await Promise.all([bands.last().boundingBox(), summary.boundingBox()]);
+  expect(summaryBounds!.y).toBeGreaterThanOrEqual(lastBandBounds!.y + lastBandBounds!.height);
   const chart = overview.getByTestId("question-performance-chart");
   const questionHeading = overview.getByRole("heading", { name: "逐题表现", exact: true });
   const matrix = overview.getByTestId("live-analysis-matrix");
@@ -155,7 +163,9 @@ test("任务分析在同一页按顺序显示区间分布、逐题表现和成�
   await expect(distribution).toBeVisible();
   await expect(bands).toHaveCount(5);
   expect(await bands.evaluateAll(elements => elements.map(element => element.getAttribute("data-count")))).toEqual(["0", "0", "0", "0", "0"]);
+  await expect(summary.getByText("—", { exact: true })).toHaveCount(3);
   await expect(matrix.getByTestId("matrix-student-row").first()).toBeVisible();
+  await expect(matrix.getByTestId("matrix-total-score")).toHaveCount(0);
   await page.screenshot({ path: "test-results/analysis-empty.png", fullPage: true, animations: "disabled" });
   await firstQuestion.click();
   await expect(firstDialog).toContainText("暂无评分");
@@ -320,6 +330,10 @@ test("学生得分率和成绩明细都可打开同一份只读作答", async ({
   await expect(rows.filter({ has: page.getByTestId("student-score-not-graded") }).getByTestId("student-score-bar")).toHaveCount(0);
 
   const gradedName = fixture.students[2].name as string;
+  const gradedMatrixRow = matrix.getByTestId("matrix-student-row").filter({ has: page.getByText(gradedName, { exact: true }) });
+  const matrixTotal = gradedMatrixRow.getByTestId("matrix-total-score");
+  await expect(matrixTotal).toHaveText(/^80\s*分$/);
+  await expect(matrixTotal).toHaveAttribute("title", /百分制总分\s*80\s*分.*原始\s*20\s*\/\s*25\s*分/);
   const gradedRow = rows.filter({ has: page.getByTestId("student-score-name").and(page.getByText(gradedName, { exact: true })) });
   const name = gradedRow.getByTestId("student-score-name");
   const bar = gradedRow.getByTestId("student-score-bar");
@@ -341,6 +355,7 @@ test("学生得分率和成绩明细都可打开同一份只读作答", async ({
   const readsBeforeDetail = resultReads;
   await matrix.getByRole("button", { name: `${gradedName} 第1题 0分`, exact: true }).click();
   await expect(drawer.getByRole("heading", { name: `${gradedName} · 第1题`, exact: true })).toBeVisible();
+  await expect(drawer).toContainText(/正式得分\s*0\s*\/\s*5\s*分/);
   await page.keyboard.press("Escape");
   await expect(drawer).toBeHidden();
   await expect(losses).toBeHidden();
@@ -390,8 +405,10 @@ test("颜色矩阵区分正式得分、待阅和未交；只读答案核查不�
   await expect(empty).toHaveText(/^\d+$/);
   await expect(zero).toHaveClass(/\bscore-zero\b/);
   await expect(zero).toHaveText("1");
-  await expect(zero).toHaveAttribute("title", /0\s*\/\s*5\s*分/);
+  await expect(zero).toHaveAttribute("title", /百分制\s*0\s*分.*原始\s*0\s*\/\s*5\s*分/);
   await expect(zero).toHaveAttribute("data-score-rate", "0");
+  await expect(full).toHaveAccessibleName(/100\s*分$/);
+  await expect(full).toHaveAttribute("title", /百分制\s*100\s*分.*原始\s*5\s*\/\s*5\s*分/);
   await expect(full).toHaveAttribute("data-score-rate", "100");
   expect(await pending.getAttribute("data-score-rate")).toBeNull();
   expect(await empty.getAttribute("data-score-rate")).toBeNull();
@@ -448,6 +465,8 @@ test("矩阵进入阅卷明确改分，再回原分析位置刷新统计和矩�
   expect(answer.gradingDraft).toBeNull();
   const results = await read(page, `results?pageSize=100&classId=${row.classId}`);
   expect(results.items.find((item: any) => item.taskStudentId === row.taskStudentId).totalScore).toBe(24);
+  const updatedMatrixRow = page.getByTestId("matrix-student-row").filter({ has: page.getByText(row.name, { exact: true }) });
+  await expect(updatedMatrixRow.getByTestId("matrix-total-score")).toHaveText(/^96\s*分$/);
   await page.reload();
   await expect(page.getByTestId("live-analysis-inspector")).toContainText("5分");
   expect(new URL(page.url()).searchParams.get("classId")).toBe(row.classId);
@@ -775,7 +794,7 @@ test("学生逐行独立横拖，超长试卷和后续学生仍能定位作答",
   const matrix = page.getByTestId("live-analysis-matrix");
   const rows = matrix.getByTestId("matrix-student-row");
   const row = (name: string) => rows.filter({ has: page.getByText(name, { exact: true }) });
-  const question = (student: string, order: number, score: number) => row(student).getByRole("button", { name: `${student} 第${order}题 ${score}分`, exact: true });
+  const question = (student: string, order: number, scoreOutOf100: number) => row(student).getByRole("button", { name: `${student} 第${order}题 ${scoreOutOf100}分`, exact: true });
   const strip = (student: string) => row(student).getByTestId("student-question-scroll");
   const first = "容量学生1", second = "容量学生2", last = "容量学生100";
   const firstStrip = strip(first), secondStrip = strip(second);
@@ -807,8 +826,8 @@ test("学生逐行独立横拖，超长试卷和后续学生仍能定位作答",
   await expect(drawer).toBeHidden();
   expect(new URL(page.url()).searchParams.has("answerId")).toBe(false);
   await firstStrip.evaluate(element => { element.scrollLeft = element.scrollWidth; });
-  await expect(question(first, 70, 2.5)).toHaveText("70");
-  await expect(question(first, 70, 2.5)).toHaveAttribute("data-score-rate", "50");
+  await expect(question(first, 70, 50)).toHaveText("70");
+  await expect(question(first, 70, 50)).toHaveAttribute("data-score-rate", "50");
   await matrix.screenshot({ path: "artifacts/task-analysis/matrix-70-questions.png", animations: "disabled" });
 
   simulated = simulatePaper(999, 981);
@@ -826,10 +845,10 @@ test("学生逐行独立横拖，超长试卷和后续学生仍能定位作答",
 
   await firstStrip.evaluate(element => { element.scrollLeft = element.scrollWidth; });
   await expect(question(first, 999, 0)).toHaveText("999");
-  const partial = question(first, 981, 2.5);
+  const partial = question(first, 981, 50);
   await expect(partial).toHaveClass(/\bscore-partial\b/);
   await expect(partial).toHaveAttribute("data-score-rate", "50");
-  await expect(partial).toHaveAttribute("title", /2\.5\s*\/\s*5\s*分/);
+  await expect(partial).toHaveAttribute("title", /百分制\s*50\s*分.*原始\s*2\.5\s*\/\s*5\s*分/);
   expect(await secondStrip.evaluate(element => element.scrollLeft)).toBe(0);
   await scroll.scrollIntoViewIfNeeded();
   await scroll.evaluate(element => { element.scrollTop = element.scrollHeight - element.clientHeight; });

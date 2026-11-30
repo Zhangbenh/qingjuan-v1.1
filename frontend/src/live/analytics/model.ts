@@ -53,9 +53,19 @@ export function assertResults(value: unknown, task: TaskDetail, location: Studen
 
   } catch { invalidAnalysis(); }
 }
-export function cellLabel(cell: ResultCell): string {
+const hundredScore = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 });
+
+export function formatHundredScore(score: number | null, fullScore: number): string | null {
+  if (score === null || fullScore <= 0) return null;
+  const converted = (score / fullScore) * 100;
+  if (converted > 0 && converted < 0.01) return "<0.01分";
+  if (converted > 99.99 && converted < 100) return ">99.99分";
+  return `${hundredScore.format(converted)}分`;
+}
+
+export function cellLabel(cell: ResultCell, scoreText = `${cell.score}分`): string {
   if (cell.answerState === "not_submitted") return "尚未提交";
-  return `${cell.answerState === "unanswered" ? "未作答·" : ""}${cell.gradingState === "pending" ? "待阅" : `${cell.score}分`}`;
+  return `${cell.answerState === "unanswered" ? "未作答·" : ""}${cell.gradingState === "pending" ? "待阅" : scoreText}`;
 }
 export function stemSummary(stem: QuestionAnalysisStem): string { return stem.filter(block => block.type === "text").map(block => block.text).join(" ").slice(0, 100) || "图片题干"; }
 type QuestionAnalysisStem = TaskAnalysis["questions"][number]["stem"];
