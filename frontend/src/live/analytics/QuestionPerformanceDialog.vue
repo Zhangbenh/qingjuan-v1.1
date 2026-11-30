@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useId, watch } from "vue";
+import { computed, onBeforeUnmount, ref, shallowRef, useId, watch } from "vue";
 import type { RouteLocationRaw } from "vue-router";
 import AnswerDisplay from "../grading/AnswerDisplay.vue";
 import { liveErrorMessage, StaleSessionError } from "../http";
@@ -29,12 +29,13 @@ const props = defineProps<{
 const emit = defineEmits<{ step: [direction: -1 | 1]; retry: [] }>();
 const session = useLiveSession();
 const api = useAnalyticsApi();
-const scrollArea = ref<HTMLElement>();
+const questionScroll = ref<HTMLElement>();
+const distributionControls = ref<HTMLElement>();
+const respondentsScroll = ref<HTMLElement>();
 const respondentsId = useId();
 const respondentsPageSize = 20;
 const respondentSelection = shallowRef<QuestionRespondentSelection>();
 const respondents = shallowRef<QuestionRespondentsPage>();
-const respondentsPanel = ref<HTMLElement>();
 const respondentsTotal = ref<number>();
 const respondentsPage = ref(1);
 const respondentsLoading = ref(false);
@@ -106,6 +107,7 @@ async function loadRespondents(page = respondentsPage.value) {
   respondentsLoading.value = true;
   respondentsError.value = "";
   respondents.value = undefined;
+  if (respondentsScroll.value) respondentsScroll.value.scrollTop = 0;
   try {
     const result = await api.respondents(task.taskId, questionId, filters, abort.signal);
     if (!current()) return;
@@ -130,7 +132,6 @@ function toggleRespondents(selection: QuestionRespondentSelection) {
   if (wasSelected) return;
   respondentSelection.value = selection;
   void loadRespondents();
-  void nextTick(() => respondentsPanel.value?.scrollIntoView({ block: "nearest" }));
 }
 
 watch([
@@ -138,7 +139,10 @@ watch([
   () => session.workspaceEpoch, () => session.scopeEpoch,
 ], clearRespondents, { flush: "sync" });
 onBeforeUnmount(clearRespondents);
-watch(() => props.question?.paperItemId, () => { if (scrollArea.value) scrollArea.value.scrollTop = 0; });
+watch(() => props.question?.paperItemId, () => {
+  if (questionScroll.value) questionScroll.value.scrollTop = 0;
+  if (distributionControls.value) distributionControls.value.scrollTop = 0;
+});
 </script>
 
 <template>
@@ -152,7 +156,7 @@ watch(() => props.question?.paperItemId, () => { if (scrollArea.value) scrollAre
     destroy-on-close
     @close="clearRespondents"
   >
-    <div v-if="question" ref="scrollArea" class="performance-detail">
+    <div v-if="question" class="performance-detail">
       <div class="performance-summary">
         <span>得分率 <strong>{{ percent(question.rate) }}</strong></span>
         <span>已评分 <strong>{{ question.gradedCount }}/{{ submitted }}</strong></span>
@@ -163,15 +167,15 @@ watch(() => props.question?.paperItemId, () => { if (scrollArea.value) scrollAre
         <el-button link type="primary" @click="emit('retry')">重试读取原卷</el-button>
       </el-alert>
       <div class="performance-panels">
-        <section class="performance-panel">
-          <h3>原题</h3>
-          <BlocksView :blocks="question.stem" />
-          <div v-for="option in content?.options" :key="option.id" class="performance-option">
-            <strong>{{ option.id }}.</strong><BlocksView :blocks="option.content" />
-          </div>
-          <p v-if="question.questionType === 'judge'" class="performance-choices">正确 / 错误</p>
-        </section>
-        <div class="performance-insights">
+        <div ref="questionScroll" class="question-dialog-question-scroll" role="region" aria-label="题目与参考答案" tabindex="0">
+          <section class="performance-panel">
+            <h3>原题</h3>
+            <BlocksView :blocks="question.stem" />
+            <div v-for="option in content?.options" :key="option.id" class="performance-option">
+              <strong>{{ option.id }}.</strong><BlocksView :blocks="option.content" />
+            </div>
+            <p v-if="question.questionType === 'judge'" class="performance-choices">正确 / 错误</p>
+          </section>
           <section class="performance-panel" v-loading="loading">
             <h3>参考答案</h3>
             <template v-if="content">
@@ -184,8 +188,10 @@ watch(() => props.question?.paperItemId, () => { if (scrollArea.value) scrollAre
             </template>
             <p v-else-if="!loading" class="performance-note">暂未读取参考答案</p>
           </section>
-          <section class="performance-panel">
-            <h3>作答分布</h3>
+        </div>
+        <section class="performance-panel performance-distribution-panel" :class="{ 'has-respondents': respondentSelection }">
+          <h3>作答分布</h3>
+          <div ref="distributionControls" class="performance-distribution-controls">
             <div class="performance-counts">
               <button type="button" class="respondents-button" aria-label="已作答学生名单"
                 :aria-expanded="isRespondentSelection('answered')" :aria-controls="isRespondentSelection('answered') ? respondentsId : undefined"
@@ -209,7 +215,9 @@ watch(() => props.question?.paperItemId, () => { if (scrollArea.value) scrollAre
               </li>
             </ul>
             <p v-if="question.questionType === 'multiple' && optionCounts.length" class="performance-note">多选题按选项分别计数。</p>
-            <section v-if="respondentSelection" :id="respondentsId" ref="respondentsPanel" class="respondents-panel" data-testid="question-respondents"
+          </div>
+          <div v-if="respondentSelection" ref="respondentsScroll" class="question-dialog-distribution-scroll" role="region" aria-label="学生名单" tabindex="0">
+            <section :id="respondentsId" class="respondents-panel" data-testid="question-respondents"
               :aria-label="respondentLabel(respondentSelection)" :aria-busy="respondentsLoading">
               <div class="respondents-heading">
                 <h4>{{ respondentLabel(respondentSelection) }}</h4>
@@ -234,8 +242,8 @@ watch(() => props.question?.paperItemId, () => { if (scrollArea.value) scrollAre
                 :current-page="respondentsPage" :page-size="respondentsPageSize" :total="respondentsTotal"
                 layout="prev, pager, next" aria-label="学生名单分页" @current-change="loadRespondents" />
             </section>
-          </section>
-        </div>
+          </div>
+        </section>
       </div>
     </div>
     <template v-if="question" #footer>
@@ -256,7 +264,8 @@ watch(() => props.question?.paperItemId, () => { if (scrollArea.value) scrollAre
   --performance-ui-size: clamp(14px, 1vw, 19px);
   display: flex;
   flex-direction: column;
-  max-height: 94dvh;
+  height: 94dvh;
+  margin-bottom: 0;
 }
 :global(.question-performance-dialog .el-dialog__body) {
   display: flex;
@@ -267,12 +276,20 @@ watch(() => props.question?.paperItemId, () => { if (scrollArea.value) scrollAre
 :global(.question-performance-dialog .el-dialog__header),
 :global(.question-performance-dialog .el-dialog__footer) { flex-shrink: 0; }
 :global(.question-performance-dialog .el-dialog__title) { font-size: calc(var(--performance-text-size) + 3px); }
-.performance-detail { min-width: 0; min-height: 0; overflow-y: auto; padding-right: 3px; font-size: var(--performance-ui-size); }
+.performance-detail { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; font-size: var(--performance-ui-size); }
+.performance-detail > .performance-summary, .performance-detail > .el-alert { flex-shrink: 0; }
 .performance-summary { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 12px 14px; margin-bottom: 16px; border-radius: 6px; background: #eff6f4; color: #536a72; }
 .performance-summary strong { color: #294b47; margin-left: 4px; font-variant-numeric: tabular-nums; }
 .performance-detail > .el-alert { margin-bottom: 12px; }
-.performance-panels { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; gap: 16px; }
-.performance-insights { display: grid; gap: 12px; min-width: 0; }
+.performance-panels { display: grid; flex: 1 1 auto; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 16px; min-height: 0; }
+.question-dialog-question-scroll, .question-dialog-distribution-scroll, .performance-distribution-controls { min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; }
+.question-dialog-question-scroll > .performance-panel + .performance-panel { margin-top: 12px; }
+.question-dialog-question-scroll:focus-visible, .question-dialog-distribution-scroll:focus-visible { outline: 2px solid #0f766e; outline-offset: -2px; }
+.performance-distribution-panel { display: flex; flex-direction: column; min-height: 0; }
+.performance-distribution-panel > h3 { flex-shrink: 0; }
+.performance-distribution-controls { padding: 2px; }
+.has-respondents .performance-distribution-controls { max-height: 52%; }
+.question-dialog-distribution-scroll { flex: 1 1 0; margin-top: 12px; border-top: 1px solid #dfe7e5; }
 .performance-panel { border: 1px solid #dfe7e5; border-radius: 8px; padding: clamp(16px, 1.25vw, 24px); min-width: 0; overflow-wrap: anywhere; }
 .performance-panel :deep(.block-text), .performance-panel :deep(.real-answer-display) { font-size: var(--performance-text-size); }
 .performance-panel :deep(.question-image img) { max-height: clamp(320px, 47dvh, 560px); }
@@ -293,7 +310,7 @@ h3 { color: #294b47; font-size: var(--performance-text-size); margin: 0 0 12px; 
 .performance-track > span { display: block; height: 100%; border-radius: inherit; background: #829aa5; }
 .is-reference .performance-track > span { background: #18847b; }
 .performance-reference-tag { grid-column: 2 / -1; justify-self: start; color: #0f766e; font-size: .9em; }
-.respondents-panel { margin-top: 16px; padding-top: 12px; border-top: 1px solid #dfe7e5; }
+.respondents-panel { padding-top: 12px; }
 .respondents-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; color: #536a72; }
 .respondents-heading h4 { margin: 0; color: #294b47; font-size: inherit; }
 .respondents-panel > .el-alert { margin-top: 8px; }
@@ -304,10 +321,7 @@ h3 { color: #294b47; font-size: var(--performance-text-size); margin: 0 0 12px; 
 .performance-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; width: 100%; }
 .performance-footer > div { display: flex; gap: 8px; }
 .performance-footer .el-button { height: auto; min-height: 36px; font-size: var(--performance-ui-size); }
-@media (min-width: 1024px) {
-  :global(.question-performance-dialog) { min-height: min(62dvh, 660px); }
-}
 @media (max-width: 760px) {
-  .performance-panels { grid-template-columns: minmax(0, 1fr); }
+  .performance-panels { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); }
 }
 </style>

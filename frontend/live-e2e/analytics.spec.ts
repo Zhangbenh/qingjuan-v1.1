@@ -139,6 +139,7 @@ test("任务分析概览按真实数据绘制逐题图表，柱子和题号可�
 });
 
 test("题目人数可按需打开真实学生名单，保持班级范围和各选项独立计数", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 820 });
   await login(page);
   const chart = page.getByTestId("question-performance-chart");
   const firstDialog = page.getByRole("dialog", { name: "第1题 · 单选题", exact: true });
@@ -175,7 +176,14 @@ test("题目人数可按需打开真实学生名单，保持班级范围和各�
 
   await page.goto(analysisPath());
   await chart.getByRole("button", { name: /^第1题/ }).click();
+  const questionPane = firstDialog.locator(".question-dialog-question-scroll");
+  const distributionPane = firstDialog.locator(".question-dialog-distribution-scroll");
+  const originalHeading = questionPane.getByRole("heading", { name: "原题", exact: true });
   const optionA = firstDialog.getByRole("button", { name: /选项 A 学生名单/ });
+  await optionA.click({ trial: true });
+  await expect(questionPane).toHaveAttribute("role", "region");
+  await expect(originalHeading).toBeInViewport();
+  const originalTop = (await originalHeading.boundingBox())!.y;
   await expect(optionA).toHaveAttribute("aria-expanded", "false");
   await expect(list).toBeHidden();
   expect(listRequests).toBe(0);
@@ -185,6 +193,34 @@ test("题目人数可按需打开真实学生名单，保持班级范围和各�
   expect(firstPage.total).toBe(22);
   expect(firstPage.items).toHaveLength(20);
   await expect(list.getByText(firstPage.items[0]!.name, { exact: true })).toBeVisible();
+  await expect(distributionPane).toHaveAttribute("role", "region");
+  await expect(originalHeading).toBeInViewport();
+  expect((await originalHeading.boundingBox())!.y).toBeCloseTo(originalTop, 0);
+  const questionBounds = (await questionPane.boundingBox())!;
+  const distributionBounds = (await distributionPane.boundingBox())!;
+  expect(questionBounds.x + questionBounds.width).toBeLessThan(distributionBounds.x);
+  const optionTop = (await optionA.boundingBox())!.y;
+
+  // Simulate a long original question alongside the real 20-row roster.
+  const stem = questionPane.locator(".blocks-view").first();
+  await stem.evaluate(element => { element.style.minHeight = "1000px"; });
+  await questionPane.evaluate(element => { element.scrollTop = 0; });
+  await distributionPane.evaluate(element => { element.scrollTop = 0; });
+  await distributionPane.hover();
+  await page.mouse.wheel(0, 220);
+  await expect.poll(() => distributionPane.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  expect(await questionPane.evaluate(element => element.scrollTop)).toBe(0);
+  expect((await originalHeading.boundingBox())!.y).toBeCloseTo(originalTop, 0);
+  expect((await optionA.boundingBox())!.y).toBeCloseTo(optionTop, 0);
+
+  const rosterOffset = await distributionPane.evaluate(element => element.scrollTop);
+  await questionPane.hover();
+  await page.mouse.wheel(0, 220);
+  await expect.poll(() => questionPane.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  expect(await distributionPane.evaluate(element => element.scrollTop)).toBe(rosterOffset);
+  await stem.evaluate(element => { element.style.removeProperty("min-height"); });
+  await questionPane.evaluate(element => { element.scrollTop = 0; });
+
   const next = list.getByRole("button", { name: "下一页", exact: true });
   const secondPage = await respondentsAfter(() => next.click(), 1, "option", { optionId: "A", currentPage: 2 });
   expect(secondPage.total).toBe(22);
