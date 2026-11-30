@@ -3,7 +3,7 @@ import { ref, watch } from "vue";
 import PageHeading from "../../shared/components/PageHeading.vue";
 import { useImportJobList } from "./flow";
 import { useImportBooks } from "./books-flow";
-import { importJobLabels, importMatchingPaused, importMatchingStatusLabel } from "./types";
+import { importJobLabels, importJobStatusLabel, importJobWaitingForProvider, importMatchingPaused } from "./types";
 const { filters, data, loading, error, paused, load, search } = useImportJobList();
 const books = useImportBooks(), bookId = ref(""), status = ref("");
 watch(filters, (value) => { bookId.value = value.bookId ?? ""; status.value = value.status ?? ""; }, { immediate: true });
@@ -17,7 +17,7 @@ void books.load();
       <el-table :data="data?.items ?? []" v-loading="loading" empty-text="暂无AI匹配导入批次"><el-table-column label="册书" min-width="210"><template #default="{row}">{{ row.book.subject }} · {{ row.book.gradeLevel }}年级 · {{ row.book.name }}</template></el-table-column>
         <el-table-column label="匹配状态" width="140">
           <template #default="{ row }">
-            <el-tag :type="importMatchingPaused(row.status, row.matchingAvailable) ? 'warning' : undefined">{{ importMatchingStatusLabel(row.status, row.matchingAvailable) }}</el-tag>
+            <el-tag :type="importJobWaitingForProvider(row) || importMatchingPaused(row.status, row.matchingAvailable) ? 'warning' : undefined">{{ importJobStatusLabel(row) }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="questionCount" label="总题量" width="90" /><el-table-column prop="draftCount" label="待校对" width="85" /><el-table-column prop="activeCount" label="已确认" width="90" /><el-table-column label="创建时间" min-width="170"><template #default="{row}">{{ new Date(row.createdAt).toLocaleString('zh-CN') }}</template></el-table-column><el-table-column label="操作" width="180"><template #default="{row}"><div class="import-job-actions"><router-link v-if="row.draftCount > 0" :to="{ path: `/live/teacher/questions/imports/${row.id}`, query: { reviewView: 'draft' } }" class="continue-review">继续校对</router-link><router-link :to="`/live/teacher/questions/imports/${row.id}`">{{ row.draftCount > 0 ? '查看全部' : '查看校对' }}</router-link></div></template></el-table-column>

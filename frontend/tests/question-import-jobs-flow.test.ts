@@ -6,8 +6,9 @@ vi.mock("../src/live/session", () => ({ useLiveSession: () => ctx.session }));
 vi.mock("../src/live/question-imports/api", () => ({ useQuestionImportJobsApi: () => ctx.api }));
 vi.mock("vue-router", () => ({ useRoute: () => ctx.route, useRouter: () => ({ replace: ctx.replace }) }));
 import { useImportJob, useImportJobList } from "../src/live/question-imports/flow";
+import { importJobStatusLabel, type ImportJobStatus } from "../src/live/question-imports/types";
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const job = (n = 1, status = "completed", matchingAvailable = true) => ({ id: id(n), status, questionCount: 1, items: [], matchingAvailable });
+const job = (n = 1, status: ImportJobStatus = "completed", matchingAvailable = true) => ({ id: id(n), status, questionCount: 1, items: [], matchingAvailable });
 function deferred<T>() { let resolve!: (v: T) => void; const promise = new Promise<T>((yes) => { resolve = yes; }); return { promise, resolve }; }
 let scope: EffectScope;
 beforeEach(() => {
@@ -49,6 +50,43 @@ describe("批次读取与主动匹配流程", () => {
     expect(flow.job.value?.matchingAvailable).toBe(false);
     await vi.advanceTimersByTimeAsync(10000);
     expect(ctx.api.get).toHaveBeenCalledTimes(3);
+  });
+  it("供应商冷却时以 12 秒静默探测，普通待匹配批次继续原轮询间隔", async () => {
+    const cooling = { ...job(1, "running"), error: { code: "MATCHING_PROVIDER_COOLDOWN", message: "供应商正在恢复" } };
+    const unavailable = { ...cooling, ...job(2, "queued", false) };
+    const page = (items: ReturnType<typeof job>[]) => ({ items, page: 1, pageSize: 20, total: items.length });
+    expect(importJobStatusLabel(cooling)).toBe("等待 AI 恢复");
+    expect(importJobStatusLabel(unavailable)).toBe("匹配暂停");
+    expect(importJobStatusLabel({ ...cooling, status: "failed" })).toBe("匹配失败");
+
+    ctx.api.get.mockResolvedValueOnce(cooling);
+    ctx.api.list.mockResolvedValueOnce(page([cooling, unavailable]));
+    const detail = scope.run(() => useImportJob())!;
+    const list = scope.run(() => useImportJobList())!;
+    await flush();
+
+    const detailRead = deferred<ReturnType<typeof job>>();
+    const listRead = deferred<ReturnType<typeof page>>();
+    ctx.api.get.mockReturnValueOnce(detailRead.promise);
+    ctx.api.list.mockReturnValueOnce(listRead.promise);
+    await vi.advanceTimersByTimeAsync(11_999);
+    expect(ctx.api.get).toHaveBeenCalledTimes(1);
+    expect(ctx.api.list).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ctx.api.get).toHaveBeenCalledTimes(2);
+    expect(ctx.api.list).toHaveBeenCalledTimes(2);
+    expect(detail.loading.value).toBe(false);
+    expect(list.loading.value).toBe(false);
+    expect(detail.job.value?.error).toEqual(cooling.error);
+
+    detailRead.resolve(job(1, "running"));
+    listRead.resolve(page([cooling, job(3, "queued")]));
+    await flush();
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(ctx.api.get).toHaveBeenCalledTimes(3);
+    expect(ctx.api.list).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(ctx.api.list).toHaveBeenCalledTimes(3);
   });
   it("同用户核验不丢批次；确认换人清空，迟到响应不回填", async () => {
     const flow = scope.run(() => useImportJob())!; await flush();

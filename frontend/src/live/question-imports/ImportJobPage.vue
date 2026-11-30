@@ -8,12 +8,13 @@ import QuestionPreview from "../questions/QuestionPreview.vue";
 import ImportReviewDetail from "./ImportReviewDetail.vue";
 import { useImportJob } from "./flow";
 import { useImportReview, type ReviewRow } from "./review-flow";
-import { importJobPending, importMatchingPaused, importMatchingPending, importMatchingStatusLabel, importQuestionState, type ImportItemStatus } from "./types";
+import { importJobPending, importJobStatusLabel, importJobWaitingForProvider, importMatchingPaused, importMatchingPending, importMatchingStatusLabel, importQuestionState, type ImportItemStatus } from "./types";
 import { useLiveSession } from "../session";
 
 const route = useRoute(), router = useRouter();
 const session = useLiveSession();
 const { job, loading, saving, error, notice, paused, busy, pendingRun, load, run } = useImportJob();
+const waitingForProvider = computed(() => !!job.value && importJobWaitingForProvider(job.value));
 const review = useImportReview(job, { onSaved: load });
 const pageElement = ref<HTMLElement | null>(null);
 const questionElements = new Map<string, HTMLElement>();
@@ -117,6 +118,7 @@ function confirmHint(row: ReviewRow) {
 }
 function emptyPointHint(status: ImportItemStatus, matchingAvailable: boolean) {
   if (importMatchingPaused(status, matchingAvailable)) return "可展开更改，手工选择知识点。";
+  if (status === "queued" && waitingForProvider.value) return "可先手工选择知识点。";
   return importMatchingPending(status) ? "等待匹配，也可以手工选择。" : "尚未选择知识点。";
 }
 async function rematch(row: ReviewRow) {
@@ -132,7 +134,7 @@ async function rematch(row: ReviewRow) {
     <PageHeading title="导入批次校对" :description="job ? `${job.book.subject} · ${job.book.gradeLevel}年级 · ${job.book.name} · 直接看题，逐题确认` : '读取导入与匹配进度'">
       <template #actions>
         <el-tag v-if="dirtyCount" type="warning">{{ dirtyCount }}题有未保存修改</el-tag>
-        <el-tag v-if="job" effect="plain" :type="importMatchingPaused(job.status, job.matchingAvailable) ? 'warning' : undefined">{{ importMatchingStatusLabel(job.status, job.matchingAvailable) }}</el-tag>
+        <el-tag v-if="job" effect="plain" :type="waitingForProvider || importMatchingPaused(job.status, job.matchingAvailable) ? 'warning' : undefined">{{ importJobStatusLabel(job) }}</el-tag>
         <el-button :aria-busy="loading" :disabled="loading || paused || saving || review.saving.value" @click="load()">刷新进度</el-button>
         <el-button v-if="job?.failedCount && !importJobPending(job) && !pendingRun" :disabled="busy || review.saving.value || !job.matchingAvailable" :loading="saving" @click="run('retry_failed')">重试失败匹配</el-button>
       </template>
@@ -153,7 +155,7 @@ async function rematch(row: ReviewRow) {
         <article v-for="row in filteredRows" :key="row.key" :ref="(element) => setQuestionElement(row.key, element)" class="review-question-card" :class="{ confirmed: status(row) === 'active' || status(row) === 'archived' }" :data-import-key="row.key" :aria-label="`第${row.item.sourceNumber ?? row.key}题校对`">
           <header class="review-card-heading">
             <h2>第 {{ row.item.sourceNumber ?? '—' }} 题</h2>
-            <div class="review-card-state"><el-tag :type="status(row) === 'active' ? 'success' : status(row) === 'draft' ? 'warning' : 'info'" size="small">{{ importQuestionState({ ...row.item, questionStatus: status(row) }) }}</el-tag><span>{{ importMatchingStatusLabel(row.item.status, job.matchingAvailable) }}</span><el-tag v-if="warnings(row).length" type="warning" size="small">{{ warnings(row).length }}条疑点</el-tag><el-tag v-if="row.stale && status(row) === 'draft'" type="warning" size="small">建议过期</el-tag><el-tag v-if="row.dirty" type="info" size="small">未保存</el-tag></div>
+            <div class="review-card-state"><el-tag :type="status(row) === 'active' ? 'success' : status(row) === 'draft' ? 'warning' : 'info'" size="small">{{ importQuestionState({ ...row.item, questionStatus: status(row) }) }}</el-tag><span>{{ row.item.status === 'queued' && waitingForProvider ? '恢复后继续匹配' : importMatchingStatusLabel(row.item.status, job.matchingAvailable) }}</span><el-tag v-if="warnings(row).length" type="warning" size="small">{{ warnings(row).length }}条疑点</el-tag><el-tag v-if="row.stale && status(row) === 'draft'" type="warning" size="small">建议过期</el-tag><el-tag v-if="row.dirty" type="info" size="small">未保存</el-tag></div>
           </header>
           <div class="review-card-body">
             <div class="review-content">

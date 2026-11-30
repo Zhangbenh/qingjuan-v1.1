@@ -16,9 +16,12 @@ from . import catalog, repository
 from .package import parse_v3, validate_v3
 from .provider import PROMPT_VERSION, MatchingFailure, MatchingProvider
 
+PROVIDER_COOLDOWN = "MATCHING_PROVIDER_COOLDOWN"
+
 ERRORS = {
     "MATCHING_RESULT_UNKNOWN": "本次调用结果不明，未自动重复计费；请核对后主动重试。",
     "MATCHING_PROVIDER_UNAVAILABLE": "AI服务返回失败，请稍后主动重试。",
+    PROVIDER_COOLDOWN: "AI服务暂不可用，剩余题目已保留，后台会在等待后继续尝试。",
     "MATCHING_INVALID_RESULT": "AI建议未通过编号、结构或依据校验，请手动选择或主动重试。",
     "MATCHING_INPUT_TOO_LARGE": "本册目录或题目超过单次AI输入限制，请手动选择知识点。",
     "MATCHING_NO_CANDIDATES": "所选册书没有当前可用的具体知识点，请维护目录后重试。",
@@ -30,6 +33,10 @@ ERRORS = {
 
 def error(code):
     return {"code": code, "message": ERRORS.get(code, "匹配未完成，请手动校对。")}
+
+
+def provider_cooldown(job):
+    return (job["error_json"] or {}).get("code") == PROVIDER_COOLDOWN
 
 
 def recorded_usage(item, usage, run_id):
@@ -123,6 +130,8 @@ def settle_job(conn, job):
     items = repository.items(conn, job["id"])
     current = [i for i in items if i["run_id"] == job["run_id"]]
     if any(i["status"] in {"queued", "running"} for i in current):
+        if provider_cooldown(job):
+            return job
         return repository.set_job(conn, job["id"], lease_until=None)
     # A partial rerun does not erase earlier matching facts from the other items.
     # Teacher-confirmed/skipped and discarded items are neither AI success nor failure.
@@ -130,7 +139,12 @@ def settle_job(conn, job):
     matched = sum(i["status"] == "matched" for i in items)
     status = "completed" if not failures else "failed" if not matched else "partially_failed"
     return repository.set_job(
-        conn, job["id"], status=status, lease_until=None, finished_at=utcnow()
+        conn,
+        job["id"],
+        status=status,
+        lease_until=None,
+        finished_at=utcnow(),
+        error_json=None if provider_cooldown(job) else job["error_json"],
     )
 
 
@@ -170,7 +184,7 @@ class QuestionImportJobService:
             "discardedCount": sum(i["status"] == "discarded" for i in items),
             "createdAt": timestamp(job["created_at"]),
             "updatedAt": timestamp(job["updated_at"]),
-            "error": job["error_json"],
+            "error": error(PROVIDER_COOLDOWN) if provider_cooldown(job) else job["error_json"],
             "matchingAvailable": self.configured,
         }
         if full:
@@ -354,7 +368,21 @@ class QuestionImportJobService:
             )
             return {"job": self.detail(conn, job), "replayed": False, "acceptedRunId": str(run_id)}
 
-    def _finish(self, conn, job):
+    def _finish(self, conn, job, *, retry_after=None):
+        if retry_after is not None:
+            previous_delay = (
+                job["error_json"].get("delaySeconds", 0) if provider_cooldown(job) else 0
+            )
+            delay = max(retry_after, min(300, max(30, previous_delay * 2)))
+            job = repository.set_job(
+                conn,
+                job["id"],
+                status="queued",
+                lease_until=utcnow() + timedelta(seconds=delay),
+                error_json={**error(PROVIDER_COOLDOWN), "delaySeconds": delay},
+            )
+        elif provider_cooldown(job):
+            job = repository.set_job(conn, job["id"], error_json=None)
         return settle_job(conn, job)
 
     def run_once(self):
@@ -520,7 +548,8 @@ class QuestionImportJobService:
                     item["id"],
                     usage_json=recorded_usage(item, paid_usage, selected["run_id"]),
                 )
-                self._finish(conn, locked)
+                if locked["attempt_count"] == job["attempt_count"]:
+                    self._finish(conn, locked, retry_after=failure.retry_after if failure else None)
                 return 1
             question = (
                 questions.find_question(conn, item["question_id"], job["teacher_id"], lock=True)
@@ -535,7 +564,7 @@ class QuestionImportJobService:
                         status="confirmed",
                         usage_json=recorded_usage(item, paid_usage, selected["run_id"]),
                     )
-                self._finish(conn, locked)
+                self._finish(conn, locked, retry_after=failure.retry_after if failure else None)
                 return 1
             if teacher["status"] != "active":
                 failure = MatchingFailure(
@@ -586,5 +615,5 @@ class QuestionImportJobService:
                         usage_json=recorded_usage(item, result["usage"], selected["run_id"]),
                         error_json=None,
                     )
-            self._finish(conn, locked)
+            self._finish(conn, locked, retry_after=failure.retry_after if failure else None)
         return 1

@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 import httpx
 import pytest
 
+from app.config import Settings
 from app.errors import ApiError
 from app.modules.question_import_jobs.provider import (
     MatchingFailure,
@@ -268,8 +269,162 @@ def test_provider_correction_bound_and_unknown_no_retry(settings):
         len(calls) == 1
         and failure.value.code == "MATCHING_RESULT_UNKNOWN"
         and failure.value.usage["uncertain"]
+        and failure.value.retry_after == 0
     )
     assert checked_result({"suggestions": [], "warnings": []}, [])["warnings"]
+
+
+@pytest.mark.parametrize(
+    ("status", "header", "retry_after"),
+    [
+        (429, "95", 95),
+        (429, "invalid", 0),
+        (401, None, 0),
+        (403, None, 0),
+        (500, None, 0),
+        (503, "45", 45),
+        (422, "45", None),
+    ],
+)
+def test_provider_http_errors_report_backoff_without_repeating_the_request(
+    status, header, retry_after
+):
+    calls = []
+
+    def transport(request):
+        calls.append(request)
+        return httpx.Response(status, headers={"Retry-After": header} if header is not None else {})
+
+    provider = MatchingProvider(
+        Settings(db_dsn="", matching_api_key="test-only-not-a-secret"),
+        transport=httpx.MockTransport(transport),
+    )
+    with pytest.raises(MatchingFailure) as failure:
+        provider.match({}, [], [])
+    assert len(calls) == failure.value.calls == 1
+    assert failure.value.code == "MATCHING_PROVIDER_UNAVAILABLE"
+    assert failure.value.retry_after == retry_after
+    assert not failure.value.usage["uncertain"]
+
+
+@pytest.mark.parametrize(("second_retry_after", "second_delay"), [(0, 60), (90, 90)])
+def test_provider_cooldown_preserves_remaining_questions_until_due(
+    client, app, database, second_retry_after, second_delay
+):
+    login(client)
+    document, assets = v3(
+        kinds=("single", "essay", "judge", "blank", "multiple", "essay"), images=False
+    )
+    stems = ["初次成功", "初次故障", "再次故障", "暂停期间确认", "恢复成功", "末题故障"]
+    for source, stem in zip(document["questions"], stems, strict=True):
+        source["request"]["content"]["stem"][0]["text"] = stem
+    created = job(client, document, assets)
+    batch_id = created["id"]
+    batch_path = API + f"/teacher/question-import-jobs/{batch_id}"
+    delays = {"初次故障": 0, "再次故障": second_retry_after, "末题故障": 300}
+
+    class IntermittentProvider(Provider):
+        def match(self, content, candidates, images):
+            result = super().match(content, candidates, images)
+            stem = content["stem"][0]["text"]
+            if stem in delays:
+                raise MatchingFailure(
+                    "MATCHING_PROVIDER_UNAVAILABLE", calls=1, retry_after=delays[stem]
+                )
+            return result
+
+    provider = IntermittentProvider()
+    service = matching_service(app, provider=provider)
+
+    def read_batch():
+        response = client.get(batch_path)
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    def lease_row():
+        return snapshot_rows(
+            database,
+            "SELECT lease_until,updated_at FROM public.question_import_jobs WHERE id=%s",
+            (batch_id,),
+        )[0]
+
+    def expire_cooldown():
+        with database.connect() as conn:
+            conn.execute(
+                "UPDATE public.question_import_jobs "
+                "SET lease_until=clock_timestamp()-interval '1 second' WHERE id=%s",
+                (batch_id,),
+            )
+
+    def assert_cooldown(batch, seconds):
+        assert batch["status"] == "queued"
+        assert batch["error"]["code"] == "MATCHING_PROVIDER_COOLDOWN"
+        assert set(batch["error"]) == {"code", "message"}
+        row = lease_row()
+        assert (row["lease_until"] - row["updated_at"]).total_seconds() == pytest.approx(
+            seconds, abs=2
+        )
+        assert service.run_once() == 0
+        return row["lease_until"]
+
+    assert service.run_once() == 1
+    assert service.run_once() == 1
+    first_pause = read_batch()
+    assert [item["status"] for item in first_pause["items"]] == [
+        "matched",
+        "failed",
+        "queued",
+        "queued",
+        "queued",
+        "queued",
+    ]
+    assert (first_pause["matchedCount"], first_pause["failedCount"]) == (1, 1)
+    assert_cooldown(first_pause, 30)
+    assert len(provider.calls) == 2
+
+    expire_cooldown()
+    assert service.run_once() == 1
+    second_pause = read_batch()
+    assert (second_pause["matchedCount"], second_pause["failedCount"]) == (1, 2)
+    assert second_pause["items"][:2] == first_pause["items"][:2]
+    assert second_pause["items"][2]["error"]["code"] == "MATCHING_PROVIDER_UNAVAILABLE"
+    resume_at = assert_cooldown(second_pause, second_delay)
+
+    manual = question(client, second_pause["items"][3]["questionId"])
+    manual["content"]["knowledgePointIds"] = [str(POINT_A)]
+    saved = save(client, manual)
+    assert saved.status_code == 200, saved.text
+    confirmed = request_write(
+        client,
+        "PATCH",
+        "/teacher/questions/" + manual["id"] + "/status",
+        {"status": "active", "expectedUpdatedAt": saved.json()["updatedAt"]},
+    )
+    assert confirmed.status_code == 200, confirmed.text
+    after_confirm = read_batch()
+    assert after_confirm["items"][3]["status"] == "confirmed"
+    assert after_confirm["error"] == second_pause["error"]
+    assert lease_row()["lease_until"] == resume_at
+    assert service.run_once() == 0
+    assert len(provider.calls) == 3
+
+    expire_cooldown()
+    assert service.run_once() == 1
+    resumed = read_batch()
+    assert resumed["error"] is None and resumed["items"][4]["status"] == "matched"
+    assert (resumed["matchedCount"], resumed["failedCount"]) == (2, 2)
+    assert lease_row()["lease_until"] is None
+    assert service.run_once() == 1
+    finished = read_batch()
+    assert finished["status"] == "partially_failed"
+    assert finished["error"] is None and lease_row()["lease_until"] is None
+    assert finished["items"][:5] == resumed["items"][:5]
+    assert finished["items"][5]["status"] == "failed"
+    assert (finished["matchedCount"], finished["failedCount"]) == (2, 3)
+    assert service.run_once() == 0
+    assert [content["stem"][0]["text"] for content, _, _ in provider.calls] == [
+        stem for stem in stems if stem != "暂停期间确认"
+    ]
 
 
 @pytest.mark.parametrize("decision", ["confirm", "delete", "edit"])

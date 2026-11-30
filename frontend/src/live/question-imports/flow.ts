@@ -3,9 +3,10 @@ import { useRoute, useRouter } from "vue-router";
 import { LiveApiError, StaleSessionError, liveErrorMessage } from "../http";
 import { useLiveSession } from "../session";
 import { useQuestionImportJobsApi } from "./api";
-import { importJobShouldPoll, type ImportJob, type ImportJobPage } from "./types";
+import { importJobShouldPoll, importJobWaitingForProvider, type ImportJob, type ImportJobPage } from "./types";
 
 const positive = (v: unknown, fallback: number, max = 100000) => typeof v === "string" && /^[1-9][0-9]*$/.test(v) && Number(v) <= max ? Number(v) : fallback;
+const cooldownPollInterval = 12_000;
 export function useImportJobList() {
   const api = useQuestionImportJobsApi(), session = useLiveSession(), route = useRoute(), router = useRouter();
   const filters = computed(() => ({ page: positive(route.query.page, 1), pageSize: positive(route.query.pageSize, 20, 100), ...(typeof route.query.bookId === "string" && route.query.bookId ? { bookId: route.query.bookId } : {}), ...(typeof route.query.status === "string" && ["queued", "running", "completed", "partially_failed", "failed"].includes(route.query.status) ? { status: route.query.status } : {}) }));
@@ -22,7 +23,11 @@ export function useImportJobList() {
       if (ticket !== sequence) return;
       data.value = result;
       error.value = "";
-      if (result.items.some(importJobShouldPoll)) timer = setTimeout(() => void read(true), 3000);
+      const pending = result.items.filter(importJobShouldPoll);
+      if (pending.length) {
+        const delay = pending.every(importJobWaitingForProvider) ? cooldownPollInterval : 3000;
+        timer = setTimeout(() => void read(true), delay);
+      }
     }
     catch (failure) { if (ticket === sequence && !abort.signal.aborted && !(failure instanceof StaleSessionError)) error.value = liveErrorMessage(failure); }
     finally { if (ticket === sequence) loading.value = false; }
@@ -62,7 +67,10 @@ export function useImportJob() {
       if (ticket !== sequence || !sameOwner() || wanted !== id.value) return;
       job.value = result;
       if (!pendingRun.value) error.value = "";
-      if (importJobShouldPoll(result)) timer = setTimeout(() => void read(true), 2500);
+      if (importJobShouldPoll(result)) {
+        const delay = importJobWaitingForProvider(result) ? cooldownPollInterval : 2500;
+        timer = setTimeout(() => void read(true), delay);
+      }
     } catch (failure) { if (ticket === sequence && !abort.signal.aborted && !(failure instanceof StaleSessionError)) error.value = `${job.value ? "草稿已入库，最新进度读取失败。" : ""}${liveErrorMessage(failure)}`; }
     finally { if (ticket === sequence) loading.value = false; }
   }

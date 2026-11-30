@@ -28,8 +28,9 @@ reason/evidence均为非空字符串，不超过1000字，不编造题目依据�
 
 
 class MatchingFailure(Exception):
-    def __init__(self, code, *, calls=0, usage=None):
+    def __init__(self, code, *, calls=0, usage=None, retry_after=None):
         self.code, self.calls = code, calls
+        self.retry_after = retry_after
         self.usage = {
             **(usage or {}),
             "callCount": calls,
@@ -168,8 +169,22 @@ class MatchingProvider:
                     ) as response,
                 ):
                     if response.status_code != 200:
+                        retry_after = None
+                        if (
+                            response.status_code in {401, 403, 429}
+                            or 500 <= response.status_code < 600
+                        ):
+                            hint = response.headers.get("Retry-After", "").strip()
+                            retry_after = (
+                                int(hint)
+                                if hint.isascii() and hint.isdecimal() and len(hint) <= 5
+                                else 0
+                            )
                         raise MatchingFailure(
-                            "MATCHING_PROVIDER_UNAVAILABLE", calls=calls, usage=usage
+                            "MATCHING_PROVIDER_UNAVAILABLE",
+                            calls=calls,
+                            usage=usage,
+                            retry_after=retry_after,
                         )
                     chunks, size = [], 0
                     for chunk in response.iter_bytes():
@@ -195,7 +210,9 @@ class MatchingProvider:
                 return {**result, "usage": {**usage, "callCount": calls}}
             except (httpx.HTTPError, OSError):
                 # The provider may have billed an uncertain request. Never retry it automatically.
-                raise MatchingFailure("MATCHING_RESULT_UNKNOWN", calls=calls, usage=usage) from None
+                raise MatchingFailure(
+                    "MATCHING_RESULT_UNKNOWN", calls=calls, usage=usage, retry_after=0
+                ) from None
             except (ValueError, TypeError, KeyError, IndexError, RecursionError, AttributeError):
                 if attempt == 1:
                     raise MatchingFailure(
