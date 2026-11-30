@@ -1,7 +1,7 @@
 import type { ContentBlock, QuestionType } from "../questions/types";
 import type { AnswerStatus, GradingStatus } from "../tasks/types";
 import type { StudentSnapshot } from "../grading/types";
-export interface AnalysisLocation { view: "overview" | "matrix"; classId?: string; page: number; pageSize: number; questionPage: number; answerId?: string }
+export interface AnalysisLocation { view: "overview" | "matrix"; matrixDisplay?: "table"; classId?: string; page: number; pageSize: number; questionPage: number; answerId?: string }
 export interface AnalysisStats { expected: number; submitted: number; pending: number; graded: number; average: number | null; max: number | null; min: number | null; fullScore: number }
 export interface QuestionAnalysis { paperItemId: string; order: number; questionType: QuestionType; stem: ContentBlock[]; fullScore: number; gradedCount: number; average: number | null; rate: number | null; correctRate: number | null; unanswered: number; optionCounts: Record<string, number> }
 export interface DistributionBand { label: string; lowerRate: number; upperRate: number; upperInclusive: boolean; count: number }

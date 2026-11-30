@@ -55,7 +55,7 @@ export function useAnalytics() {
   }
   function navigate(change: Partial<AnalysisLocation>) { return router.replace({ query: analysisQuery({ ...location.value, ...change }) }); }
   function changeClass(classId: string) { return navigate({ classId: classId || undefined, page: 1, answerId: undefined }); }
-  function changeView(view: AnalysisLocation["view"]) { return navigate({ view, answerId: undefined }); }
+  function changeView(view: AnalysisLocation["view"]) { return navigate({ view, matrixDisplay: undefined, answerId: undefined }); }
   function openAnswer(row: ResultRow, cell: ResultCell) { if (row.answerStatus === "submitted" && cell.answerId) return navigate({ answerId: cell.answerId }); }
   function gradingTarget(question?: QuestionAnalysis) {
     const current = task.value!;

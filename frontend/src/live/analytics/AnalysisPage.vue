@@ -12,6 +12,7 @@ import { useLiveSession } from "../session";
 import { learningListTarget } from "../learning/memory";
 import QuestionPerformanceChart from "./QuestionPerformanceChart.vue";
 import QuestionPerformanceDialog from "./QuestionPerformanceDialog.vue";
+import StudentScoresView from "./StudentScoresView.vue";
 import { useAnalytics } from "./flow";
 import { cellLabel } from "./model";
 import type { ResultCell, ResultRow } from "./types";
@@ -21,11 +22,13 @@ const { task, availability } = useTaskContext();
 const detailsOpen = ref(false);
 const questionDialogOpen = ref(false);
 const selectedQuestionId = ref<string>();
+const selectedStudentId = ref<string>();
 const questions = computed(() => f.overview.value?.questions ?? []);
 const questionIndex = computed(() => questions.value.findIndex(question => question.paperItemId === selectedQuestionId.value));
 const selectedQuestion = computed(() => questions.value[questionIndex.value]);
 const questionContent = computed(() => f.paper.value?.items.find(item => item.paperItemId === selectedQuestionId.value)?.content);
 const showingInspector = computed(() => f.location.value.view === "matrix" && !!f.location.value.answerId);
+const showingMatrixTable = computed(() => f.location.value.matrixDisplay === "table");
 const groupLabel = computed(() => { const count = f.task.value?.questions.length ?? 0, start = (f.questionPage.value - 1) * 20 + 1; return `第${start}—${Math.min(start + 19, count)}题 / 共${count}题`; });
 const matrixRows = computed(() => {
   const start = (f.questionPage.value - 1) * 20;
@@ -67,6 +70,13 @@ watch([() => f.location.value.view, () => f.location.value.classId], () => {
   questionDialogOpen.value = false;
   selectedQuestionId.value = undefined;
 });
+watch([
+  () => session.workspaceEpoch, () => task.value?.taskId, () => f.location.value.view,
+  () => f.location.value.classId, () => f.location.value.page, () => f.location.value.pageSize,
+], () => { selectedStudentId.value = undefined; }, { flush: "sync" });
+watch(() => f.selection.value?.row.taskStudentId, id => {
+  if (id && !showingMatrixTable.value) selectedStudentId.value = id;
+}, { immediate: true });
 </script>
 <template>
   <section class="live-analysis-page" data-testid="live-analysis-page">
@@ -145,57 +155,67 @@ watch([() => f.location.value.view, () => f.location.value.classId], () => {
         @retry="f.loadPaper"
       />
     </template>
-    <el-card v-if="f.location.value.view === 'matrix' && f.results.value" shadow="never" class="analysis-card matrix-card" data-testid="live-analysis-matrix">
-      <div class="matrix-toolbar">
-        <ul class="matrix-legend" aria-label="成绩标记">
-          <li v-for="{ tone, label } in matrixLegend" :key="tone" :class="'score-' + tone">
-            <i aria-hidden="true" />{{ label }}
-          </li>
-        </ul>
-        <div v-if="f.results.value.questions.length" class="matrix-question-range">
-          <strong>{{ groupLabel }}</strong>
-          <el-pagination v-if="f.questionPages.value > 1" size="small" :current-page="f.questionPage.value" :page-size="20" :total="f.results.value.questions.length" layout="prev, pager, next" aria-label="题目分组" @current-change="(page: number) => f.navigate({ questionPage: page })" />
+    <el-card v-if="task && f.location.value.view === 'matrix' && f.results.value" shadow="never" class="analysis-card matrix-card"
+      :data-testid="showingMatrixTable ? 'live-analysis-matrix' : 'live-analysis-score-view'">
+      <StudentScoresView v-if="!showingMatrixTable" :results="f.results.value" :full-score="task.paper.fullScore" :selected-id="selectedStudentId"
+        @select="id => { selectedStudentId = id; }" @inspect="f.openAnswer">
+        <template #actions>
+          <el-button size="small" @click="f.navigate({ matrixDisplay: 'table', answerId: undefined })">成绩明细</el-button>
+        </template>
+      </StudentScoresView>
+      <template v-else>
+        <div class="matrix-toolbar">
+          <ul class="matrix-legend" aria-label="成绩标记">
+            <li v-for="{ tone, label } in matrixLegend" :key="tone" :class="'score-' + tone">
+              <i aria-hidden="true" />{{ label }}
+            </li>
+          </ul>
+          <div class="matrix-question-range">
+            <strong v-if="f.results.value.questions.length">{{ groupLabel }}</strong>
+            <el-pagination v-if="f.questionPages.value > 1" size="small" :current-page="f.questionPage.value" :page-size="20" :total="f.results.value.questions.length" layout="prev, pager, next" aria-label="题目分组" @current-change="(page: number) => f.navigate({ questionPage: page })" />
+            <el-button size="small" @click="f.navigate({ matrixDisplay: undefined, answerId: undefined })">返回成绩图</el-button>
+          </div>
         </div>
-      </div>
-      <el-table :data="matrixRows" max-height="clamp(320px, calc(100dvh - 330px), 840px)" border stripe row-key="taskStudentId" empty-text="该范围暂无固定接收学生" class="result-table">
-        <el-table-column label="学生" width="156" fixed="left">
-          <template #default="{ row }">
-            <strong class="matrix-student-name" :title="row.student.name">{{ row.student.name }}</strong>
-            <div class="matrix-student-meta" :title="`${row.student.className} · ${row.student.number}`">{{ row.student.className }} · {{ row.student.number }}</div>
-          </template>
-        </el-table-column>
-        <el-table-column label="状态" width="78" fixed="left" align="center">
-          <template #default="{ row }">
-            <span class="matrix-status" :class="`status-${row.gradingStatus}`">{{ matrixStatus(row) }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="总分" width="76" fixed="left" align="center">
-          <template #header><span title="整卷完整已阅后显示总分">总分</span></template>
-          <template #default="{ row }">
-            <strong v-if="row.totalScore !== null" class="matrix-total">{{ row.totalScore }}</strong>
-            <span v-else class="matrix-total-empty" :title="matrixStatus(row)">—</span>
-          </template>
-        </el-table-column>
-        <el-table-column v-for="(column, index) in f.visibleColumns.value" :key="column.paperItemId" :label="`第${column.order}题`" min-width="86" align="center">
-          <template #header>
-            <div class="matrix-column-heading">
-              <strong>第{{ column.order }}题</strong>
-              <small>满分 {{ column.fullScore }}</small>
-            </div>
-          </template>
-          <template #default="{ row }">
-            <button v-if="row.visibleCells[index]?.answerId" type="button" class="result-cell"
-              :class="scoreTone(row.visibleCells[index], column.fullScore)"
-              :aria-label="`${row.student.name} 第${column.order}题 ${cellLabel(row.visibleCells[index])}`"
-              :title="cellLabel(row.visibleCells[index])"
-              @click="f.openAnswer(row, row.visibleCells[index])">
-              <span>{{ row.visibleCells[index].score === null ? '待阅' : `${row.visibleCells[index].score}分` }}</span>
-              <small v-if="row.visibleCells[index].answerState === 'unanswered'">未作答</small>
-            </button>
-            <span v-else class="matrix-unsubmitted score-empty" title="尚未提交">未交</span>
-          </template>
-        </el-table-column>
-      </el-table>
+        <el-table :data="matrixRows" max-height="clamp(320px, calc(100dvh - 330px), 840px)" border stripe row-key="taskStudentId" empty-text="该范围暂无固定接收学生" class="result-table">
+          <el-table-column label="学生" width="156" fixed="left">
+            <template #default="{ row }">
+              <strong class="matrix-student-name" :title="row.student.name">{{ row.student.name }}</strong>
+              <div class="matrix-student-meta" :title="`${row.student.className} · ${row.student.number}`">{{ row.student.className }} · {{ row.student.number }}</div>
+            </template>
+          </el-table-column>
+          <el-table-column label="状态" width="78" fixed="left" align="center">
+            <template #default="{ row }">
+              <span class="matrix-status" :class="`status-${row.gradingStatus}`">{{ matrixStatus(row) }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="总分" width="76" fixed="left" align="center">
+            <template #header><span title="整卷完整已阅后显示总分">总分</span></template>
+            <template #default="{ row }">
+              <strong v-if="row.totalScore !== null" class="matrix-total">{{ row.totalScore }}</strong>
+              <span v-else class="matrix-total-empty" :title="matrixStatus(row)">—</span>
+            </template>
+          </el-table-column>
+          <el-table-column v-for="(column, index) in f.visibleColumns.value" :key="column.paperItemId" :label="`第${column.order}题`" min-width="86" align="center">
+            <template #header>
+              <div class="matrix-column-heading">
+                <strong>第{{ column.order }}题</strong>
+                <small>满分 {{ column.fullScore }}</small>
+              </div>
+            </template>
+            <template #default="{ row }">
+              <button v-if="row.visibleCells[index]?.answerId" type="button" class="result-cell"
+                :class="scoreTone(row.visibleCells[index], column.fullScore)"
+                :aria-label="`${row.student.name} 第${column.order}题 ${cellLabel(row.visibleCells[index])}`"
+                :title="cellLabel(row.visibleCells[index])"
+                @click="f.openAnswer(row, row.visibleCells[index])">
+                <span>{{ row.visibleCells[index].score === null ? '待阅' : `${row.visibleCells[index].score}分` }}</span>
+                <small v-if="row.visibleCells[index].answerState === 'unanswered'">未作答</small>
+              </button>
+              <span v-else class="matrix-unsubmitted score-empty" title="尚未提交">未交</span>
+            </template>
+          </el-table-column>
+        </el-table>
+      </template>
       <el-pagination class="student-pagination" :current-page="f.location.value.page" :page-size="f.location.value.pageSize" :page-sizes="[...new Set([f.location.value.pageSize,20,50,100])].sort((a,b)=>a-b)" :total="f.results.value.total" layout="total, sizes, prev, pager, next" aria-label="学生分页" @current-change="(page: number) => f.navigate({ page, answerId: undefined })" @size-change="(pageSize: number) => f.navigate({ page: 1, pageSize, answerId: undefined })" />
     </el-card>
     <el-dialog v-if="task" v-model="detailsOpen" title="任务详情" width="min(760px, calc(100% - 32px))" top="6vh" append-to-body destroy-on-close>
@@ -209,7 +229,7 @@ watch([() => f.location.value.view, () => f.location.value.classId], () => {
       <div data-testid="live-analysis-inspector" class="analysis-inspector">
         <p class="analysis-note">本窗口只核查已提交答案，不保存或放弃评分草稿。</p>
         <el-skeleton v-if="f.answerLoading.value" :rows="8" animated />
-        <el-alert v-if="f.answerError.value || !f.selection.value && !f.loading.value" :title="f.answerError.value || '该答案不在当前页和班级范围，请返回矩阵重新选择。'" type="error" :closable="false"><el-button v-if="f.selection.value" link type="primary" @click="f.inspect">重试读取答案</el-button></el-alert>
+        <el-alert v-if="f.answerError.value || !f.selection.value && !f.loading.value" :title="f.answerError.value || '该答案不在当前页和班级范围，请返回成绩视图重新选择。'" type="error" :closable="false"><el-button v-if="f.selection.value" link type="primary" @click="f.inspect">重试读取答案</el-button></el-alert>
         <template v-if="f.answer.value">
           <div class="inspector-heading"><div><h2>{{ f.answer.value.student.name }} · 第{{ f.answer.value.order }}题</h2><p>{{ f.answer.value.student.number }} · {{ f.answer.value.student.className }} · {{ questionLabels[f.answer.value.question.questionType] }}</p></div><router-link :to="f.gradingTarget()" class="el-button el-button--primary">进入阅卷</router-link></div>
           <div class="inspector-comparison"><section><h3>学生作答</h3><AnswerDisplay :question="f.answer.value.question" :value="f.answer.value.answerContent" /></section><section><h3>参考答案</h3><AnswerDisplay :question="f.answer.value.question" :value="f.answer.value.question.referenceAnswer" /></section></div>
