@@ -285,16 +285,34 @@ test("成绩矩阵默认显示学生总分图，失分题直达只读作答并�
   await expect(chart).toBeVisible();
   await expect(matrix).toHaveCount(0);
   await expect(losses).toBeHidden();
+  const axis = chart.locator(".scores-axis-row");
+  await expect(axis.getByText("0%", { exact: true })).toBeVisible();
+  await expect(axis.getByText("100%", { exact: true })).toBeVisible();
+  const rows = chart.locator(".scores-row");
   const pending = chart.getByTestId("student-score-not-graded");
   await expect(pending.filter({ hasText: "待阅" }).first()).toBeAttached();
   await expect(pending.filter({ hasText: /未提交|未交/ }).first()).toBeAttached();
+  await expect(rows.filter({ has: page.getByTestId("student-score-not-graded") }).getByTestId("student-score-bar")).toHaveCount(0);
 
   const gradedName = fixture.students[2].name as string;
-  const point = chart.getByTestId("student-score-point").and(chart.getByRole("button", { name: new RegExp(gradedName) }));
-  await expect(point).toHaveAttribute("aria-label", /20\s*分/);
-  await expect(point).toHaveAttribute("aria-pressed", "false");
-  await point.click();
-  await expect(point).toHaveAttribute("aria-pressed", "true");
+  const gradedRow = rows.filter({ has: page.getByTestId("student-score-name").and(page.getByText(gradedName, { exact: true })) });
+  const name = gradedRow.getByTestId("student-score-name");
+  const bar = gradedRow.getByTestId("student-score-bar");
+  await expect(name).toBeVisible();
+  await expect(bar).toContainText("80%");
+  await expect(bar).toHaveAccessibleName(new RegExp(`${gradedName}.*学号\\s+.+得分率\\s*80%.*总分\\s*20\\s*分`));
+  await expect(bar).toHaveAttribute("aria-pressed", "false");
+  const [nameBounds, trackBounds, barBounds] = (await Promise.all([
+    name.boundingBox(), gradedRow.locator(".scores-track").boundingBox(), bar.locator("i").boundingBox(),
+  ])).map(bounds => bounds!);
+  const barCenterY = barBounds.y + barBounds.height / 2;
+  expect(nameBounds.x + nameBounds.width).toBeLessThan(barBounds.x);
+  expect(barCenterY).toBeGreaterThanOrEqual(nameBounds.y);
+  expect(barCenterY).toBeLessThanOrEqual(nameBounds.y + nameBounds.height);
+  expect(Math.abs(barBounds.x - trackBounds.x)).toBeLessThanOrEqual(2);
+  expect(Math.abs(barBounds.x + barBounds.width - (trackBounds.x + trackBounds.width * 20 / 25))).toBeLessThanOrEqual(2);
+  await bar.click();
+  await expect(bar).toHaveAttribute("aria-pressed", "true");
   const firstLoss = losses.getByRole("button", { name: /第1题/ });
   await expect(firstLoss).toContainText(/0\s*\/\s*5/);
   await expect(firstLoss).toContainText(/失\s*5\s*分/);
