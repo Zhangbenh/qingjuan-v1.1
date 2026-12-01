@@ -588,18 +588,48 @@ test("得分图滚动续载和独立排序，局部失败与切班隔离旧结�
   const complete = roster.items.filter(row => row.totalScore !== null);
   const lowest = [...complete].sort((a, b) => a.totalScore! - b.totalScore!)[0]!;
   const highest = [...complete].sort((a, b) => b.totalScore! - a.totalScore!)[0]!;
-  const scoreAscending = expectResultsSort("20", "score_asc");
-  await page.getByRole("combobox", { name: "学生得分排序", exact: true }).selectOption("score_asc");
-  await scoreAscending;
+  for (const panel of [scoreScroll, matrix, performance]) {
+    await panel.evaluate(element => element.setAttribute("data-sort-regression", "mounted"));
+  }
+  async function sortWithPendingRead(label: string, pageSize: string, order: string) {
+    const matches = (url: URL) => url.pathname === api("results")
+      && url.searchParams.get("page") === "1" && url.searchParams.get("pageSize") === pageSize
+      && url.searchParams.get("sort") === order;
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    await page.route(matches, async route => {
+      await gate;
+      await route.continue();
+    }, { times: 1 });
+    const priorScores = await scoreNames.allTextContents();
+    const priorDetails = await detailRows.allTextContents();
+    const request = page.waitForRequest(request => matches(new URL(request.url())));
+    const response = expectResultsSort(pageSize, order);
+    try {
+      await page.getByRole("combobox", { name: label, exact: true }).selectOption(order);
+      await request;
+      await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      for (const panel of [scoreScroll, matrix, performance]) {
+        await expect(panel).toHaveAttribute("data-sort-regression", "mounted");
+      }
+      await expect(scoreNames).toHaveText(priorScores);
+      await expect(detailRows).toHaveText(priorDetails);
+    } finally {
+      release();
+    }
+    await response;
+    for (const panel of [scoreScroll, matrix, performance]) {
+      await expect(panel).toHaveAttribute("data-sort-regression", "mounted");
+    }
+  }
+  await sortWithPendingRead("学生得分排序", "20", "score_asc");
   await expect(scoreNames.first()).toHaveText(lowest.student.name);
   expect(await detailRows.allTextContents()).toEqual(originalDetailRows);
   expect(detailReads).toBe(1);
 
   const firstScoreReads = () => scoreQueries.filter(query => query.get("page") === "1").length;
   const scoreReads = firstScoreReads();
-  const detailsDescending = expectResultsSort("50", "score_desc");
-  await page.getByRole("combobox", { name: "成绩明细排序", exact: true }).selectOption("score_desc");
-  await detailsDescending;
+  await sortWithPendingRead("成绩明细排序", "50", "score_desc");
   await expect(detailRows.first()).toContainText(highest.student.name);
   expect(firstScoreReads()).toBe(scoreReads);
 
@@ -864,4 +894,54 @@ test("学生逐行独立横拖，超长试卷和后续学生仍能定位作答",
   await page.reload();
   await expect(drawer).toContainText(last);
   await expect(question(last, 999, 0)).toHaveText("999");
+});
+
+test("可见分析页自动读取正式改分，保留三个排序及已滚动的位置", async ({ page }) => {
+  await login(page);
+  await page.clock.install();
+  const sorts = { scoreSort: "score_desc", questionSort: "rate_asc", detailSort: "score_asc" };
+  await page.goto(analysisPath(sorts));
+  const scores = page.getByTestId("student-score-chart");
+  const scoreScroll = scores.getByTestId("student-scores-scroll");
+  const matrix = page.getByTestId("live-analysis-matrix");
+  const detailScroll = matrix.getByTestId("matrix-scroll");
+  const performance = page.getByTestId("question-performance-chart");
+  const question = performance.locator('[data-question-order="5"]');
+  const student = fixture.students[2];
+  const scoreBar = scores.locator(".scores-row")
+    .filter({ has: page.getByText(student.name, { exact: true }) }).getByTestId("student-score-bar");
+  const matrixTotal = matrix.getByTestId("matrix-student-row")
+    .filter({ has: page.getByText(student.name, { exact: true }) }).getByTestId("matrix-total-score");
+  await expect(scoreBar).toHaveText("80%");
+  await expect(matrixTotal).toHaveText("80分");
+  const priorQuestion = await question.getAttribute("aria-label");
+  await scoreScroll.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  await expect(scores.getByTestId("student-score-name")).toHaveCount(fixture.expected);
+  for (const [scroller, position] of [[scoreScroll, 70], [detailScroll, 140]] as const) {
+    await scroller.evaluate((element, top) => { element.scrollTop = top; }, position);
+  }
+  const scrollPositions = () => Promise.all([
+    scoreScroll.evaluate(element => element.scrollTop),
+    detailScroll.evaluate(element => element.scrollTop),
+  ]);
+  const offsets = await scrollPositions();
+  expect(offsets.every(top => top > 0)).toBe(true);
+  for (const panel of [scoreScroll, detailScroll, performance]) {
+    await panel.evaluate(element => element.setAttribute("data-refresh-regression", "mounted"));
+  }
+
+  await grade(page, student.answerIds[4], 1);
+  await page.clock.fastForward(16_000);
+  await expect(scoreBar).toHaveText("64%");
+  await expect(matrixTotal).toHaveText("64分");
+  await expect(question).not.toHaveAttribute("aria-label", priorQuestion!);
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject(sorts);
+  await expect(page.getByRole("combobox", { name: "学生得分排序" })).toHaveValue(sorts.scoreSort);
+  await expect(page.getByRole("combobox", { name: "逐题表现排序" })).toHaveValue(sorts.questionSort);
+  await expect(page.getByRole("combobox", { name: "成绩明细排序" })).toHaveValue(sorts.detailSort);
+  for (const panel of [scoreScroll, detailScroll, performance]) {
+    await expect(panel).toHaveAttribute("data-refresh-regression", "mounted");
+  }
+  expect(await scrollPositions()).toEqual(offsets);
+  await expect(scores.getByTestId("student-score-name")).toHaveCount(fixture.expected);
 });

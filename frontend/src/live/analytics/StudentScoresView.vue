@@ -14,6 +14,7 @@ const props = defineProps<{
   hasMore?: boolean;
   loadingMore?: boolean;
   loadError?: string;
+  inspectDisabled?: boolean;
 }>();
 const emit = defineEmits<{
   select: [id: string];
@@ -62,10 +63,6 @@ function scoreRate(score: number) {
 function scoreLabel(score: number) {
   return props.fullScore > 0 ? percent.format(scoreRate(score)) : "—";
 }
-
-watch(() => props.sort, () => {
-  if (scroller.value) scroller.value.scrollTop = 0;
-}, { flush: "post" });
 
 const shouldLoad = computed(() => props.hasMore && !props.loadingMore && !props.loadError);
 watch([scroller, sentinel, shouldLoad], ([root, target, active], _, onCleanup) => {
@@ -171,7 +168,7 @@ watch([scroller, sentinel, shouldLoad], ([root, target, active], _, onCleanup) =
       <h4 v-if="losses.length">失分最多的{{ losses.length === 3 ? '三道题' : losses.length === 2 ? '两道题' : '一道题' }}</h4>
       <ul v-if="losses.length" class="losses-list">
         <li v-for="item in losses" :key="item.question.paperItemId">
-          <button class="loss-button" type="button" @click="emit('inspect', selected, item.cell)">
+          <button class="loss-button" type="button" :disabled="inspectDisabled" @click="emit('inspect', selected, item.cell)">
             <strong>第{{ item.question.order }}题</strong>
             <span class="loss-track" aria-hidden="true"><i :style="{ width: `${item.lost / maxQuestionScore * 100}%` }" /></span>
             <span class="loss-score">{{ item.score }} / {{ item.question.fullScore }} 分</span>
@@ -196,7 +193,7 @@ watch([scroller, sentinel, shouldLoad], ([root, target, active], _, onCleanup) =
 .scores-comparison { display: grid; margin-top: 12px; gap: 16px; }
 .scores-comparison.has-distribution { grid-template-columns: minmax(0, 1fr) clamp(228px, 25%, 282px); align-items: start; }
 .scores-roster { min-width: 0; }
-.scores-scroll { max-block-size: calc(var(--score-axis-height) + 20 * var(--score-row-height)); overflow: hidden auto; user-select: none; }
+.scores-scroll { max-block-size: calc(var(--score-axis-height) + 20 * var(--score-row-height)); overflow: hidden auto; overflow-anchor: none; user-select: none; }
 .scores-scroll:focus-visible { outline: 2px solid #0f766e; outline-offset: -2px; }
 .scores-scroll.is-scrollable { cursor: grab; }
 .scores-scroll.is-dragging, .scores-scroll.is-dragging button { cursor: grabbing; }

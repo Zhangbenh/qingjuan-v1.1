@@ -43,7 +43,7 @@ watch([() => session.workspaceEpoch, () => task.value?.taskId, () => f.location.
 });
 watch([
   () => session.workspaceEpoch, () => task.value?.taskId,
-  () => f.location.value.classId, () => f.location.value.scoreSort, () => f.location.value.pageSize,
+  () => f.location.value.classId,
 ], () => { selectedStudentId.value = undefined; }, { flush: "sync" });
 watch(() => f.selection.value?.row.taskStudentId, id => {
   if (id && f.location.value.matrixDisplay !== "table") selectedStudentId.value = id;
@@ -97,7 +97,7 @@ watch(() => f.selection.value?.row.taskStudentId, id => {
       <StudentScoresView :results="f.results.value ?? undefined" :full-score="task.paper.fullScore"
         :distribution="f.overview.value?.distribution" :summary="f.overview.value?.stats" :selected-id="selectedStudentId"
         :sort="f.location.value.scoreSort" :has-more="f.scoresHasMore.value" :loading-more="f.scoresLoading.value"
-        :load-error="f.scoreError.value"
+        :load-error="f.scoreError.value" :inspect-disabled="!f.scoresCurrent.value"
         @sort-change="sort => f.navigate({ scoreSort: sort === 'number' ? undefined : sort, page: 1, answerId: undefined })"
         @load-more="f.loadMoreScores" @select="id => { selectedStudentId = id; }" @inspect="f.openAnswer" />
     </el-card>
@@ -128,7 +128,7 @@ watch(() => f.selection.value?.row.taskStudentId, id => {
       <StudentQuestionMatrix v-if="f.details.value" :results="f.details.value" :full-score="task.paper.fullScore"
         :selected-student-id="f.location.value.matrixDisplay === 'table' ? f.selection.value?.row.taskStudentId : undefined"
         :selected-question-id="f.location.value.matrixDisplay === 'table' ? f.selection.value?.cell.paperItemId : undefined"
-        :has-more="f.detailsHasMore.value" :loading-more="f.detailLoading.value" :load-error="f.detailError.value"
+        :has-more="f.detailsHasMore.value" :loading-more="f.detailLoading.value" :load-error="f.detailError.value" :inspect-disabled="!f.detailsCurrent.value"
         :sort="f.location.value.detailSort" @sort-change="sort => f.navigate({ detailSort: sort === 'number' ? undefined : sort, answerId: undefined })"
         @inspect="(row, cell) => f.openAnswer(row, cell, 'table')" @load-more="f.loadMoreDetails" />
       <template v-else>

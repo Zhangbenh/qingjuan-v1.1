@@ -36,7 +36,7 @@ beforeEach(() => {
   ctx.papers = { get: vi.fn(async () => paper("locked")) };
   ctx.replace.mockReset().mockImplementation(async ({ query }) => { ctx.route.query = query; }); ctx.resolve.mockReset().mockImplementation(({ path, query }) => ({ fullPath: `${path}?${new URLSearchParams(query)}` }));
 });
-afterEach(() => { scope.stop(); vi.restoreAllMocks(); });
+afterEach(() => { scope.stop(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 it("同范围刷新失败各自保留数据与计算时间，换班失败清除旧数据", async () => {
   const f = scope.run(useAnalytics)!;
@@ -137,6 +137,61 @@ it("学生得分率和成绩明细分别以新的排序重新读取首批，逐�
   expect(ctx.api.results).not.toHaveBeenCalled();
   expect(ctx.api.analysis).toHaveBeenCalledTimes(1);
   expect(f.overview.value).toBe(overview);
+});
+
+it("快速改排序时保留已显示内容，只应用最后一次读取", async () => {
+  const f = scope.run(useAnalytics)!;
+  await flush();
+  const previous = f.results.value;
+  let finish!: (packet: ReturnType<typeof results>) => void;
+  ctx.api.results.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  await f.navigate({ scoreSort: "score_asc" });
+  expect(f.results.value).toBe(previous);
+  expect(f.scoresCurrent.value).toBe(false);
+  const previousRow = previous!.items[0]!;
+  await f.openAnswer(previousRow, previousRow.cells[0]!);
+  expect(f.location.value.answerId).toBeUndefined();
+  const obsoleteSignal = ctx.api.results.mock.lastCall[2] as AbortSignal;
+
+  await f.navigate({ scoreSort: "score_desc" });
+  await flush();
+  expect(obsoleteSignal.aborted).toBe(true);
+  const current = f.results.value;
+  expect(current).not.toBe(previous);
+  expect(f.scoresCurrent.value).toBe(true);
+  finish({ ...results(), asOf: "2026-11-30T12:00:00Z" });
+  await flush();
+  expect(f.results.value).toBe(current);
+});
+
+it("自动刷新失败保留内容，隐藏时暂停并在恢复可见时补读", async () => {
+  vi.useFakeTimers();
+  const tab = Object.assign(new EventTarget(), { visibilityState: "visible" });
+  vi.stubGlobal("document", tab);
+  const f = scope.run(useAnalytics)!;
+  await flush();
+  const previous = f.overview.value;
+  ctx.api.analysis.mockRejectedValueOnce(unavailable());
+  await vi.advanceTimersByTimeAsync(15_000);
+  expect(ctx.api.analysis).toHaveBeenCalledTimes(2);
+  expect(f.overview.value).toBe(previous);
+  expect(f.failures.value).toEqual([]);
+
+  tab.visibilityState = "hidden";
+  tab.dispatchEvent(new Event("visibilitychange"));
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(ctx.api.analysis).toHaveBeenCalledTimes(2);
+
+  tab.visibilityState = "visible";
+  tab.dispatchEvent(new Event("visibilitychange"));
+  await flush();
+  expect(ctx.api.analysis).toHaveBeenCalledTimes(3);
+  expect(f.overview.value).not.toBe(previous);
+
+  scope.stop();
+  tab.dispatchEvent(new Event("visibilitychange"));
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(ctx.api.analysis).toHaveBeenCalledTimes(3);
 });
 
 it("按得分率排序时正式零分参与排名，暂无得分率总是在后面，同分按题号", async () => {

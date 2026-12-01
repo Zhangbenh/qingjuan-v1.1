@@ -12,6 +12,7 @@ const props = defineProps<{
   loadingMore?: boolean;
   loadError?: string;
   sort?: StudentResultSort;
+  inspectDisabled?: boolean;
 }>();
 const emit = defineEmits<{ inspect: [row: ResultRow, cell: ResultCell]; "load-more": []; "sort-change": [sort: StudentResultSort] }>();
 const legend = [
@@ -63,7 +64,7 @@ watch([scroller, sentinel, shouldObserve], ([root, target, active], _, onCleanup
     <div v-else ref="scroller" class="matrix-scroll" data-testid="matrix-scroll" role="region" tabindex="0" aria-label="逐题得分率">
       <ol class="matrix-list" role="list">
         <StudentQuestionRow v-for="row in results.items" :key="row.taskStudentId" :row="row"
-          :questions="results.questions" :full-score="fullScore"
+          :questions="results.questions" :full-score="fullScore" :inspect-disabled="inspectDisabled"
           :selected-question-id="selectedStudentId === row.taskStudentId ? selectedQuestionId : undefined"
           @inspect="(student, cell) => emit('inspect', student, cell)" />
       </ol>
@@ -89,7 +90,7 @@ watch([scroller, sentinel, shouldObserve], ([root, target, active], _, onCleanup
 .matrix-range select { max-width: 100%; padding: 3px 5px; border: 1px solid #d6e1de; border-radius: 4px; color: #385962; background: #fff; font: inherit; }
 .matrix-drag-hint { display: none; }
 .matrix-details:has(.can-drag) .matrix-drag-hint { display: inline; }
-.matrix-scroll { max-width: 100%; max-height: clamp(300px, 62dvh, 650px); overflow: hidden auto; border-top: 1px solid #e3ebe8; }
+.matrix-scroll { max-width: 100%; max-height: clamp(300px, 62dvh, 650px); overflow: hidden auto; overflow-anchor: none; border-top: 1px solid #e3ebe8; }
 .matrix-scroll:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
 .matrix-list { list-style: none; margin: 0; padding: 0; }
 .matrix-load-status { min-height: 1px; text-align: center; color: #536a72; font-size: 12px; }

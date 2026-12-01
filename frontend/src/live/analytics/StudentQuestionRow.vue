@@ -4,7 +4,7 @@ import { answerLabels, gradingLabels } from "../tasks/model";
 import { cellLabel, formatHundredScore } from "./model";
 import type { ResultCell, ResultQuestionHeader, ResultRow } from "./types";
 
-const props = defineProps<{ row: ResultRow; questions: ResultQuestionHeader[]; fullScore: number; selectedQuestionId?: string }>();
+const props = defineProps<{ row: ResultRow; questions: ResultQuestionHeader[]; fullScore: number; selectedQuestionId?: string; inspectDisabled?: boolean }>();
 const emit = defineEmits<{ inspect: [row: ResultRow, cell: ResultCell] }>();
 const scroller = ref<HTMLElement>();
 const viewportWidth = ref(0);
@@ -138,7 +138,7 @@ watch([() => props.selectedQuestionId, viewportWidth], ([id, width]) => {
         <div v-for="{ question, cell, rate, tone, description, score } in cells" :key="question.paperItemId"
           class="matrix-question" :class="{ 'matrix-decade': question.order > 1 && question.order % 10 === 1 }"
           :data-question-order="question.order">
-          <button v-if="cell.answerId" type="button" class="result-cell" :class="tone"
+          <button v-if="cell.answerId" type="button" class="result-cell" :class="tone" :disabled="inspectDisabled"
             :data-score-rate="rate === undefined ? undefined : rate * 100"
             :aria-label="`${row.student.name} 第${question.order}题 ${description}`" :title="`第${question.order}题 · ${score}`"
             @click="emit('inspect', row, cell)">{{ question.order }}</button>
