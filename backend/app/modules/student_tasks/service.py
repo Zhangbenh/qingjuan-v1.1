@@ -2,6 +2,7 @@
 
 from ...errors import ApiError
 from ..auth.service import timestamp, utcnow
+from ..knowledge.snapshot import frozen_nodes
 from ..tasks.timing import availability
 from . import repository
 from .policies import (
@@ -77,6 +78,34 @@ def public_blocks(blocks):
     ]
 
 
+def public_question(item):
+    return {
+        "paperItemId": item["paper_item_id"],
+        "order": item["sort_order"],
+        "questionType": item["question_type"],
+        "stem": public_blocks(item["stem"]),
+        "options": [
+            {"id": option["id"], "content": public_blocks(option["content"])}
+            for option in item["options"]
+        ],
+        "blankCount": item["blank_count"],
+        "score": item["score"],
+    }
+
+
+def review_knowledge_points(snapshot):
+    nodes = frozen_nodes(snapshot) or {}
+    return [
+        {
+            "id": point["nodeId"],
+            "name": point["name"],
+            "lessonName": nodes[point["parentId"]]["name"],
+        }
+        for point in nodes.values()
+        if point["nodeType"] == "point"
+    ]
+
+
 def task_view(record, now):
     attempt = attempt_from_record(record)
     base = {
@@ -113,20 +142,7 @@ def task_view(record, now):
     )
     if can_read_questions(record, attempt, now):
         for item in record["items"]:
-            base["questions"].append(
-                {
-                    "paperItemId": item["paper_item_id"],
-                    "order": item["sort_order"],
-                    "questionType": item["question_type"],
-                    "stem": public_blocks(item["stem"]),
-                    "options": [
-                        {"id": option["id"], "content": public_blocks(option["content"])}
-                        for option in item["options"]
-                    ],
-                    "blankCount": item["blank_count"],
-                    "score": item["score"],
-                }
-            )
+            base["questions"].append(public_question(item))
             base["answers"].append(
                 {
                     "paperItemId": item["paper_item_id"],
@@ -352,10 +368,15 @@ class StudentTaskService:
                 finalize_attempt(conn, task, attempt, now=now, source=source, clock=self.clock),
             )
 
-    def receipt(self, raw, task_id, *, include_result=False):
+    def receipt(self, raw, task_id, *, include_result=False, include_review=False):
+        include_result = include_result or include_review
         with self.auth.authorized(raw, student=True) as (conn, actor, _):
             record = repository.read_receipt(
-                conn, actor["id"], task_id, include_result=include_result
+                conn,
+                actor["id"],
+                task_id,
+                include_result=include_result,
+                include_review=include_review,
             )
             if record is None:
                 raise ApiError("RESOURCE_NOT_FOUND")
@@ -364,11 +385,28 @@ class StudentTaskService:
             submission = receipt(record, attempt_from_record(record))
             if not include_result:
                 return submission
-            result = {"status": "grading"}
-            if 0 < record["question_count"] == record["graded_count"]:
-                result = {
+            payload = {"receipt": submission, "result": {"status": "grading"}}
+            graded = 0 < record["question_count"] == record["graded_count"]
+            if graded:
+                payload["result"] = {
                     "status": "graded",
                     "totalScore": float(record["total_score"]),
                     "fullScore": float(record["full_score"]),
                 }
-            return {"receipt": submission, "result": result}
+            if include_review:
+                payload["review"] = (
+                    [
+                        {
+                            "question": public_question(item),
+                            "answerContent": item["answer_content"],
+                            "referenceAnswer": item["reference_answer"],
+                            "score": item["earned_score"],
+                            "knowledgePoints": review_knowledge_points(item["knowledge_snapshot"]),
+                            "explanation": item["explanation"],
+                        }
+                        for item in record["review"]
+                    ]
+                    if graded
+                    else None
+                )
+            return payload

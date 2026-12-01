@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { assertAnswer, assertPage, assertReceipt, assertReceiptResult, assertView, blankAnswer, complete } from '../src/live/student/model';
+import { assertAnswer, assertPage, assertReceipt, assertReceiptResult, assertReceiptReview, assertView, blankAnswer, complete } from '../src/live/student/model';
 import { clearStudentMemory, forgetRecovery, memoryGeneration, readRecovery, retainRecovery, studentIdentity } from '../src/live/student/memory';
 import { draft, receipt, sid, studentNow, studentPage } from './student-support';
 import type { StudentQuestion } from '../src/live/student/types';
@@ -30,6 +30,27 @@ describe('真实学生数据边界',()=>{
    expect(()=>check({status:'graded',totalScore:50.01,fullScore:50})).toThrow();
    expect(()=>check({status:'graded',totalScore:43,fullScore:50,gradingDraft:{}})).toThrow();
    expect(()=>assertReceiptResult({receipt:submitted,result:{status:'grading'}},sid(9))).toThrow();
+ });
+ it('整卷阅完才能附上原题题号、有效本人作答和参考答案，正式零分保留',()=>{
+   const submitted=receipt();
+   const point={id:sid(20),name:'凸透镜的辨认',lessonName:'研究放大镜'};
+   const item={question:draft().questions[1]!,answerContent:'',referenceAnswer:'A',explanation:'根据题干选出正确条件。',score:0,knowledgePoints:[point]};
+   const check=(review:unknown)=>assertReceiptReview({
+     receipt:submitted,result:{status:'graded',totalScore:5,fullScore:10},review,
+   },sid(1));
+   expect(()=>assertReceiptReview({receipt:submitted,result:{status:'grading'},review:null},sid(1))).not.toThrow();
+   expect(()=>assertReceiptReview({receipt:submitted,result:{status:'grading'},review:[item]},sid(1))).toThrow();
+   expect(()=>check([item])).not.toThrow();
+   expect(()=>check([{...item,explanation:''}])).not.toThrow();
+   expect(()=>check([{...item,explanation:null}])).toThrow();
+   expect(()=>check([{...item,knowledgePoints:[]}])).not.toThrow();
+   expect(()=>check([{...item,knowledgePoints:[point,point]}])).toThrow();
+   expect(()=>check([{...item,knowledgePoints:[{...point,description:'内部资料'}]}])).toThrow();
+   expect(()=>check(null)).toThrow();
+   expect(()=>check([{...item,gradingDraft:{}}])).toThrow();
+   expect(()=>check([{...item,referenceAnswer:'C'}])).toThrow();
+   expect(()=>check([{...item,score:5}])).toThrow();
+   expect(()=>check([item,item])).toThrow();
  });
 });
 describe('当前页面内存恢复仓',()=>{

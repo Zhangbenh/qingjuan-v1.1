@@ -75,7 +75,7 @@ describe("整卷编辑保存与恢复", () => {
     expect(flow.draft).toMatchObject({ title: "", subject: "", description: "" });
     expect(flow.dirty.value).toBe(false);
   });
-  it("单题取消丢弃分值和题干修改，确认应用前先校验，顺序不变", async () => {
+  it("单题取消丢弃分值、题干和解析修改，确认应用前先校验，顺序不变", async () => {
     const flow = await newDraft();
     flow.draft.items.push(itemFromQuestion(question(1), "first"), itemFromQuestion(question(2), "second"));
     const item = flow.draft.items[1]!;
@@ -83,20 +83,31 @@ describe("整卷编辑保存与恢复", () => {
     expect(ctx.replace).toHaveBeenLastCalledWith({ query: { itemId: "second", blankPage: undefined } });
     flow.editingItem.value!.scoreInput = "8";
     flow.editingItem.value!.question.content.stem = [{ type: "text", text: "暂存题干" }];
+    flow.editingItem.value!.explanation = "暂存解析";
     expect(item.scoreInput).toBe("5");
     flow.cancelItemEdit();
     expect(item.question.content.stem).toEqual([{ type: "text", text: "来源题" }]);
+    expect(item.explanation).toBeUndefined();
 
     flow.openItemEditor(item);
     flow.editingItem.value!.scoreInput = "1e2";
     expect(flow.finishItemEdit()).toBe(false);
     expect(flow.itemEditError.value).toContain("本卷分值");
     flow.editingItem.value!.scoreInput = "7.5";
+    flow.editingItem.value!.explanation = "字".repeat(10001);
+    expect(flow.finishItemEdit()).toBe(false);
+    expect(flow.itemEditError.value).toContain("解题解析");
+    flow.editingItem.value!.explanation = "已应用解析\n第二行";
     flow.editingItem.value!.question.content.stem = [{ type: "text", text: "已应用题干" }];
     expect(flow.finishItemEdit()).toBe(true);
     expect(flow.editingItem.value).toBeNull();
     expect(flow.draft.items.map((row) => row.key)).toEqual(["first", "second"]);
-    expect(flow.draft.items[1]).toMatchObject({ scoreInput: "7.5", question: { content: { stem: [{ type: "text", text: "已应用题干" }] } } });
+    expect(flow.draft.items[1]).toMatchObject({ scoreInput: "7.5", explanation: "已应用解析\n第二行", question: { content: { stem: [{ type: "text", text: "已应用题干" }] } } });
+    flow.openItemEditor(item);
+    expect(flow.editingItem.value!.explanation).toBe("已应用解析\n第二行");
+    flow.editingItem.value!.explanation = "";
+    expect(flow.finishItemEdit()).toBe(true);
+    expect(serializePaper(flow.draft).items[1]!.explanation).toBe("");
   });
   it("取消释放本题暂存图片，应用后图片保留并随整卷保存", async () => {
     const flow = await newDraft();

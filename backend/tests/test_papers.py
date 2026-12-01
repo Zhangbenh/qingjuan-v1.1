@@ -192,6 +192,43 @@ def test_source_is_trace_only_and_existing_item_cannot_be_rebound(client, databa
         assert paper_snapshot(database, created["id"]) == before
 
 
+def test_item_explanation_is_optional_preserves_on_omission_and_clears_explicitly(client):
+    login(client)
+    explanation = "先看实验现象。\n再结合题目条件判断。"
+    item = {**new_item(), "explanation": explanation}
+    paper = create_paper(client, [item])["paper"]
+    target = f"/teacher/papers/{paper['id']}"
+    assert read_ok(client, target, "PaperDetail")["items"][0]["explanation"] == explanation
+
+    # Older editing clients omit the new field but can still update the item.
+    body = save_body(paper)
+    body["items"][0].pop("explanation")
+    body["items"][0]["score"] = 5
+    saved = request_write(client, "PUT", target, body)
+    assert saved.status_code == 200, saved.text
+    updated = saved.json()["paper"]
+    assert updated["items"][0]["explanation"] == explanation
+    assert updated["items"][0]["score"] == 5
+
+    body = save_body(updated)
+    for invalid in (None, 1, "长" * 10001):
+        body["items"][0]["explanation"] = invalid
+        assert_error(request_write(client, "PUT", target, body), 422, "VALIDATION_ERROR")
+    body["items"][0]["explanation"] = "说明原理。"
+    replaced = request_write(client, "PUT", target, body)
+    assert replaced.status_code == 200, replaced.text
+    assert_contract(replaced, "PaperSaveResult")
+    changed = replaced.json()["paper"]
+    assert changed["items"][0]["explanation"] == "说明原理。"
+    assert changed["updatedAt"] != updated["updatedAt"]
+
+    body = save_body(changed)
+    body["items"][0]["explanation"] = ""
+    cleared = request_write(client, "PUT", target, body)
+    assert cleared.status_code == 200, cleared.text
+    assert "explanation" not in read_ok(client, target, "PaperDetail")["items"][0]
+
+
 def test_foreign_or_unknown_item_id_cannot_be_imported_through_save(client, database):
     login(client)
     first = create_paper(client, [new_item()])["paper"]
@@ -366,15 +403,18 @@ def test_locked_paper_copy_and_archive_keep_nonempty_task_and_answers_and_delete
     client, database, records
 ):
     login(client)
-    paper = create_paper(client, [new_item()])["paper"]
+    explanation = "卷内原解析"
+    paper = create_paper(client, [{**new_item(), "explanation": explanation}])["paper"]
     publish_paper_history(database, records, paper)
     locked = read_ok(client, f"/teacher/papers/{paper['id']}", "PaperDetail")
     before = history_rows(database)
     assert before["task_students"] and before["answer_records"]
     assert_error(delete_paper(client, paper["id"], paper["updatedAt"]), 409, "UPDATE_CONFLICT")
     assert_error(delete_paper(client, paper["id"], locked["updatedAt"]), 409, "PAPER_REFERENCED")
+    edited = save_body(locked)
+    edited["items"][0]["explanation"] = ""
     assert_error(
-        request_write(client, "PUT", f"/teacher/papers/{paper['id']}", save_body(locked)),
+        request_write(client, "PUT", f"/teacher/papers/{paper['id']}", edited),
         409,
         "PAPER_LOCKED",
     )
@@ -386,6 +426,7 @@ def test_locked_paper_copy_and_archive_keep_nonempty_task_and_answers_and_delete
     )
     assert copied.status_code == 201
     assert copied.json()["status"] == "draft"
+    assert copied.json()["items"][0]["explanation"] == explanation
     assert history_rows(database) == before
     archived = request_write(
         client,

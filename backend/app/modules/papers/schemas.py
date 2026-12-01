@@ -70,6 +70,7 @@ class ItemFields(StrictModel):
     order: int = Field(ge=1, le=999)
     score: Decimal
     content: PaperContent
+    explanation: str = Field(default="", max_length=10000)
 
     @field_validator("score", mode="before")
     @classmethod

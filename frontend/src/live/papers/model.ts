@@ -17,7 +17,18 @@ export function itemFromQuestion(record: QuestionDetail, key: string): DraftPape
   return { key, paperItemId: null, sourceQuestionId: record.id, question: clone({ content: record.content, defaultScore: record.defaultScore }), scoreInput: String(record.defaultScore), legacyKnowledge: false };
 }
 export function draftFromPaper(record: PaperDetail, keyById: Map<string, string> = new Map()): PaperDraft {
-  return { title: record.title, subject: record.subject, description: record.description, items: record.items.map((item) => ({ key: keyById.get(item.paperItemId) ?? item.paperItemId, paperItemId: item.paperItemId, sourceQuestionId: item.sourceQuestionId, question: clone({ content: item.content, defaultScore: item.score }), scoreInput: String(item.score), legacyKnowledge: item.content.knowledgePointIds.length === 0 })) };
+  return {
+    title: record.title, subject: record.subject, description: record.description,
+    items: record.items.map((item) => ({
+      key: keyById.get(item.paperItemId) ?? item.paperItemId,
+      paperItemId: item.paperItemId,
+      sourceQuestionId: item.sourceQuestionId,
+      question: clone({ content: item.content, defaultScore: item.score }),
+      scoreInput: String(item.score),
+      legacyKnowledge: item.content.knowledgePointIds.length === 0,
+      explanation: item.explanation,
+    })),
+  };
 }
 /** Sum integer cents rather than binary fractions; the paper total has no per-item maximum. */
 export function paperTotal(draft: PaperDraft): number | null {
@@ -25,7 +36,23 @@ export function paperTotal(draft: PaperDraft): number | null {
   return draft.items.reduce((sum, item) => sum + Math.round(Number(item.scoreInput) * 100), 0) / 100;
 }
 export function serializePaper(draft: PaperDraft): PaperBody {
-  return { title: draft.title.trim(), subject: draft.subject.trim(), description: draft.description, items: draft.items.map((item, index) => ({ ...(item.paperItemId ? { paperItemId: item.paperItemId } : { paperItemId: null, clientItemKey: item.key }), sourceQuestionId: item.sourceQuestionId, order: index + 1, score: Number(item.scoreInput), content: serialize({ content: item.question.content, defaultScore: Number(item.scoreInput) }).content })) };
+  return {
+    title: draft.title.trim(), subject: draft.subject.trim(), description: draft.description,
+    items: draft.items.map((item, index) => {
+      const score = Number(item.scoreInput);
+      return {
+        ...(item.paperItemId ? { paperItemId: item.paperItemId } : { paperItemId: null, clientItemKey: item.key }),
+        sourceQuestionId: item.sourceQuestionId, order: index + 1, score,
+        content: serialize({ content: item.question.content, defaultScore: score }).content,
+        ...(item.explanation === undefined ? {} : { explanation: item.explanation }),
+      };
+    }),
+  };
+}
+export function validatePaperItemExplanation(value: unknown): string {
+  if (value === undefined) return "";
+  if (typeof value !== "string") return "解题解析须为文字。";
+  return Array.from(value).length > 10000 ? "解题解析不能超过10000个字符。" : "";
 }
 export function validatePaper(draft: PaperDraft, assets: Record<string, MediaAsset> = {}, allowPending = false, token?: string): string {
   const len = (value: string) => Array.from(value).length;
@@ -39,6 +66,7 @@ export function validatePaper(draft: PaperDraft, assets: Record<string, MediaAss
     if (!item.key || item.key.length > 80 || item.paperItemId !== null && !validId(item.paperItemId) || item.sourceQuestionId !== null && !validId(item.sourceQuestionId)) return prefix + "题目标识无效。";
     if (item.question.content.subject !== draft.subject.trim()) return prefix + "题目学科与试卷不一致，请重新选题。";
     const scoreError = validateScoreText(item.scoreInput); if (scoreError) return prefix + scoreError.replace("默认分值", "本卷分值");
+    const explanationError = validatePaperItemExplanation(item.explanation); if (explanationError) return prefix + explanationError;
     const value = clone(item.question); value.defaultScore = Number(item.scoreInput);
     const failure = validateQuestion(value, assets, allowPending, Boolean(item.paperItemId) && item.legacyKnowledge && !item.question.content.knowledgePointIds.length); if (failure) return prefix + failure;
   }
@@ -55,7 +83,7 @@ export function assertPaperDetail(value: unknown): asserts value is PaperDetail 
     const time = (value: unknown) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value);
     if (!p || !validId(p.id) || !validId(p.createdBy) || typeof p.title !== "string" || !p.title.trim() || Array.from(p.title).length > 200 || typeof p.subject !== "string" || !p.subject.trim() || Array.from(p.subject).length > 64 || typeof p.description !== "string" || Array.from(p.description).length > 10000 || !(p.status in paperStatusLabels) || !time(p.updatedAt) || !time(p.createdAt) || !Array.isArray(p.items) || p.items.length > 999 || p.questionCount !== p.items.length || !Array.isArray(p.allowedActions) || p.allowedActions.some((a) => !["read", "edit", "copy", "archive", "delete"].includes(a)) || new Set(p.items.map((i) => i.paperItemId)).size !== p.items.length) invalid();
     p.items.forEach((item, index) => {
-      if (!validId(item.paperItemId) || item.sourceQuestionId !== null && !validId(item.sourceQuestionId) || item.order !== index + 1 || item.content.subject !== p.subject || validateQuestion({ content: item.content, defaultScore: item.score }, {}, false, !item.content.knowledgePointIds.length)) invalid();
+      if (!validId(item.paperItemId) || item.sourceQuestionId !== null && !validId(item.sourceQuestionId) || item.order !== index + 1 || item.content.subject !== p.subject || validatePaperItemExplanation(item.explanation) || validateQuestion({ content: item.content, defaultScore: item.score }, {}, false, !item.content.knowledgePointIds.length)) invalid();
     });
     if (!Number.isFinite(p.fullScore) || p.fullScore < 0 || Math.round(p.fullScore * 100) !== p.items.reduce((sum, i) => sum + Math.round(i.score * 100), 0) || Number(p.fullScore.toFixed(2)) !== p.fullScore) invalid();
   } catch { invalid(); }
@@ -68,7 +96,9 @@ export function assertPaperSave(value: unknown, request: PaperBody, expectedId?:
   request.items.forEach((input, index) => {
     const output = result.paper.items[index]!;
     const mapped = input.paperItemId === null ? result.itemIdMap.find((m) => m.clientItemKey === input.clientItemKey)?.paperItemId : input.paperItemId;
-    if (!mapped || output.paperItemId !== mapped || output.sourceQuestionId !== input.sourceQuestionId || output.score !== input.score || normalizedContent(output.content) !== normalizedContent(input.content)) invalid();
+    if (!mapped || output.paperItemId !== mapped || output.sourceQuestionId !== input.sourceQuestionId || output.score !== input.score
+      || input.explanation !== undefined && (output.explanation ?? "") !== input.explanation
+      || normalizedContent(output.content) !== normalizedContent(input.content)) invalid();
   });
 }
 function normalizedContent(value: unknown): string {

@@ -53,6 +53,11 @@ def build_router(service, settings):
     @router.get("/tasks/{taskId}/receipt", operation_id="A54")
     def receipt(request: Request, taskId: UUID):
         query = StudentReceiptQuery.model_validate(dict(request.query_params))
-        return service.receipt(raw(request), taskId, include_result=query.includeResult)
+        return service.receipt(
+            raw(request),
+            taskId,
+            include_result=query.includeResult,
+            include_review=query.includeReview,
+        )
 
     return router

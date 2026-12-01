@@ -12,7 +12,9 @@ from app.modules.student_tasks import service as student_service
 from app.modules.student_tasks import worker as worker_module
 from app.modules.student_tasks.worker import AutoSubmitWorker
 
+from .knowledge_support import POINT_A, POINT_B, kid
 from .paper_support import create_paper, new_item
+from .question_support import question_payload, uploaded_image
 from .roster_support import request_write, snapshot_rows
 from .support import ORIGIN
 from .task_support import publish_ok
@@ -309,60 +311,147 @@ def test_submission_fills_blanks_scores_objectives_and_returns_receipt_only(
     assert [row["grading_source"] for row in rows] == ["auto", "auto", "auto", None, None]
 
 
-def test_receipt_option_returns_only_the_latest_complete_personal_score(client, records, settings):
-    task, paper = prepare(client, records, kinds=["single", "essay"])
+def test_receipt_options_return_the_latest_complete_personal_score_and_review(
+    client, records, settings, database
+):
+    login(client)
+    choice_media, essay_media = uploaded_image(client), uploaded_image(client)
+    choice = question_payload("single")["content"]
+    essay = question_payload("essay")["content"]
+    explanation = "结合定点观察的现象判断。"
+    choice["options"][1]["content"].append({"type": "image", "mediaId": choice_media["mediaId"]})
+    essay["stem"].append({"type": "image", "mediaId": essay_media["mediaId"]})
+    paper = create_paper(
+        client,
+        [
+            {**new_item(order=1, score=1, content=choice), "explanation": explanation},
+            new_item(order=2, score=2, content=essay),
+        ],
+    )["paper"]
+    # Legacy paper items can have labels but no frozen knowledge ID chain.
+    with database.connect() as connection:
+        connection.execute(
+            "UPDATE public.paper_items SET question_snapshot=question_snapshot-'knowledge_snapshot' "
+            "WHERE id=%s",
+            (paper["items"][1]["paperItemId"],),
+        )
+    task, _ = publish_ok(client, paper, [records["class_a"]])
+    with database.connect() as connection:
+        connection.execute(
+            "UPDATE public.knowledge_nodes SET name='新点名' WHERE id=%s", (POINT_A,)
+        )
+        connection.execute(
+            "UPDATE public.knowledge_nodes SET name='新课名' WHERE id=%s", (kid("sciencelesson"),)
+        )
     target = API + path(task, "/receipt")
     include = {"includeResult": "true"}
+    review = {"includeReview": "true"}
 
     with student_client(settings) as student:
         assert_error(student.get(target, params=include), 409, "NOT_SUBMITTED")
+        assert_error(student.get(target, params=review), 409, "NOT_SUBMITTED")
         assert_error(student.get(target, params={"includeResult": "1"}), 422, "VALIDATION_ERROR")
-        start(student, task)
-        saved = save(student, task, paper["items"][1], "说明我的实验观察")
-        assert saved.status_code == 201, saved.text
-        answer = saved.json()
+        assert_error(student.get(target, params={"includeReview": "1"}), 422, "VALIDATION_ERROR")
+        questions = start(student, task)["questions"]
+        assert all("explanation" not in question for question in questions)
+        answers = []
+        for item, value in zip(paper["items"], ["B", "说明我的实验观察"], strict=True):
+            saved = save(student, task, item, value)
+            assert saved.status_code == 201, saved.text
+            answers.append(saved.json())
         submitted = submit(
-            student, task, versions(paper, {answer["paperItemId"]: answer["version"]})
+            student,
+            task,
+            versions(paper, {answer["paperItemId"]: answer["version"] for answer in answers}),
         )
         assert submitted.status_code == 200, submitted.text
         original = submitted.json()
         assert_contract(submitted, "StudentReceipt")
         assert student.get(target).json() == original
         assert student.get(target, params={"includeResult": "false"}).json() == original
+        assert student.get(target, params={"includeReview": "false"}).json() == original
 
-        def read_result(expected):
+        def read_result(expected, expected_review):
             response = student.get(target, params=include)
             assert response.status_code == 200, response.text
             assert_contract(response, "StudentReceiptWithResult")
-            assert response.json() == {"receipt": original, "result": expected}
+            projection = {"receipt": original, "result": expected}
+            assert response.json() == projection
+            response = student.get(target, params=review)
+            assert response.status_code == 200, response.text
+            assert_contract(response, "StudentReceiptWithReview")
+            assert response.json() == {**projection, "review": expected_review}
 
-        read_result({"status": "grading"})
+        read_result({"status": "grading"}, None)
+        for media in (choice_media, essay_media):
+            assert_error(student.get(media["contentUrl"]), 404, "RESOURCE_NOT_FOUND")
 
-        grade_path = f"/teacher/tasks/{task['taskId']}/answers/{answer['answerId']}"
+        answer = answers[1]
+        grade_url = f"/teacher/tasks/{task['taskId']}/answers/{answer['answerId']}"
         draft = request_write(
             client,
             "PUT",
-            grade_path + "/grading-draft",
+            grade_url + "/grading-draft",
             {"score": 2, "comment": "批阅中", "expectedVersion": answer["version"]},
         )
         assert draft.status_code == 200, draft.text
-        read_result({"status": "grading"})
+        read_result({"status": "grading"}, None)
 
+        choice_review = {
+            "question": questions[0],
+            "answerContent": "B",
+            "referenceAnswer": "A",
+            "explanation": explanation,
+            "score": 0,
+            "knowledgePoints": [
+                {"id": str(point), "name": label, "lessonName": "第1课验证课"}
+                for point, label in sorted([(POINT_A, "观察"), (POINT_B, "控制变量")])
+            ],
+        }
         version = draft.json()["answer"]["version"]
-        for score in (0, 1.25):
+        for score in (0, 1.25, 2):
             grade = request_write(
                 client,
                 "PUT",
-                grade_path + "/grade",
+                grade_url + "/grade",
                 {"score": score, "comment": "已确认", "expectedVersion": version},
             )
             assert grade.status_code == 200, grade.text
             version = grade.json()["answer"]["version"]
-            read_result({"status": "graded", "totalScore": score, "fullScore": 3})
+            expected_review = [choice_review]
+            if score < 2:
+                expected_review.append(
+                    {
+                        "question": questions[1],
+                        "answerContent": answer["answerContent"],
+                        "referenceAnswer": essay["referenceAnswer"],
+                        "explanation": "",
+                        "score": score,
+                        "knowledgePoints": [],
+                    }
+                )
+            read_result({"status": "graded", "totalScore": score, "fullScore": 3}, expected_review)
+            assert student.get(choice_media["contentUrl"]).status_code == 200
+            assert student.get(essay_media["contentUrl"]).status_code == (200 if score < 2 else 404)
+        active = view(student, task)
+        assert active["taskStatus"] == "open" and active["receipt"] == original
+        assert "questions" not in active and "answers" not in active
+        choice_answer = answers[0]
+        grade = request_write(
+            client,
+            "PUT",
+            f"/teacher/tasks/{task['taskId']}/answers/{choice_answer['answerId']}/grade",
+            {"score": 1, "comment": "复核", "expectedVersion": choice_answer["version"] + 1},
+        )
+        assert grade.status_code == 200, grade.text
+        read_result({"status": "graded", "totalScore": 3, "fullScore": 3}, [])
+        assert_error(student.get(choice_media["contentUrl"]), 404, "RESOURCE_NOT_FOUND")
         assert student.get(target).json() == original
 
     with student_client(settings, name="fixture.student.b") as other:
         assert_error(other.get(target, params=include), 404, "RESOURCE_NOT_FOUND")
+        assert_error(other.get(target, params=review), 404, "RESOURCE_NOT_FOUND")
+        assert_error(other.get(choice_media["contentUrl"]), 404, "RESOURCE_NOT_FOUND")
 
 
 def test_version_set_must_exactly_cover_paper_before_normal_submission(

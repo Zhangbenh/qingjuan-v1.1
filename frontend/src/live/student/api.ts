@@ -1,5 +1,5 @@
 import { useLiveSession } from "../session";
-import type { AnswerValue, Receipt, ReceiptResult, SavedAnswer, StudentFilters, StudentPage, StudentView, VersionEntry } from "./types";
+import type { AnswerValue, Receipt, ReceiptReview, SavedAnswer, StudentFilters, StudentPage, StudentView, VersionEntry } from "./types";
 export function useStudentApi() {
   const session = useLiveSession(), path = (id: string) => `/student/tasks/${encodeURIComponent(id)}`;
   return {
@@ -9,6 +9,6 @@ export function useStudentApi() {
     save: (id: string, item: string, answerContent: AnswerValue, expectedVersion: number) => session.authorizedRequest<SavedAnswer>(`${path(id)}/answers/${encodeURIComponent(item)}`, { method: "PUT", body: { answerContent, expectedVersion } }),
     submit: (id: string, answerVersions: VersionEntry[]) => session.authorizedRequest<Receipt>(`${path(id)}/submit`, { method: "POST", body: { answerVersions } }),
     receipt: (id: string, signal?: AbortSignal) => session.authorizedRequest<Receipt>(`${path(id)}/receipt`, { signal }),
-    receiptResult: (id: string, signal?: AbortSignal) => session.authorizedRequest<ReceiptResult>(`${path(id)}/receipt?includeResult=true`, { signal }),
+    receiptReview: (id: string, signal?: AbortSignal) => session.authorizedRequest<ReceiptReview>(`${path(id)}/receipt?includeReview=true`, { signal }),
   };
 }

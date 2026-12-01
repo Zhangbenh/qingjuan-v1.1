@@ -279,6 +279,14 @@ function paperMenu(command: "reload" | "copy" | "archive" | "delete") {
           :blank-control-key="blankControlKey" score-label="本卷分值" score-aria="卷内题目分值"
           @change-type="changeType" @change-blank-count="changeBlankCount" @add-option="addOption" @remove-option="removeOption"
           @move-option="moveOption" @blank-group="blankGroup" @files="addFiles" @retry-asset="retryAsset" />
+        <el-card shadow="never" class="paper-item-explanation">
+          <el-form label-position="top" @submit.prevent>
+            <el-form-item label="解题解析">
+              <el-input v-model="editingItem.explanation" aria-label="解题解析" type="textarea" :rows="4"
+                :disabled="disabled" placeholder="可留空，整卷阅完后在学生错题回顾中显示。" />
+            </el-form-item>
+          </el-form>
+        </el-card>
       </div>
       <template #footer>
         <el-button @click="cancelItemEdit">取消</el-button>
@@ -313,6 +321,8 @@ function paperMenu(command: "reload" | "copy" | "archive" | "delete") {
 .save-status.unsaved { color: #865919; }
 .paper-menu-pending { visibility: hidden; }
 .paper-alert { margin: 10px 0; }
+.paper-item-explanation { margin-top: 20px; }
+.paper-item-explanation :deep(.el-form-item) { margin-bottom: 0; }
 .paper-workspace, .paper-preview-card { margin-top: 12px; height: max(445px, calc(100dvh - 188px)); }
 .paper-workspace { display: grid; grid-template-columns: minmax(0, 1fr) var(--paper-gutter) var(--paper-width, 52%); }
 .paper-preview-card :deep(.el-card__body) { height: 100%; padding: 0; }

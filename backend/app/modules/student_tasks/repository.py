@@ -13,6 +13,11 @@ METRICS = """CROSS JOIN LATERAL (
  FROM public.paper_items i WHERE i.paper_id=v.paper_id
 ) metrics"""
 
+STUDENT_QUESTION_FIELDS = """'paper_item_id',i.id,'sort_order',i.sort_order,'score',i.score,
+ 'question_type',i.question_snapshot->'question_type',
+ 'stem',i.question_snapshot->'stem','options',i.question_snapshot->'options',
+ 'blank_count',i.question_snapshot->'blank_count'"""
+
 
 def list_tasks(conn, student_id, filters):
     conditions, values = ["s.student_id=%s"], [student_id]
@@ -44,11 +49,7 @@ def read_task(conn, student_id, task_id):
     # scores, comments, drafts and the other students' assignment records.
     return conn.execute(
         "WITH visible AS (" + VISIBLE + "s.student_id=%s AND t.id=%s) SELECT v.*,metrics.*,"
-        "coalesce((SELECT jsonb_agg(jsonb_build_object("
-        "'paper_item_id',i.id,'sort_order',i.sort_order,'score',i.score,"
-        "'question_type',i.question_snapshot->'question_type',"
-        "'stem',i.question_snapshot->'stem','options',i.question_snapshot->'options',"
-        "'blank_count',i.question_snapshot->'blank_count',"
+        f"coalesce((SELECT jsonb_agg(jsonb_build_object({STUDENT_QUESTION_FIELDS},"
         "'answer_id',a.id,'answer_content',a.answer_content,'version',a.version) "
         "ORDER BY i.sort_order,i.id) FROM public.paper_items i "
         "LEFT JOIN public.answer_records a ON a.paper_item_id=i.id "
@@ -58,12 +59,23 @@ def read_task(conn, student_id, task_id):
     ).fetchone()
 
 
-def read_receipt(conn, student_id, task_id, *, include_result):
+def read_receipt(conn, student_id, task_id, *, include_result, include_review):
+    review_column = (
+        f""", coalesce(jsonb_agg(jsonb_build_object(
+                {STUDENT_QUESTION_FIELDS}, 'answer_content',a.answer_content,
+                'reference_answer',i.question_snapshot->'reference_answer', 'earned_score',a.score,
+                'knowledge_snapshot',i.question_snapshot->'knowledge_snapshot',
+                'explanation',coalesce(i.question_snapshot->>'explanation','')
+            ) ORDER BY i.sort_order,i.id) FILTER (WHERE a.score < i.score),'[]') AS review"""
+        if include_review
+        else ""
+    )
     result_columns = ", result.*" if include_result else ""
     result_join = (
-        """CROSS JOIN LATERAL (
+        f"""CROSS JOIN LATERAL (
             SELECT count(*) AS question_count, count(a.score) AS graded_count,
                    sum(i.score) AS full_score, sum(a.score) AS total_score
+                   {review_column}
             FROM public.paper_items i
             LEFT JOIN public.answer_records a ON a.paper_item_id=i.id AND a.task_student_id=s.id
             WHERE i.paper_id=t.paper_id AND s.status='submitted'

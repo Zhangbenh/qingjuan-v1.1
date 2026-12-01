@@ -30,6 +30,7 @@ class StudentTaskFilters(PageFilters):
 
 class StudentReceiptQuery(StrictModel):
     includeResult: QueryBoolean = False
+    includeReview: QueryBoolean = False
 
 
 class SaveStudentAnswerRequest(StrictModel):

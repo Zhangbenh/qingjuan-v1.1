@@ -164,7 +164,9 @@ test("五型整卷与五张图、重复来源独立副本、保存两次和三�
   const stem = question.getByRole("textbox", { name: "题干文字 1", exact: true });
   await expect(stem).toHaveValue(originalStem);
   const longStem = `只改卷内-${suffix}\n${"请观察实验记录，说明现象并写出你的判断。".repeat(9)}\n写出最后一步的依据。`;
+  const explanation = "先比较实验记录。\n再根据题干条件说明理由。";
   await stem.fill(longStem);
+  await question.getByRole("textbox", { name: "解题解析", exact: true }).fill(explanation);
   await question.getByRole("textbox", { name: "卷内题目分值", exact: true }).fill("0.29");
   await expect(question.getByRole("button", { name: "保存整卷", exact: true })).toHaveCount(0);
   await finishQuestion(question);
@@ -180,6 +182,8 @@ test("五型整卷与五张图、重复来源独立副本、保存两次和三�
   await page.getByRole("textbox", { name: "移动目标题号", exact: true }).fill("1");
   await page.getByRole("button", { name: "移至指定题号", exact: true }).click();
   const id = await save(page), first = await read(page, id); expect(first.items).toHaveLength(6); expect(new Set(first.items.map((i: any) => i.paperItemId)).size).toBe(6); expect(first.fullScore).toBe(25.29);
+  const explained = first.items.find((item: any) => item.content.stem[0].text === longStem);
+  expect(explained.explanation).toBe(explanation);
   expect(new Set(first.items.map((i: any) => i.content.questionType)).size).toBe(5); expect(new Set(first.items.flatMap((i: any) => i.content.stem.filter((b: any) => b.type === "image").map((b: any) => b.mediaId))).size).toBe(5);
   const repeated = first.items.filter((i: any) => i.sourceQuestionId === first.items[0].sourceQuestionId); expect(repeated.length).toBe(2); expect(repeated[0].paperItemId).not.toBe(repeated[1].paperItemId);
   const bankNow = await page.request.get(`/api/v1/teacher/questions/${bank.find((q: any) => q.id === first.items.find((i: any) => i.content.stem[0].text.startsWith("只改卷内")).sourceQuestionId).id}`); expect((await bankNow.json()).content.stem).toHaveLength(1);
@@ -191,6 +195,9 @@ test("五型整卷与五张图、重复来源独立副本、保存两次和三�
   await expect(paperField(info, "试卷说明")).toHaveValue("第二次整卷保存");
   await cancelEdit(info);
   expect(new URL(page.url()).searchParams.get("itemId")).toBe(selectedId);
+  question = await openQuestion(page, explained.order);
+  await expect(question.getByRole("textbox", { name: "解题解析", exact: true })).toHaveValue(explanation);
+  await cancelEdit(question);
   for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
     await page.setViewportSize({ width: width!, height: height! }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     const directory = await picker.locator(".directory").boundingBox();

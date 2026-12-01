@@ -6,15 +6,15 @@ export interface PaperSummary {
   id: string; title: string; subject: string; description: string; status: PaperStatus; questionCount: number; fullScore: number;
   createdAt: string; updatedAt: string; allowedActions: PaperAction[];
 }
-export interface PaperItem { paperItemId: string; sourceQuestionId: string | null; order: number; score: number; content: QuestionContent }
+export interface PaperItem { paperItemId: string; sourceQuestionId: string | null; order: number; score: number; content: QuestionContent; explanation?: string }
 export interface PaperDetail extends PaperSummary { createdBy: string; items: PaperItem[] }
 export interface PaperFilters { page: number; pageSize: number; keyword: string; subject?: string; status: PaperStatus | "all" }
 export interface PaperPage { items: PaperSummary[]; page: number; pageSize: number; total: number }
 export interface DraftPaperItem {
-  key: string; paperItemId: string | null; sourceQuestionId: string | null; question: DraftQuestion; scoreInput: string; legacyKnowledge: boolean;
+  key: string; paperItemId: string | null; sourceQuestionId: string | null; question: DraftQuestion; scoreInput: string; legacyKnowledge: boolean; explanation?: string;
 }
 export interface PaperDraft { title: string; subject: string; description: string; items: DraftPaperItem[] }
-export type PaperItemInput = { sourceQuestionId: string | null; order: number; score: number; content: QuestionInputContent } &
+export type PaperItemInput = { sourceQuestionId: string | null; order: number; score: number; content: QuestionInputContent; explanation?: string } &
   ({ paperItemId: string } | { paperItemId: null; clientItemKey: string });
 export interface PaperBody { title: string; subject: string; description: string; items: PaperItemInput[] }
 export interface PaperSaveResult { paper: PaperDetail; itemIdMap: { clientItemKey: string; paperItemId: string }[] }

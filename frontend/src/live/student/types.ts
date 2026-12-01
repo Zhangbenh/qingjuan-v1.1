@@ -10,6 +10,22 @@ export interface ReceiptResult {
   receipt: Receipt;
   result: { status: "grading" } | { status: "graded"; totalScore: number; fullScore: number };
 }
+export interface StudentReviewPoint {
+  id: string;
+  name: string;
+  lessonName: string;
+}
+export interface StudentReviewItem {
+  question: StudentQuestion;
+  answerContent: AnswerValue;
+  referenceAnswer: AnswerValue;
+  explanation: string;
+  score: number;
+  knowledgePoints: StudentReviewPoint[];
+}
+export interface ReceiptReview extends ReceiptResult {
+  review: StudentReviewItem[] | null;
+}
 export interface StudentSummary extends TaskTiming { taskId: string; taskStudentId: string; title: string; paperTitle: string; subject: string; taskStatus: "open" | "closed"; answerStatus: AnswerStatus; publishedAt: string; questionCount: number; fullScore: number; submittedAt: string | null; availability: TaskAvailability; effectiveDeadlineAt: string | null; autoSubmitPending: boolean; instructions?: string }
 export interface StudentPage { items: StudentSummary[]; page: number; pageSize: number; total: number; serverNow: string }
 export interface StudentFilters { page: number; pageSize: number; keyword: string; taskStatus?: "open" | "closed"; answerStatus?: AnswerStatus; includeInstructions?: boolean }

@@ -414,7 +414,7 @@
 
 **按权限读取图片**　`GET /api/v1/media/{mediaId}/content`
 
-正常身份按上传归属或合法题目/试卷使用关系授权，编号本身不授权。学生走冻结task_students和paper_items；任一未提交且可读题面的合法分配即可授权，closed未交仍可读，submitted关系不授予权限但不否定其他合法分配；不按当前班级重验。返回原始字节，真实Content-Type、nosniff、private,no-store及追踪号；元数据存在而文件缺失返回503。 新时间任务学生读图规则：未开始须任务open、已开放未截止且无个人限时；已开始未交且已开放可只读（包括到期/手动结束），submitted仍拒绝。旧三项均NULL任务沿用原规则；同图任一其他合法任务仍可授权。教师规则不变。
+正常身份按上传归属或合法题目/试卷使用关系授权，编号本身不授权。学生走冻结 task_students 和 paper_items，不按当前班级重验。未开始须任务开放且无个人限时才可读题图，已开始未交且已开放可只读（包括到期或手动结束）。已提交者在整卷正式阅完后可读本人失分题的题干和选项配图，任务开放期间也可读取。同图任一合法分配可授权，教师规则照常。返回原始字节、真实 Content-Type、nosniff、private,no-store 及追踪号。元数据存在而文件缺失返回503。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -496,7 +496,7 @@
 
 **创建试卷草稿**　`POST /api/v1/teacher/papers`
 
-创建教师由当前身份确定，允许空草稿。整卷最多999题及2 MiB JSON，同一事务保存父卷和全部卷内项，成功返回完整paper和所有新项itemIdMap。新sourceQuestionId可为空；非空须为本人、同学科且active的真实题库记录。图片引用由服务器核对本人上传及该来源题实际图片，不能借一般读取权授权。来源归档返回409 STATE_CONFLICT，来源不可访问404，跨学科或非法引用422 INVALID_QUESTION。 知识归属只接受knowledgePointIds；先锁对象并检查编辑令牌，再锁点及祖先校验。返回knowledgeGroups和独立knowledgeTags仅为只读展示。题库关联按差异更新；卷内只写冻结快照，不改题库。
+创建教师由当前身份确定，允许空草稿。整卷最多999题及2 MiB JSON，同一事务保存父卷和全部卷内项，成功返回完整paper和所有新项itemIdMap。新sourceQuestionId可为空；非空须为本人、同学科且active的真实题库记录。图片引用由服务器核对本人上传及该来源题实际图片，不能借一般读取权授权。来源归档返回409 STATE_CONFLICT，来源不可访问404，跨学科或非法引用422 INVALID_QUESTION。 知识归属只接受knowledgePointIds；先锁对象并检查编辑令牌，再锁点及祖先校验。返回knowledgeGroups和独立knowledgeTags仅为只读展示。题库关联按差异更新；卷内只写冻结快照，不改题库。新增项可填写卷内解题解析 explanation，省略时视为空。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -527,7 +527,7 @@
 
 **完整保存试卷草稿**　`PUT /api/v1/teacher/papers/{paperId}`
 
-仅创建教师。先锁父卷，校验原样expectedUpdatedAt，再检查draft状态；旧令牌UPDATE_CONFLICT，非草稿PAPER_LOCKED。整卷替换、遗漏旧项即删除；最多999题及2 MiB，不能分批替代整卷保存。现有项须属于本卷，sourceQuestionId不可重绑；新增项null正式编号并附唯一clientItemKey。新来源须本人同科active；旧来源后续修改或归档不阻止保存，不回源覆盖卷内快照。图片授权取自本人上传、服务器核验该项真实来源及本卷锁定旧快照，不能信客户端旧图片集合。父卷和所有增删内容顺序分值一起提交，失败全回滚；仅子项变化亦推进父时间，整卷无变化不推进。正常重排延迟题序唯一约束；更换学科时先删除旧项、修改父卷、重建请求项，保留现有项编号和创建时间、变化项更新时间严格递增。成功必须同时采用paper、itemIdMap与updatedAt。 知识归属只接受knowledgePointIds；先锁对象并检查编辑令牌，再锁点及祖先校验。返回knowledgeGroups和独立knowledgeTags仅为只读展示。题库关联按差异更新；卷内只写冻结快照，不改题库。
+仅创建教师。先锁父卷，校验原样expectedUpdatedAt，再检查draft状态；旧令牌UPDATE_CONFLICT，非草稿PAPER_LOCKED。整卷替换、遗漏旧项即删除；最多999题及2 MiB，不能分批替代整卷保存。现有项须属于本卷，sourceQuestionId不可重绑；新增项null正式编号并附唯一clientItemKey。新来源须本人同科active；旧来源后续修改或归档不阻止保存，不回源覆盖卷内快照。图片授权取自本人上传、服务器核验该项真实来源及本卷锁定旧快照，不能信客户端旧图片集合。父卷和所有增删内容顺序分值一起提交，失败全回滚；仅子项变化亦推进父时间，整卷无变化不推进。正常重排延迟题序唯一约束；更换学科时先删除旧项、修改父卷、重建请求项，保留现有项编号和创建时间、变化项更新时间严格递增。成功必须同时采用paper、itemIdMap与updatedAt。 知识归属只接受knowledgePointIds；先锁对象并检查编辑令牌，再锁点及祖先校验。返回knowledgeGroups和独立knowledgeTags仅为只读展示。题库关联按差异更新；卷内只写冻结快照，不改题库。已有项省略 explanation 时保留原解析，传空字符串清除。新增项省略时视为空。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -1724,7 +1724,7 @@
 
 **提交回执**　`GET /api/v1/student/tasks/{taskId}/receipt`
 
-只读本人正式提交回执，返回实际 submittedAt 与 submissionSource。未提交返回 NOT_SUBMITTED，读取不触发收卷。默认返回原回执；includeResult=true 时附上本人阅卷状态或完整正式总分。
+只读本人正式提交回执，返回实际 submittedAt 与 submissionSource。未提交返回 NOT_SUBMITTED，读取不触发收卷。默认返回原回执。includeResult=true 附上本人阅卷状态或完整正式总分。includeReview=true 同时提供错题回顾，整卷正式阅完即可查看，任务开放期间也可读取。错题附带卷内冻结的第四级知识点及所属课时，供统计本卷主要失分考点。失分题同时附带原卷冻结的解题解析，未填写时返回空字符串。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -1733,7 +1733,8 @@
 | 名称 | 位置 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- | --- |
 | `taskId` | path | [UUID](api-models.md#uuid) | 是 | 资源唯一编号；校验其属于当前身份可访问范围。 |
-| `includeResult` | query | boolean | 否 | 默认 `false`；只接受 true 或 false。传 true 返回回执及成绩状态；省略或传 false 返回原回执。 |
+| `includeResult` | query | boolean | 否 | 默认 `false`；只接受 true 或 false。includeReview 未启用时，传 true 返回回执及成绩状态；省略或传 false 返回原回执。 |
+| `includeReview` | query | boolean | 否 | 默认 `false`；只接受 true 或 false。传 true 隐含 includeResult，返回回执、成绩状态和错题回顾。 |
 
 请求体：无。
 
@@ -1741,7 +1742,7 @@
 
 | HTTP | 模型或内容 | 说明 |
 | --- | --- | --- |
-| 200 | [StudentReceipt](api-models.md#studentreceipt) 或 [StudentReceiptWithResult](api-models.md#studentreceiptwithresult) | 成功 |
+| 200 | [StudentReceipt](api-models.md#studentreceipt) 或 [StudentReceiptWithResult](api-models.md#studentreceiptwithresult) 或 [StudentReceiptWithReview](api-models.md#studentreceiptwithreview) | 成功 |
 
 本接口业务错误：`FORBIDDEN`、`RESOURCE_NOT_FOUND`、`NOT_SUBMITTED`、`VALIDATION_ERROR`。
 

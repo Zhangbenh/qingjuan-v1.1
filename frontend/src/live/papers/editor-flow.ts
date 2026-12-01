@@ -9,7 +9,7 @@ import { allBlocks, clone, imageCount, imageKey, mayHaveWritten, validateQuestio
 import { validateImageFile } from "../questions/image-validation";
 import type { DraftBlock, ImageChoice, MediaAsset, MediaUpload, QuestionDetail, QuestionSummary, QuestionType } from "../questions/types";
 import { usePaperApi } from "./api";
-import { assertPaperDetail, assertPaperSave, draftFromPaper, itemFromQuestion, newPaper, paperFilters, paperQuery, paperTotal, serializePaper, validId, validatePaper } from "./model";
+import { assertPaperDetail, assertPaperSave, draftFromPaper, itemFromQuestion, newPaper, paperFilters, paperQuery, paperTotal, serializePaper, validId, validatePaper, validatePaperItemExplanation } from "./model";
 import type { DraftPaperItem, PaperDetail } from "./types";
 
 export interface PaperInfo { title: string; subject: string; description: string }
@@ -244,7 +244,7 @@ export function usePaperEditor() {
   function finishItemEdit(): boolean {
     const item = editingItem.value, target = editTarget?.item;
     if (!item || !target || !currentItemEdit(item) || !canEditPaper()) return false;
-    itemEditError.value = validateScoreText(item.scoreInput).replace("默认分值", "本卷分值") || validateQuestion(
+    itemEditError.value = validateScoreText(item.scoreInput).replace("默认分值", "本卷分值") || validatePaperItemExplanation(item.explanation) || validateQuestion(
       { content: item.question.content, defaultScore: Number(item.scoreInput) },
       assets.value,
       true,
@@ -259,6 +259,7 @@ export function usePaperEditor() {
     }
     target.question = clone({ ...item.question, defaultScore: Number(item.scoreInput) });
     target.scoreInput = item.scoreInput;
+    target.explanation = item.explanation;
     cancelItemEdit();
     return true;
   }

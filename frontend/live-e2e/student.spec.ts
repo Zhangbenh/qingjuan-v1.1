@@ -15,12 +15,13 @@ async function headers(context:BrowserContext){const me=await context.request.ge
 async function publish(context:BrowserContext,title:string,timing:Record<string,unknown>={},paperId=fixture.paperId){const response=await context.request.get(`/api/v1/teacher/papers/${paperId}`);expect(response.status()).toBe(200);const paper=await response.json();const result=await context.request.post('/api/v1/teacher/tasks',{headers:await headers(context),data:{requestId:randomUUID(),paperId:paper.id,expectedPaperUpdatedAt:paper.updatedAt,classIds:[fixture.classId],title,instructions:'独立完成五题型验证',...timing}});expect(result.status()).toBe(201);return(await result.json()).task;}
 async function privatePaper(context:BrowserContext){
  const original=await context.request.get(`/api/v1/teacher/papers/${fixture.paperId}`);expect(original.status()).toBe(200);const paper=await original.json();const image=await context.request.get(`/api/v1/media/${fixture.mediaId}/content`);expect(image.status()).toBe(200);const upload=await context.request.post('/api/v1/teacher/media',{headers:await headers(context),multipart:{file:{name:'private-student-image.png',mimeType:'image/png',buffer:await image.body()}}});expect(upload.status()).toBe(201);const mediaId=(await upload.json()).mediaId;
- const blocks=(value:any[])=>value.map(block=>block.type==='image'?{...block,mediaId}:block);const items=paper.items.map((item:any,index:number)=>({paperItemId:null,clientItemKey:`own-${index}`,sourceQuestionId:null,order:index+1,score:item.score,content:{questionType:item.content.questionType,subject:paper.subject,stem:blocks(item.content.stem),options:item.content.options.map((option:any)=>({id:option.id,content:blocks(option.content)})),blankCount:item.content.blankCount,referenceAnswer:item.content.referenceAnswer,rubric:item.content.rubric,knowledgePointIds:item.content.knowledgePointIds}}));const created=await context.request.post('/api/v1/teacher/papers',{headers:await headers(context),data:{title:`独立题图卷-${randomUUID()}`,subject:paper.subject,description:'每个权限用例单独图片，不依赖其他任务',items}});expect(created.status(),await created.text()).toBe(201);return{paperId:(await created.json()).paper.id,mediaId};
+ const blocks=(value:any[])=>value.map(block=>block.type==='image'?{...block,mediaId}:block);const items=paper.items.map((item:any,index:number)=>({paperItemId:null,clientItemKey:`own-${index}`,sourceQuestionId:null,order:index+1,score:item.score,explanation:index===0?reviewExplanation:undefined,content:{questionType:item.content.questionType,subject:paper.subject,stem:blocks(item.content.stem),options:item.content.options.map((option:any)=>({id:option.id,content:blocks(option.content)})),blankCount:item.content.blankCount,referenceAnswer:item.content.referenceAnswer,rubric:item.content.rubric,knowledgePointIds:item.content.knowledgePointIds}}));const created=await context.request.post('/api/v1/teacher/papers',{headers:await headers(context),data:{title:`独立题图卷-${randomUUID()}`,subject:paper.subject,description:'每个权限用例单独图片，不依赖其他任务',items}});expect(created.status(),await created.text()).toBe(201);return{paperId:(await created.json()).paper.id,mediaId};
 }
 async function begin(page:Page,id:string){await page.goto(`/live/student/tasks/${id}`);await page.getByRole('button',{name:'开始答题',exact:true}).click();await expect(page).toHaveURL(new RegExp(`/student/tasks/${id}/answer\\?q=`));await expect(page.locator('.student-question-meta')).toBeVisible();}
 async function choose(page:Page,order:number){await page.getByTestId(`student-question-${order}`).click();await expect(page.locator('.student-question-meta')).toContainText(`第${order}题`);}
 async function saved(page:Page){await expect(page.locator('.student-answer-bar')).toContainText('已保存至服务器');}
 async function studentView(page:Page,id:string){const r=await page.request.get(`/api/v1/student/tasks/${id}`);expect(r.status()).toBe(200);return r.json();}
+const reviewExplanation = '这一题应根据题干条件逐项判断。\n选项甲符合题意。';
 let teacherContext:BrowserContext;
 test.beforeEach(async({browser})=>{teacherContext=await browser.newContext({baseURL});await login(await teacherContext.newPage(),teacher);});
 test.afterEach(async()=>{await teacherContext.close();});
@@ -119,35 +120,41 @@ test('我的试卷默认收起筛选，直接显示说明，点击开始才计�
   await expect(page).toHaveURL(url => url.pathname === `${taskPath}/receipt`);
 });
 
-test('五题型图文真实答题、刷新位置、提交回执与教师收卷，三个桌面尺寸',async({page})=>{
- const asset=await privatePaper(teacherContext),task=await publish(teacherContext,`学生闭环-${suffix}`,{},asset.paperId);await login(page);await expect(page).toHaveURL(/\/live\/student\/tasks$/);await expect(page.getByTestId('live-sidebar')).toHaveCount(0);await begin(page,task.taskId);await expect(page.locator('.student-question img')).toHaveCount(2);await page.getByRole('radio',{name:'选项A',exact:true}).press('Space');await choose(page,2);await page.getByRole('checkbox',{name:'选项A',exact:true}).press('Space');await page.getByRole('checkbox',{name:'选项C',exact:true}).press('Space');await choose(page,3);await page.getByRole('radio',{name:'正确',exact:true}).press('Space');await choose(page,4);await page.getByLabel('第1空答案',{exact:true}).fill('水');await page.getByLabel('第2空答案',{exact:true}).fill('温度');await choose(page,5);await page.getByLabel('简答题答案',{exact:true}).fill('依据实验说明');await saved(page);await page.reload();await expect(page.locator('.student-question-meta')).toContainText('第5题');await expect(page.getByLabel('简答题答案',{exact:true})).toHaveValue('依据实验说明');
+test('五题型图文真实答题、提交回执与阅卷后错题回顾，三个桌面尺寸',async({page})=>{
+ const asset=await privatePaper(teacherContext),task=await publish(teacherContext,`学生闭环-${suffix}`,{},asset.paperId);await login(page);await expect(page).toHaveURL(/\/live\/student\/tasks$/);await expect(page.getByTestId('live-sidebar')).toHaveCount(0);await begin(page,task.taskId);await expect(page.locator('.student-question img')).toHaveCount(2);await page.getByRole('radio',{name:'选项B',exact:true}).press('Space');await choose(page,2);await page.getByRole('checkbox',{name:'选项A',exact:true}).press('Space');await page.getByRole('checkbox',{name:'选项C',exact:true}).press('Space');await choose(page,3);await page.getByRole('radio',{name:'正确',exact:true}).press('Space');await choose(page,4);await page.getByLabel('第1空答案',{exact:true}).fill('水');await page.getByLabel('第2空答案',{exact:true}).fill('温度');await choose(page,5);await page.getByLabel('简答题答案',{exact:true}).fill('依据实验说明');await saved(page);await page.reload();await expect(page.locator('.student-question-meta')).toContainText('第5题');await expect(page.getByLabel('简答题答案',{exact:true})).toHaveValue('依据实验说明');
  for(const[width,height]of[[1280,720],[1440,900],[1920,1080]]){await page.setViewportSize({width:width!,height:height!});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await expect(page.getByRole('button',{name:'检查并交卷',exact:true})).toBeInViewport();await page.screenshot({path:`test-results/live-student-answer-${width}.png`,fullPage:true,animations:'disabled'});}
  const detail = await studentView(page, task.taskId);
- expect(JSON.stringify(detail)).not.toMatch(/referenceAnswer|rubric|gradingDraft|knowledgePointIds/);
+ expect(JSON.stringify(detail)).not.toMatch(/referenceAnswer|explanation|rubric|gradingDraft|knowledgePointIds/);
  expect(detail.answers).toHaveLength(5);
  const receiptPath = `/live/student/tasks/${task.taskId}/receipt`;
- const resultRead = () => page.waitForResponse(response => {
+ const receiptRead = () => page.waitForResponse(response => {
    const url = new URL(response.url());
    return response.request().method() === 'GET' &&
      url.pathname === `/api/v1/student/tasks/${task.taskId}/receipt` &&
-     url.searchParams.get('includeResult') === 'true';
+     url.searchParams.get('includeReview') === 'true';
  });
  const receipt = page.getByTestId('live-student-receipt');
  const percentScore = receipt.getByTestId('student-receipt-percent');
  const rawScore = receipt.getByTestId('student-receipt-raw');
+ const reviewLayout = page.getByTestId('student-review-layout');
+ const reviewDetails = reviewLayout.getByTestId('student-review-question-detail');
+ const knowledge = reviewLayout.getByTestId('student-review-knowledge');
  async function expectGrading() {
    await expect(receipt.getByText('阅卷中', { exact: true })).toBeVisible();
    await expect(percentScore).toHaveCount(0);
    await expect(rawScore).toHaveCount(0);
+   await expect(reviewDetails).toHaveCount(0);
+   await expect(knowledge).toHaveCount(0);
+   await expect(page.getByText('参考答案', { exact: true })).toHaveCount(0);
  }
  await page.getByRole('button', { name: '检查并交卷', exact: true }).click();
  await expect(page.getByRole('dialog', { name: '交卷检查', exact: true })).toContainText('还有0题');
- const pendingRead = resultRead();
+ const pendingRead = receiptRead();
  await page.getByRole('button', { name: '确认交卷', exact: true }).click();
  await expect(page).toHaveURL(url => url.pathname === receiptPath);
  const pendingResponse = await pendingRead;
  expect(pendingResponse.status()).toBe(200);
- expect((await pendingResponse.json()).result).toEqual({ status: 'grading' });
+ expect(await pendingResponse.json()).toMatchObject({ result: { status: 'grading' }, review: null });
  await expect(receipt).toContainText('本人主动交卷');
  await expect(receipt.getByText('本次成绩', { exact: true })).toBeVisible();
  await expectGrading();
@@ -166,7 +173,7 @@ test('五题型图文真实答题、刷新位置、提交回执与教师收卷�
  const submissionResponse = await teacherContext.request.get(`${teacherTaskPath}/submissions/${row.taskStudentId}`);
  expect(submissionResponse.status()).toBe(200);
  const submission: Submission = await submissionResponse.json();
- expect(submission.answers.map(answer => [answer.order, answer.score])).toEqual([[1, 5], [2, 5], [3, 5], [4, null], [5, null]]);
+ expect(submission.answers.map(answer => [answer.order, answer.score])).toEqual([[1, 0], [2, 5], [3, 5], [4, null], [5, null]]);
  const gradingHeaders = await headers(teacherContext);
  async function grade(order: number, score: number) {
    const answer = submission.answers.find(item => item.order === order)!;
@@ -177,7 +184,11 @@ test('五题型图文真实答题、刷新位置、提交回执与教师收卷�
    expect(response.status(), await response.text()).toBe(200);
  }
  await grade(4, 2);
+ const partialRead = receiptRead();
  await page.reload();
+ const partialResponse = await partialRead;
+ expect(partialResponse.status()).toBe(200);
+ expect(await partialResponse.json()).toMatchObject({ result: { status: 'grading' }, review: null });
  await expectGrading();
  await grade(5, 3);
  expect((await studentView(page, task.taskId)).taskStatus).toBe('open');
@@ -187,14 +198,72 @@ test('五题型图文真实答题、刷新位置、提交回执与教师收卷�
  const viewReceipt = submittedRow.getByRole('link', { name: '查看回执', exact: true });
  await expect(viewReceipt).toBeVisible();
  await expect(submittedRow.getByText('查看成绩', { exact: true })).toHaveCount(0);
- const gradedRead = resultRead();
+ const gradedRead = receiptRead();
  await viewReceipt.click();
  await expect(page).toHaveURL(url => url.pathname === receiptPath);
  const gradedResponse = await gradedRead;
  expect(gradedResponse.status()).toBe(200);
- expect((await gradedResponse.json()).result).toEqual({ status: 'graded', totalScore: 20, fullScore: 25 });
- await expect(percentScore).toHaveText(/^80\s*分$/);
- await expect(rawScore).toHaveText(/^原卷得分\s*20\s*\/\s*25$/);
+ const graded = await gradedResponse.json();
+ expect(graded.result).toEqual({ status: 'graded', totalScore: 15, fullScore: 25 });
+ expect(graded.review).toMatchObject([
+   { question: { order: 1, questionType: 'single' }, answerContent: 'B', referenceAnswer: 'A', explanation: reviewExplanation, score: 0 },
+   { question: { order: 4, questionType: 'blank' }, score: 2 },
+   { question: { order: 5, questionType: 'essay' }, score: 3 },
+ ]);
+ expect(JSON.stringify(graded.review)).not.toMatch(/rubric|gradingDraft|knowledgePointIds/);
+ const pointNames = ['观察', '控制变量'];
+ for (const item of graded.review) {
+   expect(item.knowledgePoints).toHaveLength(2);
+   expect(item.knowledgePoints).toEqual(expect.arrayContaining(pointNames.map(name => ({
+     id: expect.any(String), name, lessonName: '第1课验证课',
+   }))));
+ }
+ await expect(percentScore).toHaveText(/^60\s*分$/);
+ await expect(rawScore).toHaveText(/^原卷得分\s*15\s*\/\s*25$/);
+ await expect(reviewLayout.getByRole('heading', { name: '错题回顾', exact: true })).toBeVisible();
+ await expect(reviewDetails).toHaveCount(3);
+ const originals = reviewDetails.getByTestId('student-review-original');
+ await expect(originals.getByText(/^真实学生验证题 \d+ · \w+$/)).toHaveText([
+   '真实学生验证题 1 · single',
+   '真实学生验证题 4 · blank',
+   '真实学生验证题 5 · essay',
+ ]);
+ await expect(reviewDetails.getByText('我的作答', { exact: true })).toHaveCount(3);
+ await expect(reviewDetails.getByText('参考答案', { exact: true })).toHaveCount(3);
+ const reviewDetail = reviewDetails.first();
+ await expect(reviewDetail.getByText('答错', { exact: true })).toBeVisible();
+ await expect(reviewDetails.getByText('部分得分', { exact: true })).toHaveCount(2);
+ await expect(reviewDetail.getByText('我的作答', { exact: true })).toBeVisible();
+ await expect(reviewDetail.getByText('参考答案', { exact: true })).toBeVisible();
+ await expect(reviewDetail).toContainText(/本题得分\s*0\s*\/\s*5\s*分/);
+ const explanations = reviewDetails.getByTestId('student-review-explanation');
+ await expect(explanations).toHaveCount(3);
+ await expect(explanations.first().getByText('选项甲符合题意。', { exact: false })).toBeVisible();
+ await expect(explanations.first().locator('.explanation-text')).toHaveText(reviewExplanation, { useInnerText: true });
+ await expect(explanations.getByText('暂无解析', { exact: true })).toHaveCount(2);
+ const original = reviewDetail.getByTestId('student-review-original');
+ for (const label of ['选项甲', '选项乙', '选项丙']) {
+   await expect(original.getByText(label, { exact: true })).toBeVisible();
+ }
+ const reviewImages = original.getByRole('img', { name: '实验配图', exact: true });
+ await expect(reviewImages).toHaveCount(2);
+ await expect.poll(() => reviewImages.evaluateAll(images =>
+   images.every(image => (image as HTMLImageElement).naturalWidth > 0),
+ )).toBe(true);
+
+ await expect(knowledge.getByRole('heading', { name: '主要失分考点', exact: true })).toBeVisible();
+ for (const name of pointNames) await expect(knowledge.getByText(name, { exact: true })).toBeVisible();
+ await expect(knowledge).toContainText('第1课验证课');
+ await expect(knowledge.getByText(/3\s*道失分题/)).toHaveCount(2);
+ for (const order of [1, 4, 5]) {
+   await expect(knowledge.getByRole('link', { name: new RegExp(`^第\\s*${order}\\s*题$`) })).toHaveCount(2);
+ }
+ const receiptBox = (await receipt.boundingBox())!;
+ const reviewBox = (await reviewLayout.boundingBox())!;
+ const detailBox = (await reviewDetail.boundingBox())!;
+ const knowledgeBox = (await knowledge.boundingBox())!;
+ expect(reviewBox.y).toBeGreaterThanOrEqual(receiptBox.y + receiptBox.height);
+ expect(knowledgeBox.x).toBeGreaterThanOrEqual(detailBox.x + detailBox.width);
 });
 
 test('限时开始前不发题，关闭网页后服务器自动收卷，未开始同学不交零分',async({page,context})=>{

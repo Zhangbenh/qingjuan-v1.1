@@ -517,6 +517,7 @@ multipart/form-data；只接受一个file字段，不接受额外字段或重复
 | `order` | integer | 是 | 最小 `1`；最大 `999` |
 | `score` | [PositiveScore](api-models.md#positivescore) | 是 | 见引用模型及业务规则 |
 | `content` | [PaperQuestionContent](api-models.md#paperquestioncontent) | 是 | 见引用模型及业务规则 |
+| `explanation` | string | 否 | 最短 `1`；最长 `10000`；本卷该题面向学生的解题解析。已填写才返回，发布后取冻结内容。 |
 
 未知字段：拒绝。
 
@@ -531,6 +532,7 @@ multipart/form-data；只接受一个file字段，不接受额外字段或重复
 | `order` | integer | 是 | 最小 `1`；最大 `999` |
 | `score` | [PositiveScore](api-models.md#positivescore) | 是 | 见引用模型及业务规则 |
 | `content` | [PaperQuestionWriteContent](api-models.md#paperquestionwritecontent) | 是 | 见引用模型及业务规则 |
+| `explanation` | string | 否 | 最长 `10000`；本卷该题面向学生的解题解析。省略时沿用本卷已有解析，传空字符串清除。 |
 
 未知字段：拒绝。
 
@@ -546,6 +548,7 @@ multipart/form-data；只接受一个file字段，不接受额外字段或重复
 | `order` | integer | 是 | 最小 `1`；最大 `999` |
 | `score` | [PositiveScore](api-models.md#positivescore) | 是 | 见引用模型及业务规则 |
 | `content` | [PaperQuestionWriteContent](api-models.md#paperquestionwritecontent) | 是 | 见引用模型及业务规则 |
+| `explanation` | string | 否 | 最长 `10000`；本卷该题面向学生的解题解析。省略或传空字符串均表示未填写。 |
 
 未知字段：拒绝。
 
@@ -1919,12 +1922,51 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 
 ## StudentReceiptWithResult
 
-A54 的 includeResult=true 响应。仅已正式提交的本人可读取，成绩随正式评分更新。
+A54 的 includeResult=true 响应，适用于 includeReview 未启用时。仅已正式提交的本人可读取，成绩随正式评分更新。
 
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
 | `receipt` | [StudentReceipt](api-models.md#studentreceipt) | 是 | 见引用模型及业务规则 |
 | `result` | [StudentResultGrading](api-models.md#studentresultgrading) 或 [StudentResultGraded](api-models.md#studentresultgraded) | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## StudentReceiptWithReview
+
+A54 的 includeReview=true 响应。仅已正式提交的本人可读取，成绩和错题随正式评分更新。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `receipt` | [StudentReceipt](api-models.md#studentreceipt) | 是 | 见引用模型及业务规则 |
+| `result` | [StudentResultGrading](api-models.md#studentresultgrading) 或 [StudentResultGraded](api-models.md#studentresultgraded) | 是 | 见引用模型及业务规则 |
+| `review` | 数组＜[StudentReviewItem](api-models.md#studentreviewitem)＞ 或 null | 是 | 待阅为 null；正式阅完时按原卷题号列出低于题目满分的题，含零分和部分得分。无失分题时为空数组。 |
+
+未知字段：拒绝。
+
+## StudentReviewItem
+
+本人整卷正式阅完后开放的单道失分题。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `question` | [StudentQuestion](api-models.md#studentquestion) | 是 | 原卷冻结的题面，score 是该题满分。 |
+| `answerContent` | [AnswerValue](api-models.md#answervalue) | 是 | 本人提交的答案。 |
+| `referenceAnswer` | [AnswerValue](api-models.md#answervalue) | 是 | 原卷冻结的参考答案。 |
+| `score` | [Score](api-models.md#score) | 是 | 正式题分，低于 question.score。 |
+| `knowledgePoints` | 数组＜[StudentReviewKnowledgePoint](api-models.md#studentreviewknowledgepoint)＞ | 是 | 项目不可重复；来自冻结卷内快照的第四级知识点，按同题的知识点编号去重。缺少完整冻结快照时返回空数组。 |
+| `explanation` | string | 是 | 最长 `10000`；原卷冻结的解题解析。旧卷或未填写时返回空字符串。 |
+
+未知字段：拒绝。
+
+## StudentReviewKnowledgePoint
+
+单道失分题的卷内知识点摘要。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `id` | [UUID](api-models.md#uuid) | 是 | 冻结的第四级知识点编号。 |
+| `name` | string | 是 | 最短 `1`；冻结的知识点名称。 |
+| `lessonName` | string | 是 | 最短 `1`；该知识点所属的冻结课时名称。 |
 
 未知字段：拒绝。
 

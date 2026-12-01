@@ -50,16 +50,25 @@ def can_read(conn, media, user):
     now = utcnow()
     records = conn.execute(
         """SELECT DISTINCT t.id,t.status,t.published_at,t.opens_at,t.closes_at,
-          t.time_limit_minutes,ts.status AS answer_status,ts.started_at
+          t.time_limit_minutes,ts.status AS answer_status,ts.started_at,
+          (ts.status='submitted' AND scored.score < pi.score AND NOT EXISTS (
+            SELECT 1 FROM public.paper_items review_item
+            LEFT JOIN public.answer_records review_answer ON review_answer.paper_item_id=review_item.id
+              AND review_answer.task_student_id=ts.id
+            WHERE review_item.paper_id=t.paper_id AND review_answer.score IS NULL
+          )) AS can_read_review
           FROM public.task_students ts
           JOIN public.tasks t ON t.id=ts.task_id
           JOIN public.paper_items pi ON pi.paper_id=t.paper_id
+          LEFT JOIN public.answer_records scored ON scored.paper_item_id=pi.id
+            AND scored.task_student_id=ts.id
           WHERE ts.student_id=%s
             AND %s=ANY(public.qj_media_ids(pi.question_snapshot))""",
         (user["id"], media["id"]),
     ).fetchall()
     return any(
-        can_read_questions(
+        record["can_read_review"]
+        or can_read_questions(
             record,
             {"status": record["answer_status"], "started_at": record["started_at"]},
             now,

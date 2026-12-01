@@ -2,7 +2,7 @@ import { LiveApiError } from "../http";
 import { validId } from "../papers/model";
 import { timeToken } from "../tasks/model";
 import { availabilityAt, compareInstants, MAX_TIME_LIMIT } from "../tasks/timing";
-import type { AnswerValue, Receipt, ReceiptResult, SavedAnswer, StudentAnswer, StudentFilters, StudentPage, StudentQuestion, StudentView } from "./types";
+import type { AnswerValue, Receipt, ReceiptResult, ReceiptReview, SavedAnswer, StudentAnswer, StudentFilters, StudentPage, StudentQuestion, StudentView } from "./types";
 export const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 export const equal = (a: unknown,b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const integer = (v: unknown,min=0,max=Number.MAX_SAFE_INTEGER) => typeof v === "number" && Number.isSafeInteger(v) && v >= min && v <= max;
@@ -14,9 +14,9 @@ const baseKeys=["taskId","taskStudentId","title","taskStatus","answerStatus","ca
 function privateFields(value: unknown) { if (Array.isArray(value)) return value.forEach(privateFields); if (!value || typeof value !== "object") return; for (const [key,child] of Object.entries(value)) { if (["referenceAnswer","rubric","gradingDraft","gradedBy","totalScore","knowledgeTags","knowledgeGroups","knowledgePointIds","loginName"].includes(key)) invalidStudent(); privateFields(child); } }
 export function blankAnswer(q: StudentQuestion): AnswerValue { return q.questionType === "multiple" ? [] : q.questionType === "blank" ? Array.from({length:q.blankCount},()=>"") : ""; }
 export function complete(q: StudentQuestion,value: AnswerValue): boolean { return q.questionType === "blank" ? Array.isArray(value) && value.length === q.blankCount && value.every(v=>v.trim()) : Array.isArray(value) ? value.length > 0 : value.trim().length > 0; }
-function assertQuestion(q: StudentQuestion,index: number) {
+function assertQuestion(q: StudentQuestion,order: number) {
   only(q,["paperItemId","order","questionType","stem","options","blankCount","score"]);
-  if (!q || !validId(q.paperItemId) || q.order !== index+1 || !["single","multiple","judge","blank","essay"].includes(q.questionType) || !integer(q.blankCount,0,999) || typeof q.score !== "number" || !Number.isFinite(q.score) || q.score <= 0 || !Array.isArray(q.stem) || !q.stem.length || !Array.isArray(q.options) || q.options.length > 20 || new Set(q.options.map(o=>o.id)).size !== q.options.length) invalidStudent();
+  if (!q || !validId(q.paperItemId) || q.order !== order || !["single","multiple","judge","blank","essay"].includes(q.questionType) || !integer(q.blankCount,0,999) || typeof q.score !== "number" || !Number.isFinite(q.score) || q.score <= 0 || !Array.isArray(q.stem) || !q.stem.length || !Array.isArray(q.options) || q.options.length > 20 || new Set(q.options.map(o=>o.id)).size !== q.options.length) invalidStudent();
   const blocks = [...q.stem,...q.options.flatMap(o=>{ only(o,["id","content"]); if (!text(o.id,1,32) || !Array.isArray(o.content) || !o.content.length) invalidStudent(); return o.content; })];
   blocks.forEach(b=>{ only(b,b?.type==="text"?["type","text"]:["type","mediaId","alt"]); if (!b || (b.type === "text" ? typeof b.text !== "string" : b.type !== "image" || !validId(b.mediaId) || b.alt !== undefined && typeof b.alt !== "string")) invalidStudent(); });
   if ((q.questionType === "single" || q.questionType === "multiple") ? q.options.length < 2 : q.options.length !== 0) invalidStudent();
@@ -24,7 +24,9 @@ function assertQuestion(q: StudentQuestion,index: number) {
 }
 export function assertAnswer(a: StudentAnswer,q: StudentQuestion) {
   if (!a || a.paperItemId !== q.paperItemId || !integer(a.version) || (a.answerId === null ? a.version !== 0 : !validId(a.answerId) || a.version < 1)) invalidStudent();
-  const v = a.answerContent;
+  assertAnswerValue(a.answerContent, q);
+}
+function assertAnswerValue(v: unknown, q: StudentQuestion) {
   if (q.questionType === "multiple" || q.questionType === "blank") { if (!Array.isArray(v) || !v.every(x=>typeof x === "string")) invalidStudent(); if (q.questionType === "blank" ? v.length !== q.blankCount : new Set(v).size !== v.length || v.some(x=>!q.options.some(o=>o.id === x))) invalidStudent(); }
   else if (typeof v !== "string" || q.questionType === "single" && v !== "" && !q.options.some(o=>o.id === v) || q.questionType === "judge" && !["","true","false"].includes(v)) invalidStudent();
 }
@@ -43,6 +45,38 @@ export function assertReceiptResult(value: unknown, taskId: string): asserts val
   if (result?.status !== "graded" || !Number.isFinite(result.fullScore) || result.fullScore <= 0
     || !Number.isFinite(result.totalScore) || result.totalScore < 0 || result.totalScore > result.fullScore) invalidStudent();
 }
+export function assertReceiptReview(value: unknown, taskId: string): asserts value is ReceiptReview {
+  only(value, ["receipt", "result", "review"]);
+  const { receipt, result, review } = value as ReceiptReview;
+  assertReceiptResult({ receipt, result }, taskId);
+  if (result.status === "grading") {
+    if (review !== null) invalidStudent();
+    return;
+  }
+  if (!Array.isArray(review) || review.length > 999) invalidStudent();
+  let lastOrder = 0;
+  const seen = new Set<string>();
+  for (const item of review) {
+    only(item, ["question", "answerContent", "referenceAnswer", "explanation", "score", "knowledgePoints"]);
+    const { question, score, knowledgePoints } = item;
+    if (!question || !integer(question.order, lastOrder + 1, 999)) invalidStudent();
+    assertQuestion(question, question.order);
+    if (seen.has(question.paperItemId) || !Number.isFinite(score) || score < 0 || score >= question.score) invalidStudent();
+    assertAnswerValue(item.answerContent, question);
+    assertAnswerValue(item.referenceAnswer, question);
+    if (!text(item.explanation)) invalidStudent();
+    if (!Array.isArray(knowledgePoints) || knowledgePoints.length > 20) invalidStudent();
+    const points = new Set<string>();
+    for (const point of knowledgePoints) {
+      only(point, ["id", "name", "lessonName"]);
+      if (!validId(point.id) || points.has(point.id) || !text(point.name, 1, 50)
+        || !text(point.lessonName, 1, 50)) invalidStudent();
+      points.add(point.id);
+    }
+    seen.add(question.paperItemId);
+    lastOrder = question.order;
+  }
+}
 export function assertView(value: unknown,id:string): asserts value is StudentView {
   privateFields(value); const v=value as StudentView;
   if (!v || v.taskId !== id || !validId(v.taskStudentId) || !text(v.title,1,200) || !["open","closed"].includes(v.taskStatus) || !timeToken(v.serverNow) || !["scheduled","active","expired","closed"].includes(v.availability) || [v.readOnly,v.canStart,v.canSave,v.canSubmit].some(x=>typeof x !== "boolean")) invalidStudent();
@@ -56,7 +90,7 @@ export function assertView(value: unknown,id:string): asserts value is StudentVi
   const visible = v.answerStatus === "draft" || v.availability === "active" && v.timeLimitMinutes === null;
   if (visible ? v.questions.length !== v.questionCount || v.answers.length !== v.questions.length : v.questions.length !== 0 || v.answers.length !== 0) invalidStudent();
   if (new Set(v.questions.map(q=>q.paperItemId)).size !== v.questions.length || new Set(v.answers.map(a=>a.paperItemId)).size !== v.answers.length) invalidStudent();
-  v.questions.forEach((q,i)=>{ assertQuestion(q,i); const a=v.answers.find(a=>a.paperItemId===q.paperItemId); if (!a) invalidStudent(); assertAnswer(a,q); });
+  v.questions.forEach((q,i)=>{ assertQuestion(q,i+1); const a=v.answers.find(a=>a.paperItemId===q.paperItemId); if (!a) invalidStudent(); assertAnswer(a,q); });
   if (v.answerStatus === "not_started") { if (!v.readOnly || v.canSave || v.canSubmit || v.canStart !== (v.availability === "active") || v.startedAt !== null || v.savedAt !== null || v.answers.some(a=>a.answerId!==null || a.version!==0)) invalidStudent(); }
   else if (!timeToken(v.startedAt) || !nullableTime(v.savedAt) || !nullableTime(v.effectiveDeadlineAt) || typeof v.autoSubmitPending !== "boolean" || v.canStart || v.readOnly === v.canSave || v.canSave !== v.canSubmit || (v.taskStatus === "closed" || v.availability === "expired" || v.autoSubmitPending) && !v.readOnly) invalidStudent();
 }

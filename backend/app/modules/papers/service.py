@@ -46,18 +46,21 @@ def detail(record, items, *, task_refs):
         task_refs=task_refs,
     )
     result["createdBy"] = str(record["created_by"])
-    result["items"] = [
-        {
+    result["items"] = []
+    for item in sorted(items, key=lambda row: row["sort_order"]):
+        snapshot = item["question_snapshot"]
+        value = {
             "paperItemId": str(item["id"]),
             "sourceQuestionId": None
             if item["source_question_id"] is None
             else str(item["source_question_id"]),
             "order": item["sort_order"],
             "score": float(item["score"]),
-            "content": to_public(item["question_snapshot"]),
+            "content": to_public(snapshot),
         }
-        for item in sorted(items, key=lambda row: row["sort_order"])
-    ]
+        if explanation := snapshot.get("explanation"):
+            value["explanation"] = explanation
+        result["items"].append(value)
     return result
 
 
@@ -120,7 +123,15 @@ def authorize_inputs(conn, actor_id, subject, items, old_items):
         old = old_by_id.get(item.paperItemId)
         previous = old["question_snapshot"] if old else None
         source = sources.get(item.sourceQuestionId) if old is None else None
-        snapshots[id(item)] = knowledge_snapshot(conn, content, previous, source)
+        snapshot = knowledge_snapshot(conn, content, previous, source)
+        explanation = (
+            item.explanation
+            if "explanation" in item.model_fields_set
+            else (previous or {}).get("explanation", "")
+        )
+        if explanation:
+            snapshot["explanation"] = explanation
+        snapshots[id(item)] = snapshot
     old_pool = (
         set().union(*(media_ids(row["question_snapshot"]) for row in old_items))
         if old_items
@@ -164,12 +175,14 @@ def knowledge_snapshot(conn, content, previous=None, source=None):
     return result
 
 
-def same_item(item, old):
+def same_item(item, old, snapshot):
+    previous = old["question_snapshot"]
     return (
         item.order == old["sort_order"]
         and item.score == old["score"]
         and item.sourceQuestionId == old["source_question_id"]
-        and item.content.model_dump(mode="json") == writable(to_public(old["question_snapshot"]))
+        and item.content.model_dump(mode="json") == writable(to_public(previous))
+        and snapshot.get("explanation", "") == previous.get("explanation", "")
     )
 
 
@@ -237,7 +250,8 @@ class PaperService:
                 metadata_same
                 and len(model.items) == len(old_items)
                 and all(
-                    item.paperItemId is not None and same_item(item, old_by_id[item.paperItemId])
+                    item.paperItemId is not None
+                    and same_item(item, old_by_id[item.paperItemId], snapshots[id(item)])
                     for item in model.items
                 )
             ):
@@ -284,7 +298,7 @@ class PaperService:
                         created_at=old["created_at"],
                         updated_at=max(utcnow(), old["updated_at"] + timedelta(microseconds=1)),
                     )
-                elif not same_item(item, old_by_id[item.paperItemId]):
+                elif not same_item(item, old_by_id[item.paperItemId], content):
                     repository.update_item(conn, item.paperItemId, item.order, item.score, content)
             paper = repository.update_paper(
                 conn, paper_id, model.title, model.subject, model.description

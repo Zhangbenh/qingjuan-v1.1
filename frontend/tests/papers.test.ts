@@ -14,7 +14,11 @@ function question(): QuestionDetail {
 }
 function draft(): PaperDraft { return { title: "手工组卷", subject: "科学", description: "原样说明", items: [itemFromQuestion(question(), "client-1"), itemFromQuestion(question(), "client-2")] }; }
 function result(body: PaperBody): PaperSaveResult {
-  const items = body.items.map((item, i) => ({ paperItemId: item.paperItemId ?? uuid(100 + i), sourceQuestionId: item.sourceQuestionId, order: item.order, score: item.score, content: structuredClone(item.content) }));
+  const items = body.items.map((item, i) => ({
+    paperItemId: item.paperItemId ?? uuid(100 + i), sourceQuestionId: item.sourceQuestionId,
+    order: item.order, score: item.score, content: structuredClone(item.content),
+    ...(item.explanation === undefined ? {} : { explanation: item.explanation }),
+  }));
   return { paper: { id: uuid(50), createdBy: uuid(2), ...body, items, status: "draft", createdAt: timestamp, updatedAt: timestamp, questionCount: items.length, fullScore: items.reduce((sum, i) => sum + Math.round(i.score * 100), 0) / 100, allowedActions: ["read", "edit", "copy", "archive", "delete"] }, itemIdMap: body.items.flatMap((item, i) => item.paperItemId === null ? [{ clientItemKey: item.clientItemKey, paperItemId: items[i]!.paperItemId }] : []) };
 }
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -57,6 +61,34 @@ describe("试卷副本、分值与整卷请求", () => {
   });
 });
 describe("完整保存结果先核验再建立基线", () => {
+  it("卷内解析原样读写，省略不覆盖，清除兼容省略响应", () => {
+    const draftPaper = draft();
+    const text = "先读图，\n再核对选项。";
+    expect(serializePaper(draftPaper).items[0]).not.toHaveProperty("explanation");
+    draftPaper.items[0]!.explanation = text;
+    const body = serializePaper(draftPaper);
+    expect(body.items[0]!.explanation).toBe(text);
+    expect(body.items[0]!.content).not.toHaveProperty("explanation");
+    const saved = result(body);
+    assertPaperSave(saved, body);
+    const loaded = draftFromPaper(saved.paper);
+    expect(loaded.items[0]!.explanation).toBe(text);
+    delete loaded.items[0]!.explanation;
+    const omitted = serializePaper(loaded);
+    const retained = result(omitted);
+    retained.paper.items[0]!.explanation = text;
+    expect(() => assertPaperSave(retained, omitted)).not.toThrow();
+
+    loaded.items[0]!.explanation = "";
+    const cleared = serializePaper(loaded);
+    expect(cleared.items[0]!.explanation).toBe("");
+    const unchanged = result(cleared);
+    unchanged.paper.items[0]!.explanation = text;
+    expect(() => assertPaperSave(unchanged, cleared)).toThrow("响应不完整");
+    const empty = result(cleared);
+    delete empty.paper.items[0]!.explanation;
+    expect(() => assertPaperSave(empty, cleared)).not.toThrow();
+  });
   it("映射恰好覆盖所有新增项；同来源必须得到不同正式ID", () => {
     const body = serializePaper(draft()), value = result(body); expect(() => assertPaperSave(value, body)).not.toThrow();
     value.itemIdMap.pop(); expect(() => assertPaperSave(value, body)).toThrow("响应不完整");
