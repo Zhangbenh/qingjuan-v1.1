@@ -108,7 +108,7 @@ async function save() {
     baseline.value = JSON.stringify(paper);
     ElMessage.success("已保存至本机演示");
     if (route.params.paperId === "new")
-      await router.replace(`/teacher/papers/${paper.id}/edit`);
+      await router.replace(`/demo/teacher/papers/${paper.id}/edit`);
     return true;
   }
   return false;
@@ -117,7 +117,7 @@ async function publish() {
   if (changed.value || route.params.paperId === "new") {
     if (!(await save())) return;
   }
-  await router.push({ path: "/teacher/publish", query: { paperId: paper.id } });
+  await router.push({ path: "/demo/teacher/publish", query: { paperId: paper.id } });
 }
 function move(index: number, direction: number) {
   const to = index + direction;
@@ -149,7 +149,7 @@ async function remove(record: Paper) {
         ><template #actions
           ><el-button
             type="primary"
-            @click="router.push('/teacher/papers/new/edit')"
+            @click="router.push('/demo/teacher/papers/new/edit')"
             >＋ 新建试卷</el-button
           ></template
         ></PageHeading
@@ -207,14 +207,14 @@ async function remove(record: Paper) {
               ><el-button
                 link
                 type="primary"
-                @click="router.push(`/teacher/papers/${row.id}/edit`)"
+                @click="router.push(`/demo/teacher/papers/${row.id}/edit`)"
                 >编排</el-button
               ><el-button
                 link
                 type="primary"
                 @click="
                   router.push({
-                    path: '/teacher/publish',
+                    path: '/demo/teacher/publish',
                     query: { paperId: row.id },
                   })
                 "
@@ -242,7 +242,7 @@ async function remove(record: Paper) {
         ><template #actions
           ><el-button
             :disabled="flow.saving"
-            @click="router.push('/teacher/papers')"
+            @click="router.push('/demo/teacher/papers')"
             >返回列表</el-button
           ><el-button
             :disabled="!ready || !paper.items.length"
@@ -487,7 +487,7 @@ async function remove(record: Paper) {
               <el-button
                 link
                 type="primary"
-                @click="router.push('/teacher/questions')"
+                @click="router.push('/demo/teacher/questions')"
                 >前往题库新增题目</el-button
               >
             </div>

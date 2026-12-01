@@ -75,7 +75,7 @@ watch(
   () => {
     if (loading.value || !task.value) return;
     if (submitted.value) {
-      void router.replace(`/student/tasks/${taskId.value}/receipt`);
+      void router.replace(`/demo/student/tasks/${taskId.value}/receipt`);
       return;
     }
     if (
@@ -116,7 +116,7 @@ async function confirmSubmit() {
   if (result) {
     reviewOpen.value = false;
     ElMessage.success("已提交至本机演示");
-    await router.replace(`/student/tasks/${taskId.value}/receipt`);
+    await router.replace(`/demo/student/tasks/${taskId.value}/receipt`);
   }
 }
 async function reviewQuestion(questionId: string) {
@@ -158,7 +158,7 @@ onBeforeRouteUpdate(async (to, from) => {
     <div v-if="error" class="answer-error panel">
       <el-result icon="warning" title="暂时无法打开试卷" :sub-title="error"
         ><template #extra
-          ><el-button @click="router.push('/student/tasks')"
+          ><el-button @click="router.push('/demo/student/tasks')"
             >返回我的试卷</el-button
           ><el-button type="primary" @click="flow.load"
             >重试</el-button
@@ -172,7 +172,7 @@ onBeforeRouteUpdate(async (to, from) => {
           <el-button
             link
             aria-label="返回我的试卷"
-            @click="router.push('/student/tasks')"
+            @click="router.push('/demo/student/tasks')"
             ><el-icon :size="20"><ArrowLeft /></el-icon
           ></el-button>
           <div>

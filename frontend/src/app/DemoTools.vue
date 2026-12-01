@@ -28,8 +28,8 @@ async function reset() {
       },
     );
     resetting.value = true;
-    if (router.currentRoute.value.path !== "/teacher/workbench") {
-      const failure = await router.push("/teacher/workbench");
+    if (router.currentRoute.value.path !== "/demo/teacher/workbench") {
+      const failure = await router.push("/demo/teacher/workbench");
       if (failure) return;
     }
     await resetDemo();

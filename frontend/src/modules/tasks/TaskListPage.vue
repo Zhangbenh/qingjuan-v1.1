@@ -44,7 +44,7 @@ const date = (x: string) =>
         ><el-button
           type="primary"
           :icon="Plus"
-          @click="router.push('/teacher/publish')"
+          @click="router.push('/demo/teacher/publish')"
           >发布试卷</el-button
         ></template
       ></PageHeading
@@ -80,7 +80,7 @@ const date = (x: string) =>
         ><el-table-column label="任务名称" min-width="250"
           ><template #default="{ row }"
             ><router-link
-              :to="`/teacher/tasks/${row.task.id}/overview`"
+              :to="`/demo/teacher/tasks/${row.task.id}/overview`"
               class="table-title"
               >{{ row.task.title }}</router-link
             >
@@ -125,7 +125,7 @@ const date = (x: string) =>
             ><el-button
               link
               type="primary"
-              @click="router.push(`/teacher/tasks/${row.task.id}/overview`)"
+              @click="router.push(`/demo/teacher/tasks/${row.task.id}/overview`)"
               >进入任务
               <el-icon
                 ><ArrowRight /></el-icon></el-button></template></el-table-column

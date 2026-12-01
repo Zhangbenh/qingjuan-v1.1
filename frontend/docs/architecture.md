@@ -20,7 +20,7 @@ npm ci
 npm run dev
 ```
 
-开发入口为 `http://127.0.0.1:5173`。选择教师或虚构学生即可进入对应区域；身份存放在当前标签页的 sessionStorage，不同标签页可使用不同身份。
+本地演示入口为 `http://127.0.0.1:5173/demo`。选择教师或虚构学生即可进入对应区域；身份存放在当前标签页的 sessionStorage，不同标签页可使用不同身份。
 
 ```sh
 npm run typecheck
@@ -51,29 +51,29 @@ Pinia 的 `app/session.ts` 仅管理演示身份和演示工具入口。题目�
 
 ## 3. 页面地图与工作上下文
 
-| 地址                                | 页面与职责                                       |
-| ----------------------------------- | ------------------------------------------------ |
-| `/`                                 | 演示身份入口；不是密码登录验证                   |
-| `/teacher/workbench`                | 进行中任务、待阅及最近工作                       |
-| `/teacher/questions`                | 题目维护；`q`、`type` 查询参数保存搜索和题型     |
-| `/teacher/papers`                   | 试卷模板列表；`q` 保存搜索                       |
-| `/teacher/papers/new/edit`          | 从空白新建试卷                                   |
-| `/teacher/papers/:paperId/edit`     | 选题、复制、顺序、内容、分值与预览               |
-| `/teacher/publish?paperId=…`        | 选班级、说明、发布前检查                         |
-| `/teacher/classes`                  | 班级与学生；`classId`、`q` 保存选择和搜索        |
-| `/teacher/learning`                 | 学情分析入口，默认进入学生分析占位页             |
-| `/teacher/learning/students`        | 学生分析占位，预留个人学习情况与变化             |
-| `/teacher/learning/classes`         | 班级分析占位，预留整体表现与共性问题             |
-| `/teacher/learning/grades`          | 年级分析占位，预留整体情况与班级对比             |
-| `/teacher/tasks`                    | 发布任务列表                                     |
-| `/teacher/tasks/:taskId/overview`   | 任务概览、人数、手动结束                         |
-| `/teacher/tasks/:taskId/collection` | 学生收卷状态与进入阅卷                           |
-| `/teacher/tasks/:taskId/grading`    | 按学生／按题批阅；网址保留模式、位置和筛选       |
-| `/teacher/tasks/:taskId/analysis`   | 单次成绩、题目表现和明细定位                     |
-| `/student/tasks`                    | 当前学生被分配的试卷                             |
-| `/student/tasks/:taskId`            | 作答说明和开始／继续入口                         |
-| `/student/tasks/:taskId/answer`     | 题号导航、输入、自动保存和提交；`q` 保留当前题目 |
-| `/student/tasks/:taskId/receipt`    | 提交结果与提交时间                               |
+| 地址                                     | 页面与职责                                       |
+| ---------------------------------------- | ------------------------------------------------ |
+| `/demo`                                  | 演示身份入口；不是密码登录验证                   |
+| `/demo/teacher/workbench`                | 进行中任务、待阅及最近工作                       |
+| `/demo/teacher/questions`                | 题目维护；`q`、`type` 查询参数保存搜索和题型     |
+| `/demo/teacher/papers`                   | 试卷模板列表；`q` 保存搜索                       |
+| `/demo/teacher/papers/new/edit`          | 从空白新建试卷                                   |
+| `/demo/teacher/papers/:paperId/edit`     | 选题、复制、顺序、内容、分值与预览               |
+| `/demo/teacher/publish?paperId=…`        | 选班级、说明、发布前检查                         |
+| `/demo/teacher/classes`                  | 班级与学生；`classId`、`q` 保存选择和搜索        |
+| `/demo/teacher/learning`                 | 学情分析入口，默认进入学生分析占位页             |
+| `/demo/teacher/learning/students`        | 学生分析占位，预留个人学习情况与变化             |
+| `/demo/teacher/learning/classes`         | 班级分析占位，预留整体表现与共性问题             |
+| `/demo/teacher/learning/grades`          | 年级分析占位，预留整体情况与班级对比             |
+| `/demo/teacher/tasks`                    | 发布任务列表                                     |
+| `/demo/teacher/tasks/:taskId/overview`   | 任务概览、人数、手动结束                         |
+| `/demo/teacher/tasks/:taskId/collection` | 学生收卷状态与进入阅卷                           |
+| `/demo/teacher/tasks/:taskId/grading`    | 按学生／按题批阅；网址保留模式、位置和筛选       |
+| `/demo/teacher/tasks/:taskId/analysis`   | 单次成绩、题目表现和明细定位                     |
+| `/demo/student/tasks`                    | 当前学生被分配的试卷                             |
+| `/demo/student/tasks/:taskId`            | 作答说明和开始／继续入口                         |
+| `/demo/student/tasks/:taskId/answer`     | 题号导航、输入、自动保存和提交；`q` 保留当前题目 |
+| `/demo/student/tasks/:taskId/receipt`    | 提交结果与提交时间                               |
 
 任务详情的四个标签页共用 `taskId` 和班级上下文。路由限制仅限制演示入口；未来真实接口仍须独立验证身份、对象权限及任务状态。
 

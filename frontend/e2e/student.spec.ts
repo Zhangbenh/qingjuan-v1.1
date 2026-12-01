@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 
 async function freshDemo(page: Page) {
-  await page.goto("/");
+  await page.goto("/demo");
   await expect(
     page.getByRole("button", { name: /以陈老师身份进入/ }),
   ).toBeVisible();
@@ -21,7 +21,7 @@ async function enterStudent(page: Page, name = "李一诺") {
   await page.getByRole("combobox", { name: "选择演示学生" }).press("Enter");
   await page.getByRole("option", { name: new RegExp(name) }).click();
   await page.getByRole("button", { name: /以学生身份进入/ }).click();
-  await expect(page).toHaveURL(/\/student\/tasks$/);
+  await expect(page).toHaveURL(/\/demo\/student\/tasks$/);
 }
 async function openAnswer(page: Page) {
   await page
@@ -29,7 +29,7 @@ async function openAnswer(page: Page) {
     .getByRole("button", { name: /继续答题|查看并开始/ })
     .click();
   await page.getByTestId("start-answer").click();
-  await expect(page).toHaveURL(/\/student\/tasks\/task-open\/answer/);
+  await expect(page).toHaveURL(/\/demo\/student\/tasks\/task-open\/answer/);
   await expect(page.getByTestId("answer-question-1")).toBeVisible();
 }
 
@@ -194,7 +194,7 @@ test("教师结束任务后学生只读，保留草稿且不会被当作已提�
   });
   expect(saved.status).toBe("draft");
   expect(saved.answer).toBe("B");
-  await page.goto("/student/tasks/task-open/receipt");
+  await page.goto("/demo/student/tasks/task-open/receipt");
   await expect(
     page.getByText("这份试卷尚未提交", { exact: true }),
   ).toBeVisible();
@@ -204,12 +204,12 @@ test("学生入口限制任务范围，不能打开教师页面", async ({ page 
   await freshDemo(page);
   await enterStudent(page, "许清越");
   await expect(page.getByTestId("student-task-task-closed")).toHaveCount(0);
-  await page.goto("/student/tasks/task-closed");
+  await page.goto("/demo/student/tasks/task-closed");
   await expect(
     page.getByText("这份试卷没有分配给当前学生。", { exact: true }),
   ).toBeVisible();
   await expect(page.getByTestId("start-answer")).toHaveCount(0);
-  await page.goto("/teacher/workbench");
-  await expect(page).toHaveURL(/\/?\?reason=/);
+  await page.goto("/demo/teacher/workbench");
+  await expect(page).toHaveURL(/\/demo\?reason=/);
   await expect(page.getByText("请先选择对应的演示身份")).toBeVisible();
 });

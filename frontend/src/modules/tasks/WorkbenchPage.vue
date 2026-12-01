@@ -47,7 +47,7 @@ function fmt(value: string) {
         ><el-button
           type="primary"
           :icon="Plus"
-          @click="router.push('/teacher/publish')"
+          @click="router.push('/demo/teacher/publish')"
           >发布试卷</el-button
         ></template
       ></PageHeading
@@ -102,7 +102,7 @@ function fmt(value: string) {
             </h2>
             <p class="muted task-panel-desc">跟进发卷后的每一个环节</p>
           </div>
-          <router-link to="/teacher/tasks" class="text-link"
+          <router-link to="/demo/teacher/tasks" class="text-link"
             >全部任务 <el-icon><ArrowRight /></el-icon
           ></router-link>
         </div>
@@ -121,7 +121,7 @@ function fmt(value: string) {
               <el-icon :size="20"><Collection /></el-icon>
             </div>
             <div class="work-task-name">
-              <router-link :to="`/teacher/tasks/${item.task.id}/overview`">{{
+              <router-link :to="`/demo/teacher/tasks/${item.task.id}/overview`">{{
                 item.task.title
               }}</router-link>
               <p>
@@ -167,16 +167,16 @@ function fmt(value: string) {
               }}</span
             >
             <div>
-              <router-link :to="`/teacher/tasks/${item.task.id}/collection`"
+              <router-link :to="`/demo/teacher/tasks/${item.task.id}/collection`"
                 >查看收卷</router-link
               ><router-link
                 v-if="item.analysis.stats.pending"
-                :to="`/teacher/tasks/${item.task.id}/grading`"
+                :to="`/demo/teacher/tasks/${item.task.id}/grading`"
                 class="grade-link"
                 >开始阅卷 <el-icon><ArrowRight /></el-icon></router-link
               ><router-link
                 v-else
-                :to="`/teacher/tasks/${item.task.id}/analysis`"
+                :to="`/demo/teacher/tasks/${item.task.id}/analysis`"
                 class="grade-link"
                 >查看分析 <el-icon><ArrowRight /></el-icon
               ></router-link>
@@ -190,21 +190,21 @@ function fmt(value: string) {
             <h2>常用工作</h2>
             <small>QUICK ACCESS</small>
           </div>
-          <router-link class="quick-action" to="/teacher/questions"
+          <router-link class="quick-action" to="/demo/teacher/questions"
             ><span class="quick-number">01</span>
             <div>
               <b>整理题库</b>
               <p>维护题目、参考答案与评分说明</p>
             </div>
             <el-icon><ArrowRight /></el-icon></router-link
-          ><router-link class="quick-action" to="/teacher/papers"
+          ><router-link class="quick-action" to="/demo/teacher/papers"
             ><span class="quick-number">02</span>
             <div>
               <b>编排一张试卷</b>
               <p>选题、调整顺序、设置分值</p>
             </div>
             <el-icon><ArrowRight /></el-icon></router-link
-          ><router-link class="quick-action" to="/teacher/classes"
+          ><router-link class="quick-action" to="/demo/teacher/classes"
             ><span class="quick-number">03</span>
             <div>
               <b>管理班级</b>

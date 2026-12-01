@@ -30,17 +30,17 @@ const typeCounts = computed(() =>
 );
 async function begin() {
   if (task.value?.attempt?.status === "submitted") {
-    await router.push(`/student/tasks/${taskId.value}/receipt`);
+    await router.push(`/demo/student/tasks/${taskId.value}/receipt`);
     return;
   }
   const attempt = await start();
-  if (attempt) await router.push(`/student/tasks/${taskId.value}/answer`);
+  if (attempt) await router.push(`/demo/student/tasks/${taskId.value}/answer`);
 }
 </script>
 
 <template>
   <div class="intro-page app-page" v-loading="loading">
-    <el-button link @click="router.push('/student/tasks')"
+    <el-button link @click="router.push('/demo/student/tasks')"
       ><el-icon><ArrowLeft /></el-icon
       ><span class="back-copy">返回我的试卷</span></el-button
     >
@@ -152,7 +152,7 @@ async function begin() {
           show-icon
         /><el-button
           v-if="task.attempt"
-          @click="router.push(`/student/tasks/${taskId}/answer`)"
+          @click="router.push(`/demo/student/tasks/${taskId}/answer`)"
           >查看已保存草稿</el-button
         >
       </div>

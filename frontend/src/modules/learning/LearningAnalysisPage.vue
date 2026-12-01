@@ -84,7 +84,7 @@ const current = computed(
       <router-link
         v-for="section in sections"
         :key="section.key"
-        :to="`/teacher/learning/${section.key}`"
+        :to="`/demo/teacher/learning/${section.key}`"
         class="scope-link"
       >
         <span class="scope-icon"

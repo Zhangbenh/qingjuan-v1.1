@@ -46,7 +46,7 @@ const counts = computed(() => {
 });
 function open(attemptId: string) {
   router.push({
-    path: `/teacher/tasks/${route.params.taskId}/grading`,
+    path: `/demo/teacher/tasks/${route.params.taskId}/grading`,
     query: { classId: classId.value || undefined, attemptId, filter: "all" },
   });
 }

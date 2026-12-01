@@ -12,12 +12,12 @@ const session = useSession(),
   studentId = ref("student-1");
 function enterTeacher() {
   session.enter({ role: "teacher" });
-  router.push("/teacher/workbench");
+  router.push("/demo/teacher/workbench");
 }
 function enterStudent() {
   if (!studentId.value) return;
   session.enter({ role: "student", studentId: studentId.value });
-  router.push("/student/tasks");
+  router.push("/demo/student/tasks");
 }
 </script>
 <template>

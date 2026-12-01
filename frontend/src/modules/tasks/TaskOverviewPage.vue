@@ -27,7 +27,7 @@ const statisticsClass = computed(() =>
 );
 function openTab(tab: "collection" | "grading" | "analysis") {
   router.push({
-    path: `/teacher/tasks/${route.params.taskId}/${tab}`,
+    path: `/demo/teacher/tasks/${route.params.taskId}/${tab}`,
     query: route.query.classId ? { classId: String(route.query.classId) } : {},
   });
 }

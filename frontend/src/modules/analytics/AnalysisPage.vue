@@ -31,7 +31,7 @@ const oneDecimal = (value: number | null | undefined) =>
   value == null ? "—" : Number(value.toFixed(1));
 function inspect(attemptId: string, questionId?: string) {
   router.push({
-    path: `/teacher/tasks/${route.params.taskId}/grading`,
+    path: `/demo/teacher/tasks/${route.params.taskId}/grading`,
     query: {
       classId: classId.value || undefined,
       attemptId,
@@ -43,7 +43,7 @@ function inspect(attemptId: string, questionId?: string) {
 }
 function inspectQuestion(questionId: string) {
   router.push({
-    path: `/teacher/tasks/${route.params.taskId}/grading`,
+    path: `/demo/teacher/tasks/${route.params.taskId}/grading`,
     query: {
       classId: classId.value || undefined,
       questionId,

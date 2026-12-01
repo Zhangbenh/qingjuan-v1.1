@@ -76,7 +76,7 @@ const answered = computed(
       <el-button
         type="primary"
         size="large"
-        @click="router.push('/student/tasks')"
+        @click="router.push('/demo/student/tasks')"
         ><el-icon><ArrowLeft /></el-icon>返回我的试卷</el-button
       >
     </section>
@@ -88,7 +88,7 @@ const answered = computed(
         ><template #extra
           ><el-button
             type="primary"
-            @click="router.push(`/student/tasks/${taskId}`)"
+            @click="router.push(`/demo/student/tasks/${taskId}`)"
             >返回任务</el-button
           ></template
         ></el-result

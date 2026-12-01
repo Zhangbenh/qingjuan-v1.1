@@ -24,7 +24,7 @@ const doneCount = computed(
   () => tasks.value.filter((t) => t.attempt?.status === "submitted").length,
 );
 function openTask(id: string, submitted: boolean) {
-  void router.push(`/student/tasks/${id}${submitted ? "/receipt" : ""}`);
+  void router.push(`/demo/student/tasks/${id}${submitted ? "/receipt" : ""}`);
 }
 </script>
 

@@ -43,7 +43,7 @@ async function publish() {
   const task = await flow.publish(form);
   if (task) {
     ElMessage.success("任务已发布至本机演示");
-    await router.push(`/teacher/tasks/${task.id}/overview`);
+    await router.push(`/demo/teacher/tasks/${task.id}/overview`);
   }
 }
 </script>
@@ -55,7 +55,7 @@ async function publish() {
       title="发布试卷"
       description="选择试卷和班级，将准备好的内容送到学生的任务列表。"
       ><template #actions
-        ><el-button @click="router.push('/teacher/papers')"
+        ><el-button @click="router.push('/demo/teacher/papers')"
           >返回试卷</el-button
         ></template
       ></PageHeading
@@ -91,7 +91,7 @@ async function publish() {
             还没有试卷。<el-button
               link
               type="primary"
-              @click="router.push('/teacher/papers/new/edit')"
+              @click="router.push('/demo/teacher/papers/new/edit')"
               >先创建一份试卷</el-button
             >
           </p>
@@ -124,7 +124,7 @@ async function publish() {
               还没有班级。<el-button
                 link
                 type="primary"
-                @click="router.push('/teacher/classes')"
+                @click="router.push('/demo/teacher/classes')"
                 >前往维护班级</el-button
               >
             </p></el-form-item
@@ -145,7 +145,7 @@ async function publish() {
           <div class="publish-actions">
             <el-button
               :disabled="flow.saving"
-              @click="router.push('/teacher/papers')"
+              @click="router.push('/demo/teacher/papers')"
               >取消</el-button
             ><el-button
               type="primary"

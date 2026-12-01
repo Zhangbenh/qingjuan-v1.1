@@ -27,28 +27,28 @@ const collapsed = ref(false);
 const compact = computed(() => grading.value || collapsed.value);
 const person = computed(() => profile.data.value);
 const nav = [
-  { path: "/teacher/workbench", title: "工作台", en: "Overview", icon: House },
+  { path: "/demo/teacher/workbench", title: "工作台", en: "Overview", icon: House },
   {
-    path: "/teacher/tasks",
+    path: "/demo/teacher/tasks",
     title: "试卷任务",
     en: "Assignments",
     icon: Collection,
   },
   {
-    path: "/teacher/questions",
+    path: "/demo/teacher/questions",
     title: "题库",
     en: "Question bank",
     icon: Document,
   },
-  { path: "/teacher/papers", title: "试卷", en: "Papers", icon: Files },
+  { path: "/demo/teacher/papers", title: "试卷", en: "Papers", icon: Files },
   {
-    path: "/teacher/classes",
+    path: "/demo/teacher/classes",
     title: "班级与学生",
     en: "Classes",
     icon: School,
   },
   {
-    path: "/teacher/learning",
+    path: "/demo/teacher/learning",
     title: "学情分析",
     en: "Learning insights",
     icon: DataAnalysis,
@@ -56,15 +56,15 @@ const nav = [
 ];
 const active = (path: string) =>
   route.path.startsWith(path) ||
-  (path === "/teacher/papers" && route.path.includes("/publish"));
+  (path === "/demo/teacher/papers" && route.path.includes("/publish"));
 const dateLabel = new Intl.DateTimeFormat("zh-CN", {
   month: "long",
   day: "numeric",
   weekday: "long",
 }).format(new Date());
 async function switchIdentity() {
-  await router.push("/");
-  if (router.currentRoute.value.path === "/") session.leave();
+  await router.push("/demo");
+  if (router.currentRoute.value.path === "/demo") session.leave();
 }
 </script>
 <template>
@@ -73,7 +73,7 @@ async function switchIdentity() {
     :class="{ 'is-student': !teacher, 'is-compact': compact }"
   >
     <aside v-if="teacher" class="sidebar">
-      <router-link to="/teacher/workbench" class="brand"
+      <router-link to="/demo/teacher/workbench" class="brand"
         ><span class="brand-mark">青</span
         ><span v-if="!compact" class="brand-name"
           >青卷<small>QINGJUAN</small></span
@@ -115,7 +115,7 @@ async function switchIdentity() {
           <template v-if="teacher"
             ><span class="muted">教师空间</span><el-icon><ArrowRight /></el-icon
             ><b>{{ route.meta.title }}</b></template
-          ><router-link v-else to="/student/tasks" class="student-brand"
+          ><router-link v-else to="/demo/student/tasks" class="student-brand"
             ><span class="brand-mark small">青</span><b>青卷</b
             ><span>学生空间</span></router-link
           >

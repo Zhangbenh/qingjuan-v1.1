@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import type { CollectionRow } from "../src/domain/types";
 
 async function teacher(page: Page) {
-  await page.goto("/");
+  await page.goto("/demo");
   await page.getByRole("button", { name: /以陈老师身份进入/ }).waitFor();
   await page.evaluate(async () => {
     const path =
@@ -21,14 +21,14 @@ test("任务快捷入口保留班级，切换班级加载期间不能给旧学�
   page,
 }) => {
   await teacher(page);
-  await page.goto("/teacher/tasks/task-open/overview?classId=class-1");
+  await page.goto("/demo/teacher/tasks/task-open/overview?classId=class-1");
   await expect(page.locator(".overview-scope")).toContainText("五年级一班");
   await expect(page.locator(".metric-grid .metric-value").first()).toHaveText(
     "6份",
   );
   await page.getByRole("button", { name: "查看收卷", exact: true }).click();
   await expect(page).toHaveURL(/collection\?classId=class-1/);
-  await page.goto("/teacher/tasks/task-open/overview?classId=class-1");
+  await page.goto("/demo/teacher/tasks/task-open/overview?classId=class-1");
   await page.getByRole("button", { name: "进入阅卷", exact: true }).click();
   await expect(page).toHaveURL(/grading\?classId=class-1/);
   await expect(page.getByTestId("grading-current")).toContainText("陈知夏");
@@ -58,7 +58,7 @@ test("分析页面百分率、零分与待阅呈现一致，可从矩阵进入�
   page,
 }) => {
   await teacher(page);
-  await page.goto("/teacher/tasks/task-open/analysis");
+  await page.goto("/demo/teacher/tasks/task-open/analysis");
   await expect(page.getByTestId("analysis-average")).toContainText("56.7");
   await expect(
     page

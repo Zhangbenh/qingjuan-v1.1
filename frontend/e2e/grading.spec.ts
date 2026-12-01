@@ -12,7 +12,7 @@ const row = (page: Page, name: string) =>
   page.locator(".queue-list").getByRole("button", { name: new RegExp(name) });
 
 async function setup(page: Page, mode: "student" | "question" = "question") {
-  await page.goto("/");
+  await page.goto("/demo");
   await expect(
     page.getByRole("button", { name: /以陈老师身份进入/ }),
   ).toBeVisible();
@@ -32,7 +32,7 @@ async function setup(page: Page, mode: "student" | "question" = "question") {
     );
   });
   await page.goto(
-    `/teacher/tasks/task-open/grading?mode=${mode}&filter=pending&attemptId=${attempt2}&questionId=${blank1}`,
+    `/demo/teacher/tasks/task-open/grading?mode=${mode}&filter=pending&attemptId=${attempt2}&questionId=${blank1}`,
   );
   await expect(current(page)).toContainText("陈知夏");
   await expect(page.getByText("8 道答案待阅", { exact: true })).toBeVisible();

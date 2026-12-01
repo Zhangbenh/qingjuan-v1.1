@@ -1,6 +1,6 @@
 # 真实题库与图片
 
-已连接A06–A12。真实题库只管理当前教师自己的题目；学生没有题库入口。原 `/teacher/questions` 继续是本地演示，真实入口为 `/live/teacher/questions`，不导入或迁移演示题目。
+已连接A06–A12。真实题库只管理当前教师自己的题目；学生没有题库入口。本地演示位于 `/demo/teacher/questions`，真实入口为 `/live/teacher/questions`，不导入或迁移演示题目。
 
 ## 页面与操作
 

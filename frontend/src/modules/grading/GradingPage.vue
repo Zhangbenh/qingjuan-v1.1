@@ -225,7 +225,7 @@ onBeforeRouteUpdate(() => internalNavigation || flow.guard(decision.request));
     <div v-else-if="!flow.entries.value.length" class="panel empty-state">
       <h3>还没有可批阅的作答</h3>
       <p>学生提交试卷后，答案会出现在这里。也可以调整班级筛选。</p>
-      <router-link :to="`/teacher/tasks/${taskId}/collection`"
+      <router-link :to="`/demo/teacher/tasks/${taskId}/collection`"
         ><el-button>返回收卷列表</el-button></router-link
       >
     </div>

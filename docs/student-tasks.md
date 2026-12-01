@@ -1,6 +1,6 @@
 # 真实学生答题、计时与自动交卷
 
-学生阶段接入A49—A54。当前完整契约保留73个操作编号，其中68项可用、5项图片识题接口已归档，见[API契约](api-contract.md)。学生登录进入`/live/student/tasks`，原`/student`仍为独立模拟演示。教师人工阅卷已接入，见[阅卷说明](teacher-grading.md)；单次分析及[教师工作台](teacher-workbench.md)已接入。本轮电脑答题交互调整不增加接口或数据库字段。
+学生阶段接入A49—A54。当前完整契约保留73个操作编号，其中68项可用、5项图片识题接口已归档，见[API契约](api-contract.md)。学生登录进入`/live/student/tasks`，独立模拟演示位于`/demo/student`。教师人工阅卷已接入，见[阅卷说明](teacher-grading.md)；单次分析及[教师工作台](teacher-workbench.md)已接入。本轮电脑答题交互调整不增加接口或数据库字段。
 
 ## 操作与保存
 

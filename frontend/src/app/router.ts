@@ -3,7 +3,6 @@ import { useSession } from "./session";
 import { useLiveSession } from "../live/session";
 import { liveHome } from "../live/home";
 import { liveLoginDestination, liveLoginRedirect } from "../live/login-return";
-import AppShell from "./AppShell.vue";
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
@@ -51,15 +50,23 @@ const router = createRouter({
     },
     {
       path: "/",
+      redirect: "/live/login",
+    },
+    {
+      path: "/:legacyRole(teacher|student)/:legacyPath(.*)*",
+      redirect: { path: "/live/login", query: {}, hash: "" },
+    },
+    {
+      path: "/demo",
       component: () => import("./EntryPage.vue"),
       meta: { title: "进入青卷" },
     },
     {
-      path: "/teacher",
-      component: AppShell,
+      path: "/demo/teacher",
+      component: () => import("./AppShell.vue"),
       meta: { role: "teacher" },
       children: [
-        { path: "", redirect: "/teacher/workbench" },
+        { path: "", redirect: "/demo/teacher/workbench" },
         {
           path: "workbench",
           component: () => import("../modules/tasks/WorkbenchPage.vue"),
@@ -92,7 +99,7 @@ const router = createRouter({
         },
         {
           path: "learning",
-          redirect: "/teacher/learning/students",
+          redirect: "/demo/teacher/learning/students",
         },
         {
           path: "learning/students",
@@ -123,7 +130,7 @@ const router = createRouter({
           children: [
             {
               path: "",
-              redirect: (to) => `/teacher/tasks/${to.params.taskId}/overview`,
+              redirect: (to) => `/demo/teacher/tasks/${to.params.taskId}/overview`,
             },
             {
               path: "overview",
@@ -150,11 +157,11 @@ const router = createRouter({
       ],
     },
     {
-      path: "/student",
-      component: AppShell,
+      path: "/demo/student",
+      component: () => import("./AppShell.vue"),
       meta: { role: "student" },
       children: [
-        { path: "", redirect: "/student/tasks" },
+        { path: "", redirect: "/demo/student/tasks" },
         {
           path: "tasks",
           component: () => import("../modules/student/StudentTasksPage.vue"),
@@ -198,9 +205,8 @@ router.beforeEach(async (to, from) => {
     if (to.meta.liveStudent && state.user.role !== "student") return liveHome(state.user.role);
     return;
   }
-  const identity = useSession().identity;
-  if (to.meta.role && identity?.role !== to.meta.role)
-    return { path: "/", query: { reason: "请先选择对应的演示身份" } };
+  if (to.meta.role && useSession().identity?.role !== to.meta.role)
+    return { path: "/demo", query: { reason: "请先选择对应的演示身份" } };
 });
 router.afterEach((to, from, failure) => {
   if (!failure && from.meta.livePublic && !to.meta.livePublic) useLiveSession().finishLoginRecovery();

@@ -6,7 +6,7 @@ const pixelPng = Buffer.from(
   "base64",
 );
 async function freshTeacher(page: Page) {
-  await page.goto("/");
+  await page.goto("/demo");
   await expect(
     page.getByRole("button", { name: /以陈老师身份进入/ }),
   ).toBeVisible();
@@ -21,7 +21,7 @@ async function freshTeacher(page: Page) {
     await api.reset();
   });
   await page.getByRole("button", { name: /以陈老师身份进入/ }).click();
-  await expect(page).toHaveURL("/teacher/workbench");
+  await expect(page).toHaveURL("/demo/teacher/workbench");
 }
 async function capture(page: Page, name: string) {
   await expect(page.locator(".el-loading-mask")).toHaveCount(0);
@@ -100,9 +100,9 @@ test("从新建班级、题目与配图到学生提交、教师阅卷和分析�
   await teacher.getByLabel("搜索可选题目").fill("【验收】");
   await teacher.getByRole("button", { name: /加入试卷/ }).click();
   await teacher.getByRole("button", { name: "保存试卷", exact: true }).click();
-  await expect(teacher).toHaveURL(/\/teacher\/papers\/paper-.+\/edit$/);
+  await expect(teacher).toHaveURL(/\/demo\/teacher\/papers\/paper-.+\/edit$/);
   await teacher.getByRole("button", { name: "发布试卷", exact: true }).click();
-  await expect(teacher).toHaveURL(/\/teacher\/publish\?paperId=/);
+  await expect(teacher).toHaveURL(/\/demo\/teacher\/publish\?paperId=/);
   await teacher
     .getByPlaceholder("学生将看到这个任务名称")
     .fill("验收 · 实验设计任务");
@@ -113,12 +113,12 @@ test("从新建班级、题目与配图到学生提交、教师阅卷和分析�
   await teacher
     .getByRole("button", { name: "确认发布任务", exact: true })
     .click();
-  await expect(teacher).toHaveURL(/\/teacher\/tasks\/task-.+\/overview$/);
+  await expect(teacher).toHaveURL(/\/demo\/teacher\/tasks\/task-.+\/overview$/);
   const taskId = teacher.url().split("/tasks/")[1]!.split("/")[0]!;
 
   const student = await context.newPage();
   student.on("pageerror", (error) => runtimeErrors.push(error.message));
-  await student.goto("/");
+  await student.goto("/demo");
   await student.getByRole("combobox", { name: "选择演示学生" }).press("Enter");
   await student.getByRole("option", { name: /演示小禾/ }).click();
   await student.getByRole("button", { name: /以学生身份进入/ }).click();
@@ -213,7 +213,7 @@ test("教师工作台与阅卷在三个桌面尺寸下不溢出，保存操作�
     { width: 1920, height: 1080 },
   ]) {
     await page.setViewportSize(size);
-    await page.goto("/teacher/workbench");
+    await page.goto("/demo/teacher/workbench");
     await expect(page.getByText("最近的试卷任务")).toBeVisible();
     await expect
       .poll(() =>
@@ -223,7 +223,7 @@ test("教师工作台与阅卷在三个桌面尺寸下不溢出，保存操作�
       )
       .toBe(true);
     await capture(page, `dashboard-${size.width}`);
-    await page.goto("/teacher/tasks/task-open/grading");
+    await page.goto("/demo/teacher/tasks/task-open/grading");
     await expect(page.getByTestId("grading-current")).toBeVisible();
     const action = page.getByTestId("grade-save-next");
     await expect(action).toBeVisible();
@@ -249,7 +249,7 @@ test("评分草稿可刷新恢复，未保存切换可取消或放弃，保存�
 }) => {
   await freshTeacher(page);
   const gradingUrl =
-    "/teacher/tasks/task-open/grading?mode=question&questionId=paper-100-q-blank-1&filter=pending";
+    "/demo/teacher/tasks/task-open/grading?mode=question&questionId=paper-100-q-blank-1&filter=pending";
   await page.goto(gradingUrl);
   await expect(page.getByTestId("grading-current")).toContainText("陈知夏");
   await page.getByTestId("grade-score").locator("input").fill("6");

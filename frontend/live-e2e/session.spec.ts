@@ -22,6 +22,45 @@ async function login(page: Page, credentials: { login?: string; password?: strin
   expect(new URL(page.url()).searchParams.has("password")).toBe(false);
 }
 
+test("站点根地址和旧角色地址都打开正式登录", async ({ page }) => {
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/live\/login$/);
+  await expect(page.getByRole("heading", { name: "登录青卷", exact: true })).toBeVisible();
+
+  await page.goto("/teacher/workbench?returnTo=/teacher/questions#old");
+  await expect(page).toHaveURL(/\/live\/login$/);
+  await expect(page.getByRole("heading", { name: "登录青卷", exact: true })).toBeVisible();
+
+  await page.evaluate(() => sessionStorage.setItem("qingjuan-identity", JSON.stringify({
+    role: "student", studentId: "student-1",
+  })));
+  await page.goto("/student/tasks/example/answer?question=old#old");
+  await expect(page).toHaveURL(/\/live\/login$/);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "登录青卷", exact: true })).toBeVisible();
+  await expect(page.getByTestId("live-identity")).toHaveCount(0);
+});
+
+test("教师登录后从根地址或旧教师地址进入正式工作台", async ({ page }) => {
+  await login(page, teacherA);
+  await page.evaluate(() => sessionStorage.setItem("qingjuan-identity", JSON.stringify({ role: "teacher" })));
+
+  await page.goto("/teacher/papers?status=draft#old");
+  await expect(page).toHaveURL(/\/live\/teacher\/workbench$/);
+  await expect(page.getByTestId("live-identity")).toContainText("验证教师甲");
+
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/live\/teacher\/workbench$/);
+  await expect(page.getByTestId("live-identity")).toContainText("验证教师甲");
+});
+
+test("学生登录后打开旧教师地址仍进入自己的试卷", async ({ page }) => {
+  await login(page, student);
+  await page.goto("/teacher/workbench");
+  await expect(page).toHaveURL(/\/live\/student\/tasks$/);
+  await expect(page.getByTestId("live-identity")).toContainText("学生");
+});
+
 test("教师班级范围、筛选及刷新分页来自真实服务", async ({ page }) => {
   await login(page, teacherA);
   await page.goto("/live/teacher/classes");

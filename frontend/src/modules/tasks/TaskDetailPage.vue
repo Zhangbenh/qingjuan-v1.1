@@ -7,7 +7,7 @@ import { loadTask } from "./flows";
 const route = useRoute();
 const resource = useResource(() => loadTask(String(route.params.taskId)));
 watch(() => route.params.taskId, resource.reload);
-const base = computed(() => `/teacher/tasks/${route.params.taskId}`);
+const base = computed(() => `/demo/teacher/tasks/${route.params.taskId}`);
 const isGrading = computed(() => route.path.endsWith("/grading"));
 const date = (x: string) =>
   new Date(x).toLocaleString("zh-CN", {
@@ -19,7 +19,7 @@ const date = (x: string) =>
 </script>
 <template>
   <div class="task-page" :class="{ 'task-grading': isGrading }">
-    <router-link to="/teacher/tasks" class="back-link"
+    <router-link to="/demo/teacher/tasks" class="back-link"
       ><el-icon><ArrowLeft /></el-icon> 全部试卷任务</router-link
     ><el-alert
       v-if="resource.error.value"
