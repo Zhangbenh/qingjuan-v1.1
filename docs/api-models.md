@@ -1,6 +1,6 @@
 # API 字段模型 V1
 
-日期：2026-11-17。由 [OpenAPI](openapi.json) 的字段定义整理；接口使用位置见 [接口参考](api-reference.md)。保留74个操作编号，当前69项可用，图片识题A62—A66共5项已归档。历史识题模型只供追溯，见[归档说明](question-recognition-archive.md)。
+日期：2026-11-17。由 [OpenAPI](openapi.json) 的字段定义整理；接口使用位置见 [接口参考](api-reference.md)。保留75个操作编号，当前70项可用，图片识题A62—A66共5项已归档。历史识题模型只供追溯，见[归档说明](question-recognition-archive.md)。
 
 固定对象均拒绝未知字段。必填与可空分别判断：字段可以“必填且可空”。数组和嵌套对象沿引用展开；额外跨字段、权限与状态规则仍须后端执行。
 
@@ -1907,7 +1907,7 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 
 ## StudentReceipt
 
-回执不包含成绩、教师评语、参考答案或评分草稿。重复提交返回原回执；submittedAt为实际执行收卷的服务器时间，不倒写截止时间。
+回执只记录正式提交。重复提交返回原回执。submittedAt为实际收卷时间，教师提前结束收卷时为服务器确定的关闭时点。自然到期补收不倒写截止时间。
 
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
@@ -1916,7 +1916,17 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | `title` | string | 是 | 最短 `1`；最长 `200` |
 | `status` | string | 是 | 固定 `"submitted"` |
 | `submittedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
-| `submissionSource` | string / null | 是 | 取值 `["student","timeout",null]`；student为主动提交，timeout为自然到期提交；历史来源未知为NULL。由服务器确定，不接受客户端指定。 |
+| `submissionSource` | string / null | 是 | 取值 `["student","timeout","teacher_close",null]`；student为主动提交，timeout为自然到期提交，teacher_close为教师确认结束后收卷，历史来源未知为NULL。来源由服务器确定。 |
+
+未知字段：拒绝。
+
+## StudentSubmissionStatus
+
+A75 的轻量收卷状态。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `receipt` | [StudentReceipt](api-models.md#studentreceipt) 或 null | 是 | 本人正式回执。未开始或仍为草稿时为null。 |
 
 未知字段：拒绝。
 
@@ -2142,7 +2152,7 @@ A54 的 includeReview=true 响应。仅已正式提交的本人可读取，成�
 
 ## StudentTaskDraft
 
-首次开始时间与有效截止由服务器固定；重进不重新计时。自然到期只读且可能autoSubmitPending，按库内已保存答案自动最终化；手动提前结束仍保留未提交草稿。
+首次开始时间与有效截止由服务器固定。自然到期后草稿只读，自动收卷期间可标记autoSubmitPending。历史关闭任务的草稿保留只读。
 
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |

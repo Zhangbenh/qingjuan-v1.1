@@ -91,12 +91,17 @@ def submit(client, task, body):
 
 def test_student_routes_require_real_student_identity(client, settings):
     task_id = uuid4()
-    response = client.get(API + f"/student/tasks/{task_id}")
+    target = API + f"/student/tasks/{task_id}"
+    status_url = target + "/submission-status"
+    response = client.get(target)
     assert_error(response, 401, "SESSION_REQUIRED")
+    assert_error(client.get(status_url), 401, "SESSION_REQUIRED")
     login(client)
     assert_error(client.get(API + "/student/tasks"), 403, "FORBIDDEN")
+    assert_error(client.get(status_url), 403, "FORBIDDEN")
     with student_client(settings) as student:
-        assert_error(student.get(API + f"/student/tasks/{task_id}"), 404, "RESOURCE_NOT_FOUND")
+        assert_error(student.get(target), 404, "RESOURCE_NOT_FOUND")
+        assert_error(student.get(status_url), 404, "RESOURCE_NOT_FOUND")
         assert_error(
             student.get(API + "/student/tasks", params={"studentId": str(uuid4())}),
             422,
@@ -530,28 +535,51 @@ def test_scheduled_and_expired_unstarted_tasks_do_not_expose_or_create_answers(
     assert snapshot_rows(database, "SELECT id FROM public.answer_records") == []
 
 
-def test_manual_early_close_preserves_readonly_draft_and_worker_does_not_submit_it(
+def test_manual_close_collects_saved_answers_and_leaves_unstarted_students_unsubmitted(
     client, records, settings, database
 ):
-    task, paper = prepare(client, records, timing={"timeLimitMinutes": 1})
-    now = [datetime.now(UTC)]
-    with student_client(settings, clock=lambda: now[0]) as student:
+    task, paper = prepare(client, records, kinds=["single", "single"], both=True)
+    status_url = API + path(task, "/submission-status")
+    with (
+        student_client(settings) as student,
+        student_client(settings, name="fixture.student.b") as absent,
+    ):
         begun = start(student, task)
-        assert save(student, task, paper["items"][4], "保留已保存草稿").status_code == 201
-        assert command(client, f"/teacher/tasks/{task['taskId']}/close").status_code == 200
-        now[0] += timedelta(minutes=2)
-        readonly = view(student, task)
-        assert (
-            readonly["answerStatus"] == "draft"
-            and readonly["readOnly"]
-            and not readonly["autoSubmitPending"]
+        assert begun["effectiveDeadlineAt"] is None
+        assert save(student, task, paper["items"][0], "A").status_code == 201
+        draft_status = student.get(status_url)
+        assert draft_status.status_code == 200
+        assert_contract(draft_status, "StudentSubmissionStatus")
+        assert draft_status.json() == {"receipt": None}
+        closed = command(client, f"/teacher/tasks/{task['taskId']}/close")
+        assert closed.status_code == 200, closed.text
+        result = student.get(status_url)
+        assert result.status_code == 200
+        assert_contract(result, "StudentSubmissionStatus")
+        receipt = result.json()["receipt"]
+        assert receipt["submissionSource"] == "teacher_close"
+        assert receipt["submittedAt"] == closed.json()["closedAt"]
+        assert view(student, task)["receipt"] == receipt
+        review = student.get(API + path(task, "/receipt"), params={"includeReview": "true"})
+        assert review.status_code == 200, review.text
+        assert review.json()["receipt"] == receipt
+        assert review.json()["result"]["status"] == "graded"
+        assert any(
+            row["answerContent"] == "" and row["score"] == 0 for row in review.json()["review"]
         )
-        assert readonly["answers"][4]["answerContent"] == "保留已保存草稿"
-        worker = AutoSubmitWorker(student.app.state.db, clock=lambda: now[0])
-        assert worker.run_batch() == 0
-        assert_error(submit(student, task, versions(paper)), 409, "TASK_CLOSED")
-        assert_error(student.get(API + path(task, "/receipt")), 409, "NOT_SUBMITTED")
-        assert begun["effectiveDeadlineAt"] == readonly["effectiveDeadlineAt"]
+        assert submit(student, task, versions(paper)).json() == receipt
+        assert_error(save(student, task, paper["items"][1], "A"), 409, "STATE_CONFLICT")
+        assert absent.get(status_url).json() == {"receipt": None}
+        assert view(absent, task)["answerStatus"] == "not_started"
+        assert_error(command(absent, path(task, "/start")), 409, "TASK_CLOSED")
+    assert [
+        row["answer_content"]
+        for row in snapshot_rows(
+            database,
+            "SELECT a.answer_content FROM public.answer_records a "
+            "JOIN public.paper_items i ON i.id=a.paper_item_id ORDER BY i.sort_order",
+        )
+    ] == ["A", ""]
 
 
 def test_worker_compensates_due_drafts_once_and_leaves_unstarted_students_unsubmitted(

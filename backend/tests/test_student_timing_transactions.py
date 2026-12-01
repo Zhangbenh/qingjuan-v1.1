@@ -211,7 +211,7 @@ def test_student_timeout_submit_racing_worker_finalizes_only_once(
         )
 
 
-def test_manual_close_finalizes_already_due_student_but_preserves_later_deadline(
+def test_manual_close_preserves_the_submission_reason_for_each_deadline(
     client, records, settings, database, monkeypatch
 ):
     task, _paper = prepare(client, records, timing={"timeLimitMinutes": 1}, both=True)
@@ -231,9 +231,11 @@ def test_manual_close_finalizes_already_due_student_but_preserves_later_deadline
         assert first_receipt.status_code == 200
         assert first_receipt.json()["submissionSource"] == "timeout"
         assert first_receipt.json()["submittedAt"] == student_service.timestamp(now[0])
-        unfinished = view(second, task)
-        assert unfinished["answerStatus"] == "draft" and unfinished["readOnly"]
-        assert not unfinished["autoSubmitPending"]
+        collected = view(second, task)
+        assert collected["answerStatus"] == "submitted" and collected["readOnly"]
+        assert not collected["autoSubmitPending"]
+        assert collected["receipt"]["submissionSource"] == "teacher_close"
+        assert collected["receipt"]["submittedAt"] == closed.json()["closedAt"]
         assert a["effectiveDeadlineAt"] < b["effectiveDeadlineAt"]
         before = snapshot_rows(database, "SELECT * FROM public.answer_records ORDER BY id")
         now[0] += timedelta(minutes=5)

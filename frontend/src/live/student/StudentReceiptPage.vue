@@ -14,6 +14,11 @@ const receipt = computed(() => receiptReview.value?.receipt);
 const result = computed(() => receiptReview.value?.result);
 const review = computed(() => receiptReview.value?.review ?? null);
 const rawScore = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 });
+const submissionLabels = {
+  student: "本人主动交卷",
+  timeout: "到时由系统自动交卷",
+  teacher_close: "教师结束后由系统自动交卷",
+};
 </script>
 
 <template>
@@ -32,7 +37,7 @@ const rawScore = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 });
       </div>
       <dl class="receipt-meta">
         <dt>提交方式</dt>
-        <dd>{{ receipt.submissionSource === 'timeout' ? '到时由系统自动交卷' : receipt.submissionSource === 'student' ? '本人主动交卷' : '历史提交' }}</dd>
+        <dd>{{ receipt.submissionSource ? submissionLabels[receipt.submissionSource] : '历史提交' }}</dd>
         <dt>提交时间</dt><dd>{{ formatBeijing(receipt.submittedAt) }}</dd>
         <dt>提交编号</dt><dd>{{ receipt.taskStudentId }}</dd>
       </dl>

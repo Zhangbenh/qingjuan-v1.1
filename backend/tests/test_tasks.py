@@ -413,9 +413,7 @@ def test_collection_statistics_distinguish_zero_pending_and_unsubmitted_with_com
     assert listed["items"][0]["progress"] == collection["progress"]
 
 
-def test_close_is_idempotent_without_body_or_automatic_submission_and_preserves_answers(
-    client, database, records
-):
+def test_close_is_idempotent_without_body_and_preserves_existing_answers(client, database, records):
     login(client)
     paper = create_paper(client, [new_item(score=5)])["paper"]
     task, _ = publish_ok(client, paper, [records["class_a"], records["class_b"]])
@@ -442,10 +440,12 @@ def test_close_is_idempotent_without_body_or_automatic_submission_and_preserves_
     )
     assert repeated.status_code == 200 and repeated.json() == closed
     assert publication_rows(database) == before
-    assert (
-        snapshot_rows(database, "SELECT * FROM public.task_students ORDER BY id")
-        == recipients_before
-    )
+    before_by_student = {row["student_id"]: row for row in recipients_before}
+    after_by_student = {row["student_id"]: row for row in before["task_students"]}
+    assert after_by_student[records["student_b"]] == before_by_student[records["student_b"]]
+    collected = after_by_student[records["student"]]
+    assert collected["status"] == "submitted" and collected["submission_source"] == "teacher_close"
+    assert collected["saved_at"] == before_by_student[records["student"]]["saved_at"]
     assert (
         snapshot_rows(database, "SELECT * FROM public.answer_records ORDER BY id") == answers_before
     )

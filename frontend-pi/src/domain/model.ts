@@ -14,7 +14,15 @@ export function validValue(q:Question,v:unknown):v is AnswerValue{
 }
 export function answerEqual(q:Question,a:AnswerValue,b:AnswerValue){return q.questionType==="multiple"&&Array.isArray(a)&&Array.isArray(b)?equal([...a].sort(),[...b].sort()):equal(a,b);}
 export function assertAnswer(a:unknown,q:Question):asserts a is Answer{need(obj(a)&&a.paperItemId===q.paperItemId&&int(a.version)&&(a.answerId===null?a.version===0:id(a.answerId)&&a.version>0)&&validValue(q,a.answerContent));}
-export function assertReceipt(v:unknown,task:string,assignment?:string):asserts v is Receipt{privateFields(v);need(obj(v)&&v.taskId===task&&id(v.taskStudentId)&&(!assignment||v.taskStudentId===assignment)&&typeof v.title==="string"&&v.status==="submitted"&&time(v.submittedAt)&&["student","timeout",null].includes(v.submissionSource));}
+export function assertReceipt(v:unknown,task:string,assignment?:string):asserts v is Receipt{privateFields(v);need(obj(v)&&v.taskId===task&&id(v.taskStudentId)&&(!assignment||v.taskStudentId===assignment)&&typeof v.title==="string"&&v.status==="submitted"&&time(v.submittedAt)&&["student","timeout","teacher_close",null].includes(v.submissionSource));}
+const submissionSourceLabels = {
+  student: "学生主动交卷",
+  timeout: "到时自动收卷",
+  teacher_close: "教师结束后自动交卷",
+};
+export function formatSubmissionSource(source: Receipt["submissionSource"]) {
+  return submissionSourceLabels[source ?? "student"];
+}
 export function assertView(v:unknown,task:string):asserts v is StudentView{
  privateFields(v);need(obj(v)&&v.taskId===task&&id(v.taskStudentId)&&typeof v.title==="string"&&["open","closed"].includes(v.taskStatus)&&["active","scheduled","expired","closed"].includes(v.availability)&&time(v.serverNow)&&[v.canStart,v.canSave,v.canSubmit,v.readOnly,v.autoSubmitPending].every(x=>typeof x==="boolean")&&(v.effectiveDeadlineAt===null||time(v.effectiveDeadlineAt)));
  if(v.answerStatus==="submitted"){assertReceipt(v.receipt,task,v.taskStudentId);need(v.readOnly&&!v.canStart&&!v.canSave&&!v.canSubmit&&!('questions'in v)&&!('answers'in v));return;}

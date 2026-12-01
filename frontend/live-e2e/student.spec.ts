@@ -318,9 +318,42 @@ test('断网答案仅当前页面保留，离开三选取消不丢，重连核�
  const task=await publish(teacherContext,`断网保存-${suffix}`);await login(page);await begin(page,task.taskId);await choose(page,5);await context.setOffline(true);await page.getByLabel('简答题答案',{exact:true}).fill('断网当前页答案');await expect(page.getByText(/保存结果尚未确认/).first()).toBeVisible();await page.getByRole('link',{name:'账户',exact:true}).click();const decision=page.getByRole('dialog',{name:'还有未保存的答案',exact:true});await expect(decision).toBeVisible();await decision.getByRole('button',{name:'取消',exact:true}).click();await expect(page.getByLabel('简答题答案',{exact:true})).toHaveValue('断网当前页答案');await context.setOffline(false);await page.getByRole('button',{name:'核对并重试保存',exact:true}).click();await saved(page);await page.reload();await expect(page.getByLabel('简答题答案',{exact:true})).toHaveValue('断网当前页答案');
 });
 
-test('手动提前结束保草稿，换学生后不显示旧作答或教师菜单',async({page,context})=>{
- const task=await publish(teacherContext,`手动结束-${suffix}`);await login(page);await begin(page,task.taskId);await choose(page,5);await page.getByLabel('简答题答案',{exact:true}).fill('已保存的本人草稿');await saved(page);const closed=await teacherContext.request.post(`/api/v1/teacher/tasks/${task.taskId}/close`,{headers:await headers(teacherContext)});expect(closed.status()).toBe(200);await page.getByRole('button',{name:'核对服务器状态',exact:true}).count().then(async count=>{if(count)await page.getByRole('button',{name:'核对服务器状态',exact:true}).click();else await page.evaluate(()=>window.dispatchEvent(new Event('focus')));});await expect(page.getByLabel('简答题答案',{exact:true})).toBeDisabled();const read=await studentView(page,task.taskId);expect(read.answerStatus).toBe('draft');expect(read.autoSubmitPending).toBe(false);const rec=await page.request.get(`/api/v1/student/tasks/${task.taskId}/receipt`);expect(rec.status()).toBe(409);
- const other=await context.newPage();await other.goto('/live/account');await other.getByRole('button',{name:'退出登录',exact:true}).click();await expect(other).toHaveURL(/\/live\/login/);await login(other,studentB);await page.bringToFront();await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await expect(page.getByTestId('live-identity')).toContainText('学生');await expect(page.getByLabel('简答题答案',{exact:true})).toHaveCount(0);await expect(page.getByTestId('live-sidebar')).toHaveCount(0);const personal=await studentView(page,task.taskId);expect(personal.taskStudentId).not.toBe(read.taskStudentId);expect(JSON.stringify(personal)).not.toContain('已保存的本人草稿');
+test('教师提前结束后答题页自动进入正式回执，未开始学生保留未提交', async ({ page, context }) => {
+ const task = await publish(teacherContext, `手动结束-${suffix}`);
+ await login(page);
+ await begin(page, task.taskId);
+ await choose(page, 5);
+ await page.getByLabel('简答题答案', { exact: true }).fill('已保存的本人草稿');
+ await saved(page);
+ await page.bringToFront();
+ const statusPath = `/api/v1/student/tasks/${task.taskId}/submission-status`;
+ const collected = page.waitForResponse(async response => new URL(response.url()).pathname === statusPath
+  && response.status() === 200 && (await response.json()).receipt?.submissionSource === 'teacher_close');
+ const closed = await teacherContext.request.post(`/api/v1/teacher/tasks/${task.taskId}/close`, {
+  headers: await headers(teacherContext),
+ });
+ expect(closed.status()).toBe(200);
+ await collected;
+ await expect(page).toHaveURL(url => url.pathname === `/live/student/tasks/${task.taskId}/receipt`);
+ await expect(page.getByTestId('live-student-receipt')).toContainText('教师结束后由系统自动交卷');
+ const read = await studentView(page, task.taskId);
+ expect(read.answerStatus).toBe('submitted');
+ expect(read.receipt.submissionSource).toBe('teacher_close');
+
+ const other = await context.newPage();
+ await other.goto('/live/account');
+ await other.getByRole('button', { name: '退出登录', exact: true }).click();
+ await expect(other).toHaveURL(/\/live\/login/);
+ await login(other, studentB);
+ await page.bringToFront();
+ await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+ await expect(page.getByTestId('live-identity')).toContainText('学生');
+ await expect(page.getByTestId('live-student-receipt')).toHaveCount(0);
+ await expect(page.getByTestId('live-sidebar')).toHaveCount(0);
+ const personal = await studentView(page, task.taskId);
+ expect(personal.taskStudentId).not.toBe(read.taskStudentId);
+ expect(personal).toMatchObject({ answerStatus: 'not_started', taskStatus: 'closed', canStart: false });
+ expect(JSON.stringify(personal)).not.toContain('已保存的本人草稿');
 });
 
 test('答题保存遇到真实会话过期，同账号重登回原题并主动保存恢复的答案', async ({ page, context }) => {

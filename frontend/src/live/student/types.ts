@@ -5,7 +5,8 @@ export type AnswerStatus = "not_started" | "draft" | "submitted";
 export interface StudentQuestion { paperItemId: string; order: number; questionType: QuestionType; stem: ContentBlock[]; options: QuestionOption[]; blankCount: number; score: number }
 export interface StudentAnswer { paperItemId: string; answerId: string | null; answerContent: AnswerValue; version: number }
 export interface SavedAnswer extends StudentAnswer { answerId: string; savedAt: string }
-export interface Receipt { taskId: string; taskStudentId: string; title: string; status: "submitted"; submittedAt: string; submissionSource: "student" | "timeout" | null }
+export interface Receipt { taskId: string; taskStudentId: string; title: string; status: "submitted"; submittedAt: string; submissionSource: "student" | "timeout" | "teacher_close" | null }
+export interface SubmissionStatus { receipt: Receipt | null }
 export interface ReceiptResult {
   receipt: Receipt;
   result: { status: "grading" } | { status: "graded"; totalScore: number; fullScore: number };

@@ -11,7 +11,7 @@ import { useStudentAnswers } from '../src/live/student/answer-flow';
 let scope:EffectScope,server:UnsubmittedView;
 const owner=`${sid(10)}:student`;
 async function settle(){for(let i=0;i<8;i++){await Promise.resolve();await nextTick();}}
-beforeEach(()=>{vi.useFakeTimers();vi.spyOn(console,'warn').mockImplementation(()=>{});clearStudentMemory();studentIdentity(owner);server=draft();ctx.session=reactive({principalKey:owner,user:{id:sid(10),role:'student'},scopeEpoch:1,checking:false,error:''});ctx.api={get:vi.fn().mockImplementation(async()=>clone(server)),save:vi.fn().mockImplementation(async(_task:string,item:string,value:unknown,version:number)=>{const a=server.answers.find(a=>a.paperItemId===item)!;Object.assign(a,{answerId:sid(30),answerContent:clone(value),version:version+1});return{...clone(a),savedAt:studentNow};}),submit:vi.fn().mockResolvedValue(receipt()),receipt:vi.fn().mockResolvedValue(receipt())};ctx.confirm.mockReset().mockResolvedValue(true);scope=effectScope();});
+beforeEach(()=>{vi.useFakeTimers();vi.spyOn(console,'warn').mockImplementation(()=>{});clearStudentMemory();studentIdentity(owner);server=draft();ctx.session=reactive({principalKey:owner,user:{id:sid(10),role:'student'},scopeEpoch:1,checking:false,error:''});ctx.api={get:vi.fn().mockImplementation(async()=>clone(server)),save:vi.fn().mockImplementation(async(_task:string,item:string,value:unknown,version:number)=>{const a=server.answers.find(a=>a.paperItemId===item)!;Object.assign(a,{answerId:sid(30),answerContent:clone(value),version:version+1});return{...clone(a),savedAt:studentNow};}),submit:vi.fn().mockResolvedValue(receipt()),receipt:vi.fn().mockResolvedValue(receipt()),submissionStatus:vi.fn().mockResolvedValue({ receipt: null })};ctx.confirm.mockReset().mockResolvedValue(true);scope=effectScope();});
 afterEach(()=>{scope.stop();vi.restoreAllMocks();vi.useRealTimers();});
 async function ready(){const f=scope.run(()=>useStudentAnswers(sid(1)))!;await settle();return f;}
 function expireAndLeave() {
@@ -56,8 +56,83 @@ describe('逐题串行保存与提交',()=>{
  it('放弃本地答案离开仍保留未知交卷清单，重进不能解锁编辑',async()=>{const f=await ready();ctx.api.submit.mockRejectedValueOnce(new LiveApiError(503,'DEPENDENCY_UNAVAILABLE','unknown'));await f.submit();const versions=clone(f.pendingSubmit.value);const leave=f.allowLeave();f.decision.settle('discard');expect(await leave).toBe(true);scope.stop();scope=effectScope();const restored=await ready();expect(restored.pendingSubmit.value).toEqual(versions);expect(restored.readOnly.value).toBe(true);expect(ctx.api.submit).toHaveBeenCalledTimes(1);});
 });
 describe('时间、恢复和身份边界',()=>{
- it('自然到期仅有限1/2/5秒查询，绝不POST强制提交或补写本页答案',async()=>{Object.assign(server,{effectiveDeadlineAt:'2026-11-12T00:00:00Z',readOnly:true,canSave:false,canSubmit:false,autoSubmitPending:true});const f=await ready();await vi.advanceTimersByTimeAsync(1000);await vi.advanceTimersByTimeAsync(2000);await vi.advanceTimersByTimeAsync(5000);await vi.advanceTimersByTimeAsync(60_000);expect(ctx.api.get).toHaveBeenCalledTimes(4);expect(ctx.api.save).not.toHaveBeenCalled();expect(ctx.api.submit).not.toHaveBeenCalled();expect(f.readOnly.value).toBe(true);});
- it('手动提前结束保留草稿及本页未保存输入，不显示提交成功',async()=>{const f=await ready();f.update(sid(3),'未保存');Object.assign(server,{taskStatus:'closed',availability:'closed',readOnly:true,canSave:false,canSubmit:false});await f.load();expect(f.entries[sid(3)]!.value).toBe('未保存');await f.flush();expect(ctx.api.save).not.toHaveBeenCalled();expect(f.receipt.value).toBeNull();});
+ it('自然到期仅有限1/2/5秒查询，绝不POST强制提交或补写本页答案',async()=>{Object.assign(server,{effectiveDeadlineAt:'2026-11-12T00:00:00Z',readOnly:true,canSave:false,canSubmit:false,autoSubmitPending:true});const f=await ready();await vi.advanceTimersByTimeAsync(1000);await vi.advanceTimersByTimeAsync(2000);await vi.advanceTimersByTimeAsync(5000);await vi.advanceTimersByTimeAsync(60_000);expect(ctx.api.get).toHaveBeenCalledTimes(4);expect(ctx.api.submissionStatus).not.toHaveBeenCalled();expect(ctx.api.save).not.toHaveBeenCalled();expect(ctx.api.submit).not.toHaveBeenCalled();expect(f.readOnly.value).toBe(true);});
+ it('历史已关闭草稿保留本页未保存输入，不显示提交成功',async()=>{const f=await ready();f.update(sid(3),'未保存');Object.assign(server,{taskStatus:'closed',availability:'closed',readOnly:true,canSave:false,canSubmit:false});await f.load();expect(f.entries[sid(3)]!.value).toBe('未保存');await f.flush();expect(ctx.api.save).not.toHaveBeenCalled();expect(f.receipt.value).toBeNull();});
+ it('主动核对到教师收卷的正式回执才标为提交，并取消尚未发送的自动保存', async () => {
+  const f = await ready();
+  const collected = { ...receipt(), submissionSource: 'teacher_close' };
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(ctx.api.submissionStatus).toHaveBeenCalledTimes(1);
+  expect(f.receipt.value).toBeNull();
+  await vi.advanceTimersByTimeAsync(1900);
+  f.update(sid(3), '尚未提交到服务器');
+  ctx.api.submissionStatus.mockResolvedValueOnce({ receipt: collected });
+  await vi.advanceTimersByTimeAsync(100);
+  expect(f.receipt.value).toEqual(collected);
+  expect(f.view.value?.answerStatus).toBe('submitted');
+  expect(f.questions.value).toEqual([]);
+  expect(await f.allowLeave()).toBe(true);
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(ctx.api.submissionStatus).toHaveBeenCalledTimes(2);
+  expect(ctx.api.save).not.toHaveBeenCalled();
+  expect(ctx.api.submit).not.toHaveBeenCalled();
+ });
+ it('收卷回执确认后忽略保存迟到失败并允许退出等待中的答题页', async () => {
+  const f = await ready();
+  let rejectSave!: (failure: unknown) => void;
+  ctx.api.save.mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectSave = reject; }));
+  f.update(sid(3), '仍在保存');
+  const saving = f.flush();
+  const leaving = f.allowLeave();
+  ctx.api.submissionStatus.mockResolvedValueOnce({ receipt: { ...receipt(), submissionSource: 'teacher_close' } });
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(f.receipt.value?.submissionSource).toBe('teacher_close');
+  rejectSave(new LiveApiError(409, 'TASK_CLOSED', '已结束'));
+  await saving;
+  expect(await leaving).toBe(true);
+  expect(f.error.value).toBe('');
+  expect(ctx.api.get).toHaveBeenCalledTimes(1);
+ });
+ it('教师收卷确认后关闭已弹出的离开确认', async () => {
+  const f = await ready();
+  await vi.advanceTimersByTimeAsync(1900);
+  f.update(sid(3), '仍留在当前页面');
+  const leaving = f.allowLeave();
+  expect(f.decision.visible.value).toBe(true);
+  ctx.api.submissionStatus.mockResolvedValueOnce({ receipt: { ...receipt(), submissionSource: 'teacher_close' } });
+  await vi.advanceTimersByTimeAsync(100);
+  expect(f.decision.visible.value).toBe(false);
+  expect(await leaving).toBe(true);
+  expect(ctx.api.save).not.toHaveBeenCalled();
+ });
+ it('后台核对不替代手动提交未知结果的原回执确认', async () => {
+  const f = await ready();
+  ctx.api.submit.mockRejectedValueOnce(new LiveApiError(503, 'DEPENDENCY_UNAVAILABLE', 'unknown'));
+  await f.submit();
+  ctx.api.submissionStatus.mockResolvedValueOnce({ receipt: receipt() });
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(f.pendingSubmit.value).not.toBeNull();
+  expect(f.receipt.value).toBeNull();
+  expect(f.readOnly.value).toBe(true);
+  await f.checkResult();
+  expect(f.receipt.value).toEqual(receipt());
+  expect(ctx.api.submit).toHaveBeenCalledTimes(1);
+ });
+ it('离开页面时中止正在核对的请求，迟到的回执不会改变原页面', async () => {
+  const f = await ready();
+  let complete!: (result: unknown) => void;
+  ctx.api.submissionStatus.mockImplementationOnce(() => new Promise(resolve => { complete = resolve; }));
+  await vi.advanceTimersByTimeAsync(2000);
+  const signal = ctx.api.submissionStatus.mock.calls[0]![1] as AbortSignal;
+  expect(signal.aborted).toBe(false);
+  scope.stop();
+  expect(signal.aborted).toBe(true);
+  complete({ receipt: { ...receipt(), submissionSource: 'teacher_close' } });
+  await settle();
+  expect(f.receipt.value).toBeNull();
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(ctx.api.submissionStatus).toHaveBeenCalledTimes(1);
+ });
  it('会话失效后同人重登可恢复当前页内存，换人后旧请求不能复活数据',async()=>{const f=await ready();f.update(sid(3),'会话前输入');ctx.session.principalKey=null;ctx.session.user=null;scope.stop();studentIdentity(null);ctx.session.principalKey=owner;ctx.session.user={id:sid(10),role:'student'};studentIdentity(owner);scope=effectScope();const restored=await ready();expect(restored.entries[sid(3)]!.value).toBe('会话前输入');studentIdentity(`${sid(11)}:student`);expect(readRecovery(owner,sid(1))).toBeNull();await restored.flush();expect(ctx.api.save).not.toHaveBeenCalled();});
  it('重登先读服务器，切题或编辑恢复的答案不重发，其他题照常自动保存', async () => {
   const f=await ready();

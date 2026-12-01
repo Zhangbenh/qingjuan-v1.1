@@ -1,6 +1,6 @@
 # 青卷 API 错误码 V1
 
-日期：2026-11-17。错误定义来自 [OpenAPI](openapi.json)；逐接口允许的错误见 [接口参考](api-reference.md)。当前69项业务可用，识题A62—A66已归档并返回 `RECOGNITION_ARCHIVED`。旧识题错误码保留用于历史记录，见[归档说明](question-recognition-archive.md)。
+日期：2026-11-17。错误定义来自 [OpenAPI](openapi.json)；逐接口允许的错误见 [接口参考](api-reference.md)。当前70项业务可用，识题A62—A66已归档并返回 `RECOGNITION_ARCHIVED`。旧识题错误码保留用于历史记录，见[归档说明](question-recognition-archive.md)。
 
 ## 统一错误格式
 
@@ -53,7 +53,7 @@ HTTP错误不伪装为200成功。403表示角色或可见对象上的操作不�
 | 409 | `CLASS_HAS_ACTIVE_STUDENTS` | 班级仍有未结束学生关系 | 先处理归属，再归档。 |
 | 409 | `PAPER_LOCKED` | 试卷已锁定或归档 | 复制为新草稿后修改。 |
 | 409 | `PAPER_REFERENCED` | 试卷仍被任务使用 | 保留历史记录，按归档流程处理。 |
-| 409 | `TASK_CLOSED` | 任务已结束或答题时间已到 | 保留已保存草稿，只读展示。已交的重复提交仍返回原回执。 |
+| 409 | `TASK_CLOSED` | 任务已结束或答题时间已到 | 核对任务状态和提交回执。已交的重复提交返回原回执，历史关闭任务的草稿可以只读查看。 |
 | 409 | `ALREADY_AUTHENTICATED` | 当前浏览器已经登录 | 先退出当前账号，再切换身份。 |
 | 409 | `NOT_SUBMITTED` | 尚未提交 | 显示当前状态，不生成虚假回执或教师答案详情。 |
 | 409 | `SCOPE_CONFLICT` | 所选范围不能完成该操作 | 检查学年、班级范围及重复学生；不静默丢弃范围。 |

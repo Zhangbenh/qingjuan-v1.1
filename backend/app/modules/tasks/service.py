@@ -11,7 +11,7 @@ from ..papers.schemas import PaperContent
 from ..papers.service import check_updated
 from ..papers.service import summary as paper_summary
 from ..questions.content import media_ids, to_public, validate_content, writable
-from ..student_tasks.service import finalize_due_for_close
+from ..student_tasks.service import finalize_for_close
 from . import repository
 from .timing import availability, input_timing
 
@@ -257,7 +257,7 @@ class TaskService:
                 raise ApiError("RESOURCE_NOT_FOUND")
             if task["status"] != "closed":
                 cutoff = max(utcnow(), task["published_at"])
-                finalize_due_for_close(conn, task, cutoff, clock=utcnow)
+                finalize_for_close(conn, task, cutoff, clock=utcnow)
                 task = repository.close_task(conn, task_id, cutoff)
             return {
                 "taskId": str(task_id),

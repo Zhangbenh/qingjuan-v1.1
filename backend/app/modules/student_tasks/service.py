@@ -203,19 +203,19 @@ def finalize_attempt(conn, task, attempt, *, now, source, clock=None):
     return completed
 
 
-def finalize_due_for_close(conn, task, cutoff, *, clock=None):
-    """Called while the still-open task is locked, before manual closure."""
-    if task["status"] != "open":
-        return 0
-    due = conn.execute(
+def finalize_for_close(conn, task, cutoff, *, clock):
+    """收取所有已开始的答卷。调用方持有仍开放的任务锁。"""
+    drafts = conn.execute(
         "SELECT * FROM public.task_students WHERE task_id=%s AND status='draft' "
-        "AND effective_deadline_at<=%s ORDER BY id FOR UPDATE",
-        (task["id"], cutoff),
+        "ORDER BY id FOR UPDATE",
+        (task["id"],),
     ).fetchall()
-    clock = clock or utcnow
-    for attempt in due:
-        finalize_attempt(conn, task, attempt, now=clock(), source="timeout", clock=clock)
-    return len(due)
+    for attempt in drafts:
+        deadline = attempt["effective_deadline_at"]
+        if deadline is not None and deadline <= cutoff:
+            finalize_attempt(conn, task, attempt, now=cutoff, source="timeout", clock=clock)
+        else:
+            finalize_attempt(conn, task, attempt, now=cutoff, source="teacher_close")
 
 
 class StudentTaskService:
@@ -367,6 +367,17 @@ class StudentTaskService:
                 task,
                 finalize_attempt(conn, task, attempt, now=now, source=source, clock=self.clock),
             )
+
+    def submission_status(self, raw, task_id):
+        with self.auth.authorized(raw, student=True, touch=False) as (conn, actor, _):
+            record = repository.read_receipt(
+                conn, actor["id"], task_id, include_result=False, include_review=False
+            )
+            if record is None:
+                raise ApiError("RESOURCE_NOT_FOUND")
+            if record["answer_status"] != "submitted":
+                return {"receipt": None}
+            return {"receipt": receipt(record, attempt_from_record(record))}
 
     def receipt(self, raw, task_id, *, include_result=False, include_review=False):
         include_result = include_result or include_review

@@ -28,12 +28,12 @@ const entry = computed(() => task.value && !props.readOnly ? gradingEntry(task.v
       <el-card shadow="never">
         <h2>时间设置</h2>
         <dl class="timing-facts"><dt>开放时间</dt><dd>{{ task.opensAt ? formatBeijing(task.opensAt) : '发布后立即' }}</dd><dt>截止时间</dt><dd>{{ task.closesAt ? formatBeijing(task.closesAt) : '不限' }}</dd><dt>个人时长</dt><dd>{{ task.timeLimitMinutes === null ? '不限' : `${task.timeLimitMinutes}分钟（首次开始后）` }}</dd></dl>
-        <p class="muted">自然到期后，服务器收取已开始学生的已保存答案；未开始者保持未提交。教师提前结束时，保留尚未到期的未交草稿。</p>
+        <p class="muted">答题到时或教师提前结束时，系统会收取已开始学生的已保存答案。未开始的学生保留为未提交。</p>
         <h2>任务说明</h2><p class="instructions">{{ task.instructions || '没有额外作答说明' }}</p>
         <p v-if="task.closedAt" class="muted">结束时间：{{ formatBeijing(task.closedAt) }}</p>
         <template v-if="!readOnly">
           <router-link :to="`/live/teacher/tasks/${task.taskId}/collection`" class="el-button">查看固定收卷名单</router-link>
-          <p class="muted">已提交答卷可由发布教师批阅，并在学情分析中查看本次统计与成绩矩阵；学生仍只查看提交回执。</p>
+          <p class="muted">已提交答卷可由发布教师批阅。学生的整份试卷评完后，可以在回执页查看成绩和错题。</p>
         </template>
       </el-card>
     </div>

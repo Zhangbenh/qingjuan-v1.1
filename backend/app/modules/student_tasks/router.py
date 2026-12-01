@@ -60,4 +60,8 @@ def build_router(service, settings):
             include_review=query.includeReview,
         )
 
+    @router.get("/tasks/{taskId}/submission-status", operation_id="A75")
+    def submission_status(request: Request, taskId: UUID):
+        return service.submission_status(raw(request), taskId)
+
     return router

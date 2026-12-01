@@ -3,7 +3,7 @@ import { afterEach,beforeEach,describe,expect,it,vi } from 'vitest';
 import { AnswerController,answerState } from '../src/domain/answer-controller';
 import { IndexedDrafts } from '../src/platform/drafts';
 import { ApiError } from '../src/services/api';
-import { clone } from '../src/domain/model';
+import { clone, formatSubmissionSource } from '../src/domain/model';
 import { draft,id,owner,receipt,recovery,now } from './fixtures';
 let server=draft(),online=true,identity=true,s:IndexedDrafts,api:any,c:AnswerController;
 beforeEach(()=>{vi.useFakeTimers({toFake:["setTimeout","clearTimeout","Date"]});server=draft();online=true;identity=true;s=new IndexedDrafts(`test-${crypto.randomUUID()}`);api={get:vi.fn(async()=>clone(server)),save:vi.fn(async(_task:string,item:string,value:any,version:number)=>{const a=server.answers.find(a=>a.paperItemId===item)!;if(a.version!==version)throw new ApiError(409,'VERSION_CONFLICT','冲突');Object.assign(a,{answerId:id(40),answerContent:clone(value),version:version+1});return{...clone(a),savedAt:now};}),submit:vi.fn(async()=>receipt()),receipt:vi.fn(async()=>{throw new ApiError(409,'NOT_SUBMITTED','未交');})};});
@@ -19,6 +19,21 @@ describe('离线作答和安全恢复',()=>{
  it('另一设备改变答案，明确选择后才覆盖',async()=>{await s.write(recovery(),0);Object.assign(server.answers[4]!,{answerId:id(40),version:1,answerContent:'另一设备'});await ready();expect(c.state.entries[id(7)]!.conflict?.answerContent).toBe('另一设备');expect(api.save).not.toHaveBeenCalled();await c.resolveConflict(id(7),'mine');expect(api.save.mock.calls[0].slice(2)).toEqual(['离线草稿',1]);});
  it('未知交卷先持久化原版本，重启后锁定且只查回执',async()=>{await ready();api.submit.mockImplementationOnce(async()=>{expect((await s.read(owner,id(1),id(2)))?.pendingSubmit).toHaveLength(5);throw new ApiError(503,'DEPENDENCY_UNAVAILABLE','unknown');});await c.submit();const versions=clone(c.state.pendingSubmit);await c.dispose();await ready();expect(c.canEdit).toBe(false);expect(c.state.pendingSubmit).toEqual(versions);expect(api.submit).toHaveBeenCalledTimes(1);api.submit.mockResolvedValueOnce(receipt());await c.retrySubmit();expect(api.submit.mock.calls[1][1]).toEqual(versions);expect(c.state.receipt).toEqual(receipt());expect(await s.list(owner)).toEqual([]);});
  it('未知交卷查到回执即删除本机草稿，不重新开放',async()=>{const r=recovery();r.pendingSubmit=server.questions.map(q=>({paperItemId:q.paperItemId,version:0}));await s.write(r,0);api.receipt.mockResolvedValueOnce(receipt());await ready();expect(c.state.receipt).toEqual(receipt());expect(c.canEdit).toBe(false);expect(api.submit).not.toHaveBeenCalled();});
+ it('重新进入已收卷任务时接受教师收卷回执', async () => {
+   const submitted = { ...receipt(), submissionSource: 'teacher_close' as const };
+   api.get.mockResolvedValueOnce({
+     taskId: submitted.taskId, taskStudentId: submitted.taskStudentId, title: submitted.title,
+     answerStatus: 'submitted', taskStatus: 'closed', availability: 'closed', serverNow: now,
+     readOnly: true, canStart: false, canSave: false, canSubmit: false,
+     autoSubmitPending: false, effectiveDeadlineAt: null, receipt: submitted,
+   });
+   await ready();
+   expect(c.state.receipt).toEqual(submitted);
+   expect(formatSubmissionSource(submitted.submissionSource)).toBe('教师结束后自动交卷');
+   expect(c.canEdit).toBe(false);
+   expect(api.save).not.toHaveBeenCalled();
+   expect(api.submit).not.toHaveBeenCalled();
+ });
  it('到期及关闭后保留本机输入但禁止补存',async()=>{await ready();online=false;c.update(id(7),'迟到输入');await c.persist();Object.assign(server,{taskStatus:'closed',availability:'closed',readOnly:true,canSave:false,canSubmit:false});online=true;await c.load();expect(c.canEdit).toBe(false);expect(c.state.entries[id(7)]!.value).toBe('迟到输入');expect(api.save).not.toHaveBeenCalled();});
  it('本机存储失败时不发送请求、不虚报保护',async()=>{await ready();vi.spyOn(s,'write').mockRejectedValue(new Error('空间不足'));c.update(id(7),'答案');await c.flush();expect(api.save).not.toHaveBeenCalled();expect(c.state.localError).toBe('空间不足');expect(c.state.localSaved).toBe(false);});
  it('清理后旧控制器不能复活草稿或发送',async()=>{await ready();online=false;c.update(id(7),'旧答案');await c.persist();await s.clearOwner(owner);identity=false;online=true;await c.flush();await c.persist();expect(await s.list(owner)).toEqual([]);expect(api.save).not.toHaveBeenCalled();});

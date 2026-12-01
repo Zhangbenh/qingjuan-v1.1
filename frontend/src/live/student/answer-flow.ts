@@ -7,9 +7,11 @@ import { useUnsavedDecision } from "../../shared/composables/useUnsavedDecision"
 import { registerExitCheck } from "../roster/draft-guard";
 import { useTaskClock } from "../tasks/timing";
 import { useStudentApi } from "./api";
-import { assertReceipt, assertSaved, assertView, clone, complete, equal } from "./model";
+import { assertReceipt, assertSaved, assertSubmissionStatus, assertView, clone, complete, equal } from "./model";
 import { forgetRecovery, memoryGeneration, readRecovery, retainRecovery, updateRecovery, type AnswerEntry } from "./memory";
 import type { AnswerValue, Receipt, StudentAnswer, StudentView, VersionEntry } from "./types";
+
+const submissionCheckInterval = 2000;
 
 function rejectedBySession(failure: unknown) {
   return failure instanceof LiveApiError && (
@@ -24,6 +26,8 @@ export function useStudentAnswers(taskId:string) {
   const view=shallowRef<StudentView|null>(null),receipt=shallowRef<Receipt|null>(null),entries=reactive<Record<string,AnswerEntry>>({});
   const loading=ref(false),saving=ref(false),submitting=ref(false),preparing=ref(false),leaving=ref(false),error=ref(""),notice=ref(""),pendingSubmit=shallowRef<VersionEntry[]|null>(null);
   let alive=true,retain=true,sequence=0,controller:AbortController|undefined,pollTimer:ReturnType<typeof setTimeout>|undefined,pollAttempt=0,queue:Promise<boolean>|null=null,exitPromise:Promise<boolean>|null=null;
+  let statusTimer: ReturnType<typeof setTimeout> | undefined;
+  let statusRequest: AbortController | undefined;
   const saveTimers=new Map<string,ReturnType<typeof setTimeout>>(),readyAnswers=new Set<string>();
   const restoredAnswers=reactive(new Set<string>());
   const recovery=readRecovery(owner,taskId),decision=useUnsavedDecision();
@@ -46,7 +50,26 @@ export function useStudentAnswers(taskId:string) {
   function stash(){if(alive&&retain&&view.value)retainRecovery(owner,taskId,{taskStudentId:view.value.taskStudentId,entries,pendingSubmit:pendingSubmit.value},generation,recoverySource);}
   function clearTimer(id?:string){if(id!==undefined){const timer=saveTimers.get(id);if(timer!==undefined)clearTimeout(timer);saveTimers.delete(id);}else{for(const timer of saveTimers.values())clearTimeout(timer);saveTimers.clear();}}
   function stopPoll(){if(pollTimer!==undefined)clearTimeout(pollTimer);pollTimer=undefined;}
-  function acceptReceipt(value:unknown){assertReceipt(value,taskId,view.value?.taskStudentId);const previous=view.value;sequence++;controller?.abort();loading.value=false;receipt.value=value;if(previous)view.value={taskId,taskStudentId:value.taskStudentId,title:value.title,taskStatus:previous.taskStatus,serverNow:previous.serverNow,availability:previous.availability,effectiveDeadlineAt:previous.effectiveDeadlineAt,autoSubmitPending:false,answerStatus:"submitted",receipt:value,canStart:false,canSave:false,canSubmit:false,readOnly:true};pendingSubmit.value=null;retain=false;forgetRecovery(owner,taskId);clearTimer();stopPoll();for(const id of Object.keys(entries))delete entries[id];}
+  function acceptReceipt(value: unknown) {
+    if (receipt.value) return;
+    assertReceipt(value, taskId, view.value?.taskStudentId);
+    const previous = view.value;
+    sequence++;
+    controller?.abort();
+    loading.value = false;
+    error.value = "";
+    receipt.value = value;
+    if (previous) view.value = {taskId,taskStudentId:value.taskStudentId,title:value.title,taskStatus:previous.taskStatus,serverNow:previous.serverNow,availability:previous.availability,effectiveDeadlineAt:previous.effectiveDeadlineAt,autoSubmitPending:false,answerStatus:"submitted",receipt:value,canStart:false,canSave:false,canSubmit:false,readOnly:true};
+    pendingSubmit.value = null;
+    retain = false;
+    forgetRecovery(owner, taskId);
+    clearTimer();
+    readyAnswers.clear();
+    stopPoll();
+    stopSubmissionWatch();
+    decision.settle("discard");
+    for (const id of Object.keys(entries)) delete entries[id];
+  }
   function reconcile(server:StudentAnswer,entry:AnswerEntry){
     if(server.version<Math.max(entry.version,entry.conflict?.version??0))return;
     if(equal(server.answerContent,entry.value)){entry.saved=clone(server.answerContent);entry.version=server.version;entry.answerId=server.answerId;entry.savedRevision=entry.revision;entry.unknown=false;entry.conflict=null;entry.error="";entry.sent=null;return;}
@@ -76,8 +99,51 @@ export function useStudentAnswers(taskId:string) {
     if(pollTimer!==undefined||pollAttempt>=3)return;const delay=[1000,2000,5000][pollAttempt++]!;
     pollTimer=setTimeout(()=>{pollTimer=undefined;if(sameOwner())void load();},delay);
   }
+  const pageVisible = () => typeof document === "undefined" || document.visibilityState === "visible";
+  function canWatchSubmission() {
+    return sameOwner() && view.value?.answerStatus === "draft" && view.value.taskStatus === "open"
+      && !view.value.autoSubmitPending && !locallyExpired.value;
+  }
+  function stopSubmissionWatch() {
+    clearTimeout(statusTimer);
+    statusTimer = undefined;
+    statusRequest?.abort();
+    statusRequest = undefined;
+  }
+  function scheduleSubmissionWatch(delay = submissionCheckInterval) {
+    if (!canWatchSubmission() || !pageVisible() || statusTimer !== undefined || statusRequest) return;
+    statusTimer = setTimeout(() => { statusTimer = undefined; void readSubmissionStatus(); }, delay);
+  }
+  async function readSubmissionStatus() {
+    const taskStudentId = view.value?.taskStudentId;
+    if (!taskStudentId || !canWatchSubmission() || !pageVisible() || statusRequest) return;
+    const request = new AbortController();
+    statusRequest = request;
+    const timeout = setTimeout(() => request.abort(), 5000);
+    let delay = submissionCheckInterval;
+    try {
+      const result = await api.submissionStatus(taskId, request.signal);
+      if (request.signal.aborted || !canWatchSubmission() || !pageVisible()) return;
+      assertSubmissionStatus(result, taskId, taskStudentId);
+      // Manual and timed submissions keep their own receipt checks.
+      if (result.receipt?.submissionSource === "teacher_close") acceptReceipt(result.receipt);
+      else if (result.receipt) stopSubmissionWatch();
+    } catch (failure) {
+      delay = Math.max(5, failure instanceof LiveApiError ? failure.retryAfterSeconds ?? 0 : 0) * 1000;
+    } finally {
+      clearTimeout(timeout);
+      if (statusRequest === request) {
+        statusRequest = undefined;
+        scheduleSubmissionWatch(delay);
+      }
+    }
+  }
+  function watchVisibleSubmission() {
+    if (pageVisible()) scheduleSubmissionWatch();
+    else stopSubmissionWatch();
+  }
   async function load(){
-    if(!sameOwner())return false;controller?.abort();const abort=new AbortController();controller=abort;const ticket=++sequence;
+    if(!sameOwner())return false;if(receipt.value)return true;controller?.abort();const abort=new AbortController();controller=abort;const ticket=++sequence;
     loading.value=true;error.value="";
     try{const value=await api.get(taskId,abort.signal);assertView(value,taskId);if(ticket!==sequence||!sameOwner())return false;apply(value);return true;}
     catch(failure){if(ticket===sequence&&!abort.signal.aborted&&!(failure instanceof StaleSessionError))error.value=liveErrorMessage(failure);return false;}
@@ -108,7 +174,7 @@ export function useStudentAnswers(taskId:string) {
         if(!q||!e||e.revision===e.savedRevision||e.unknown||e.conflict||e.error)continue;
         const snapshot={value:clone(e.value),version:e.version,revision:e.revision};e.sent=snapshot;e.unknown=true;e.saving=true;stash();
         try{
-          const result=await api.save(taskId,q.paperItemId,snapshot.value,snapshot.version);assertSaved(result,q);if(!sameOwner())return false;
+          const result=await api.save(taskId,q.paperItemId,snapshot.value,snapshot.version);if(receipt.value||!sameOwner())return false;assertSaved(result,q);
           const sameAnswer=q.questionType==="multiple"&&Array.isArray(snapshot.value)&&Array.isArray(result.answerContent)?equal([...snapshot.value].sort(),[...result.answerContent].sort()):equal(snapshot.value,result.answerContent);
           if(!sameAnswer)throw new LiveApiError(200,"INVALID_RESPONSE","保存回执答案与请求不一致，请核对。");
           if(result.version<=snapshot.version)throw new LiveApiError(200,"INVALID_RESPONSE","保存版本没有推进，请核对。");
@@ -116,6 +182,7 @@ export function useStudentAnswers(taskId:string) {
           if(result.version>=e.version){e.version=result.version;e.answerId=result.answerId;e.saved=clone(result.answerContent);e.savedRevision=snapshot.revision;e.unknown=false;if(!e.conflict)e.error="";e.sent=null;restoredAnswers.delete(id);}
         }
         catch(failure){
+          if(receipt.value)return false;
           if(rejectedBySession(failure)){
             const markNotSaved=(entry:AnswerEntry|undefined)=>{
               if(!entry?.unknown||entry.sent?.revision!==snapshot.revision||entry.sent.version!==snapshot.version)return;
@@ -155,6 +222,7 @@ export function useStudentAnswers(taskId:string) {
   async function retrySave(id:string){if(!await load()||readOnly.value)return false;const e=entries[id];if(!e||e.conflict)return false;e.unknown=false;e.sent=null;e.error="";stash();return flush(id);}
   async function resolveConflict(id:string,choice:"server"|"mine"){const e=entries[id],server=e?.conflict;if(!e||!server||readOnly.value)return;const own=clone(e.value);e.version=server.version;e.answerId=server.answerId;e.saved=clone(server.answerContent);e.conflict=null;e.unknown=false;e.error="";e.sent=null;e.revision++;if(choice==="server"){e.value=clone(server.answerContent);e.savedRevision=e.revision;restoredAnswers.delete(id);}else{e.value=own;e.savedRevision=e.revision-1;}stash();if(choice==="mine")await flush(id);}
   async function checkResult(){
+    if(receipt.value)return true;
     pollAttempt=0;stopPoll();
     if(pendingSubmit.value){
       try{
@@ -163,6 +231,7 @@ export function useStudentAnswers(taskId:string) {
         acceptReceipt(result);return true;
       }catch(failure){
         if(!sameOwner())return false;
+        if(receipt.value)return true;
         if(!(failure instanceof LiveApiError&&failure.code==="NOT_SUBMITTED")){error.value=liveErrorMessage(failure);return false;}
       }
     }
@@ -173,6 +242,7 @@ export function useStudentAnswers(taskId:string) {
     pendingSubmit.value=clone(versions);stash();submitting.value=true;error.value="";
     try{const result=await api.submit(taskId,versions);if(sameOwner())acceptReceipt(result);}
     catch(failure){
+      if(receipt.value)return;
       error.value=liveErrorMessage(failure);
       if(!wasUnknown&&failure instanceof LiveApiError&&failure.status>=400&&failure.status<500){
         pendingSubmit.value=null;stash();
@@ -196,6 +266,7 @@ export function useStudentAnswers(taskId:string) {
     while(queue){await queue;if(session.principalKey!==owner||receipt.value)return true;}
     if(!dirty.value&&!pendingSubmit.value){retain=false;forgetRecovery(owner,taskId);return true;}
     const choice=await decision.request();
+    if(receipt.value)return true;
     if(choice==="cancel")return false;
     if(choice==="save"){
       if(pendingSubmit.value){await checkResult();if(!receipt.value){error.value="原交卷结果仍需核对，未重复交卷。可取消离开，或放弃本页未保存输入；原交卷清单仍会保留。";return false;}return true;}
@@ -214,12 +285,17 @@ export function useStudentAnswers(taskId:string) {
   const unregister=inject(registerExitCheck,undefined)?.(allowLeave);onBeforeRouteLeave(allowLeave);
   const unload=(event:BeforeUnloadEvent)=>{if(dirty.value||pendingSubmit.value){event.preventDefault();event.returnValue="";}};
   if(typeof window!=="undefined")window.addEventListener("beforeunload",unload);
+  if(typeof document!=="undefined")document.addEventListener("visibilitychange",watchVisibleSubmission);
   watch(()=>session.scopeEpoch,()=>{
     clearTimer();readyAnswers.clear();
     for(const [id,entry] of Object.entries(entries))if(entry.revision!==entry.savedRevision)restoredAnswers.add(id);
   },{flush:"sync"});
   watch(()=>[session.user?.id,session.scopeEpoch],()=>{if(sameOwner())void load();},{immediate:true});
+  watch(() => [canWatchSubmission(), session.scopeEpoch] as const, () => {
+    stopSubmissionWatch();
+    scheduleSubmissionWatch();
+  });
   watch(locallyExpired,expired=>{if(expired){clearTimer();readyAnswers.clear();notice.value=unsavedCount.value?`时间已到。${unsavedCount.value}道修改尚未保存，自动收卷只包含服务器已保存的答案。`:"时间已到，正在核对自动收卷结果。";}});
-  onScopeDispose(()=>{decision.settle("cancel");stash();alive=false;sequence++;controller?.abort();clearTimer();readyAnswers.clear();stopPoll();unregister?.();if(typeof window!=="undefined")window.removeEventListener("beforeunload",unload);});
+  onScopeDispose(()=>{decision.settle("cancel");stash();alive=false;sequence++;controller?.abort();clearTimer();readyAnswers.clear();stopPoll();stopSubmissionWatch();unregister?.();if(typeof window!=="undefined")window.removeEventListener("beforeunload",unload);if(typeof document!=="undefined")document.removeEventListener("visibilitychange",watchVisibleSubmission);});
   return{decision,view,receipt,entries,questions,loading,saving,submitting,preparing,leaving,error,notice,dirty,remaining,readOnly,unanswered,unsavedCount,saveLabel,canSaveRecovered,pendingSubmit,load,update,queueSave,flush,saveRecoveredAnswers,retrySave,resolveConflict,checkResult,submit,retrySubmit,allowLeave};
 }

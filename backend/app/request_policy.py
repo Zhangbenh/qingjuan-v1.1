@@ -100,6 +100,7 @@ POLICIES = (
     policy("A52", "PUT", "/student/tasks/{taskId}/answers/{paperItemId}", body=True),
     policy("A53", "POST", "/student/tasks/{taskId}/submit", body=True),
     policy("A54", "GET", "/student/tasks/{taskId}/receipt", query="includeResult includeReview"),
+    policy("A75", "GET", "/student/tasks/{taskId}/submission-status"),
     policy(
         "A56", "GET", "/teacher/knowledge-nodes", query="parentId nodeType bookId keyword status"
     ),

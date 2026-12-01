@@ -35,14 +35,14 @@ export function useTaskDetail() {
     if (closePending || !task.value || task.value.status !== "open" || closing.value || loading.value || closeUncertain.value) return;
     closePending = true; const id = task.value.taskId;
     try {
-      try { await ElMessageBox.confirm("此操作结束全部接收班级的任务。服务器先收取结束时已自然到期的答卷，其余未交草稿保留。结束后不再接受开始、保存或新提交；已交作答仍可阅卷，任务不能重新开放。", "结束整个任务（全部班级）", { confirmButtonText: "确认结束", cancelButtonText: "继续收卷", type: "warning", closeOnClickModal: false }); } catch { return; }
+      try { await ElMessageBox.confirm("确认后，系统立即收取全部接收班级中已开始的答卷。以服务器已保存的答案为准，空题按未答处理，未开始的学生保留为未提交。任务结束后无法重新开放。", "结束整个任务（全部班级）", { confirmButtonText: "确认结束并收卷", cancelButtonText: "继续答题", type: "warning", closeOnClickModal: false }); } catch { return; }
       if (task.value?.taskId !== id || session.checking || session.error) return;
       closing.value = true; error.value = "";
       try {
         const result = await api.close(id); assertClosed(result, id);
         if (task.value?.taskId !== id) return;
         task.value = { ...task.value, status: "closed", availability: "closed", closedAt: result.closedAt };
-        notice.value = "整个任务已结束，原接收名单和历史记录保留。";
+        notice.value = "任务已结束，已开始的答卷均已收取。";
         await load(); if (error.value) error.value = `任务已结束，进度刷新失败。${error.value}请只重读。`;
       } catch (failure) { if (task.value?.taskId === id) { error.value = liveErrorMessage(failure); if (mayHaveWritten(failure)) { closeUncertain.value = true; error.value = "结束结果尚未确认，请先刷新任务核对。核对后若任务尚未结束，再主动结束，不会自动重发。"; } } }
       finally { closing.value = false; }

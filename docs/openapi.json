@@ -3,7 +3,7 @@
   "info": {
     "title": "青卷 API 契约",
     "version": "1.0.0",
-    "description": "2026-11-17契约：保留A01—A74共74个操作编号，其中69项当前可用，图片识题A62—A66共5项已归档并返回503 RECOGNITION_ARCHIVED。题库手工草稿和标准ZIP批量导入继续可用，班级与年级学情2项另行预留。"
+    "description": "保留A01—A75共75个操作编号，其中70项可用。图片识题A62—A66共5项已归档并返回503 RECOGNITION_ARCHIVED。题库手工草稿和标准ZIP批量导入继续可用，班级与年级学情2项另行预留。"
   },
   "servers": [
     {
@@ -588,7 +588,7 @@
       "get": {
         "operationId": "A50",
         "summary": "学生任务详情和草稿恢复",
-        "description": "一致读取当前学生固定分配、允许查看的题面及本人逐题答案和版本。未开放或个人限时开始前只给说明；已开始可只读恢复；自然到期等待自动收卷，手动提前结束保留未交草稿；已提交只给回执。GET不执行交卷。",
+        "description": "一致读取当前学生固定分配、允许查看的题面及本人逐题答案和版本。未开放或个人限时开始前只给说明。自然到期后可等待自动收卷。教师提前结束会收取已开始的答卷。已提交只给回执，历史关闭任务的草稿可只读恢复。GET不执行交卷。",
         "tags": [
           "学生答题"
         ],
@@ -914,6 +914,82 @@
         ]
       }
     },
+    "/student/tasks/{taskId}/submission-status": {
+      "get": {
+        "operationId": "A75",
+        "summary": "核对本人收卷状态",
+        "description": "供答题页轻量核对。本人的未开始或草稿答卷返回空回执。正式提交后返回已确认的回执。读取不执行收卷，不返回答案、试题或成绩。",
+        "tags": [
+          "学生答题"
+        ],
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            },
+            "description": "任务编号，只能读取当前学生本人的任务分配。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentSubmissionStatus"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "no-store。"
+              },
+              "X-Trace-Id": {
+                "schema": {
+                  "$ref": "#/components/schemas/UUID"
+                },
+                "description": "服务器请求追踪编号。"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/CommonError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/CommonError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/CommonError404"
+          },
+          "422": {
+            "$ref": "#/components/responses/CommonError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/CommonError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/CommonError503"
+          }
+        },
+        "x-error-codes": [
+          "SESSION_EXPIRED",
+          "SESSION_REQUIRED",
+          "SESSION_REVOKED",
+          "ACCOUNT_DISABLED",
+          "FORBIDDEN",
+          "RESOURCE_NOT_FOUND",
+          "VALIDATION_ERROR",
+          "INTERNAL_ERROR",
+          "DEPENDENCY_UNAVAILABLE"
+        ]
+      }
+    },
     "/student/tasks/{taskId}/start": {
       "post": {
         "operationId": "A51",
@@ -1009,7 +1085,7 @@
       "post": {
         "operationId": "A53",
         "summary": "正式交卷",
-        "description": "接收完整answerVersions，不接收整卷答案。锁内先识别已提交并返回原回执；未到期主动提交比较全部版本，到期则只按库内答案以timeout收卷。统一事务补空答案、标记提交、生成单选/多选/判断正式得分；填空/简答待人工。提前手动结束未交草稿不代交。",
+        "description": "接收完整answerVersions，不接收整卷答案。锁内先识别已提交并返回原回执。未到期主动提交比较全部版本，到期则只按库内答案以timeout收卷。统一事务补空答案、标记提交、生成单选/多选/判断正式得分。填空/简答待人工。",
         "tags": [
           "学生答题"
         ],
@@ -5466,7 +5542,7 @@
       "post": {
         "operationId": "A39",
         "summary": "结束任务",
-        "description": "无业务请求体，仅任务发布者操作，作用于全部接收班级。在同一事务锁定任务并固定关闭时点，先将当时已自然到期、已开始且未提交的答卷按库内已保存答案以timeout来源正式提交，再关闭任务并保留其余未到期草稿；未开始者不代交。关闭后未提交者不能再开始、保存或主动交卷；已交者的合法重试仍返回原回执，教师仍可阅卷。重复结束返回原closedAt，不重新开放。任一步失败全部回滚。结果不明先读取核对；若仍开放，允许主动重复同一结束请求。",
+        "description": "无业务请求体，仅任务发布者操作，作用于全部接收班级。同一事务锁定任务并固定关闭时点，按当时已保存答案收取所有已开始且未提交的答卷，空题记为未答，然后关闭任务。关闭时已自然到期的答卷标记为timeout，其余标记为teacher_close。未开始者保留未提交，已交者保留原回执，教师仍可阅卷。重复结束返回原closedAt，历史关闭任务的草稿不补交。任一步失败全部回滚。结果不明先读取核对，若仍开放则允许主动重试。",
         "tags": [
           "任务"
         ],
@@ -13462,9 +13538,10 @@
             "enum": [
               "student",
               "timeout",
+              "teacher_close",
               null
             ],
-            "description": "student为主动提交，timeout为自然到期提交；历史来源未知为NULL。由服务器确定，不接受客户端指定。"
+            "description": "student为主动提交，timeout为自然到期提交，teacher_close为教师确认结束后收卷，历史来源未知为NULL。来源由服务器确定。"
           }
         },
         "required": [
@@ -13475,7 +13552,28 @@
           "submittedAt",
           "submissionSource"
         ],
-        "description": "回执不包含成绩、教师评语、参考答案或评分草稿。重复提交返回原回执；submittedAt为实际执行收卷的服务器时间，不倒写截止时间。"
+        "description": "回执只记录正式提交。重复提交返回原回执。submittedAt为实际收卷时间，教师提前结束收卷时为服务器确定的关闭时点。自然到期补收不倒写截止时间。"
+      },
+      "StudentSubmissionStatus": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "receipt": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StudentReceipt"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "本人正式回执。未开始或仍为草稿时为null。"
+          }
+        },
+        "required": [
+          "receipt"
+        ],
+        "description": "A75 的轻量收卷状态。"
       },
       "StudentReceiptWithResult": {
         "type": "object",
@@ -14102,7 +14200,7 @@
           "effectiveDeadlineAt",
           "autoSubmitPending"
         ],
-        "description": "首次开始时间与有效截止由服务器固定；重进不重新计时。自然到期只读且可能autoSubmitPending，按库内已保存答案自动最终化；手动提前结束仍保留未提交草稿。",
+        "description": "首次开始时间与有效截止由服务器固定。自然到期后草稿只读，自动收卷期间可标记autoSubmitPending。历史关闭任务的草稿保留只读。",
         "allOf": [
           {
             "if": {
@@ -20175,7 +20273,7 @@
     "TASK_CLOSED": {
       "httpStatus": 409,
       "message": "任务已结束或答题时间已到",
-      "clientAction": "保留已保存草稿，只读展示。已交的重复提交仍返回原回执。"
+      "clientAction": "核对任务状态和提交回执。已交的重复提交返回原回执，历史关闭任务的草稿可以只读查看。"
     },
     "ALREADY_AUTHENTICATED": {
       "httpStatus": 409,
@@ -20346,10 +20444,10 @@
   "x-implementation-prerequisites": [
     "002已建立auth.sessions技术会话表并赋予应用最小会话权限，应用不读取infra迁移记录。",
     "002已保证updated_at严格递增，相关服务在同一事务维护子项变化对应的父记录更新时间及旧令牌比较。",
-    "当前69项业务操作执行真实身份、对象权限、CSRF、状态、跨字段校验和事务规则；A62—A66已归档并返回不可用错误。"
+    "当前70项业务操作执行适用的身份、对象权限、CSRF、状态和事务规则。A62—A66已归档并返回不可用错误。"
   ],
   "x-runtime-inventory": {
-    "available": 69,
+    "available": 70,
     "archivedOperationIds": [
       "A62",
       "A63",
