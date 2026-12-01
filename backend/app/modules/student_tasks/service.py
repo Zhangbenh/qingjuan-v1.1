@@ -42,9 +42,9 @@ def receipt(task, attempt):
     }
 
 
-def task_summary(record, now):
+def task_summary(record, now, *, include_instructions=False):
     attempt = attempt_from_record(record)
-    return {
+    summary = {
         "taskId": str(record["id"]),
         "taskStudentId": str(record["task_student_id"]),
         "title": record["title"],
@@ -63,6 +63,9 @@ def task_summary(record, now):
         "effectiveDeadlineAt": nullable_timestamp(record["effective_deadline_at"]),
         "autoSubmitPending": auto_submit_pending(record, attempt, now),
     }
+    if include_instructions:
+        summary["instructions"] = record["instructions"]
+    return summary
 
 
 def public_blocks(blocks):
@@ -216,7 +219,10 @@ class StudentTaskService:
             now = self.clock()
             total, records = repository.list_tasks(conn, actor["id"], filters)
             return {
-                "items": [task_summary(row, now) for row in records],
+                "items": [
+                    task_summary(row, now, include_instructions=filters.includeInstructions)
+                    for row in records
+                ],
                 "page": filters.page,
                 "pageSize": filters.pageSize,
                 "total": total,

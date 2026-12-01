@@ -19,7 +19,7 @@ from .task_support import publish_ok
 from .test_foundation_api import API, assert_contract, assert_error, bootstrap, headers, login
 
 
-def prepare(client, records, *, timing=None, kinds=None, both=False):
+def prepare(client, records, *, timing=None, kinds=None, both=False, **publish_fields):
     if not bootstrap(client)["authenticated"]:
         login(client)
     kinds = kinds or ["single", "multiple", "judge", "blank", "essay"]
@@ -28,7 +28,7 @@ def prepare(client, records, *, timing=None, kinds=None, both=False):
         [new_item(kind, order=index + 1, score=index + 1) for index, kind in enumerate(kinds)],
     )["paper"]
     classes = [records["class_a"], records["class_b"]] if both else [records["class_a"]]
-    task, _ = publish_ok(client, paper, classes, **(timing or {}))
+    task, _ = publish_ok(client, paper, classes, **(timing or {}), **publish_fields)
     return task, paper
 
 
@@ -105,18 +105,33 @@ def test_student_routes_require_real_student_identity(client, settings):
 def test_list_and_preview_are_student_owned_and_business_read_only(
     client, records, settings, database
 ):
-    task, _paper = prepare(client, records, both=True)
+    instructions = "  原样保留说明\n\n独立完成。  "
+    task, _paper = prepare(client, records, both=True, instructions=instructions)
     before = snapshot_rows(database, "SELECT * FROM public.task_students ORDER BY id")
     with student_client(settings) as student:
-        response = student.get(
-            API + "/student/tasks", params={"pageSize": 1, "keyword": task["title"]}
-        )
+        target = API + "/student/tasks"
+        params = {"pageSize": 1, "keyword": task["title"]}
+        response = student.get(target, params=params)
         assert response.status_code == 200
         assert_contract(response, "StudentTaskPage")
         assert response.json()["total"] == 1
         summary = response.json()["items"][0]
+        assert "instructions" not in summary
         assert summary["answerStatus"] == "not_started"
         assert summary["effectiveDeadlineAt"] is None and summary["autoSubmitPending"] is False
+        without = student.get(target, params={**params, "includeInstructions": "false"})
+        assert without.status_code == 200
+        assert without.json()["items"] == [summary]
+        with_instructions = student.get(target, params={**params, "includeInstructions": "true"})
+        assert with_instructions.status_code == 200
+        assert_contract(with_instructions, "StudentTaskPage")
+        assert with_instructions.json()["items"] == [{**summary, "instructions": instructions}]
+        for invalid in ("1", "True", "yes", ""):
+            assert_error(
+                student.get(target, params={**params, "includeInstructions": invalid}),
+                422,
+                "VALIDATION_ERROR",
+            )
         preview = view(student, task)
         assert preview["canStart"] and preview["readOnly"] and not preview["canSave"]
         assert len(preview["questions"]) == 5
@@ -162,6 +177,9 @@ def test_unassigned_task_is_hidden_even_after_class_membership_changes(
     task, _ = prepare(client, records)
     with student_client(settings, name="fixture.student.b") as other:
         assert other.get(API + "/student/tasks").json()["items"] == []
+        response = other.get(API + "/student/tasks", params={"includeInstructions": "true"})
+        assert response.status_code == 200
+        assert response.json()["items"] == []
         assert_error(other.get(API + path(task)), 404, "RESOURCE_NOT_FOUND")
     with database.connect() as connection:
         connection.execute(
@@ -237,7 +255,7 @@ def test_answer_shapes_and_unknown_write_fields_are_rejected_without_mutation(
 def test_submission_fills_blanks_scores_objectives_and_returns_receipt_only(
     client, records, settings, database
 ):
-    task, paper = prepare(client, records)
+    task, paper = prepare(client, records, instructions="")
     with student_client(settings) as student:
         start(student, task)
         current = {}
@@ -269,6 +287,17 @@ def test_submission_fills_blanks_scores_objectives_and_returns_receipt_only(
         assert_error(save(student, task, paper["items"][0], "B", 2), 409, "STATE_CONFLICT")
         closed = command(client, f"/teacher/tasks/{task['taskId']}/close")
         assert closed.status_code == 200
+        listing = student.get(
+            API + "/student/tasks",
+            params={"answerStatus": "submitted", "includeInstructions": "true"},
+        )
+        assert listing.status_code == 200
+        assert_contract(listing, "StudentTaskPage")
+        assert len(listing.json()["items"]) == 1
+        summary = listing.json()["items"][0]
+        assert summary["taskId"] == task["taskId"]
+        assert summary["answerStatus"] == "submitted" and summary["instructions"] == ""
+        assert "questions" not in summary and "answers" not in summary
         repeated = submit(student, task, stale)
         assert repeated.status_code == 200 and repeated.json() == original
         assert student.get(API + path(task, "/receipt")).json() == original

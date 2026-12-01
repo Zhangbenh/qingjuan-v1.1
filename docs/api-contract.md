@@ -176,7 +176,7 @@
 
 | 编号 | 方法 | 路径 | 用途 |
 | --- | --- | --- | --- |
-| A49 | GET | `/student/tasks` | 获取分配给自己的任务摘要 |
+| A49 | GET | `/student/tasks` | 获取分配给自己的任务摘要，可选附上老师说明 |
 | A50 | GET | `/student/tasks/{taskId}` | 获取说明、允许查看的题面、本人作答及逐题版本和操作状态 |
 | A51 | POST | `/student/tasks/{taskId}/start` | 开始或继续答题 |
 | A52 | PUT | `/student/tasks/{taskId}/answers/{paperItemId}` | 保存一道题的答案 |

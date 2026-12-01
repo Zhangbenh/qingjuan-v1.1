@@ -1787,6 +1787,7 @@ asOf为计算时间而非跨请求快照令牌；同一次返回内统计使用�
 | `availability` | [TaskAvailability](api-models.md#taskavailability) | 是 | 见引用模型及业务规则 |
 | `effectiveDeadlineAt` | [Timestamp](api-models.md#timestamp) 或 null | 是 | 首次开始固定的个人有效截止；统一截止与开始加个人时长中的较早者，未开始或不限时为空。 |
 | `autoSubmitPending` | boolean | 是 | 自然到期且已开始未完成收卷。仅表示等待服务器收卷，不能视作提交回执；教师提前结束草稿为false。 |
+| `instructions` | string | 否 | 最长 `10000`；仅在 includeInstructions=true 时返回。保留老师说明原文，空字符串表示未填写。已提交任务也可返回。 |
 
 未知字段：拒绝。
 

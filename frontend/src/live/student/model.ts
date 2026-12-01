@@ -48,4 +48,24 @@ export function assertView(value: unknown,id:string): asserts value is StudentVi
   else if (!timeToken(v.startedAt) || !nullableTime(v.savedAt) || !nullableTime(v.effectiveDeadlineAt) || typeof v.autoSubmitPending !== "boolean" || v.canStart || v.readOnly === v.canSave || v.canSave !== v.canSubmit || (v.taskStatus === "closed" || v.availability === "expired" || v.autoSubmitPending) && !v.readOnly) invalidStudent();
 }
 export function assertSaved(value:unknown,q:StudentQuestion): asserts value is SavedAnswer { privateFields(value); only(value,["answerId","paperItemId","answerContent","version","savedAt"]); const a=value as SavedAnswer; assertAnswer(a,q); if (!a.answerId || a.version < 1 || !timeToken(a.savedAt)) invalidStudent(); }
-export function assertPage(value:unknown,filters:StudentFilters): asserts value is StudentPage { privateFields(value); only(value,["items","page","pageSize","total","serverNow"]); const p=value as StudentPage; if (!p || !timeToken(p.serverNow) || !Array.isArray(p.items) || p.page!==filters.page || p.pageSize!==filters.pageSize || !integer(p.total) || p.items.length>p.pageSize || new Set(p.items.map(t=>t.taskId)).size!==p.items.length) invalidStudent(); p.items.forEach(t=>{ only(t,["taskId","taskStudentId","title","paperTitle","subject","taskStatus","answerStatus","publishedAt","questionCount","fullScore","submittedAt","opensAt","closesAt","timeLimitMinutes","availability","effectiveDeadlineAt","autoSubmitPending"]); if (!validId(t.taskId) || !validId(t.taskStudentId) || !text(t.title,1,200) || !text(t.paperTitle,1,200) || !text(t.subject,1,64) || !["open","closed"].includes(t.taskStatus) || !["not_started","draft","submitted"].includes(t.answerStatus) || !timeToken(t.publishedAt) || !integer(t.questionCount,1,999) || typeof t.fullScore!=="number" || !Number.isFinite(t.fullScore) || t.fullScore<=0 || !nullableTime(t.submittedAt) || !nullableTime(t.effectiveDeadlineAt) || typeof t.autoSubmitPending!=="boolean" || (t.answerStatus==="submitted") !== (t.submittedAt!==null)) invalidStudent(); assertTiming(t,p.serverNow); }); }
+export function assertPage(value: unknown, filters: StudentFilters): asserts value is StudentPage {
+  privateFields(value);
+  only(value, ["items", "page", "pageSize", "total", "serverNow"]);
+  const p = value as StudentPage;
+  if (!p || !timeToken(p.serverNow) || !Array.isArray(p.items) || p.page !== filters.page || p.pageSize !== filters.pageSize
+    || !integer(p.total) || p.items.length > p.pageSize || new Set(p.items.map(t => t.taskId)).size !== p.items.length) invalidStudent();
+  const summaryKeys = ["taskId", "taskStudentId", "title", "paperTitle", "subject", "taskStatus", "answerStatus", "publishedAt",
+    "questionCount", "fullScore", "submittedAt", "opensAt", "closesAt", "timeLimitMinutes", "availability", "effectiveDeadlineAt", "autoSubmitPending"];
+  if (filters.includeInstructions) summaryKeys.push("instructions");
+  for (const task of p.items) {
+    only(task, summaryKeys);
+    if (!validId(task.taskId) || !validId(task.taskStudentId) || !text(task.title, 1, 200) || !text(task.paperTitle, 1, 200)
+      || !text(task.subject, 1, 64) || !["open", "closed"].includes(task.taskStatus)
+      || !["not_started", "draft", "submitted"].includes(task.answerStatus) || !timeToken(task.publishedAt)
+      || !integer(task.questionCount, 1, 999) || typeof task.fullScore !== "number" || !Number.isFinite(task.fullScore) || task.fullScore <= 0
+      || !nullableTime(task.submittedAt) || !nullableTime(task.effectiveDeadlineAt) || typeof task.autoSubmitPending !== "boolean"
+      || (task.answerStatus === "submitted") !== (task.submittedAt !== null)
+      || (filters.includeInstructions && !text(task.instructions))) invalidStudent();
+    assertTiming(task, p.serverNow);
+  }
+}

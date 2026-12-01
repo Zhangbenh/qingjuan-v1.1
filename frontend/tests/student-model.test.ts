@@ -11,6 +11,16 @@ describe('真实学生数据边界',()=>{
  it('五题型答案结构、稳定选项和多空完整性分别校验',()=>{const base=draft().questions[0]!;for(const type of ['single','multiple','judge','blank','essay']as const){const q:StudentQuestion={...base,questionType:type,blankCount:type==='blank'?2:0,options:['single','multiple'].includes(type)?draft().questions[1]!.options:[]};const value=blankAnswer(q);expect(()=>assertAnswer({paperItemId:q.paperItemId,answerId:null,version:0,answerContent:value},q)).not.toThrow();expect(complete(q,value)).toBe(false);}const q={...base,questionType:'blank' as const,blankCount:2};expect(complete(q,['水',''])).toBe(false);expect(complete(q,['水','温度'])).toBe(true);expect(()=>assertAnswer({paperItemId:q.paperItemId,answerId:null,version:0,answerContent:['水']},q)).toThrow();});
  it('提交分支只含正式回执，不能继续携带题目答案或伪来源',()=>{const d=draft();const v={taskId:d.taskId,taskStudentId:d.taskStudentId,title:d.title,taskStatus:'open',answerStatus:'submitted',serverNow:studentNow,availability:'active',effectiveDeadlineAt:null,autoSubmitPending:false,canStart:false,canSave:false,canSubmit:false,readOnly:true,receipt:receipt()};expect(()=>assertView(v,d.taskId)).not.toThrow();expect(()=>assertView({...v,questions:[]},d.taskId)).toThrow();expect(()=>assertReceipt({...receipt(),submissionSource:'teacher'},d.taskId)).toThrow();});
  it('列表必须有个人有效截止和待自动收卷，服务端阶段不能按浏览器时间猜',()=>{const p=studentPage();expect(()=>assertPage(p,{page:1,pageSize:20,keyword:''})).not.toThrow();p.items[0]!.effectiveDeadlineAt=undefined as any;expect(()=>assertPage(p,{page:1,pageSize:20,keyword:''})).toThrow();});
+ it('按需请求的答题说明保留多行原文，并允许空说明',()=>{
+   const page=studentPage(), filters={page:1,pageSize:20,keyword:''};
+   const withInstructions={...filters,includeInstructions:true};
+   expect(()=>assertPage(page,withInstructions)).toThrow();
+   page.items[0]!.instructions='第一行\n第二行';
+   expect(()=>assertPage(page,withInstructions)).not.toThrow();
+   expect(()=>assertPage(page,filters)).toThrow();
+   page.items[0]!.instructions='';
+   expect(()=>assertPage(page,withInstructions)).not.toThrow();
+ });
  it('回执和嵌套题面拒绝白名单之外字段，不能藏入其他答案',()=>{expect(()=>assertReceipt({...receipt(),answers:['其他人的答案']},sid(1))).toThrow();const d=draft();(d.questions[0] as any).createdBy=sid(99);expect(()=>assertView(d,d.taskId)).toThrow();});
 });
 describe('当前页面内存恢复仓',()=>{

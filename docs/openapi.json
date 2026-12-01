@@ -458,7 +458,7 @@
       "get": {
         "operationId": "A49",
         "summary": "我的任务",
-        "description": "读取当前学生的固定任务分配，按发布时间倒序及任务编号稳定排序，默认每页20条、最多100条。筛选仅缩小本人范围；同时返回个人有效截止、待自动收卷标志和serverNow。读取不开始或提交作答。",
+        "description": "读取当前学生的固定任务分配，按发布时间倒序及任务编号稳定排序，默认每页20条、最多100条。筛选仅缩小本人范围；同时返回个人有效截止、待自动收卷标志和serverNow。读取不开始或提交作答。 includeInstructions=true 时同时返回每项任务的老师说明。",
         "tags": [
           "学生答题"
         ],
@@ -519,6 +519,16 @@
                 "submitted"
               ]
             }
+          },
+          {
+            "name": "includeInstructions",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "只接受 true 或 false。传 true 时每项本人任务附上老师说明，省略或传 false 时维持原摘要。"
           }
         ],
         "responses": {
@@ -13172,6 +13182,11 @@
           "autoSubmitPending": {
             "type": "boolean",
             "description": "自然到期且已开始未完成收卷。仅表示等待服务器收卷，不能视作提交回执；教师提前结束草稿为false。"
+          },
+          "instructions": {
+            "type": "string",
+            "maxLength": 10000,
+            "description": "仅在 includeInstructions=true 时返回。保留老师说明原文，空字符串表示未填写。已提交任务也可返回。"
           }
         },
         "required": [

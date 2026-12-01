@@ -1565,7 +1565,7 @@
 
 **我的任务**　`GET /api/v1/student/tasks`
 
-读取当前学生的固定任务分配，按发布时间倒序及任务编号稳定排序，默认每页20条、最多100条。筛选仅缩小本人范围；同时返回个人有效截止、待自动收卷标志和serverNow。读取不开始或提交作答。
+读取当前学生的固定任务分配，按发布时间倒序及任务编号稳定排序，默认每页20条、最多100条。筛选仅缩小本人范围；同时返回个人有效截止、待自动收卷标志和serverNow。读取不开始或提交作答。 includeInstructions=true 时同时返回每项任务的老师说明。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -1578,6 +1578,7 @@
 | `keyword` | query | string | 否 | 最短 `0`；最长 `100`；按任务名称匹配，长度不超过100。 |
 | `taskStatus` | query | string | 否 | 取值 `["open","closed"]` |
 | `answerStatus` | query | string | 否 | 取值 `["not_started","draft","submitted"]` |
+| `includeInstructions` | query | boolean | 否 | 默认 `false`；只接受 true 或 false。传 true 时每项本人任务附上老师说明，省略或传 false 时维持原摘要。 |
 
 请求体：无。
 

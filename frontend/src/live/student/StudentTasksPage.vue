@@ -4,24 +4,225 @@ import { useRoute, useRouter } from "vue-router";
 import PageHeading from "../../shared/components/PageHeading.vue";
 import { useLiveSession } from "../session";
 import { liveErrorMessage, StaleSessionError } from "../http";
-import { availabilityAt, availabilityLabels, formatBeijing, useTaskClock } from "../tasks/timing";
+import { availabilityAt, beijingInput, useTaskClock } from "../tasks/timing";
 import { useStudentApi } from "./api";
-import { assertPage } from "./model";
+import { assertPage, assertView } from "./model";
 import type { StudentFilters, StudentPage, StudentSummary } from "./types";
-const route=useRoute(),router=useRouter(),session=useLiveSession(),api=useStudentApi();
-const positive=(value:unknown,fallback:number,max=1000000)=>typeof value==='string'&&/^[1-9]\d*$/.test(value)&&Number(value)<=max?Number(value):fallback;
-const filters=computed<StudentFilters>(()=>({page:positive(route.query.page,1),pageSize:positive(route.query.pageSize,20,100),keyword:typeof route.query.keyword==='string'?route.query.keyword:'',...(['open','closed'].includes(String(route.query.taskStatus))?{taskStatus:route.query.taskStatus as 'open'|'closed'}:{}),...(['not_started','draft','submitted'].includes(String(route.query.answerStatus))?{answerStatus:route.query.answerStatus as StudentFilters['answerStatus']}:{})}));
-const form=reactive({keyword:'',taskStatus:'',answerStatus:''}),data=shallowRef<StudentPage|null>(null),loading=ref(false),error=ref('');
-let sequence=0,controller:AbortController|undefined;
-const clock=useTaskClock(()=>data.value?.items.flatMap(t=>[t.opensAt,t.closesAt,t.effectiveDeadlineAt].filter((v):v is string=>v!==null))??[],load);
-watch(filters,f=>Object.assign(form,{keyword:f.keyword,taskStatus:f.taskStatus??'',answerStatus:f.answerStatus??''}),{immediate:true});
-async function load(){if(session.checking||session.error||session.user?.role!=='student')return;controller?.abort();const abort=new AbortController();controller=abort;const ticket=++sequence;loading.value=true;error.value='';try{const result=await api.list(filters.value,abort.signal);assertPage(result,filters.value);if(ticket===sequence){data.value=result;clock.sync(result.serverNow);}}catch(failure){if(ticket===sequence&&!abort.signal.aborted&&!(failure instanceof StaleSessionError))error.value=liveErrorMessage(failure);}finally{if(ticket===sequence)loading.value=false;}}
-function query(page=1){return {page:String(page),pageSize:String(filters.value.pageSize),...(form.keyword?{keyword:form.keyword}:{}),...(form.taskStatus?{taskStatus:form.taskStatus}:{}),...(form.answerStatus?{answerStatus:form.answerStatus}:{})};}
-async function search(){const old=route.fullPath;await router.replace({query:query()});if(old===route.fullPath)await load();}
-function label(t:StudentSummary){if(t.answerStatus==='submitted')return '已提交';if(t.taskStatus==='closed')return '已结束 · 未提交';if(t.autoSubmitPending||t.effectiveDeadlineAt&&clock.now.value!==null&&clock.now.value>=Date.parse(t.effectiveDeadlineAt))return '到时收卷中';const phase=clock.now.value===null?t.availability:availabilityAt({...t,status:t.taskStatus},clock.now.value);return phase==='active'?(t.answerStatus==='draft'?'继续答题':'可以开始'):availabilityLabels[phase];}
-watch(()=>JSON.stringify([filters.value,session.user?.id,session.scopeEpoch]),load,{immediate:true});onScopeDispose(()=>{sequence++;controller?.abort();});
+
+const route = useRoute(), router = useRouter(), session = useLiveSession(), api = useStudentApi();
+const positive = (value: unknown, fallback: number, max = 1000000) =>
+  typeof value === "string" && /^[1-9]\d*$/.test(value) && Number(value) <= max ? Number(value) : fallback;
+const filters = computed<StudentFilters>(() => {
+  const { keyword, taskStatus, answerStatus } = route.query;
+  return {
+    page: positive(route.query.page, 1),
+    pageSize: positive(route.query.pageSize, 20, 100),
+    includeInstructions: true,
+    keyword: typeof keyword === "string" ? keyword : "",
+    taskStatus: taskStatus === "open" || taskStatus === "closed" ? taskStatus : undefined,
+    answerStatus: answerStatus === "not_started" || answerStatus === "draft" || answerStatus === "submitted" ? answerStatus : undefined,
+  };
+});
+const form = reactive({ keyword: "", taskStatus: "", answerStatus: "" });
+const showFilters = ref(false);
+const filterCount = computed(() => [filters.value.keyword, filters.value.taskStatus, filters.value.answerStatus].filter(Boolean).length);
+const data = shallowRef<StudentPage | null>(null), loading = ref(false), error = ref("");
+const startingTask = ref<string | null>(null), startError = ref("");
+let active = true;
+let sequence = 0, controller: AbortController | undefined;
+const clock = useTaskClock(() => data.value?.items.flatMap(task =>
+  [task.opensAt, task.closesAt, task.effectiveDeadlineAt].filter((value): value is string => value !== null)) ?? [], load);
+
+const views = {
+  ready: { label: "可开始", tone: "primary", action: "开始答题", suffix: "", primary: true },
+  draft: { label: "答题中", tone: "primary", action: "继续答题", suffix: "/answer", primary: true },
+  submitted: { label: "已提交", tone: "success", action: "查看回执", suffix: "/receipt", primary: false },
+  scheduled: { label: "待开始", tone: "info", action: "查看任务", suffix: "", primary: false },
+  expired: { label: "已截止", tone: "warning", action: "查看任务", suffix: "", primary: false },
+  closed: { label: "已结束 · 未提交", tone: "info", action: "查看任务", suffix: "", primary: false },
+  collecting: { label: "到时收卷中", tone: "warning", action: "查看任务", suffix: "", primary: false },
+} as const;
+
+function taskState(task: StudentSummary, now: number | null): keyof typeof views {
+  if (task.answerStatus === "submitted") return "submitted";
+  if (task.taskStatus === "closed") return "closed";
+  if (task.autoSubmitPending || (task.effectiveDeadlineAt && now !== null && now >= Date.parse(task.effectiveDeadlineAt))) return "collecting";
+  const phase = now === null ? task.availability : availabilityAt({ ...task, status: task.taskStatus }, now);
+  if (phase === "active") return task.answerStatus === "draft" ? "draft" : "ready";
+  return phase;
+}
+function taskView(task: StudentSummary) { return views[taskState(task, clock.now.value)]; }
+function taskTarget(task: StudentSummary) { return `/live/student/tasks/${task.taskId}${taskView(task).suffix}`; }
+
+watch(filters, value => Object.assign(form, {
+  keyword: value.keyword,
+  taskStatus: value.taskStatus ?? "",
+  answerStatus: value.answerStatus ?? "",
+}), { immediate: true });
+
+async function load() {
+  if (session.checking || session.error || session.user?.role !== "student") return;
+  controller?.abort();
+  const abort = new AbortController();
+  controller = abort;
+  const ticket = ++sequence;
+  const requested = filters.value;
+  loading.value = true;
+  error.value = "";
+  try {
+    const result = await api.list(requested, abort.signal);
+    assertPage(result, requested);
+    if (ticket === sequence) {
+      data.value = result;
+      clock.sync(result.serverNow);
+    }
+  } catch (failure) {
+    if (ticket === sequence && !abort.signal.aborted && !(failure instanceof StaleSessionError)) error.value = liveErrorMessage(failure);
+  } finally {
+    if (ticket === sequence) loading.value = false;
+  }
+}
+async function begin(task: StudentSummary) {
+  if (startingTask.value || session.user?.role !== "student" || session.checking || session.error || taskView(task) !== views.ready) return;
+  const owner = session.principalKey, scope = session.scopeEpoch;
+  const stillHere = () => active && session.principalKey === owner && session.scopeEpoch === scope;
+  startingTask.value = task.taskId;
+  startError.value = "";
+  try {
+    const result = await api.start(task.taskId);
+    assertView(result, task.taskId);
+    if (!stillHere()) return;
+    if (result.answerStatus !== "not_started") {
+      await router.push(`/live/student/tasks/${task.taskId}/${result.answerStatus === "draft" ? "answer" : "receipt"}`);
+    } else {
+      await load();
+    }
+  } catch (failure) {
+    if (!stillHere() || failure instanceof StaleSessionError) return;
+    startError.value = `开始状态需核对：${liveErrorMessage(failure)} 请查看列表中的最新状态。`;
+    await load();
+  } finally {
+    startingTask.value = null;
+  }
+}
+function pageQuery(values: { keyword: string; taskStatus?: string; answerStatus?: string }, page: number) {
+  return {
+    page: String(page),
+    pageSize: String(filters.value.pageSize),
+    keyword: values.keyword || undefined,
+    taskStatus: values.taskStatus || undefined,
+    answerStatus: values.answerStatus || undefined,
+  };
+}
+async function search() {
+  const old = route.fullPath;
+  await router.replace({ query: pageQuery(form, 1) });
+  if (old === route.fullPath) await load();
+  showFilters.value = false;
+}
+watch(() => JSON.stringify([filters.value, session.user?.id, session.scopeEpoch]), load, { immediate: true });
+onScopeDispose(() => { active = false; sequence++; controller?.abort(); });
 </script>
+
 <template>
-  <section class="student-tasks"><PageHeading title="我的试卷" description="查看老师分配的任务，按说明完成答题并核对提交回执。" /><el-card shadow="never"><form class="student-filters" @submit.prevent="search"><el-input v-model="form.keyword" aria-label="我的试卷关键词" placeholder="任务名称" clearable /><el-select v-model="form.answerStatus" aria-label="我的作答状态" placeholder="全部作答状态" clearable><el-option label="未开始" value="not_started"/><el-option label="答题中" value="draft"/><el-option label="已提交" value="submitted"/></el-select><el-button native-type="submit" type="primary" :loading="loading">查询试卷</el-button><el-button @click="load" :disabled="loading">刷新</el-button></form><el-alert v-if="error" :title="error" type="error" :closable="false"/><el-table :data="data?.items??[]" v-loading="loading" empty-text="暂时没有分配给你的试卷"><el-table-column label="任务" min-width="240"><template #default="{row}"><router-link :to="`/live/student/tasks/${row.taskId}${row.answerStatus==='submitted'?'/receipt':''}`" class="student-task-link">{{row.title}}</router-link><p>{{row.subject}} · {{row.questionCount}}题 · {{row.fullScore}}分</p></template></el-table-column><el-table-column label="状态" min-width="150"><template #default="{row}">{{label(row)}}</template></el-table-column><el-table-column label="截止时间（北京）" min-width="210"><template #default="{row}">{{row.effectiveDeadlineAt?formatBeijing(row.effectiveDeadlineAt):row.closesAt?formatBeijing(row.closesAt):'不限'}}</template></el-table-column><el-table-column label="操作" width="120" fixed="right"><template #default="{row}"><router-link :to="`/live/student/tasks/${row.taskId}${row.answerStatus==='submitted'?'/receipt':''}`" class="student-task-link">{{row.answerStatus==='submitted'?'查看回执':'查看任务'}}</router-link></template></el-table-column></el-table><el-pagination :current-page="filters.page" :page-size="filters.pageSize" :total="data?.total??0" layout="total,prev,pager,next" @current-change="(page: number)=>router.replace({query:query(page)})"/></el-card></section>
+  <section class="student-tasks">
+    <PageHeading title="我的试卷">
+      <template #actions>
+        <el-button class="student-filter-toggle" :aria-expanded="showFilters" aria-controls="student-task-filters"
+          aria-label="筛选" :aria-description="filterCount ? `已应用 ${filterCount} 项筛选` : undefined"
+          @click="showFilters = !showFilters">
+          筛选 <span v-if="filterCount" class="filter-count" aria-hidden="true">{{ filterCount }}</span>
+        </el-button>
+      </template>
+    </PageHeading>
+    <el-card shadow="never">
+      <form v-show="showFilters" id="student-task-filters" class="student-filters" @submit.prevent="search">
+        <el-input v-model="form.keyword" aria-label="我的试卷关键词" placeholder="任务名称" clearable />
+        <el-select v-model="form.answerStatus" aria-label="我的作答状态" placeholder="全部作答状态" clearable>
+          <el-option label="未开始" value="not_started" />
+          <el-option label="答题中" value="draft" />
+          <el-option label="已提交" value="submitted" />
+        </el-select>
+        <el-button native-type="submit" type="primary" :loading="loading">查询试卷</el-button>
+        <el-button :disabled="loading" @click="load">刷新</el-button>
+      </form>
+      <el-alert v-if="error" :title="error" type="error" :closable="false">
+        <el-button link type="primary" @click="load">重试</el-button>
+      </el-alert>
+      <el-alert v-if="startError" :title="startError" type="warning" class="student-start-notice" @close="startError = ''" />
+      <el-table :data="data?.items ?? []" row-key="taskId" v-loading="loading"
+        :empty-text="filterCount ? '没有符合筛选条件的试卷' : '暂时没有分配给你的试卷'">
+        <el-table-column label="试卷" min-width="160">
+          <template #default="{ row }">
+            <strong class="student-task-title">{{ row.title }}</strong>
+            <p class="student-task-meta">{{ row.subject }}</p>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="124">
+          <template #default="{ row }">
+            <el-tag :type="taskView(row).tone" effect="light" class="student-task-status">{{ taskView(row).label }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="题量" width="52" align="center">
+          <template #default="{ row }">{{ row.questionCount }}题</template>
+        </el-table-column>
+        <el-table-column label="满分" width="64" align="center">
+          <template #default="{ row }">{{ row.fullScore }}分</template>
+        </el-table-column>
+        <el-table-column label="限时" width="84">
+          <template #default="{ row }">
+            <span v-if="row.timeLimitMinutes === null">不限时</span>
+            <template v-else>
+              <span>{{ row.timeLimitMinutes }} 分钟</span>
+              <p v-if="taskView(row) === views.ready || taskView(row) === views.scheduled" class="student-task-meta">开始后计时</p>
+            </template>
+          </template>
+        </el-table-column>
+        <el-table-column label="截止时间（北京时间）" width="154">
+          <template #default="{ row }">{{ beijingInput(row.effectiveDeadlineAt ?? row.closesAt) || "不限" }}</template>
+        </el-table-column>
+        <el-table-column label="说明" min-width="170">
+          <template #default="{ row }">
+            <p class="student-task-instructions">{{ row.instructions?.trim() ? row.instructions : "—" }}</p>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="122" align="center">
+          <template #default="{ row }">
+            <el-button v-if="taskView(row) === views.ready" class="student-task-action" type="primary"
+              :loading="startingTask === row.taskId" :disabled="startingTask !== null && startingTask !== row.taskId"
+              @click="begin(row)">{{ taskView(row).action }}</el-button>
+            <router-link v-else :to="taskTarget(row)" class="el-button student-task-action"
+              :class="taskView(row).primary ? 'el-button--primary' : 'el-button--default'">
+              {{ taskView(row).action }}
+            </router-link>
+          </template>
+        </el-table-column>
+      </el-table>
+      <el-pagination v-if="data && (filters.page > 1 || data.total > filters.pageSize)" :current-page="filters.page"
+        :page-size="filters.pageSize" :total="data.total" layout="total,prev,pager,next"
+        @current-change="(page: number) => router.replace({ query: pageQuery(filters, page) })" />
+    </el-card>
+  </section>
 </template>
-<style scoped>.student-tasks{max-width:1280px;margin:auto;min-width:0}.student-filters{display:flex;gap:12px;margin-bottom:20px}.student-filters .el-input,.student-filters .el-select{max-width:260px}.student-task-link{color:var(--el-color-primary);display:inline-block;padding:8px 0}.student-task-link:hover{text-decoration:underline}.el-table p{font-size:12px;color:#71878f;margin:0}.el-pagination{margin-top:20px}</style>
+
+<style scoped>
+.student-tasks { max-width: 1160px; margin: auto; min-width: 0; }
+.student-filter-toggle { min-width: 86px; height: 36px; }
+.student-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; padding: 12px; background: #f5f8f8; border-radius: 6px; }
+.student-filters .el-input, .student-filters .el-select { flex: 0 1 220px; }
+.student-filters .el-button + .el-button { margin-left: 0; }
+.filter-count { margin-left: 6px; color: var(--el-color-primary); font-weight: 600; }
+.student-start-notice { margin-bottom: 12px; }
+.student-tasks :deep(.el-table__cell) { padding: 12px 0; }
+.student-tasks :deep(.el-table .cell) { padding-inline: 10px; }
+.student-tasks :deep(.el-table__body .el-table__cell) { vertical-align: top; }
+.student-task-title { color: #28484c; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.student-task-meta { margin: 4px 0 0; color: #617a83; font-size: 12px; }
+.student-task-instructions { margin: 0; color: #45616a; white-space: pre-wrap; overflow-wrap: anywhere; }
+.student-task-status { font-weight: 600; }
+.student-task-status.el-tag--info { --el-tag-text-color: #52646c; }
+.student-task-status.el-tag--success { --el-tag-text-color: #326c53; }
+.student-task-status.el-tag--warning { --el-tag-text-color: #89571d; }
+.student-task-action { min-width: 100px; text-decoration: none; }
+.el-pagination { margin-top: 16px; }
+</style>

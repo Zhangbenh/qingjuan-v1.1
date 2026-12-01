@@ -70,7 +70,39 @@ test('个人截止读回取消自动切题并停止新保存',async({page})=>{
  await page.route(url=>url.pathname===path,async route=>{const response=await route.fetch(),value=await response.json();Object.assign(value,{serverNow:value.effectiveDeadlineAt,readOnly:true,canSave:false,canSubmit:false,autoSubmitPending:true});await route.fulfill({response,json:value});});let writes=0;page.on('request',r=>{if(r.method()==='PUT'&&r.url().includes(path+'/answers/'))writes++;});await page.getByRole('radio',{name:'选项A',exact:true}).press('Space');await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await expect(page.getByRole('radio',{name:'选项A',exact:true})).toBeDisabled();await page.waitForTimeout(650);await current(page,1);expect(writes).toBe(0);
 });
 
-test('三种桌面尺寸下答题卡状态文字、计时与固定导航可用',async({page})=>{
- const task=await publish(teacherContext,`桌面状态布局-${suffix}`);await login(page);await begin(page,task.taskId);await page.getByRole('radio',{name:'选项A',exact:true}).press('Space');await current(page,2);await choose(page,4);await page.getByLabel('第1空答案',{exact:true}).fill('部分填写');
- for(const[width,height]of[[1280,720],[1440,900],[1920,1080]]){await page.setViewportSize({width:width!,height:height!});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await expect(card(page,1)).toContainText('已答');await expect(card(page,2)).toContainText('未答');await expect(card(page,4)).toContainText('未完成');await expect(page.getByRole('timer')).toBeInViewport();await expect(page.getByRole('button',{name:'下一题',exact:true})).toBeInViewport();await page.screenshot({path:`test-results/live-student-navigation-${width}.png`,fullPage:true,animations:'disabled'});}
+test('三种桌面尺寸下答题卡状态、计时与卡片下方交卷入口可见', async ({ page }) => {
+  const task = await publish(teacherContext, `桌面状态布局-${suffix}`);
+  await login(page);
+  await begin(page, task.taskId);
+  await page.getByRole('radio', { name: '选项A', exact: true }).press('Space');
+  await current(page, 2);
+  await choose(page, 4);
+  await page.getByLabel('第1空答案', { exact: true }).fill('部分填写');
+
+  const answerCard = page.getByRole('complementary', { name: '答题卡', exact: true });
+  const review = page.getByRole('button', { name: '检查并交卷', exact: true });
+  await expect(page.getByRole('button', { name: /^(上一题|下一题)$/ })).toHaveCount(0);
+  await expect(review).toHaveCount(1);
+  await expect(answerCard.locator('xpath=following-sibling::*[1]').and(review)).toHaveCount(1);
+
+  const sizes = [[1280, 720], [1440, 900], [1920, 1080]] as const;
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await expect(card(page, 1)).toContainText('已答');
+    await expect(card(page, 2)).toContainText('未答');
+    await expect(card(page, 4)).toContainText('未完成');
+    await expect(page.getByRole('timer')).toBeInViewport();
+    await expect(answerCard).toBeInViewport();
+    await expect(review).toBeInViewport();
+
+    const cardBox = (await answerCard.boundingBox())!;
+    const reviewBox = (await review.boundingBox())!;
+    expect(Math.abs(reviewBox.x - cardBox.x)).toBeLessThanOrEqual(2);
+    expect(Math.abs(reviewBox.width - cardBox.width)).toBeLessThanOrEqual(2);
+    const gap = reviewBox.y - cardBox.y - cardBox.height;
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThanOrEqual(24);
+    await page.screenshot({ path: `test-results/live-student-navigation-${width}.png`, fullPage: true, animations: 'disabled' });
+  }
 });

@@ -24,6 +24,100 @@ let teacherContext:BrowserContext;
 test.beforeEach(async({browser})=>{teacherContext=await browser.newContext({baseURL});await login(await teacherContext.newPage(),teacher);});
 test.afterEach(async()=>{await teacherContext.close();});
 
+test('我的试卷默认收起筛选，直接显示说明，点击开始才计时', async ({ page }) => {
+  const title = `任务入口-${suffix}`;
+  const endedTitle = `已结束试卷-${suffix}`;
+  const instructions = '独立完成五题型验证。\n答题前请仔细审题。';
+  const task = await publish(teacherContext, title, { timeLimitMinutes: 30, instructions });
+  const ended = await publish(teacherContext, endedTitle);
+  const closed = await teacherContext.request.post(`/api/v1/teacher/tasks/${ended.taskId}/close`, {
+    headers: await headers(teacherContext),
+  });
+  expect(closed.status()).toBe(200);
+
+  const taskPath = `/live/student/tasks/${task.taskId}`;
+  const listPath = '/api/v1/student/tasks';
+  const startPath = `${listPath}/${task.taskId}/start`;
+  const listInstructionFlags: (string | null)[] = [];
+  let detailReads = 0;
+  let starts = 0;
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (request.method() === 'GET' && url.pathname === listPath) {
+      listInstructionFlags.push(url.searchParams.get('includeInstructions'));
+    }
+    if (request.method() === 'GET' && url.pathname.startsWith(`${listPath}/`)) detailReads++;
+    if (request.method() === 'POST' && url.pathname === startPath) starts++;
+  });
+  await login(page);
+  await expect(page.getByRole('heading', { name: '我的试卷', exact: true })).toBeVisible();
+  const row = page.getByRole('row').filter({ has: page.getByText(title, { exact: true }) });
+  const endedRow = page.getByRole('row').filter({ has: page.getByText(endedTitle, { exact: true }) });
+  const filter = page.getByRole('button', { name: '筛选', exact: true });
+  const keyword = page.getByRole('textbox', { name: '我的试卷关键词', exact: true });
+  await expect(filter).toHaveAttribute('aria-expanded', 'false');
+  expect(await filter.evaluate(button => button.getBoundingClientRect().height)).toBeGreaterThanOrEqual(34);
+  await expect(keyword).not.toBeVisible();
+  for (const name of ['题量', '满分', '限时', '说明']) {
+    await expect(page.getByRole('columnheader', { name, exact: true })).toBeVisible();
+  }
+  await expect(row.getByRole('cell', { name: '5题', exact: true })).toBeVisible();
+  await expect(row.getByRole('cell', { name: '25分', exact: true })).toBeVisible();
+  await expect(row.getByRole('cell', { name: /^30\s*分钟\s*开始后计时$/ })).toBeVisible();
+  await expect(row.getByRole('cell', { name: '可开始', exact: true })).toBeVisible();
+  const noteCell = row.getByRole('cell').filter({ has: page.getByText(instructions, { exact: true }) });
+  const note = noteCell.getByText(instructions, { exact: true });
+  await expect(note).toBeVisible();
+  expect((await note.textContent())?.trim()).toBe(instructions);
+  await expect(note).toHaveCSS('white-space', 'pre-wrap');
+  await expect(row.getByRole('button', { name: '答题说明', exact: true })).toHaveCount(0);
+  await expect(page).toHaveURL(url => url.pathname === '/live/student/tasks');
+  expect(listInstructionFlags).toEqual(['true']);
+  expect(detailReads).toBe(0);
+  expect(starts).toBe(0);
+  await expect(endedRow.getByRole('cell', { name: '已结束 · 未提交', exact: true })).toBeVisible();
+  await expect(endedRow.getByRole('link', { name: '查看任务', exact: true })).toBeVisible();
+  await expect(endedRow.getByRole('button', { name: '开始答题', exact: true })).toHaveCount(0);
+
+  await filter.click();
+  await expect(filter).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('combobox', { name: '我的作答状态', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '刷新', exact: true })).toBeVisible();
+  await keyword.fill(title);
+  await page.getByRole('button', { name: '查询试卷', exact: true }).click();
+  await expect(filter).toHaveAttribute('aria-expanded', 'false');
+  await expect(keyword).not.toBeVisible();
+  await expect(page).toHaveURL(url => url.pathname === '/live/student/tasks' && url.searchParams.get('keyword') === title);
+  await expect(endedRow).toHaveCount(0);
+  await filter.click();
+  await expect(keyword).toHaveValue(title);
+
+  await expect(note).toBeVisible();
+  expect(listInstructionFlags).toEqual(['true', 'true']);
+  expect(detailReads).toBe(0);
+  expect(await studentView(page, task.taskId)).toMatchObject({ answerStatus: 'not_started', startedAt: null, questions: [] });
+  expect(starts).toBe(0);
+  await row.getByRole('button', { name: '开始答题', exact: true }).click();
+  await expect(page).toHaveURL(url => url.pathname === `${taskPath}/answer`);
+  expect(starts).toBe(1);
+  const attempt = await studentView(page, task.taskId);
+  expect(attempt.startedAt).toBeTruthy();
+
+  await page.getByRole('link', { name: '← 我的试卷', exact: true }).click();
+  await row.getByRole('link', { name: '继续答题', exact: true }).click();
+  await expect(page).toHaveURL(url => url.pathname === `${taskPath}/answer`);
+  expect(starts).toBe(1);
+  expect((await studentView(page, task.taskId)).startedAt).toBe(attempt.startedAt);
+
+  await page.getByRole('button', { name: '检查并交卷', exact: true }).click();
+  await page.getByRole('button', { name: '确认交卷', exact: true }).click();
+  await expect(page.getByTestId('live-student-receipt')).toBeVisible();
+  await page.getByRole('button', { name: '返回我的试卷', exact: true }).click();
+  await expect(row.getByRole('cell', { name: '已提交', exact: true })).toBeVisible();
+  await row.getByRole('link', { name: '查看回执', exact: true }).click();
+  await expect(page).toHaveURL(url => url.pathname === `${taskPath}/receipt`);
+});
+
 test('五题型图文真实答题、刷新位置、提交回执与教师收卷，三个桌面尺寸',async({page})=>{
  const asset=await privatePaper(teacherContext),task=await publish(teacherContext,`学生闭环-${suffix}`,{},asset.paperId);await login(page);await expect(page).toHaveURL(/\/live\/student\/tasks$/);await expect(page.getByTestId('live-sidebar')).toHaveCount(0);await begin(page,task.taskId);await expect(page.locator('.student-question img')).toHaveCount(2);await page.getByRole('radio',{name:'选项A',exact:true}).press('Space');await choose(page,2);await page.getByRole('checkbox',{name:'选项A',exact:true}).press('Space');await page.getByRole('checkbox',{name:'选项C',exact:true}).press('Space');await choose(page,3);await page.getByRole('radio',{name:'正确',exact:true}).press('Space');await choose(page,4);await page.getByLabel('第1空答案',{exact:true}).fill('水');await page.getByLabel('第2空答案',{exact:true}).fill('温度');await choose(page,5);await page.getByLabel('简答题答案',{exact:true}).fill('依据实验说明');await saved(page);await page.reload();await expect(page.locator('.student-question-meta')).toContainText('第5题');await expect(page.getByLabel('简答题答案',{exact:true})).toHaveValue('依据实验说明');
  for(const[width,height]of[[1280,720],[1440,900],[1920,1080]]){await page.setViewportSize({width:width!,height:height!});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await expect(page.getByRole('button',{name:'检查并交卷',exact:true})).toBeInViewport();await page.screenshot({path:`test-results/live-student-answer-${width}.png`,fullPage:true,animations:'disabled'});}
