@@ -352,11 +352,23 @@ class StudentTaskService:
                 finalize_attempt(conn, task, attempt, now=now, source=source, clock=self.clock),
             )
 
-    def receipt(self, raw, task_id):
+    def receipt(self, raw, task_id, *, include_result=False):
         with self.auth.authorized(raw, student=True) as (conn, actor, _):
-            record = repository.read_task(conn, actor["id"], task_id)
+            record = repository.read_receipt(
+                conn, actor["id"], task_id, include_result=include_result
+            )
             if record is None:
                 raise ApiError("RESOURCE_NOT_FOUND")
             if record["answer_status"] != "submitted":
                 raise ApiError("NOT_SUBMITTED")
-            return receipt(record, attempt_from_record(record))
+            submission = receipt(record, attempt_from_record(record))
+            if not include_result:
+                return submission
+            result = {"status": "grading"}
+            if 0 < record["question_count"] == record["graded_count"]:
+                result = {
+                    "status": "graded",
+                    "totalScore": float(record["total_score"]),
+                    "fullScore": float(record["full_score"]),
+                }
+            return {"receipt": submission, "result": result}

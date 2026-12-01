@@ -309,6 +309,62 @@ def test_submission_fills_blanks_scores_objectives_and_returns_receipt_only(
     assert [row["grading_source"] for row in rows] == ["auto", "auto", "auto", None, None]
 
 
+def test_receipt_option_returns_only_the_latest_complete_personal_score(client, records, settings):
+    task, paper = prepare(client, records, kinds=["single", "essay"])
+    target = API + path(task, "/receipt")
+    include = {"includeResult": "true"}
+
+    with student_client(settings) as student:
+        assert_error(student.get(target, params=include), 409, "NOT_SUBMITTED")
+        assert_error(student.get(target, params={"includeResult": "1"}), 422, "VALIDATION_ERROR")
+        start(student, task)
+        saved = save(student, task, paper["items"][1], "说明我的实验观察")
+        assert saved.status_code == 201, saved.text
+        answer = saved.json()
+        submitted = submit(
+            student, task, versions(paper, {answer["paperItemId"]: answer["version"]})
+        )
+        assert submitted.status_code == 200, submitted.text
+        original = submitted.json()
+        assert_contract(submitted, "StudentReceipt")
+        assert student.get(target).json() == original
+        assert student.get(target, params={"includeResult": "false"}).json() == original
+
+        def read_result(expected):
+            response = student.get(target, params=include)
+            assert response.status_code == 200, response.text
+            assert_contract(response, "StudentReceiptWithResult")
+            assert response.json() == {"receipt": original, "result": expected}
+
+        read_result({"status": "grading"})
+
+        grade_path = f"/teacher/tasks/{task['taskId']}/answers/{answer['answerId']}"
+        draft = request_write(
+            client,
+            "PUT",
+            grade_path + "/grading-draft",
+            {"score": 2, "comment": "批阅中", "expectedVersion": answer["version"]},
+        )
+        assert draft.status_code == 200, draft.text
+        read_result({"status": "grading"})
+
+        version = draft.json()["answer"]["version"]
+        for score in (0, 1.25):
+            grade = request_write(
+                client,
+                "PUT",
+                grade_path + "/grade",
+                {"score": score, "comment": "已确认", "expectedVersion": version},
+            )
+            assert grade.status_code == 200, grade.text
+            version = grade.json()["answer"]["version"]
+            read_result({"status": "graded", "totalScore": score, "fullScore": 3})
+        assert student.get(target).json() == original
+
+    with student_client(settings, name="fixture.student.b") as other:
+        assert_error(other.get(target, params=include), 404, "RESOURCE_NOT_FOUND")
+
+
 def test_version_set_must_exactly_cover_paper_before_normal_submission(
     client, records, settings, database
 ):
@@ -420,12 +476,18 @@ def test_worker_compensates_due_drafts_once_and_leaves_unstarted_students_unsubm
         now[0] += timedelta(minutes=2)
         snapshot = snapshot_rows(database, "SELECT * FROM public.task_students ORDER BY id")
         assert view(student, task)["autoSubmitPending"]
+        target = API + path(task, "/receipt")
+        include = {"includeResult": "true"}
+        assert_error(student.get(target, params=include), 409, "NOT_SUBMITTED")
         assert snapshot_rows(database, "SELECT * FROM public.task_students ORDER BY id") == snapshot
         worker = AutoSubmitWorker(student.app.state.db, batch_size=1, clock=lambda: now[0])
         assert worker.run_batch() == 1
         result = student.get(API + path(task, "/receipt"))
         assert result.status_code == 200
         assert result.json()["submissionSource"] == "timeout"
+        reported = student.get(target, params=include)
+        assert reported.status_code == 200
+        assert reported.json() == {"receipt": result.json(), "result": {"status": "grading"}}
         unchanged = snapshot_rows(database, "SELECT * FROM public.answer_records ORDER BY id")
         assert worker.run_batch() == 0
         assert (

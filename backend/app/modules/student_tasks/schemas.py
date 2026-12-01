@@ -1,7 +1,7 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Field, field_validator
+from pydantic import BeforeValidator, Field
 
 from ..questions.schemas import StrictModel
 from ..tasks.schemas import PageFilters
@@ -11,17 +11,25 @@ AnswerText = Annotated[str, Field(max_length=20000)]
 AnswerValue = AnswerText | Annotated[list[AnswerText], Field(max_length=999)]
 
 
+def boolean_query(value):
+    if not isinstance(value, str):
+        return value
+    if value not in {"true", "false"}:
+        raise ValueError("boolean query parameter required")
+    return value == "true"
+
+
+QueryBoolean = Annotated[bool, BeforeValidator(boolean_query)]
+
+
 class StudentTaskFilters(PageFilters):
     taskStatus: Literal["open", "closed"] | None = None
     answerStatus: Literal["not_started", "draft", "submitted"] | None = None
-    includeInstructions: bool = False
+    includeInstructions: QueryBoolean = False
 
-    @field_validator("includeInstructions", mode="before")
-    @classmethod
-    def boolean_query(cls, value):
-        if isinstance(value, str) and value not in {"true", "false"}:
-            raise ValueError("boolean query parameter required")
-        return value
+
+class StudentReceiptQuery(StrictModel):
+    includeResult: QueryBoolean = False
 
 
 class SaveStudentAnswerRequest(StrictModel):

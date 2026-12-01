@@ -2,7 +2,7 @@ import { LiveApiError } from "../http";
 import { validId } from "../papers/model";
 import { timeToken } from "../tasks/model";
 import { availabilityAt, compareInstants, MAX_TIME_LIMIT } from "../tasks/timing";
-import type { AnswerValue, Receipt, SavedAnswer, StudentAnswer, StudentFilters, StudentPage, StudentQuestion, StudentView } from "./types";
+import type { AnswerValue, Receipt, ReceiptResult, SavedAnswer, StudentAnswer, StudentFilters, StudentPage, StudentQuestion, StudentView } from "./types";
 export const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 export const equal = (a: unknown,b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const integer = (v: unknown,min=0,max=Number.MAX_SAFE_INTEGER) => typeof v === "number" && Number.isSafeInteger(v) && v >= min && v <= max;
@@ -30,6 +30,19 @@ export function assertAnswer(a: StudentAnswer,q: StudentQuestion) {
 }
 function assertTiming(t: {opensAt:string|null;closesAt:string|null;timeLimitMinutes:number|null;taskStatus:"open"|"closed";availability:string},now:string) { if (!nullableTime(t.opensAt) || !nullableTime(t.closesAt) || t.timeLimitMinutes !== null && !integer(t.timeLimitMinutes,1,MAX_TIME_LIMIT) || t.opensAt && t.closesAt && compareInstants(t.closesAt,t.opensAt)! <= 0 || t.availability !== availabilityAt({...t,status:t.taskStatus},now)) invalidStudent(); }
 export function assertReceipt(v: unknown,taskId:string,taskStudentId?:string): asserts v is Receipt { privateFields(v); only(v,["taskId","taskStudentId","title","status","submittedAt","submissionSource"]); const r=v as Receipt; if (!r || r.taskId !== taskId || !validId(r.taskStudentId) || taskStudentId && r.taskStudentId !== taskStudentId || !text(r.title,1,200) || r.status !== "submitted" || !timeToken(r.submittedAt) || !["student","timeout",null].includes(r.submissionSource)) invalidStudent(); }
+
+export function assertReceiptResult(value: unknown, taskId: string): asserts value is ReceiptResult {
+  only(value, ["receipt", "result"]);
+  const { receipt, result } = value as ReceiptResult;
+  assertReceipt(receipt, taskId);
+  if (result?.status === "grading") {
+    only(result, ["status"]);
+    return;
+  }
+  only(result, ["status", "totalScore", "fullScore"]);
+  if (result?.status !== "graded" || !Number.isFinite(result.fullScore) || result.fullScore <= 0
+    || !Number.isFinite(result.totalScore) || result.totalScore < 0 || result.totalScore > result.fullScore) invalidStudent();
+}
 export function assertView(value: unknown,id:string): asserts value is StudentView {
   privateFields(value); const v=value as StudentView;
   if (!v || v.taskId !== id || !validId(v.taskStudentId) || !text(v.title,1,200) || !["open","closed"].includes(v.taskStatus) || !timeToken(v.serverNow) || !["scheduled","active","expired","closed"].includes(v.availability) || [v.readOnly,v.canStart,v.canSave,v.canSubmit].some(x=>typeof x !== "boolean")) invalidStudent();

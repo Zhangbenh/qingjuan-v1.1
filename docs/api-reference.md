@@ -1724,7 +1724,7 @@
 
 **提交回执**　`GET /api/v1/student/tasks/{taskId}/receipt`
 
-只读本人正式提交回执，返回实际submittedAt与submissionSource。未提交返回NOT_SUBMITTED，不触发收卷；已提交重复读取不变，不含成绩和答案。
+只读本人正式提交回执，返回实际 submittedAt 与 submissionSource。未提交返回 NOT_SUBMITTED，读取不触发收卷。默认返回原回执；includeResult=true 时附上本人阅卷状态或完整正式总分。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -1733,6 +1733,7 @@
 | 名称 | 位置 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- | --- |
 | `taskId` | path | [UUID](api-models.md#uuid) | 是 | 资源唯一编号；校验其属于当前身份可访问范围。 |
+| `includeResult` | query | boolean | 否 | 默认 `false`；只接受 true 或 false。传 true 返回回执及成绩状态；省略或传 false 返回原回执。 |
 
 请求体：无。
 
@@ -1740,9 +1741,9 @@
 
 | HTTP | 模型或内容 | 说明 |
 | --- | --- | --- |
-| 200 | [StudentReceipt](api-models.md#studentreceipt) | 成功 |
+| 200 | [StudentReceipt](api-models.md#studentreceipt) 或 [StudentReceiptWithResult](api-models.md#studentreceiptwithresult) | 成功 |
 
-本接口业务错误：`FORBIDDEN`、`RESOURCE_NOT_FOUND`、`NOT_SUBMITTED`。
+本接口业务错误：`FORBIDDEN`、`RESOURCE_NOT_FOUND`、`NOT_SUBMITTED`、`VALIDATION_ERROR`。
 
 声明的错误HTTP状态：401、403、404、409、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
 

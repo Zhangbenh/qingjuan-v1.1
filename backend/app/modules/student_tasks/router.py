@@ -6,7 +6,12 @@ from starlette.concurrency import run_in_threadpool
 
 from ...request_body import body_model
 from ..auth.credentials import resolve_credential
-from .schemas import SaveStudentAnswerRequest, StudentTaskFilters, SubmitAnswersRequest
+from .schemas import (
+    SaveStudentAnswerRequest,
+    StudentReceiptQuery,
+    StudentTaskFilters,
+    SubmitAnswersRequest,
+)
 
 
 def build_router(service, settings):
@@ -47,6 +52,7 @@ def build_router(service, settings):
 
     @router.get("/tasks/{taskId}/receipt", operation_id="A54")
     def receipt(request: Request, taskId: UUID):
-        return service.receipt(raw(request), taskId)
+        query = StudentReceiptQuery.model_validate(dict(request.query_params))
+        return service.receipt(raw(request), taskId, include_result=query.includeResult)
 
     return router

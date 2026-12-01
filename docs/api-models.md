@@ -1917,6 +1917,39 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 
 未知字段：拒绝。
 
+## StudentReceiptWithResult
+
+A54 的 includeResult=true 响应。仅已正式提交的本人可读取，成绩随正式评分更新。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `receipt` | [StudentReceipt](api-models.md#studentreceipt) | 是 | 见引用模型及业务规则 |
+| `result` | [StudentResultGrading](api-models.md#studentresultgrading) 或 [StudentResultGraded](api-models.md#studentresultgraded) | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## StudentResultGrading
+
+整卷尚未完成正式批阅，暂时只提供阅卷状态。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `status` | string | 是 | 固定 `"grading"` |
+
+未知字段：拒绝。
+
+## StudentResultGraded
+
+已提交且每道卷内题均有正式得分时返回。正式零分有效，满分取自冻结的卷内题分。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `status` | string | 是 | 固定 `"graded"` |
+| `totalScore` | [TotalScore](api-models.md#totalscore) | 是 | 见引用模型及业务规则 |
+| `fullScore` | [TotalScore](api-models.md#totalscore) | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
 ## StudentTaskNotStarted
 
 开始前始终只读；未开放、已截止、已结束或设置个人限时时只返回说明/时间摘要，questions与answers均为空数组，不能先读题再启动计时。开放且无个人限时可读取题面和版本0；读取不创建作答记录。

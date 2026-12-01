@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
+import type { Submission } from '../src/live/grading/types';
 const baseURL=process.env.QINGJUAN_E2E_BASE_URL||'http://127.0.0.1:5180';
 const teacher={login:process.env.QINGJUAN_E2E_TEACHER_A_LOGIN,password:process.env.QINGJUAN_E2E_TEACHER_A_PASSWORD};
 const student={login:process.env.QINGJUAN_E2E_STUDENT_LOGIN,password:process.env.QINGJUAN_E2E_STUDENT_PASSWORD};
@@ -121,7 +122,79 @@ test('我的试卷默认收起筛选，直接显示说明，点击开始才计�
 test('五题型图文真实答题、刷新位置、提交回执与教师收卷，三个桌面尺寸',async({page})=>{
  const asset=await privatePaper(teacherContext),task=await publish(teacherContext,`学生闭环-${suffix}`,{},asset.paperId);await login(page);await expect(page).toHaveURL(/\/live\/student\/tasks$/);await expect(page.getByTestId('live-sidebar')).toHaveCount(0);await begin(page,task.taskId);await expect(page.locator('.student-question img')).toHaveCount(2);await page.getByRole('radio',{name:'选项A',exact:true}).press('Space');await choose(page,2);await page.getByRole('checkbox',{name:'选项A',exact:true}).press('Space');await page.getByRole('checkbox',{name:'选项C',exact:true}).press('Space');await choose(page,3);await page.getByRole('radio',{name:'正确',exact:true}).press('Space');await choose(page,4);await page.getByLabel('第1空答案',{exact:true}).fill('水');await page.getByLabel('第2空答案',{exact:true}).fill('温度');await choose(page,5);await page.getByLabel('简答题答案',{exact:true}).fill('依据实验说明');await saved(page);await page.reload();await expect(page.locator('.student-question-meta')).toContainText('第5题');await expect(page.getByLabel('简答题答案',{exact:true})).toHaveValue('依据实验说明');
  for(const[width,height]of[[1280,720],[1440,900],[1920,1080]]){await page.setViewportSize({width:width!,height:height!});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await expect(page.getByRole('button',{name:'检查并交卷',exact:true})).toBeInViewport();await page.screenshot({path:`test-results/live-student-answer-${width}.png`,fullPage:true,animations:'disabled'});}
- const detail=await studentView(page,task.taskId);expect(JSON.stringify(detail)).not.toMatch(/referenceAnswer|rubric|gradingDraft|knowledgePointIds/);expect(detail.answers).toHaveLength(5);await page.getByRole('button',{name:'检查并交卷',exact:true}).click();await expect(page.getByRole('dialog',{name:'交卷检查',exact:true})).toContainText('还有0题');await page.getByRole('button',{name:'确认交卷',exact:true}).click();await expect(page).toHaveURL(new RegExp(`/student/tasks/${task.taskId}/receipt$`));await expect(page.getByTestId('live-student-receipt')).toContainText('本人主动交卷');const submitted=await studentView(page,task.taskId);expect(submitted.questions).toBeUndefined();expect(submitted.answers).toBeUndefined();const image=await page.request.get(`/api/v1/media/${asset.mediaId}/content`);expect([403,404]).toContain(image.status());const collect=await teacherContext.request.get(`/api/v1/teacher/tasks/${task.taskId}/collection`);expect(collect.status()).toBe(200);const row=(await collect.json()).items.find((r:any)=>r.student.studentId===fixture.studentAId);expect(row.answerStatus).toBe('submitted');expect(row.gradedCount).toBe(3);expect(row.totalScore).toBeNull();
+ const detail = await studentView(page, task.taskId);
+ expect(JSON.stringify(detail)).not.toMatch(/referenceAnswer|rubric|gradingDraft|knowledgePointIds/);
+ expect(detail.answers).toHaveLength(5);
+ const receiptPath = `/live/student/tasks/${task.taskId}/receipt`;
+ const resultRead = () => page.waitForResponse(response => {
+   const url = new URL(response.url());
+   return response.request().method() === 'GET' &&
+     url.pathname === `/api/v1/student/tasks/${task.taskId}/receipt` &&
+     url.searchParams.get('includeResult') === 'true';
+ });
+ const receipt = page.getByTestId('live-student-receipt');
+ const percentScore = receipt.getByTestId('student-receipt-percent');
+ const rawScore = receipt.getByTestId('student-receipt-raw');
+ async function expectGrading() {
+   await expect(receipt.getByText('阅卷中', { exact: true })).toBeVisible();
+   await expect(percentScore).toHaveCount(0);
+   await expect(rawScore).toHaveCount(0);
+ }
+ await page.getByRole('button', { name: '检查并交卷', exact: true }).click();
+ await expect(page.getByRole('dialog', { name: '交卷检查', exact: true })).toContainText('还有0题');
+ const pendingRead = resultRead();
+ await page.getByRole('button', { name: '确认交卷', exact: true }).click();
+ await expect(page).toHaveURL(url => url.pathname === receiptPath);
+ const pendingResponse = await pendingRead;
+ expect(pendingResponse.status()).toBe(200);
+ expect((await pendingResponse.json()).result).toEqual({ status: 'grading' });
+ await expect(receipt).toContainText('本人主动交卷');
+ await expect(receipt.getByText('本次成绩', { exact: true })).toBeVisible();
+ await expectGrading();
+
+ const submitted = await studentView(page, task.taskId);
+ expect(submitted.questions).toBeUndefined();
+ expect(submitted.answers).toBeUndefined();
+ const image = await page.request.get(`/api/v1/media/${asset.mediaId}/content`);
+ expect([403, 404]).toContain(image.status());
+ const teacherTaskPath = `/api/v1/teacher/tasks/${task.taskId}`;
+ const collect = await teacherContext.request.get(`${teacherTaskPath}/collection`);
+ expect(collect.status()).toBe(200);
+ const row = (await collect.json()).items.find((r: any) => r.student.studentId === fixture.studentAId);
+ expect(row).toMatchObject({ answerStatus: 'submitted', gradedCount: 3, totalScore: null });
+
+ const submissionResponse = await teacherContext.request.get(`${teacherTaskPath}/submissions/${row.taskStudentId}`);
+ expect(submissionResponse.status()).toBe(200);
+ const submission: Submission = await submissionResponse.json();
+ expect(submission.answers.map(answer => [answer.order, answer.score])).toEqual([[1, 5], [2, 5], [3, 5], [4, null], [5, null]]);
+ const gradingHeaders = await headers(teacherContext);
+ async function grade(order: number, score: number) {
+   const answer = submission.answers.find(item => item.order === order)!;
+   const response = await teacherContext.request.put(`${teacherTaskPath}/answers/${answer.answerId}/grade`, {
+     headers: gradingHeaders,
+     data: { score, comment: '', expectedVersion: answer.version },
+   });
+   expect(response.status(), await response.text()).toBe(200);
+ }
+ await grade(4, 2);
+ await page.reload();
+ await expectGrading();
+ await grade(5, 3);
+ expect((await studentView(page, task.taskId)).taskStatus).toBe('open');
+
+ await page.getByRole('button', { name: '返回我的试卷', exact: true }).click();
+ const submittedRow = page.getByRole('row').filter({ has: page.getByText(task.title, { exact: true }) });
+ const viewReceipt = submittedRow.getByRole('link', { name: '查看回执', exact: true });
+ await expect(viewReceipt).toBeVisible();
+ await expect(submittedRow.getByText('查看成绩', { exact: true })).toHaveCount(0);
+ const gradedRead = resultRead();
+ await viewReceipt.click();
+ await expect(page).toHaveURL(url => url.pathname === receiptPath);
+ const gradedResponse = await gradedRead;
+ expect(gradedResponse.status()).toBe(200);
+ expect((await gradedResponse.json()).result).toEqual({ status: 'graded', totalScore: 20, fullScore: 25 });
+ await expect(percentScore).toHaveText(/^80\s*分$/);
+ await expect(rawScore).toHaveText(/^原卷得分\s*20\s*\/\s*25$/);
 });
 
 test('限时开始前不发题，关闭网页后服务器自动收卷，未开始同学不交零分',async({page,context})=>{

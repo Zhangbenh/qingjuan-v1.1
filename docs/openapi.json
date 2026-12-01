@@ -808,7 +808,7 @@
       "get": {
         "operationId": "A54",
         "summary": "提交回执",
-        "description": "只读本人正式提交回执，返回实际submittedAt与submissionSource。未提交返回NOT_SUBMITTED，不触发收卷；已提交重复读取不变，不含成绩和答案。",
+        "description": "只读本人正式提交回执，返回实际 submittedAt 与 submissionSource。未提交返回 NOT_SUBMITTED，读取不触发收卷。默认返回原回执；includeResult=true 时附上本人阅卷状态或完整正式总分。",
         "tags": [
           "学生答题"
         ],
@@ -821,6 +821,16 @@
               "$ref": "#/components/schemas/UUID"
             },
             "description": "资源唯一编号；校验其属于当前身份可访问范围。"
+          },
+          {
+            "name": "includeResult",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "只接受 true 或 false。传 true 返回回执及成绩状态；省略或传 false 返回原回执。"
           }
         ],
         "responses": {
@@ -829,7 +839,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/StudentReceipt"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/StudentReceipt"
+                    },
+                    {
+                      "$ref": "#/components/schemas/StudentReceiptWithResult"
+                    }
+                  ]
                 }
               }
             },
@@ -878,6 +895,7 @@
           "FORBIDDEN",
           "RESOURCE_NOT_FOUND",
           "NOT_SUBMITTED",
+          "VALIDATION_ERROR",
           "INTERNAL_ERROR",
           "DEPENDENCY_UNAVAILABLE"
         ]
@@ -13429,6 +13447,66 @@
           "submissionSource"
         ],
         "description": "回执不包含成绩、教师评语、参考答案或评分草稿。重复提交返回原回执；submittedAt为实际执行收卷的服务器时间，不倒写截止时间。"
+      },
+      "StudentReceiptWithResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "receipt": {
+            "$ref": "#/components/schemas/StudentReceipt"
+          },
+          "result": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StudentResultGrading"
+              },
+              {
+                "$ref": "#/components/schemas/StudentResultGraded"
+              }
+            ]
+          }
+        },
+        "required": [
+          "receipt",
+          "result"
+        ],
+        "description": "A54 的 includeResult=true 响应。仅已正式提交的本人可读取，成绩随正式评分更新。"
+      },
+      "StudentResultGrading": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "grading"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "description": "整卷尚未完成正式批阅，暂时只提供阅卷状态。"
+      },
+      "StudentResultGraded": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "graded"
+          },
+          "totalScore": {
+            "$ref": "#/components/schemas/TotalScore"
+          },
+          "fullScore": {
+            "$ref": "#/components/schemas/TotalScore"
+          }
+        },
+        "required": [
+          "status",
+          "totalScore",
+          "fullScore"
+        ],
+        "description": "已提交且每道卷内题均有正式得分时返回。正式零分有效，满分取自冻结的卷内题分。"
       },
       "StudentTaskNotStarted": {
         "type": "object",

@@ -58,6 +58,30 @@ def read_task(conn, student_id, task_id):
     ).fetchone()
 
 
+def read_receipt(conn, student_id, task_id, *, include_result):
+    result_columns = ", result.*" if include_result else ""
+    result_join = (
+        """CROSS JOIN LATERAL (
+            SELECT count(*) AS question_count, count(a.score) AS graded_count,
+                   sum(i.score) AS full_score, sum(a.score) AS total_score
+            FROM public.paper_items i
+            LEFT JOIN public.answer_records a ON a.paper_item_id=i.id AND a.task_student_id=s.id
+            WHERE i.paper_id=t.paper_id AND s.status='submitted'
+        ) result"""
+        if include_result
+        else ""
+    )
+    return conn.execute(
+        f"""SELECT t.id,t.title,s.id AS task_student_id,s.status AS answer_status,
+                   s.started_at,s.saved_at,s.submitted_at,s.effective_deadline_at,s.submission_source
+                   {result_columns}
+            FROM public.task_students s JOIN public.tasks t ON t.id=s.task_id
+            {result_join}
+            WHERE s.student_id=%s AND t.id=%s""",
+        (student_id, task_id),
+    ).fetchone()
+
+
 def lock_context(conn, student_id, task_id):
     task = conn.execute(
         "SELECT t.* FROM public.tasks t WHERE t.id=%s AND EXISTS("

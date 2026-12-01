@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { assertAnswer, assertPage, assertReceipt, assertView, blankAnswer, complete } from '../src/live/student/model';
+import { assertAnswer, assertPage, assertReceipt, assertReceiptResult, assertView, blankAnswer, complete } from '../src/live/student/model';
 import { clearStudentMemory, forgetRecovery, memoryGeneration, readRecovery, retainRecovery, studentIdentity } from '../src/live/student/memory';
 import { draft, receipt, sid, studentNow, studentPage } from './student-support';
 import type { StudentQuestion } from '../src/live/student/types';
@@ -22,6 +22,15 @@ describe('真实学生数据边界',()=>{
    expect(()=>assertPage(page,withInstructions)).not.toThrow();
  });
  it('回执和嵌套题面拒绝白名单之外字段，不能藏入其他答案',()=>{expect(()=>assertReceipt({...receipt(),answers:['其他人的答案']},sid(1))).toThrow();const d=draft();(d.questions[0] as any).createdBy=sid(99);expect(()=>assertView(d,d.taskId)).toThrow();});
+ it('待阅回执仅含成绩状态，完整成绩包含有效的本人总分，零分有效',()=>{
+   const submitted=receipt(), check=(result:unknown)=>assertReceiptResult({receipt:submitted,result},sid(1));
+   expect(()=>check({status:'grading'})).not.toThrow();
+   expect(()=>check({status:'grading',totalScore:0})).toThrow();
+   expect(()=>check({status:'graded',totalScore:0,fullScore:50})).not.toThrow();
+   expect(()=>check({status:'graded',totalScore:50.01,fullScore:50})).toThrow();
+   expect(()=>check({status:'graded',totalScore:43,fullScore:50,gradingDraft:{}})).toThrow();
+   expect(()=>assertReceiptResult({receipt:submitted,result:{status:'grading'}},sid(9))).toThrow();
+ });
 });
 describe('当前页面内存恢复仓',()=>{
  it('不读取或写入任何浏览器持久化答案，核验失效后仅同人同任务可恢复',()=>{vi.stubGlobal('localStorage',{setItem:()=>{throw Error('forbidden');}});vi.stubGlobal('sessionStorage',{setItem:()=>{throw Error('forbidden');}});const value={taskStudentId:sid(2),entries:{},pendingSubmit:null};retainRecovery(owner,sid(1),value,memoryGeneration());studentIdentity(null);studentIdentity(owner);expect(readRecovery(owner,sid(1))).toEqual(value);expect(readRecovery(owner,sid(88))).toBeNull();forgetRecovery(owner,sid(1));expect(readRecovery(owner,sid(1))).toBeNull();});
