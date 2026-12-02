@@ -38,7 +38,8 @@ export function useStudentAnswers(taskId:string) {
   const locallyExpired=computed(()=>remaining.value!==null&&remaining.value<=0);
   const writeBlocked=computed(()=>!view.value||view.value.answerStatus!=="draft"||view.value.readOnly||locallyExpired.value||!!pendingSubmit.value||submitting.value||session.checking||!!session.error||!sameOwner());
   const readOnly=computed(()=>writeBlocked.value||preparing.value||leaving.value);
-  const unanswered=computed(()=>questions.value.filter(q=>!complete(q,entries[q.paperItemId]?.value??"")));
+  const allAnswered = computed(() => questions.value.length > 0
+    && questions.value.every(q => complete(q, entries[q.paperItemId]?.value ?? "")));
   const unsavedCount=computed(()=>Object.values(entries).filter(e=>e.revision!==e.savedRevision).length);
   const recoveredReady=computed(()=>[...restoredAnswers].filter(id=>{
     const entry=entries[id];
@@ -252,7 +253,20 @@ export function useStudentAnswers(taskId:string) {
     }
     finally{submitting.value=false;}
   }
-  async function submit(){if(readOnly.value||submitting.value||preparing.value)return;preparing.value=true;try{clearTimer();if(!(await flush()))return;const current=view.value;if(!current||current.answerStatus!=="draft"||!current.canSubmit||locallyExpired.value)return;const versions=questions.value.map(q=>({paperItemId:q.paperItemId,version:entries[q.paperItemId]!.version}));await sendSubmit(versions);}finally{preparing.value=false;}}
+  async function submit() {
+    if (readOnly.value || !allAnswered.value) return;
+    preparing.value = true;
+    try {
+      clearTimer();
+      if (!(await flush()) || !allAnswered.value) return;
+      const current = view.value;
+      if (current?.answerStatus !== "draft" || !current.canSubmit || locallyExpired.value) return;
+      const versions = questions.value.map(q => ({ paperItemId: q.paperItemId, version: entries[q.paperItemId]!.version }));
+      await sendSubmit(versions);
+    } finally {
+      preparing.value = false;
+    }
+  }
   async function retrySubmit(){
     const versions=pendingSubmit.value;
     const mayRetry=()=>pendingSubmit.value===versions&&sameOwner()&&!submitting.value&&view.value?.canSubmit&&!locallyExpired.value;
@@ -297,5 +311,5 @@ export function useStudentAnswers(taskId:string) {
   });
   watch(locallyExpired,expired=>{if(expired){clearTimer();readyAnswers.clear();notice.value=unsavedCount.value?`时间已到。${unsavedCount.value}道修改尚未保存，自动收卷只包含服务器已保存的答案。`:"时间已到，正在核对自动收卷结果。";}});
   onScopeDispose(()=>{decision.settle("cancel");stash();alive=false;sequence++;controller?.abort();clearTimer();readyAnswers.clear();stopPoll();stopSubmissionWatch();unregister?.();if(typeof window!=="undefined")window.removeEventListener("beforeunload",unload);if(typeof document!=="undefined")document.removeEventListener("visibilitychange",watchVisibleSubmission);});
-  return{decision,view,receipt,entries,questions,loading,saving,submitting,preparing,leaving,error,notice,dirty,remaining,readOnly,unanswered,unsavedCount,saveLabel,canSaveRecovered,pendingSubmit,load,update,queueSave,flush,saveRecoveredAnswers,retrySave,resolveConflict,checkResult,submit,retrySubmit,allowLeave};
+  return{decision,view,receipt,entries,questions,loading,saving,submitting,preparing,leaving,error,notice,dirty,remaining,readOnly,allAnswered,unsavedCount,saveLabel,canSaveRecovered,pendingSubmit,load,update,queueSave,flush,saveRecoveredAnswers,retrySave,resolveConflict,checkResult,submit,retrySubmit,allowLeave};
 }

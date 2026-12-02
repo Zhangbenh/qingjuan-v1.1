@@ -10,6 +10,6 @@ export function useStudentApi() {
     submit: (id: string, answerVersions: VersionEntry[]) => session.authorizedRequest<Receipt>(`${path(id)}/submit`, { method: "POST", body: { answerVersions } }),
     submissionStatus: (id: string, signal?: AbortSignal) => session.authorizedRequest<SubmissionStatus>(`${path(id)}/submission-status`, { signal }),
     receipt: (id: string, signal?: AbortSignal) => session.authorizedRequest<Receipt>(`${path(id)}/receipt`, { signal }),
-    receiptReview: (id: string, signal?: AbortSignal) => session.authorizedRequest<ReceiptReview>(`${path(id)}/receipt?includeReview=true`, { signal }),
+    receiptReview: (id: string, signal?: AbortSignal) => session.authorizedRequest<ReceiptReview>(`${path(id)}/receipt?includeReview=true&includeReviewPath=true`, { signal }),
   };
 }

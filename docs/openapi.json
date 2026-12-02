@@ -808,7 +808,7 @@
       "get": {
         "operationId": "A54",
         "summary": "提交回执",
-        "description": "只读本人正式提交回执，返回实际 submittedAt 与 submissionSource。未提交返回 NOT_SUBMITTED，读取不触发收卷。默认返回原回执。includeResult=true 附上本人阅卷状态或完整正式总分。includeReview=true 同时提供错题回顾，整卷正式阅完即可查看，任务开放期间也可读取。错题附带卷内冻结的第四级知识点及所属课时，供统计本卷主要失分考点。失分题同时附带原卷冻结的解题解析，未填写时返回空字符串。",
+        "description": "只读本人正式提交回执，返回实际 submittedAt 与 submissionSource。未提交返回 NOT_SUBMITTED，读取不触发收卷。默认返回原回执。includeResult=true 附上本人阅卷状态或完整正式总分。includeReview=true 同时提供错题回顾，整卷正式阅完即可查看，任务开放期间也可读取。错题附带卷内冻结的第四级知识点及所属课时，供统计本卷主要失分考点。失分题同时附带原卷冻结的解题解析，未填写时使用卷内评分说明。两者均缺失时返回空字符串。 同时传 includeReviewPath=true 时附带冻结的目录层级。",
         "tags": [
           "学生答题"
         ],
@@ -841,6 +841,16 @@
               "default": false
             },
             "description": "只接受 true 或 false。传 true 隐含 includeResult，返回回执、成绩状态和错题回顾。"
+          },
+          {
+            "name": "includeReviewPath",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "仅 includeReview=true 时生效。传 true 时，知识点摘要包含冻结的单元和课时编号以及目录排序。"
           }
         ],
         "responses": {
@@ -13694,7 +13704,7 @@
           "explanation": {
             "type": "string",
             "maxLength": 10000,
-            "description": "原卷冻结的解题解析。旧卷或未填写时返回空字符串。"
+            "description": "原卷冻结的解题解析。解析为空时使用卷内评分说明，两者均缺失时返回空字符串。"
           }
         },
         "required": [
@@ -13724,6 +13734,50 @@
             "type": "string",
             "minLength": 1,
             "description": "该知识点所属的冻结课时名称。"
+          },
+          "path": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "unitId": {
+                "$ref": "#/components/schemas/UUID",
+                "description": "冻结的单元编号。"
+              },
+              "unitName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50,
+                "description": "冻结的单元名称。"
+              },
+              "unitOrder": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "冻结的单元排序。"
+              },
+              "lessonId": {
+                "$ref": "#/components/schemas/UUID",
+                "description": "冻结的课时编号。"
+              },
+              "lessonOrder": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "冻结的课时排序。"
+              },
+              "pointOrder": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "冻结的考点排序。"
+              }
+            },
+            "required": [
+              "unitId",
+              "unitName",
+              "unitOrder",
+              "lessonId",
+              "lessonOrder",
+              "pointOrder"
+            ],
+            "description": "includeReviewPath=true 时返回，来自原卷冻结目录。"
           }
         },
         "required": [

@@ -74,9 +74,15 @@ export function assertReceiptReview(value: unknown, taskId: string): asserts val
     if (!Array.isArray(knowledgePoints) || knowledgePoints.length > 20) invalidStudent();
     const points = new Set<string>();
     for (const point of knowledgePoints) {
-      only(point, ["id", "name", "lessonName"]);
+      only(point, ["id", "name", "lessonName", "path"]);
       if (!validId(point.id) || points.has(point.id) || !text(point.name, 1, 50)
         || !text(point.lessonName, 1, 50)) invalidStudent();
+      if (point.path !== undefined) {
+        const path = point.path;
+        only(path, ["unitId", "unitName", "unitOrder", "lessonId", "lessonOrder", "pointOrder"]);
+        if (!validId(path.unitId) || !validId(path.lessonId) || !text(path.unitName, 1, 50)
+          || !integer(path.unitOrder, 1) || !integer(path.lessonOrder, 1) || !integer(path.pointOrder, 1)) invalidStudent();
+      }
       points.add(point.id);
     }
     seen.add(question.paperItemId);

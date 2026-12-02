@@ -1964,7 +1964,7 @@ A54 的 includeReview=true 响应。仅已正式提交的本人可读取，成�
 | `referenceAnswer` | [AnswerValue](api-models.md#answervalue) | 是 | 原卷冻结的参考答案。 |
 | `score` | [Score](api-models.md#score) | 是 | 正式题分，低于 question.score。 |
 | `knowledgePoints` | 数组＜[StudentReviewKnowledgePoint](api-models.md#studentreviewknowledgepoint)＞ | 是 | 项目不可重复；来自冻结卷内快照的第四级知识点，按同题的知识点编号去重。缺少完整冻结快照时返回空数组。 |
-| `explanation` | string | 是 | 最长 `10000`；原卷冻结的解题解析。旧卷或未填写时返回空字符串。 |
+| `explanation` | string | 是 | 最长 `10000`；原卷冻结的解题解析。解析为空时使用卷内评分说明，两者均缺失时返回空字符串。 |
 
 未知字段：拒绝。
 
@@ -1977,8 +1977,20 @@ A54 的 includeReview=true 响应。仅已正式提交的本人可读取，成�
 | `id` | [UUID](api-models.md#uuid) | 是 | 冻结的第四级知识点编号。 |
 | `name` | string | 是 | 最短 `1`；冻结的知识点名称。 |
 | `lessonName` | string | 是 | 最短 `1`；该知识点所属的冻结课时名称。 |
+| `path` | object | 否 | includeReviewPath=true 时返回，来自原卷冻结目录。 |
 
 未知字段：拒绝。
+
+内嵌字段 `path`（该对象存在时）：
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `unitId` | [UUID](api-models.md#uuid) | 是 | 冻结的单元编号。 |
+| `unitName` | string | 是 | 最短 `1`；最长 `50`；冻结的单元名称。 |
+| `unitOrder` | integer | 是 | 最小 `1`；冻结的单元排序。 |
+| `lessonId` | [UUID](api-models.md#uuid) | 是 | 冻结的课时编号。 |
+| `lessonOrder` | integer | 是 | 最小 `1`；冻结的课时排序。 |
+| `pointOrder` | integer | 是 | 最小 `1`；冻结的考点排序。 |
 
 ## StudentResultGrading
 

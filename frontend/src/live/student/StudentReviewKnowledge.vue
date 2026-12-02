@@ -1,63 +1,60 @@
 <script setup lang="ts">
-import { computed } from "vue";
-import type { StudentReviewItem, StudentReviewPoint } from "./types";
+import { reviewQuestionAnchor, type StudentReviewUnit } from "./review-groups";
 
-const props = defineProps<{ items: StudentReviewItem[] }>();
-const groups = computed(() => {
-  const byPoint = new Map<string, StudentReviewPoint & { questions: StudentReviewItem["question"][] }>();
-  for (const { question, knowledgePoints } of props.items) {
-    for (const point of knowledgePoints) {
-      const existing = byPoint.get(point.id);
-      if (existing) existing.questions.push(question);
-      else byPoint.set(point.id, { ...point, questions: [question] });
-    }
-  }
-  return [...byPoint.values()].sort((a, b) => b.questions.length - a.questions.length);
-});
-const unclassified = computed(() => props.items.filter(item => !item.knowledgePoints.length).length);
-
-function jumpToQuestion(paperItemId: string) {
-  const question = document.getElementById(`review-question-${paperItemId}`);
-  question?.focus({ preventScroll: true });
-  question?.scrollIntoView({ block: "start" });
-}
+defineProps<{ units: StudentReviewUnit[]; activeGroup?: string; activeQuestion?: string }>();
+const emit = defineEmits<{ navigate: [anchor: string] }>();
 </script>
 
 <template>
-  <aside class="review-knowledge" aria-labelledby="review-knowledge-heading" data-testid="student-review-knowledge">
-    <h2 id="review-knowledge-heading">主要失分考点</h2>
-    <ol v-if="groups.length" class="knowledge-list">
-      <li v-for="point in groups" :key="point.id">
-        <div class="point-heading">
-          <h3>{{ point.name }}</h3>
-          <span>{{ point.questions.length }} 道失分题</span>
-        </div>
-        <p class="lesson-name">{{ point.lessonName }}</p>
-        <div class="question-links">
-          <a v-for="question in point.questions" :key="question.paperItemId"
-            :href="`#review-question-${question.paperItemId}`" @click.prevent="jumpToQuestion(question.paperItemId)">
-            第 {{ question.order }} 题
-          </a>
-        </div>
+  <nav class="review-knowledge" aria-labelledby="review-knowledge-heading" data-testid="student-review-knowledge">
+    <h2 id="review-knowledge-heading">失分考点目录</h2>
+    <ol v-if="units.length" class="unit-list">
+      <li v-for="unit in units" :key="unit.key">
+        <h3 v-if="unit.name" class="unit-heading">{{ unit.name }}</h3>
+        <ol class="lesson-list">
+          <li v-for="lesson in unit.lessons" :key="lesson.key">
+            <h4 v-if="lesson.name" class="lesson-heading">{{ lesson.name }}</h4>
+            <ol class="point-list" :class="{ 'has-lesson': lesson.name }">
+              <li v-for="group in lesson.groups" :key="group.key" class="point"
+                :class="{ active: activeGroup === group.key }">
+                <h5 class="point-heading">{{ group.name }}</h5>
+                <ol class="question-links">
+                  <li v-for="item in group.items" :key="item.question.paperItemId">
+                    <a :href="`#${reviewQuestionAnchor(group, item)}`"
+                      :aria-current="activeQuestion === reviewQuestionAnchor(group, item) ? 'location' : undefined"
+                      @click.prevent="emit('navigate', reviewQuestionAnchor(group, item))">
+                      第 {{ item.question.order }} 题
+                    </a>
+                  </li>
+                </ol>
+              </li>
+            </ol>
+          </li>
+        </ol>
       </li>
     </ol>
-    <p v-if="unclassified" class="knowledge-note">{{ unclassified }} 道失分题未标注考点。</p>
-    <p v-else-if="!items.length" class="knowledge-note">本次没有失分考点</p>
-  </aside>
+    <p v-else class="directory-empty">本次没有失分考点</p>
+  </nav>
 </template>
 
 <style scoped>
-.review-knowledge { min-width: 0; padding: 16px; background: #fff; border: 1px solid #dbe6e3; border-radius: 8px; }
+.review-knowledge { min-width: 0; padding: 14px; background: #fff; border: 1px solid #dbe6e3; border-radius: 8px; }
 .review-knowledge h2 { margin: 0; color: #284b46; font-size: 17px; }
-.knowledge-list { list-style: none; padding: 0; margin: 10px 0 0; }
-.knowledge-list li { padding: 12px 0; border-top: 1px solid #e7eeeb; }
-.knowledge-list li:last-child { padding-bottom: 0; }
-.point-heading { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
-.point-heading h3 { margin: 0; color: #284b46; font-size: 14px; overflow-wrap: anywhere; }
-.point-heading span { color: #805a1d; font-size: 12px; white-space: nowrap; }
-.lesson-name, .knowledge-note { margin: 6px 0 0; color: #526c69; font-size: 13px; overflow-wrap: anywhere; }
-.knowledge-note { margin-top: 12px; }
-.question-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.question-links a { padding: 4px 7px; border-radius: 4px; background: #eef6f3; color: #17685f; font-size: 12px; text-decoration: none; }
+.review-knowledge ol { margin: 0; padding: 0; list-style: none; }
+.review-knowledge .unit-list { display: grid; gap: 14px; margin-top: 12px; }
+.unit-heading, .lesson-heading, .point-heading { margin: 0; overflow-wrap: anywhere; line-height: 1.45; }
+.unit-heading { padding: 6px 9px; border-radius: 5px; background: #e5f2ed; color: #235b50; font-size: 14px; }
+.lesson-list { display: grid; gap: 10px; }
+.lesson-heading { margin: 7px 0 3px; padding-left: 8px; color: #345d55; font-size: 13px; }
+.review-knowledge .has-lesson { margin-left: 12px; padding-left: 7px; border-left: 1px solid #dbe6e3; }
+.point-list { display: grid; gap: 2px; }
+.point { min-width: 0; padding: 4px 7px 6px; border-radius: 5px; }
+.point.active { background: #edf6f2; }
+.point-heading { color: #35515a; font-size: 13px; font-weight: 600; }
+.point.active .point-heading { color: #145e53; }
+.review-knowledge .question-links { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 4px 0 0 6px; }
+.question-links a { display: block; padding: 3px 7px; border-radius: 4px; background: #f1f6f4; color: #17685f; font-size: 12px; text-decoration: none; }
 .question-links a:hover, .question-links a:focus-visible { text-decoration: underline; }
+.question-links a[aria-current] { color: #fff; background: #17685f; }
+.directory-empty { margin: 9px 0 0; color: #526c69; font-size: 13px; }
 </style>

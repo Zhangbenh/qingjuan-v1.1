@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, nextTick, ref, shallowRef, watch } from "vue";
 import { useRoute } from "vue-router";
 import { CircleCheckFilled } from "@element-plus/icons-vue";
 import { formatHundredScore } from "../analytics/model";
 import { formatBeijing } from "../tasks/timing";
 import StudentReviewKnowledge from "./StudentReviewKnowledge.vue";
 import StudentWrongAnswers from "./StudentWrongAnswers.vue";
+import { buildReviewDirectory } from "./review-groups";
 import { useStudentTask } from "./task-flow";
 
 const id = String(useRoute().params.taskId);
@@ -13,6 +14,71 @@ const { receiptReview, error, loading, load } = useStudentTask(id, true);
 const receipt = computed(() => receiptReview.value?.receipt);
 const result = computed(() => receiptReview.value?.result);
 const review = computed(() => receiptReview.value?.review ?? null);
+const reviewDirectory = computed(() => buildReviewDirectory(review.value ?? []));
+const reviewGroups = computed(() => reviewDirectory.value.flatMap(unit => unit.lessons.flatMap(lesson => lesson.groups)));
+const reviewLayout = ref<HTMLElement | null>(null);
+const activeQuestion = shallowRef<HTMLElement | null>(null);
+const directoryFits = ref(false);
+let jumpPosition: number | undefined;
+
+watch([reviewLayout, reviewGroups], ([layout], _, onCleanup) => {
+  if (!layout) return;
+  const directory = layout.querySelector<HTMLElement>(".review-knowledge-panel")!;
+  const questions = [...layout.querySelectorAll<HTMLElement>("[data-review-group]")];
+  let frame = 0;
+  jumpPosition = undefined;
+
+  function update() {
+    const offset = parseFloat(getComputedStyle(directory).getPropertyValue("--review-scroll-top"));
+    directoryFits.value = directory.offsetHeight + offset + 12 <= window.innerHeight;
+    if (jumpPosition === window.scrollY) return;
+    jumpPosition = undefined;
+
+    const documentHeight = document.documentElement.scrollHeight;
+    if (window.scrollY > 0 && window.scrollY + window.innerHeight >= documentHeight - 2) {
+      activeQuestion.value = questions.at(-1) ?? null;
+      return;
+    }
+    let current: HTMLElement | null = null;
+    for (const question of questions) {
+      if (question.getBoundingClientRect().top > offset + 2) break;
+      current = question;
+    }
+    activeQuestion.value = current;
+  }
+
+  function queueUpdate() {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      update();
+    });
+  }
+
+  const resize = new ResizeObserver(queueUpdate);
+  resize.observe(layout);
+  resize.observe(directory);
+  window.addEventListener("scroll", queueUpdate, { passive: true });
+  window.addEventListener("resize", queueUpdate);
+  update();
+  onCleanup(() => {
+    resize.disconnect();
+    window.removeEventListener("scroll", queueUpdate);
+    window.removeEventListener("resize", queueUpdate);
+    cancelAnimationFrame(frame);
+  });
+}, { flush: "post" });
+
+async function jumpToQuestion(anchor: string) {
+  const question = document.getElementById(anchor);
+  if (!question || !reviewLayout.value?.contains(question)) return;
+  activeQuestion.value = question;
+  await nextTick();
+  question.focus({ preventScroll: true });
+  question.scrollIntoView({ behavior: "instant", block: "start" });
+  jumpPosition = window.scrollY;
+}
+
 const rawScore = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 });
 const submissionLabels = {
   student: "本人主动交卷",
@@ -57,9 +123,11 @@ const submissionLabels = {
       </section>
       <router-link to="/live/student/tasks"><el-button>返回我的试卷</el-button></router-link>
     </header>
-    <div v-if="review !== null" class="review-layout" data-testid="student-review-layout">
-      <StudentReviewKnowledge :items="review" class="review-knowledge-panel" />
-      <StudentWrongAnswers :items="review" class="review-question-panel" />
+    <div v-if="review !== null" ref="reviewLayout" class="review-layout" data-testid="student-review-layout">
+      <StudentReviewKnowledge :units="reviewDirectory" :active-group="activeQuestion?.dataset.reviewGroup"
+        :active-question="activeQuestion?.id" class="review-knowledge-panel" :class="{ 'directory-fits': directoryFits }"
+        @navigate="jumpToQuestion" />
+      <StudentWrongAnswers :groups="reviewGroups" :question-count="review.length" />
     </div>
     <div v-if="!receipt" class="receipt-actions">
       <router-link to="/live/student/tasks"><el-button type="primary">返回我的试卷</el-button></router-link>
@@ -90,19 +158,19 @@ const submissionLabels = {
 .score-pending { margin: 4px 0 2px; color: #39655d; font-size: 17px; font-weight: 600; }
 .score-detail { margin: 0; color: #4c6c65; font-size: 12px; }
 .review-layout {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, .36fr);
-  grid-template-areas: "questions knowledge"; gap: 18px; align-items: start; margin-top: 20px;
+  --review-scroll-top: 90px;
+  display: grid; grid-template-columns: clamp(220px, 23%, 285px) minmax(0, 1fr);
+  gap: 18px; align-items: start; margin-top: 20px;
 }
-.review-question-panel { grid-area: questions; }
-.review-knowledge-panel { grid-area: knowledge; position: sticky; top: 88px; max-height: calc(100dvh - 104px); overflow: auto; }
+.review-knowledge-panel.directory-fits { position: sticky; top: var(--review-scroll-top); }
 .receipt-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
 @media (max-width: 1050px) {
   .receipt-bar { grid-template-columns: minmax(0, 1fr) minmax(190px, .6fr); }
   .receipt-meta { grid-row: 2; }
 }
 @media (max-width: 850px) {
-  .review-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "knowledge" "questions"; }
-  .review-knowledge-panel { position: static; max-height: none; }
+  .review-layout { grid-template-columns: minmax(0, 1fr); }
+  .review-knowledge-panel.directory-fits { position: static; }
 }
 @media (max-width: 580px) {
   .receipt-bar { grid-template-columns: minmax(0, 1fr); padding: 12px; }

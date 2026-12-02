@@ -1725,7 +1725,7 @@
 
 **提交回执**　`GET /api/v1/student/tasks/{taskId}/receipt`
 
-只读本人正式提交回执，返回实际 submittedAt 与 submissionSource。未提交返回 NOT_SUBMITTED，读取不触发收卷。默认返回原回执。includeResult=true 附上本人阅卷状态或完整正式总分。includeReview=true 同时提供错题回顾，整卷正式阅完即可查看，任务开放期间也可读取。错题附带卷内冻结的第四级知识点及所属课时，供统计本卷主要失分考点。失分题同时附带原卷冻结的解题解析，未填写时返回空字符串。
+只读本人正式提交回执，返回实际 submittedAt 与 submissionSource。未提交返回 NOT_SUBMITTED，读取不触发收卷。默认返回原回执。includeResult=true 附上本人阅卷状态或完整正式总分。includeReview=true 同时提供错题回顾，整卷正式阅完即可查看，任务开放期间也可读取。错题附带卷内冻结的第四级知识点及所属课时，供统计本卷主要失分考点。失分题同时附带原卷冻结的解题解析，未填写时使用卷内评分说明。两者均缺失时返回空字符串。 同时传 includeReviewPath=true 时附带冻结的目录层级。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -1736,6 +1736,7 @@
 | `taskId` | path | [UUID](api-models.md#uuid) | 是 | 资源唯一编号；校验其属于当前身份可访问范围。 |
 | `includeResult` | query | boolean | 否 | 默认 `false`；只接受 true 或 false。includeReview 未启用时，传 true 返回回执及成绩状态；省略或传 false 返回原回执。 |
 | `includeReview` | query | boolean | 否 | 默认 `false`；只接受 true 或 false。传 true 隐含 includeResult，返回回执、成绩状态和错题回顾。 |
+| `includeReviewPath` | query | boolean | 否 | 默认 `false`；仅 includeReview=true 时生效。传 true 时，知识点摘要包含冻结的单元和课时编号以及目录排序。 |
 
 请求体：无。
 

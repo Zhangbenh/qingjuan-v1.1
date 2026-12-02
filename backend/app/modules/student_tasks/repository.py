@@ -65,7 +65,11 @@ def read_receipt(conn, student_id, task_id, *, include_result, include_review):
                 {STUDENT_QUESTION_FIELDS}, 'answer_content',a.answer_content,
                 'reference_answer',i.question_snapshot->'reference_answer', 'earned_score',a.score,
                 'knowledge_snapshot',i.question_snapshot->'knowledge_snapshot',
-                'explanation',coalesce(i.question_snapshot->>'explanation','')
+                'explanation',CASE
+                    WHEN i.question_snapshot->>'explanation' ~ '[^[:space:]]'
+                    THEN i.question_snapshot->>'explanation'
+                    ELSE coalesce(i.question_snapshot->>'rubric','')
+                END
             ) ORDER BY i.sort_order,i.id) FILTER (WHERE a.score < i.score),'[]') AS review"""
         if include_review
         else ""

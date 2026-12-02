@@ -15,6 +15,14 @@ export interface StudentReviewPoint {
   id: string;
   name: string;
   lessonName: string;
+  path?: {
+    unitId: string;
+    unitName: string;
+    unitOrder: number;
+    lessonId: string;
+    lessonOrder: number;
+    pointOrder: number;
+  };
 }
 export interface StudentReviewItem {
   question: StudentQuestion;

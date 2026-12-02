@@ -330,7 +330,7 @@ def test_receipt_options_return_the_latest_complete_personal_score_and_review(
         client,
         [
             {**new_item(order=1, score=1, content=choice), "explanation": explanation},
-            new_item(order=2, score=2, content=essay),
+            {**new_item(order=2, score=2, content=essay), "explanation": " \n\t"},
         ],
     )["paper"]
     # Legacy paper items can have labels but no frozen knowledge ID chain.
@@ -348,15 +348,20 @@ def test_receipt_options_return_the_latest_complete_personal_score_and_review(
         connection.execute(
             "UPDATE public.knowledge_nodes SET name='新课名' WHERE id=%s", (kid("sciencelesson"),)
         )
+        connection.execute(
+            "UPDATE public.knowledge_nodes SET name='新单元名' WHERE id=%s", (kid("scienceunit"),)
+        )
     target = API + path(task, "/receipt")
     include = {"includeResult": "true"}
     review = {"includeReview": "true"}
+    directory_review = {**review, "includeReviewPath": "true"}
 
     with student_client(settings) as student:
         assert_error(student.get(target, params=include), 409, "NOT_SUBMITTED")
         assert_error(student.get(target, params=review), 409, "NOT_SUBMITTED")
         assert_error(student.get(target, params={"includeResult": "1"}), 422, "VALIDATION_ERROR")
         assert_error(student.get(target, params={"includeReview": "1"}), 422, "VALIDATION_ERROR")
+        assert_error(student.get(target, params={"includeReviewPath": "1"}), 422, "VALIDATION_ERROR")
         questions = start(student, task)["questions"]
         assert all("explanation" not in question for question in questions)
         answers = []
@@ -386,6 +391,17 @@ def test_receipt_options_return_the_latest_complete_personal_score_and_review(
             assert response.status_code == 200, response.text
             assert_contract(response, "StudentReceiptWithReview")
             assert response.json() == {**projection, "review": expected_review}
+            response = student.get(target, params=directory_review)
+            assert response.status_code == 200, response.text
+            assert_contract(response, "StudentReceiptWithReview")
+            with_paths = deepcopy(expected_review)
+            for item in with_paths or []:
+                for point in item["knowledgePoints"]:
+                    point["path"] = {
+                        "unitId": str(kid("scienceunit")), "unitName": "验证单元", "unitOrder": 1,
+                        "lessonId": str(kid("sciencelesson")), "lessonOrder": 1, "pointOrder": 1,
+                    }
+            assert response.json() == {**projection, "review": with_paths}
 
         read_result({"status": "grading"}, None)
         for media in (choice_media, essay_media):
@@ -430,7 +446,7 @@ def test_receipt_options_return_the_latest_complete_personal_score_and_review(
                         "question": questions[1],
                         "answerContent": answer["answerContent"],
                         "referenceAnswer": essay["referenceAnswer"],
-                        "explanation": "",
+                        "explanation": essay["rubric"],
                         "score": score,
                         "knowledgePoints": [],
                     }

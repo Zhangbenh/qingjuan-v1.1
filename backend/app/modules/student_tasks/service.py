@@ -93,17 +93,30 @@ def public_question(item):
     }
 
 
-def review_knowledge_points(snapshot):
+def review_knowledge_points(snapshot, *, include_path=False):
     nodes = frozen_nodes(snapshot) or {}
-    return [
-        {
+    points = []
+    for point in nodes.values():
+        if point["nodeType"] != "point":
+            continue
+        lesson = nodes[point["parentId"]]
+        item = {
             "id": point["nodeId"],
             "name": point["name"],
-            "lessonName": nodes[point["parentId"]]["name"],
+            "lessonName": lesson["name"],
         }
-        for point in nodes.values()
-        if point["nodeType"] == "point"
-    ]
+        if include_path:
+            unit = nodes[lesson["parentId"]]
+            item["path"] = {
+                "unitId": unit["nodeId"],
+                "unitName": unit["name"],
+                "unitOrder": unit["sortOrder"],
+                "lessonId": lesson["nodeId"],
+                "lessonOrder": lesson["sortOrder"],
+                "pointOrder": point["sortOrder"],
+            }
+        points.append(item)
+    return points
 
 
 def task_view(record, now):
@@ -379,7 +392,9 @@ class StudentTaskService:
                 return {"receipt": None}
             return {"receipt": receipt(record, attempt_from_record(record))}
 
-    def receipt(self, raw, task_id, *, include_result=False, include_review=False):
+    def receipt(
+        self, raw, task_id, *, include_result=False, include_review=False, include_review_path=False
+    ):
         include_result = include_result or include_review
         with self.auth.authorized(raw, student=True) as (conn, actor, _):
             record = repository.read_receipt(
@@ -412,7 +427,9 @@ class StudentTaskService:
                             "answerContent": item["answer_content"],
                             "referenceAnswer": item["reference_answer"],
                             "score": item["earned_score"],
-                            "knowledgePoints": review_knowledge_points(item["knowledge_snapshot"]),
+                            "knowledgePoints": review_knowledge_points(
+                                item["knowledge_snapshot"], include_path=include_review_path
+                            ),
                             "explanation": item["explanation"],
                         }
                         for item in record["review"]

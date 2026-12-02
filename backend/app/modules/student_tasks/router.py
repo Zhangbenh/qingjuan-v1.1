@@ -58,6 +58,7 @@ def build_router(service, settings):
             taskId,
             include_result=query.includeResult,
             include_review=query.includeReview,
+            include_review_path=query.includeReviewPath,
         )
 
     @router.get("/tasks/{taskId}/submission-status", operation_id="A75")
