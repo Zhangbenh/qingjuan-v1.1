@@ -11,7 +11,7 @@ import { assertSubmission, assertTeacherAnswer } from "../../grading/model";
 import type { Submission, TeacherAnswer } from "../../grading/types";
 import { useStudentLearningApi } from "./api";
 import { isReviewLoss } from "./answer-review";
-import { analysisLocation, analysisQuery, analysisRequest, dateRange, rangeDays, scopeError } from "./location";
+import { analysisLocation, analysisQuery, analysisRequest, dateRange, rangeDays, scopeError, studentListPath } from "./location";
 import { assertStudentAnalysis, invalidStudentAnalysis, trendTasks } from "./model";
 import { studentListTarget } from "./selection-memory";
 import { ancestorNames, performanceRows } from "./knowledge-performance";
@@ -19,7 +19,8 @@ import type { StudentAnalysisLocation, StudentLearningAnalysis, StudentLearningT
 
 export function useStudentAnalysis() {
   const session = useLiveSession(), route = useRoute(), router = useRouter(), api = useStudentLearningApi(), tasks = useTaskApi(), grading = useGradingApi();
-  const owner = session.principalKey, actorId = session.user?.id, workspace = session.workspaceEpoch, studentId = String(route.params.studentId);
+  const owner = session.principalKey, actorId = session.user?.id, workspace = session.workspaceEpoch;
+  const studentId = computed(() => String(route.params.studentId));
   const anchor = session.state?.serverTime ?? new Date().toISOString();
   const location = computed(() => analysisLocation(route.query, anchor)), data = shallowRef<StudentLearningAnalysis | null>(null), loading = ref(false), error = ref("");
   const form = reactive({ subject: "", fromDay: "", toDay: "" });
@@ -58,8 +59,7 @@ export function useStudentAnalysis() {
   const listTarget = computed(() => studentListTarget(owner));
   const inspectorOpen = computed(() => !!location.value.taskId);
 
-  watch(() => JSON.stringify([location.value.subject, location.value.from, location.value.to]), () => {
-    const key = JSON.stringify([location.value.subject, location.value.from, location.value.to]);
+  watch(() => JSON.stringify([studentId.value, location.value.subject, location.value.from, location.value.to]), key => {
     if (key === formKey) return; formKey = key;
     Object.assign(form, { subject: location.value.subject, ...rangeDays(location.value.from, location.value.to) });
   }, { immediate: true });
@@ -67,6 +67,7 @@ export function useStudentAnalysis() {
   function clear() { sequence++; controller?.abort(); data.value = null; loading.value = false; error.value = ""; loadedKey = ""; clearInspection(); }
   async function load() {
     if (!sameOwner()) return;
+    const currentStudent = studentId.value;
     const filters = { ...request.value }, key = JSON.stringify(filters), invalid = scopeError(location.value);
     controller?.abort(); const ticket = ++sequence;
     if (key !== loadedKey) {
@@ -85,7 +86,8 @@ export function useStudentAnalysis() {
     const abort = new AbortController(); controller = abort; const epoch = session.scopeEpoch;
     loading.value = true; error.value = "";
     try {
-      const result = await api.analysis(studentId, filters, abort.signal); assertStudentAnalysis(result, studentId, filters);
+      const result = await api.analysis(currentStudent, filters, abort.signal);
+      assertStudentAnalysis(result, currentStudent, filters);
       if (ticket !== sequence || epoch !== session.scopeEpoch || !sameOwner()) return;
       if (result.total && filters.page > Math.ceil(result.total / filters.pageSize)) { await navigate({ page: Math.ceil(result.total / filters.pageSize), taskId: undefined, answerId: undefined }); return; }
       data.value = result; loadedKey = key;
@@ -93,6 +95,14 @@ export function useStudentAnalysis() {
     finally { if (ticket === sequence) loading.value = false; }
   }
   function navigate(change: Partial<StudentAnalysisLocation>) { return router.replace({ query: analysisQuery({ ...location.value, ...change }) }); }
+  function switchStudent(id: string) {
+    if (!sameOwner() || id === studentId.value || scopeError(location.value)) return;
+    const { subject, from, to, pageSize } = location.value;
+    return router.push({
+      path: `${studentListPath}/${id}`,
+      query: analysisQuery({ subject, from, to, pageSize, page: 1, knowledgeView: "unit", knowledgePage: 1 }),
+    });
+  }
   function selectKnowledge(nodeId: string) {
     if (nodeId !== location.value.knowledgeNode && data.value?.knowledge.some(node => node.nodeId === nodeId)) return navigate({ knowledgeNode: nodeId });
   }
@@ -108,7 +118,7 @@ export function useStudentAnalysis() {
   function openSubmission(row: StudentLearningTask) { if (taskPageMatches.value && row.answerStatus === "submitted" && data.value?.items.some(item => item.taskId === row.taskId && item.taskStudentId === row.taskStudentId)) return navigate({ taskId: row.taskId, answerId: undefined }); }
   function closeInspector() { return navigate({ taskId: undefined, answerId: undefined }); }
   async function inspect() {
-    const row = selection.value, context = data.value;
+    const row = selection.value, context = data.value, currentStudent = studentId.value;
     inspectionController?.abort(); const abort = new AbortController(); inspectionController = abort; const ticket = ++inspectionSequence, epoch = session.scopeEpoch;
     answer.value = null; answerError.value = ""; answerLoading.value = false;
     if (!inspectorOpen.value) { clearInspection(); return; }
@@ -122,7 +132,7 @@ export function useStudentAnalysis() {
         const task = await tasks.get(row.taskId, abort.signal); assertTaskDetail(task, row.taskId, actorId);
         if (ticket !== inspectionSequence || epoch !== session.scopeEpoch || !sameOwner()) return;
         const result = await grading.submission(row.taskId, row.taskStudentId, abort.signal); assertSubmission(result, task, row.taskStudentId, row.student.classId);
-        if (result.student.studentId !== studentId || Object.entries(row.student).some(([name, value]) => result.student[name as keyof typeof result.student] !== value) || result.fullScore !== row.fullScore || result.questionCount !== row.questionCount) invalidStudentAnalysis();
+        if (result.student.studentId !== currentStudent || Object.entries(row.student).some(([name, value]) => result.student[name as keyof typeof result.student] !== value) || result.fullScore !== row.fullScore || result.questionCount !== row.questionCount) invalidStudentAnalysis();
         if (ticket !== inspectionSequence || epoch !== session.scopeEpoch || !sameOwner()) return;
         inspectionTask.value = task; submission.value = result; inspectionKey = key;
       }
@@ -133,7 +143,7 @@ export function useStudentAnalysis() {
       const value = await grading.answer(row.taskId, expectedId, abort.signal, true);
       const original = submission.value!.answers.find(item => item.answerId === expectedId)!;
       assertTeacherAnswer(value, inspectionTask.value!, { answerId: expectedId, taskStudentId: row.taskStudentId, paperItemId: original.paperItemId, classId: row.student.classId, includeExplanation: true });
-      if (value.student.studentId !== studentId || Object.entries(row.student).some(([name, item]) => value.student[name as keyof typeof value.student] !== item)) invalidStudentAnalysis();
+      if (value.student.studentId !== currentStudent || Object.entries(row.student).some(([name, item]) => value.student[name as keyof typeof value.student] !== item)) invalidStudentAnalysis();
       if (ticket === inspectionSequence && epoch === session.scopeEpoch && sameOwner()) answer.value = value;
     } catch (failure) { if (ticket === inspectionSequence && epoch === session.scopeEpoch && sameOwner() && !abort.signal.aborted && !(failure instanceof StaleSessionError)) answerError.value = liveErrorMessage(failure); }
     finally { if (ticket === inspectionSequence) answerLoading.value = false; }
@@ -146,8 +156,9 @@ export function useStudentAnalysis() {
     return { path: `/live/teacher/tasks/${row.taskId}/grading`, query: { mode: "student", reviewStatus: "all", classId: row.student.classId, taskStudentId: row.taskStudentId, paperItemId: current.paperItemId, answerId: current.answerId, studentAnalysisReturn: target } };
   }
   watch(() => JSON.stringify([session.principalKey, session.workspaceEpoch]), () => { if (session.principalKey !== owner || session.workspaceEpoch !== workspace) clear(); });
-  watch(() => JSON.stringify([request.value, session.scopeEpoch, session.checking, session.error]), load, { immediate: true });
+  watch(studentId, clear, { flush: "sync" });
+  watch(() => JSON.stringify([studentId.value, request.value, session.scopeEpoch, session.checking, session.error]), load, { immediate: true });
   watch(() => JSON.stringify([location.value.taskId, location.value.answerId, taskPageMatches.value, data.value?.asOf, session.scopeEpoch, session.checking, session.error]), inspect);
   onScopeDispose(() => { alive = false; clear(); });
-  return { studentId, location, form, data, loading, error, load, search, page, navigate, selectKnowledge, listTarget, trend, reviewFocus, reviewLossPoints, taskPageMatches, knowledgeNode, inspectorOpen, selection, submission, answer, answerLoading, answerError, inspect, openSubmission, closeInspector, chooseAnswer, gradingTarget };
+  return { studentId, location, form, data, loading, error, load, search, page, navigate, switchStudent, selectKnowledge, listTarget, trend, reviewFocus, reviewLossPoints, taskPageMatches, knowledgeNode, inspectorOpen, selection, submission, answer, answerLoading, answerError, inspect, openSubmission, closeInspector, chooseAnswer, gradingTarget };
 }

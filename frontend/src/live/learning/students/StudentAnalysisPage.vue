@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
-import { useRoute } from "vue-router";
+import { computed, ref, shallowRef, watch } from "vue";
 import { formatBeijing } from "../../tasks/timing";
 import { answerLabels } from "../../tasks/model";
 import { useStudentAnalysis } from "./flow";
@@ -9,17 +8,22 @@ import LineChart from "./LineChart.vue";
 import KnowledgePerformancePanel from "./KnowledgePerformancePanel.vue";
 import KnowledgePerformanceTable from "./KnowledgePerformanceTable.vue";
 import StudentAnswerInspector from "./StudentAnswerInspector.vue";
+import StudentClassSwitcher from "./StudentClassSwitcher.vue";
 import StudentPointAnswerDrawer from "./StudentPointAnswerDrawer.vue";
 import { ancestorNames } from "./knowledge-performance";
-import type { StudentPointAnswerMode, StudentPointAnswerTarget } from "./types";
+import type { LearningClass, StudentPointAnswerMode, StudentPointAnswerTarget } from "./types";
 const f = useStudentAnalysis();
-const route = useRoute();
 const percent = (value: number | null) => value === null ? '—' : `${value}%`;
 const student = computed(() => f.data.value?.student);
 const classroom = computed(() => student.value?.currentClass ?? student.value?.historicalClass);
+const switcherClass = shallowRef<LearningClass | null>(null);
+watch(classroom, group => {
+  if (group) switcherClass.value = group;
+}, { immediate: true });
 const scopeDays = computed(() => rangeDays(f.location.value.from, f.location.value.to));
 const filterExpanded = ref(false);
 const mustChooseScope = computed(() => !!scopeError(f.location.value));
+const visibleSwitcherClass = computed(() => mustChooseScope.value ? null : switcherClass.value);
 const filtersOpen = computed(() => filterExpanded.value || mustChooseScope.value);
 const recentGradedCount = computed(() => Math.min(f.trend.value.length, 3));
 const reviewView = ref<"points" | "losses">("points");
@@ -35,6 +39,10 @@ const initialKnowledgeNode = computed(() => {
 });
 async function applyFilters() {
   if (await f.search()) filterExpanded.value = false;
+}
+async function switchStudent(id: string) {
+  await f.switchStudent(id);
+  if (id === f.studentId.value) window.scrollTo({ top: 0 });
 }
 function openPointAnswers(pointId: string, mode: StudentPointAnswerMode) {
   const data = f.data.value;
@@ -52,8 +60,13 @@ function selectTablePoint(nodeId: string) {
   void f.selectKnowledge(nodeId);
   openPointAnswers(nodeId, "all");
 }
+watch(f.studentId, () => {
+  knowledgeMapOpen.value = false;
+  filterExpanded.value = false;
+  reviewView.value = "points";
+}, { flush: "sync" });
 watch(
-  [() => route.params.studentId, () => f.location.value.subject, () => f.location.value.from, () => f.location.value.to],
+  [f.studentId, () => f.location.value.subject, () => f.location.value.from, () => f.location.value.to],
   () => { pointAnswerTarget.value = null; },
   { flush: "sync" },
 );
@@ -72,132 +85,144 @@ watch(
         <el-button :loading="f.loading.value && f.taskPageMatches.value" aria-label="刷新学生分析" @click="f.load">刷新</el-button>
       </div>
     </header>
-    <el-card v-if="filtersOpen" id="student-analysis-filters" shadow="never" class="scope-card">
-      <form class="analysis-filters" @submit.prevent="applyFilters">
-        <el-form-item label="分析学科"><el-input v-model="f.form.subject" aria-label="分析学科" :maxlength="64" placeholder="填写学科，如科学" clearable /></el-form-item>
-        <el-form-item label="开始日期（北京）"><el-date-picker v-model="f.form.fromDay" aria-label="分析开始日期" type="date" value-format="YYYY-MM-DD" format="YYYY-MM-DD" placeholder="开始日期" /></el-form-item>
-        <el-form-item label="结束日期（含当天，北京）"><el-date-picker v-model="f.form.toDay" aria-label="分析结束日期" type="date" value-format="YYYY-MM-DD" format="YYYY-MM-DD" placeholder="结束日期" /></el-form-item>
-        <el-button type="primary" native-type="submit" :loading="f.loading.value">查询学情</el-button>
-      </form>
-    </el-card>
-    <el-alert v-if="f.error.value" :title="f.error.value" type="error" :closable="false" class="analysis-error"><span v-if="f.data.value">显示上次结果（{{ formatBeijing(f.data.value.asOf) }}）。</span><el-button v-if="!mustChooseScope" link type="primary" @click="f.load">重试读取学生分析</el-button></el-alert>
-    <el-skeleton v-if="f.loading.value && !f.data.value" :rows="7" animated class="analysis-skeleton" />
-    <template v-if="f.data.value">
-      <div class="profile-overview" data-testid="student-profile-overview">
-        <el-card class="recent-results" shadow="never" data-testid="student-recent-results">
-          <div class="section-heading">
-            <h2>近期成绩</h2>
-            <span v-if="f.trend.value.length > recentGradedCount" class="note">图中显示最近 {{ f.trend.value.length }} 份已阅成绩</span>
-          </div>
-          <div class="recent-average">
-            <strong data-testid="student-recent-average">{{ percent(f.data.value.recent.averageRate) }}</strong>
-            <span v-if="recentGradedCount">最近 {{ recentGradedCount }} 份已阅的平均得分率</span>
-          </div>
-          <LineChart v-if="f.trend.value.length" :items="f.trend.value" />
-          <p v-else class="overview-empty">{{ f.data.value.stats.pending ? '已交答卷待阅，暂无整卷成绩。' : '此范围暂无完整已阅答卷。' }}</p>
+    <div class="analysis-layout" :class="{ 'has-switcher': visibleSwitcherClass }">
+      <StudentClassSwitcher
+        v-if="visibleSwitcherClass"
+        class="analysis-switcher"
+        :classroom="visibleSwitcherClass"
+        :student-id="f.studentId.value"
+        :subject="f.location.value.subject"
+        @select="switchStudent"
+      />
+      <div class="analysis-pane">
+        <el-card v-if="filtersOpen" id="student-analysis-filters" shadow="never" class="scope-card">
+          <form class="analysis-filters" @submit.prevent="applyFilters">
+            <el-form-item label="分析学科"><el-input v-model="f.form.subject" aria-label="分析学科" :maxlength="64" placeholder="填写学科，如科学" clearable /></el-form-item>
+            <el-form-item label="开始日期（北京）"><el-date-picker v-model="f.form.fromDay" aria-label="分析开始日期" type="date" value-format="YYYY-MM-DD" format="YYYY-MM-DD" placeholder="开始日期" /></el-form-item>
+            <el-form-item label="结束日期（含当天，北京）"><el-date-picker v-model="f.form.toDay" aria-label="分析结束日期" type="date" value-format="YYYY-MM-DD" format="YYYY-MM-DD" placeholder="结束日期" /></el-form-item>
+            <el-button type="primary" native-type="submit" :loading="f.loading.value">查询学情</el-button>
+          </form>
         </el-card>
-        <el-card class="review-focus" shadow="never" data-testid="student-review-focus">
-          <div class="section-heading">
-            <h2>优先复习</h2>
-            <div class="review-switch" role="group" aria-label="优先复习视图">
-              <button type="button" :aria-pressed="reviewView === 'points'" @click="reviewView = 'points'">薄弱考点</button>
-              <button type="button" :aria-pressed="showingLossPoints" @click="reviewView = 'losses'">近期失分点</button>
+        <el-alert v-if="f.error.value" :title="f.error.value" type="error" :closable="false" class="analysis-error"><span v-if="f.data.value">显示上次结果（{{ formatBeijing(f.data.value.asOf) }}）。</span><el-button v-if="!mustChooseScope" link type="primary" @click="f.load">重试读取学生分析</el-button></el-alert>
+        <el-skeleton v-if="f.loading.value && !f.data.value" :rows="7" animated class="analysis-skeleton" />
+        <template v-if="f.data.value">
+          <div class="profile-overview" data-testid="student-profile-overview">
+            <el-card class="recent-results" shadow="never" data-testid="student-recent-results">
+              <div class="section-heading">
+                <h2>近期成绩</h2>
+                <span v-if="f.trend.value.length > recentGradedCount" class="note">图中显示最近 {{ f.trend.value.length }} 份已阅成绩</span>
+              </div>
+              <div class="recent-average">
+                <strong data-testid="student-recent-average">{{ percent(f.data.value.recent.averageRate) }}</strong>
+                <span v-if="recentGradedCount">最近 {{ recentGradedCount }} 份已阅的平均得分率</span>
+              </div>
+              <LineChart v-if="f.trend.value.length" :items="f.trend.value" />
+              <p v-else class="overview-empty">{{ f.data.value.stats.pending ? '已交答卷待阅，暂无整卷成绩。' : '此范围暂无完整已阅答卷。' }}</p>
+            </el-card>
+            <el-card class="review-focus" shadow="never" data-testid="student-review-focus">
+              <div class="section-heading">
+                <h2>优先复习</h2>
+                <div class="review-switch" role="group" aria-label="优先复习视图">
+                  <button type="button" :aria-pressed="reviewView === 'points'" @click="reviewView = 'points'">薄弱考点</button>
+                  <button type="button" :aria-pressed="showingLossPoints" @click="reviewView = 'losses'">近期失分点</button>
+                </div>
+              </div>
+              <p class="review-scope">{{ showingLossPoints ? '最近 3 份有正式评分的答卷' : '得分率低于 80%' }}</p>
+              <ul v-if="reviewItems.length" :key="reviewView" class="review-points">
+                <li v-for="point in reviewItems" :key="point.nodeId">
+                  <button
+                    type="button"
+                    class="review-point"
+                    aria-haspopup="dialog"
+                    :data-testid="showingLossPoints ? 'student-recent-loss-point' : 'student-review-point'"
+                    @click="openPointAnswers(point.nodeId, showingLossPoints ? 'recent-losses' : 'all')"
+                  >
+                    <span>
+                      <strong>{{ point.name }}</strong>
+                      <span v-if="point.path" class="review-path">{{ point.path }}</span>
+                    </span>
+                    <span class="point-score">
+                      <strong>{{ point.score }}</strong>
+                      <span>{{ point.detail }}</span>
+                    </span>
+                  </button>
+                </li>
+              </ul>
+              <p v-else-if="showingLossPoints" class="overview-empty">此范围暂无可归类的近期失分点。</p>
+              <p v-else class="overview-empty">{{ f.data.value.knowledgeCoverage.classifiedAnswers ? '此范围暂无薄弱考点。' : '此范围暂无按考点归类的已评分作答。' }}</p>
+            </el-card>
+          </div>
+          <div class="analysis-details">
+            <div class="analysis-detail-columns" data-testid="student-analysis-detail-columns">
+              <KnowledgePerformanceTable
+                id="student-knowledge-performance"
+                :subject="f.location.value.subject"
+                :nodes="f.data.value.knowledge"
+                :selected-id="initialKnowledgeNode"
+                :unclassified-count="f.data.value.knowledgeCoverage.unclassifiedAnswers"
+                @select="selectTablePoint"
+                @show-map="knowledgeMapOpen = true"
+              />
+              <el-card shadow="never" class="task-details" data-testid="student-learning-tasks">
+                <div class="section-heading"><h2>任务明细</h2></div>
+                <div class="task-summary" data-testid="student-learning-stats">
+                  <span>已分配 <strong data-testid="student-metric-assigned">{{ f.data.value.stats.assigned }}</strong></span>
+                  <span>已交卷 <strong data-testid="student-metric-submitted">{{ f.data.value.stats.submitted }}</strong></span>
+                  <span>待阅 <strong data-testid="student-metric-pending">{{ f.data.value.stats.pending }}</strong></span>
+                  <span>已阅 <strong data-testid="student-metric-graded">{{ f.data.value.stats.graded }}</strong></span>
+                  <span>已阅均分 <strong data-testid="student-metric-average">{{ percent(f.data.value.stats.averageRate) }}</strong></span>
+                </div>
+                <p v-if="!f.taskPageMatches.value && !f.loading.value" class="note">当前显示上次读取的任务第 {{ f.data.value.page }} 页。</p>
+                <el-table
+                  v-loading="f.loading.value"
+                  :data="f.data.value.items"
+                  row-key="taskId"
+                  :max-height="460"
+                  class="task-table"
+                  empty-text="此范围暂无任务"
+                  aria-label="学生历次任务"
+                >
+                  <el-table-column label="任务">
+                    <template #default="{ row }">
+                      <strong :data-task-id="row.taskId" :title="row.title" class="task-name">{{ row.title }}</strong>
+                      <p v-if="row.paperTitle !== row.title" :title="row.paperTitle" class="task-paper">{{ row.paperTitle }}</p>
+                      <p class="task-meta task-times">
+                        <span :title="`发布时间 ${formatBeijing(row.publishedAt)}`">{{ formatBeijing(row.publishedAt).slice(0, 10) }} · {{ row.student.className }}</span>
+                        <span v-if="row.submittedAt" :title="formatBeijing(row.submittedAt)">提交于 {{ formatBeijing(row.submittedAt).slice(5, 16) }}</span>
+                      </p>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="成绩与答卷" width="106" align="right">
+                    <template #default="{ row }">
+                      <div class="task-result">
+                        <strong v-if="row.scoreRate !== null" class="task-rate">{{ percent(row.scoreRate) }}</strong>
+                        <span v-else class="task-status">{{ row.answerStatus === 'submitted' ? '待阅' : answerLabels[row.answerStatus as keyof typeof answerLabels] }}</span>
+                        <span v-if="row.totalScore !== null" class="task-meta">{{ row.totalScore }} / {{ row.fullScore }} 分</span>
+                        <span v-else-if="row.answerStatus === 'submitted'" class="task-meta">{{ row.gradedCount }} / {{ row.questionCount }} 题已评</span>
+                        <el-button v-if="row.answerStatus === 'submitted'" :disabled="!f.taskPageMatches.value" link type="primary" @click="f.openSubmission(row)">查看答卷</el-button>
+                        <span v-else class="task-meta">未提交</span>
+                      </div>
+                    </template>
+                  </el-table-column>
+                </el-table>
+                <el-pagination
+                  v-if="f.data.value.total"
+                  class="task-pagination"
+                  :current-page="f.location.value.page"
+                  :page-size="f.location.value.pageSize"
+                  :page-sizes="[20, 50, 100]"
+                  :pager-count="5"
+                  :total="f.data.value.total"
+                  layout="sizes, prev, pager, next"
+                  @current-change="(page: number) => f.page(page)"
+                  @size-change="(size: number) => f.page(1, size)"
+                />
+              </el-card>
             </div>
           </div>
-          <p class="review-scope">{{ showingLossPoints ? '最近 3 份有正式评分的答卷' : '得分率低于 80%' }}</p>
-          <ul v-if="reviewItems.length" :key="reviewView" class="review-points">
-            <li v-for="point in reviewItems" :key="point.nodeId">
-              <button
-                type="button"
-                class="review-point"
-                aria-haspopup="dialog"
-                :data-testid="showingLossPoints ? 'student-recent-loss-point' : 'student-review-point'"
-                @click="openPointAnswers(point.nodeId, showingLossPoints ? 'recent-losses' : 'all')"
-              >
-                <span>
-                  <strong>{{ point.name }}</strong>
-                  <span v-if="point.path" class="review-path">{{ point.path }}</span>
-                </span>
-                <span class="point-score">
-                  <strong>{{ point.score }}</strong>
-                  <span>{{ point.detail }}</span>
-                </span>
-              </button>
-            </li>
-          </ul>
-          <p v-else-if="showingLossPoints" class="overview-empty">此范围暂无可归类的近期失分点。</p>
-          <p v-else class="overview-empty">{{ f.data.value.knowledgeCoverage.classifiedAnswers ? '此范围暂无薄弱考点。' : '此范围暂无按考点归类的已评分作答。' }}</p>
-        </el-card>
+        </template>
       </div>
-      <div class="analysis-details">
-        <div class="analysis-detail-columns" data-testid="student-analysis-detail-columns">
-          <KnowledgePerformanceTable
-            id="student-knowledge-performance"
-            :subject="f.location.value.subject"
-            :nodes="f.data.value.knowledge"
-            :selected-id="initialKnowledgeNode"
-            :unclassified-count="f.data.value.knowledgeCoverage.unclassifiedAnswers"
-            @select="selectTablePoint"
-            @show-map="knowledgeMapOpen = true"
-          />
-          <el-card shadow="never" class="task-details" data-testid="student-learning-tasks">
-            <div class="section-heading"><h2>任务明细</h2></div>
-            <div class="task-summary" data-testid="student-learning-stats">
-              <span>已分配 <strong data-testid="student-metric-assigned">{{ f.data.value.stats.assigned }}</strong></span>
-              <span>已交卷 <strong data-testid="student-metric-submitted">{{ f.data.value.stats.submitted }}</strong></span>
-              <span>待阅 <strong data-testid="student-metric-pending">{{ f.data.value.stats.pending }}</strong></span>
-              <span>已阅 <strong data-testid="student-metric-graded">{{ f.data.value.stats.graded }}</strong></span>
-              <span>已阅均分 <strong data-testid="student-metric-average">{{ percent(f.data.value.stats.averageRate) }}</strong></span>
-            </div>
-            <p v-if="!f.taskPageMatches.value && !f.loading.value" class="note">当前显示上次读取的任务第 {{ f.data.value.page }} 页。</p>
-            <el-table
-              v-loading="f.loading.value"
-              :data="f.data.value.items"
-              row-key="taskId"
-              :max-height="460"
-              class="task-table"
-              empty-text="此范围暂无任务"
-              aria-label="学生历次任务"
-            >
-              <el-table-column label="任务">
-                <template #default="{ row }">
-                  <strong :data-task-id="row.taskId" :title="row.title" class="task-name">{{ row.title }}</strong>
-                  <p v-if="row.paperTitle !== row.title" :title="row.paperTitle" class="task-paper">{{ row.paperTitle }}</p>
-                  <p class="task-meta task-times">
-                    <span :title="`发布时间 ${formatBeijing(row.publishedAt)}`">{{ formatBeijing(row.publishedAt).slice(0, 10) }} · {{ row.student.className }}</span>
-                    <span v-if="row.submittedAt" :title="formatBeijing(row.submittedAt)">提交于 {{ formatBeijing(row.submittedAt).slice(5, 16) }}</span>
-                  </p>
-                </template>
-              </el-table-column>
-              <el-table-column label="成绩与答卷" width="106" align="right">
-                <template #default="{ row }">
-                  <div class="task-result">
-                    <strong v-if="row.scoreRate !== null" class="task-rate">{{ percent(row.scoreRate) }}</strong>
-                    <span v-else class="task-status">{{ row.answerStatus === 'submitted' ? '待阅' : answerLabels[row.answerStatus as keyof typeof answerLabels] }}</span>
-                    <span v-if="row.totalScore !== null" class="task-meta">{{ row.totalScore }} / {{ row.fullScore }} 分</span>
-                    <span v-else-if="row.answerStatus === 'submitted'" class="task-meta">{{ row.gradedCount }} / {{ row.questionCount }} 题已评</span>
-                    <el-button v-if="row.answerStatus === 'submitted'" :disabled="!f.taskPageMatches.value" link type="primary" @click="f.openSubmission(row)">查看答卷</el-button>
-                    <span v-else class="task-meta">未提交</span>
-                  </div>
-                </template>
-              </el-table-column>
-            </el-table>
-            <el-pagination
-              v-if="f.data.value.total"
-              class="task-pagination"
-              :current-page="f.location.value.page"
-              :page-size="f.location.value.pageSize"
-              :page-sizes="[20, 50, 100]"
-              :pager-count="5"
-              :total="f.data.value.total"
-              layout="sizes, prev, pager, next"
-              @current-change="(page: number) => f.page(page)"
-              @size-change="(size: number) => f.page(1, size)"
-            />
-          </el-card>
-        </div>
-      </div>
-    </template>
+    </div>
     <el-dialog
       v-if="f.data.value"
       v-model="knowledgeMapOpen"
@@ -237,9 +262,28 @@ watch(
   min-width: 0;
 }
 .student-analysis {
-  container: student-analysis / inline-size;
+  container: student-analysis-layout / inline-size;
   --analysis-columns: minmax(0, 3fr) minmax(320px, 2fr);
   --analysis-gap: 16px;
+}
+.analysis-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--analysis-gap);
+}
+.analysis-pane {
+  container: student-analysis / inline-size;
+  min-width: 0;
+}
+@container student-analysis-layout (min-width: 670px) {
+  .analysis-layout.has-switcher {
+    grid-template-columns: minmax(190px, 220px) minmax(0, 1fr);
+  }
+  .analysis-switcher {
+    position: sticky;
+    top: 88px;
+  }
 }
 .student-analysis,
 .student-analysis :deep(.el-card__body) {
@@ -545,7 +589,7 @@ h2 {
   justify-content: flex-end;
   max-width: 100%;
 }
-@container student-analysis (max-width: 850px) {
+@container student-analysis (max-width: 750px) {
   .profile-overview,
   .analysis-detail-columns {
     grid-template-columns: minmax(0, 1fr);

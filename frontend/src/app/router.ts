@@ -24,7 +24,7 @@ const router = createRouter({
         { path: "teacher/learning", redirect: "/live/teacher/learning/tasks", meta: { liveTeacher: true, liveNavigation: "learning" } },
         { path: "teacher/learning/tasks", component: () => import("../live/learning/LearningTaskListPage.vue"), meta: { title: "试卷分析", liveTeacher: true, liveNavigation: "learning" } },
         { path: "teacher/learning/students", component: () => import("../live/learning/students/StudentListPage.vue"), meta: { title: "学生分析", liveTeacher: true, liveNavigation: "learning" } },
-        { path: "teacher/learning/students/:studentId", component: () => import("../live/learning/students/StudentAnalysisPage.vue"), meta: { title: "学生个人分析", liveTeacher: true, liveNavigation: "learning" } },
+        { path: "teacher/learning/students/:studentId", component: () => import("../live/learning/students/StudentAnalysisPage.vue"), meta: { title: "学生个人分析", liveTeacher: true, liveNavigation: "learning", liveWorkspace: "student-analysis" } },
         { path: "teacher/learning/classes", component: () => import("../live/learning/LearningPlaceholderPage.vue"), props: { scope: "classes" }, meta: { title: "班级分析", liveTeacher: true, liveNavigation: "learning" } },
         { path: "teacher/learning/grades", component: () => import("../live/learning/LearningPlaceholderPage.vue"), props: { scope: "grades" }, meta: { title: "年级分析", liveTeacher: true, liveNavigation: "learning" } },
         { path: "teacher/tasks", component: () => import("../live/tasks/TaskListPage.vue"), meta: { title: "试卷任务", liveTeacher: true } },

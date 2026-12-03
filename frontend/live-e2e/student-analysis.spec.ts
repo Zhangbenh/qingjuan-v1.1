@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
+import type { LearningStudentClassPage } from "../src/live/learning/students/types";
 
 mkdirSync("artifacts/student-analysis", { recursive: true });
 const baseURL = process.env.QINGJUAN_E2E_BASE_URL || "http://127.0.0.1:5188";
@@ -112,6 +113,83 @@ test("学生分析入口整班显示，近期成绩着色，点击进入个人�
   await page.goto(profilePath({}, fixture.currentOnlyId));
   await expect(page.getByTestId("student-metric-assigned")).toHaveText("0");
   await expect(page.getByTestId("student-metric-average")).toHaveText("—");
+});
+
+test("同班学生列表默认展开并显示近期成绩，切人保留筛选与位置", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await login(page);
+  const rosterResponse = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return response.request().method() === "GET" && url.pathname === "/api/v1/teacher/learning/students"
+      && url.searchParams.get("view") === "classes" && url.searchParams.get("classId") === fixture.classId;
+  });
+  await page.goto(profilePath({ from: fixture.pairFrom, to: fixture.pairTo, page: "2", pageSize: "1" }));
+  await metrics(page, { assigned: 2, submitted: 2, pending: 0, graded: 2, averageRate: 70 });
+  const profile = page.getByTestId("live-student-analysis");
+  const switcher = page.getByTestId("student-class-switcher");
+  const list = switcher.getByTestId("student-switcher-list");
+  const options = list.getByTestId("student-switcher-option");
+  const option = (id: string) => options.and(list.locator(`[data-student-id="${id}"]`));
+  const lookup = switcher.getByLabel("搜索同班学生", { exact: true });
+  await expect(profile.getByRole("button", { name: /^(学生列表|收起学生列表)$/ })).toHaveCount(0);
+  await expect(taskRow(page, fixture.task90)).toBeVisible();
+  const roster = await rosterResponse;
+  expect(roster.status()).toBe(200);
+  expect(new URL(roster.url()).searchParams.get("subject")).toBe("科学");
+  const { groups } = await roster.json() as LearningStudentClassPage;
+  expect(groups.map(group => group.class.classId)).toEqual([fixture.classId]);
+  const classmates = groups[0]!.students.map(card => card.student);
+  await expect(list).toBeVisible();
+  await expect(options).toHaveCount(classmates.length);
+  await expect(option(fixture.studentId)).toHaveAttribute("aria-current", "true");
+  await expect(option(fixture.studentId)).toHaveAttribute("data-tone", "low");
+  await expect(option(fixture.studentId)).toContainText("46.67%");
+  await expect(option(fixture.studentId)).toContainText(/3\s*份已阅/);
+  await expect(option(fixture.currentOnlyId)).toHaveAttribute("data-tone", "empty");
+  await expect(option(fixture.currentOnlyId)).toContainText("暂无近期任务");
+  await expect(option(fixture.privateStudentId)).toHaveCount(0);
+  expect(await options.evaluateAll(rows => rows.map(row => row.getAttribute("data-student-id"))))
+    .toEqual(classmates.map(student => student.studentId));
+  const classmate = classmates.find(student => student.studentId === fixture.currentOnlyId)!;
+  await lookup.fill(classmate.number);
+  await expect(options).toHaveCount(1);
+  await expect(option(classmate.studentId)).toContainText(classmate.name);
+
+  await lookup.fill("当前学生");
+  await expect(options).toHaveCount(classmates.filter(student => student.name.includes("当前学生")).length);
+  const targetId = (await options.last().getAttribute("data-student-id"))!;
+  const target = classmates.find(student => student.studentId === targetId)!;
+  await option(targetId).scrollIntoViewIfNeeded();
+  const position = await list.evaluate(element => element.scrollTop);
+  expect(position).toBeGreaterThan(0);
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route(url => url.pathname === endpoint(targetId), async route => {
+    await held;
+    await route.continue();
+  }, { times: 1 });
+  const next = page.waitForRequest(request => request.method() === "GET"
+    && new URL(request.url()).pathname === endpoint(targetId));
+  try {
+    await option(targetId).click();
+    const filters = new URL((await next).url()).searchParams;
+    expect(filters.get("subject")).toBe("科学");
+    expect(Date.parse(filters.get("from") ?? "")).toBe(Date.parse(fixture.pairFrom));
+    expect(Date.parse(filters.get("to") ?? "")).toBe(Date.parse(fixture.pairTo));
+    expect(filters.get("page")).toBe("1");
+    expect(filters.get("pageSize")).toBe("1");
+    await expect(profile.getByRole("heading", { name: fixture.studentName, exact: true })).toHaveCount(0);
+    await expect(taskRow(page, fixture.task90)).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(profile.getByRole("heading", { name: target.name, exact: true })).toBeVisible();
+  await expect(page.getByTestId("student-metric-assigned")).toHaveText("0");
+  await expect(page).toHaveURL(url => url.pathname === `${listPath}/${targetId}`);
+  await expect(lookup).toHaveValue("当前学生");
+  await expect(list).toBeVisible();
+  await expect(option(targetId)).toHaveAttribute("aria-current", "true");
+  await expect.poll(async () => Math.abs(await list.evaluate(element => element.scrollTop) - position)).toBeLessThanOrEqual(2);
 });
 
 test("近期已阅趋势、全范围汇总与知识点不受明细分页影响", async ({ page }) => {

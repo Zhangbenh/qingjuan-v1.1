@@ -55,6 +55,31 @@ it("快速切换学科的迟到响应不能覆盖新范围", async () => {
   let resolve!: (v: unknown) => void; ctx.api.analysis.mockImplementationOnce(() => new Promise(r => resolve = r)); const f = scope.run(useStudentAnalysis)!; await flush();
   f.form.subject = "数学"; await f.search(); await flush(); expect(f.data.value?.scope.subject).toBe("数学"); resolve(response()); await flush(); expect(f.data.value?.scope.subject).toBe("数学");
 });
+it("切换同班学生立即清除旧成绩，迟到响应不能覆盖新学生", async () => {
+  const f = scope.run(useStudentAnalysis)!;
+  await flush();
+  expect(f.data.value?.student.studentId).toBe(studentId);
+  let resolveOld!: (value: unknown) => void;
+  ctx.api.analysis.mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve; }));
+  void f.load();
+  const oldSignal = ctx.api.analysis.mock.lastCall[2] as AbortSignal;
+  const nextStudentId = uuid(901);
+  const next = response();
+  next.student = { ...next.student, studentId: nextStudentId, name: "切换后的同班学生" };
+  next.scope.studentId = nextStudentId;
+  next.items = next.items.map(item => ({ ...item, student: { ...item.student, studentId: nextStudentId } }));
+  ctx.api.analysis.mockResolvedValueOnce(next);
+  ctx.route.params.studentId = nextStudentId;
+  expect(oldSignal.aborted).toBe(true);
+  expect(f.data.value).toBeNull();
+  await flush();
+  expect(ctx.api.analysis).toHaveBeenLastCalledWith(nextStudentId, filters, expect.any(AbortSignal));
+  expect(f.data.value?.student.studentId).toBe(nextStudentId);
+  resolveOld(response());
+  await flush();
+  expect(f.data.value?.student.studentId).toBe(nextStudentId);
+  expect(f.error.value).toBe("");
+});
 it("有效范围读取在途时切为无效范围，取消旧读取且迟到结果不能挂回旧范围", async () => {
   let resolve!: (v: unknown) => void; ctx.api.analysis.mockImplementationOnce(() => new Promise(r => resolve = r)); const f = scope.run(useStudentAnalysis)!; await flush();
   const signal = ctx.api.analysis.mock.calls[0]![2] as AbortSignal; expect(signal.aborted).toBe(false);

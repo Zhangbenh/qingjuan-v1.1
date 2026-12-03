@@ -2,18 +2,9 @@
 import PageHeading from "../../../shared/components/PageHeading.vue";
 import LearningNavigation from "../LearningNavigation.vue";
 import { useStudentList } from "./list-flow";
-import { scoreBands, scoreTone } from "./score-bands";
-import type { RecentScore } from "./types";
+import { recentScoreLabel, scoreBands, scoreTone } from "./score-bands";
 
 const f = useStudentList();
-const emptyLabels = {
-  pending: "待阅",
-  unsubmitted: "未提交",
-  no_task: "暂无近期任务",
-};
-function scoreLabel(recent: RecentScore) {
-  return recent.status === "graded" ? `${recent.scoreRate}%` : emptyLabels[recent.status];
-}
 </script>
 
 <template>
@@ -65,7 +56,7 @@ function scoreLabel(recent: RecentScore) {
               data-testid="student-analysis-tile"
             >
               <strong class="student-name">{{ student.name }}</strong>
-              <span class="student-score">{{ scoreLabel(recent) }}</span>
+              <span class="student-score">{{ recentScoreLabel(recent) }}</span>
               <span v-if="recent.status === 'graded'" class="sample-size">{{ recent.gradedCount }} 份已阅</span>
             </router-link>
           </div>
