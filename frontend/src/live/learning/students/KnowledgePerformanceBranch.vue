@@ -31,6 +31,7 @@ const branches = computed(() => props.nodes.map(node => ({
           :data-tone="scoreTone(node.rate)"
           :data-node-id="node.nodeId"
           :aria-pressed="selected"
+          :aria-haspopup="kind === 'point' ? 'dialog' : undefined"
           @click="emit('select', node.nodeId)"
         >
           <span class="node-name">{{ kind === 'book' && subject ? `${subject} · ${node.name}` : node.name }}</span>

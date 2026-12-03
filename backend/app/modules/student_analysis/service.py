@@ -1,7 +1,9 @@
 """Read-only student performance, with historical identity and knowledge projections."""
 
+import json
 from datetime import datetime
 from decimal import Decimal
+from hashlib import sha256
 
 from ...errors import ApiError
 from ..analytics.service import number
@@ -188,3 +190,30 @@ class StudentAnalysisService:
             if filters.includeRecentLossPoints:
                 result["recentLossPoints"] = recent_loss_points(packet["recent_losses"])
             return result
+
+    def knowledge_answers(self, raw, student_id, point_id, filters):
+        with self.auth.authorized(raw, teacher=True) as (conn, actor, _):
+            packet = repository.knowledge_answers(conn, actor["id"], student_id, point_id, filters)
+            if not packet["visible_student"]:
+                raise ApiError("RESOURCE_NOT_FOUND")
+            key = str(point_id)
+            paper_items = {
+                item_id
+                for item_id, snapshot in packet["snapshots"].items()
+                if (frozen_nodes(snapshot) or {}).get(key, {}).get("nodeType") == "point"
+            }
+            matching = [item for item in packet["items"] if item["paperItemId"] in paper_items]
+            revision = sha256(json.dumps(matching, sort_keys=True).encode()).hexdigest()
+            offset = (filters.page - 1) * filters.pageSize
+            rows = matching[offset : offset + filters.pageSize]
+            for item in rows:
+                item["submittedAt"] = timestamp(datetime.fromisoformat(item["submittedAt"]))
+                item["score"] = number(item["score"])
+                item["fullScore"] = number(item["fullScore"])
+            return {
+                "items": rows,
+                "page": filters.page,
+                "pageSize": filters.pageSize,
+                "total": len(matching),
+                "revision": revision,
+            }

@@ -1,6 +1,6 @@
 # 青卷 API 错误码 V1
 
-日期：2026-11-17。错误定义来自 [OpenAPI](openapi.json)；逐接口允许的错误见 [接口参考](api-reference.md)。当前70项业务可用，识题A62—A66已归档并返回 `RECOGNITION_ARCHIVED`。旧识题错误码保留用于历史记录，见[归档说明](question-recognition-archive.md)。
+日期：2026-11-17。错误定义来自 [OpenAPI](openapi.json)；逐接口允许的错误见 [接口参考](api-reference.md)。当前71项业务可用，识题A62—A66已归档并返回 `RECOGNITION_ARCHIVED`。旧识题错误码保留用于历史记录，见[归档说明](question-recognition-archive.md)。
 
 ## 统一错误格式
 

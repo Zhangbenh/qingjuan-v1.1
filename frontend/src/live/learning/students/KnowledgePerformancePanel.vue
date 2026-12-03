@@ -11,7 +11,7 @@ const props = defineProps<{
   initialNodeId?: string;
   unclassifiedCount: number;
 }>();
-const emit = defineEmits<{ select: [nodeId: string] }>();
+const emit = defineEmits<{ select: [nodeId: string]; pointAnswers: [nodeId: string] }>();
 const canvas = ref<HTMLElement>();
 const track = ref<HTMLElement>();
 const bookFilter = ref("");
@@ -61,8 +61,10 @@ const selectedIds = computed(() => new Set(Object.values(path.value).map(node =>
 const revealId = computed(() => requestedNode.value?.nodeId ?? path.value.book?.nodeId);
 
 function select(nodeId: string) {
-  const leaf = firstLeaf(tree.value.byId.get(nodeId));
+  const node = tree.value.byId.get(nodeId);
+  const leaf = firstLeaf(node);
   if (leaf) emit("select", leaf.nodeId);
+  if (node?.nodeType === "point") emit("pointAnswers", nodeId);
 }
 
 function chooseBook(event: Event) {

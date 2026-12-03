@@ -36,12 +36,10 @@ class StudentFilters(Pagination):
         return value.strip() if isinstance(value, str) else value
 
 
-class PerformanceFilters(Pagination):
+class AnalysisScope(Pagination):
     subject: str = Field(min_length=1, max_length=64)
-    from_: TimeToken = Field(alias="from")
-    to: TimeToken
-    includeRecent: QueryBoolean = False
-    includeRecentLossPoints: QueryBoolean = False
+    from_: TimeToken | None = Field(default=None, alias="from")
+    to: TimeToken | None = None
 
     @field_validator("subject", mode="before")
     @classmethod
@@ -51,11 +49,35 @@ class PerformanceFilters(Pagination):
     @field_validator("from_", "to")
     @classmethod
     def valid_timestamp(cls, value):
-        datetime.fromisoformat(value)
+        if value is not None:
+            datetime.fromisoformat(value)
         return value
 
     @model_validator(mode="after")
     def ordered_range(self):
-        if datetime.fromisoformat(self.from_) >= datetime.fromisoformat(self.to):
+        if (self.from_ is None) != (self.to is None):
+            raise ValueError("from and to must be supplied together")
+        if (
+            self.from_
+            and self.to
+            and datetime.fromisoformat(self.from_) >= datetime.fromisoformat(self.to)
+        ):
             raise ValueError("to must follow from")
+        return self
+
+
+class PerformanceFilters(AnalysisScope):
+    from_: TimeToken = Field(alias="from")
+    to: TimeToken
+    includeRecent: QueryBoolean = False
+    includeRecentLossPoints: QueryBoolean = False
+
+
+class KnowledgeAnswerFilters(AnalysisScope):
+    mode: Literal["recent-losses", "all"]
+
+    @model_validator(mode="after")
+    def require_recent_range(self):
+        if self.mode == "recent-losses" and self.from_ is None:
+            raise ValueError("recent losses require a date range")
         return self

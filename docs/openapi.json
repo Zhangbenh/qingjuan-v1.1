@@ -3,7 +3,7 @@
   "info": {
     "title": "青卷 API 契约",
     "version": "1.0.0",
-    "description": "保留A01—A75共75个操作编号，其中70项可用。图片识题A62—A66共5项已归档并返回503 RECOGNITION_ARCHIVED。题库手工草稿和标准ZIP批量导入继续可用，班级与年级学情2项另行预留。"
+    "description": "保留A01—A76共76个操作编号，其中71项可用。图片识题A62—A66共5项已归档并返回503 RECOGNITION_ARCHIVED。题库手工草稿和标准ZIP批量导入继续可用，班级与年级学情2项另行预留。"
   },
   "servers": [
     {
@@ -7387,6 +7387,154 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StudentLearningAnalysis"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "no-store；二进制图片也使用private,no-store。"
+              },
+              "X-Trace-Id": {
+                "schema": {
+                  "$ref": "#/components/schemas/UUID"
+                },
+                "description": "服务器请求追踪编号。"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/CommonError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/CommonError403"
+          },
+          "422": {
+            "$ref": "#/components/responses/CommonError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/CommonError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/CommonError503"
+          },
+          "404": {
+            "$ref": "#/components/responses/CommonError404"
+          }
+        },
+        "x-error-codes": [
+          "SESSION_EXPIRED",
+          "SESSION_REQUIRED",
+          "SESSION_REVOKED",
+          "ACCOUNT_DISABLED",
+          "FORBIDDEN",
+          "RESOURCE_NOT_FOUND",
+          "VALIDATION_ERROR",
+          "INTERNAL_ERROR",
+          "DEPENDENCY_UNAVAILABLE"
+        ]
+      }
+    },
+    "/teacher/learning/students/{studentId}/knowledge/{pointId}/answers": {
+      "get": {
+        "operationId": "A76",
+        "summary": "读取学生在指定考点的跨试卷作答",
+        "description": "仅限教师本人发布任务中的目标学生。按当前学科和任务发布时间范围筛选，再依据卷内完整冻结快照的考点编号归类。recent-losses 沿用 A68 最近失分的统计口径，先按交卷时间取范围内最近 3 份至少有一题正式评分的已交答卷，再返回该考点的正式失分题次，包含已判失分的未作答。all 返回已交答卷中有实际作答的题次，包含待阅。同一道题在不同答卷中的作答分别列出。单题内容通过 A43 读取。",
+        "tags": [
+          "学生分析"
+        ],
+        "parameters": [
+          {
+            "name": "studentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            },
+            "description": "稳定学生编号；非任务快照姓名或学号。"
+          },
+          {
+            "name": "pointId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            },
+            "description": "卷内冻结的第四级考点编号。"
+          },
+          {
+            "name": "subject",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "description": "去首尾空白后精确匹配，一个学科。"
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "recent-losses",
+                "all"
+              ]
+            },
+            "description": "recent-losses 为近期失分题次，all 为实际作答题次。"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Timestamp"
+            },
+            "description": "UTC、Z结尾，任务发布时间起点（包含）。与 to 一同提供，recent-losses 必须提供。"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Timestamp"
+            },
+            "description": "UTC、Z结尾，任务发布时间终点（不包含），须晚于 from。与 from 同时省略仅适用于 all，表示全部时间。"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentKnowledgeAnswersPage"
                 }
               }
             },
@@ -19402,6 +19550,108 @@
         ],
         "description": "汇总和知识点覆盖完整筛选范围。items 按发布时间倒序、taskId 升序分页，原有趋势可使用该页数据并按时间正序绘制，未交或待阅为空值断点。recent 和 recentLossPoints 各自按需返回，使用同一筛选范围并独立于任务分页。所有业务数据共用一次读取快照，GET 不生成答案、评分或交卷。asOf 不作为跨请求版本。"
       },
+      "StudentKnowledgeAnswer": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "answerId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "taskId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "taskStudentId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "paperItemId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "taskTitle": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "submittedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "order": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "冻结答卷中的题号。"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Score"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "正式得分。待阅为 null，正式 0 分为 0。"
+          },
+          "fullScore": {
+            "$ref": "#/components/schemas/PositiveScore"
+          },
+          "hasAnswer": {
+            "type": "boolean",
+            "description": "学生在提交的答卷中是否实际作答。"
+          }
+        },
+        "required": [
+          "answerId",
+          "taskId",
+          "taskStudentId",
+          "paperItemId",
+          "taskTitle",
+          "submittedAt",
+          "order",
+          "score",
+          "fullScore",
+          "hasAnswer"
+        ],
+        "description": "某个考点的一次正式提交作答摘要。原题、作答正文、参考答案和解析由 A43 按需返回。"
+      },
+      "StudentKnowledgeAnswersPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudentKnowledgeAnswer"
+            },
+            "maxItems": 100
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "筛选范围内符合条件的作答题次。"
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "完整筛选结果按当前顺序计算的 SHA-256。分页改变时若完整结果相同，各页返回同一个 revision。匹配记录的顺序或返回内容变化时，该值随之变化。"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total",
+          "revision"
+        ],
+        "description": "跨试卷按交卷时间倒序排列，同一答卷内按题号排列。列表与总数使用同一次读取。"
+      },
       "MatchingQuestionCreateRequest": {
         "type": "object",
         "additionalProperties": false,
@@ -21031,10 +21281,10 @@
   "x-implementation-prerequisites": [
     "002已建立auth.sessions技术会话表并赋予应用最小会话权限，应用不读取infra迁移记录。",
     "002已保证updated_at严格递增，相关服务在同一事务维护子项变化对应的父记录更新时间及旧令牌比较。",
-    "当前70项业务操作执行适用的身份、对象权限、CSRF、状态和事务规则。A62—A66已归档并返回不可用错误。"
+    "当前71项业务操作执行适用的身份、对象权限、CSRF、状态和事务规则。A62—A66已归档并返回不可用错误。"
   ],
   "x-runtime-inventory": {
-    "available": 70,
+    "available": 71,
     "archivedOperationIds": [
       "A62",
       "A63",

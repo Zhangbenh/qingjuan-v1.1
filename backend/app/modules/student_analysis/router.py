@@ -2,7 +2,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Request
 
-from .schemas import PerformanceFilters, StudentFilters
+from .schemas import KnowledgeAnswerFilters, PerformanceFilters, StudentFilters
 
 
 def build_router(service, settings):
@@ -21,6 +21,15 @@ def build_router(service, settings):
             request.cookies.get(settings.cookie_name),
             studentId,
             PerformanceFilters.model_validate(dict(request.query_params)),
+        )
+
+    @router.get("/{studentId}/knowledge/{pointId}/answers", operation_id="A76")
+    def knowledge_answers(request: Request, studentId: UUID, pointId: UUID):
+        return service.knowledge_answers(
+            request.cookies.get(settings.cookie_name),
+            studentId,
+            pointId,
+            KnowledgeAnswerFilters.model_validate(dict(request.query_params)),
         )
 
     return router

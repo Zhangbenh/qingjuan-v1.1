@@ -72,7 +72,6 @@ watch(target, nodeId => {
   activeId.value = undefined;
 }, { immediate: true, flush: "post" });
 
-defineExpose({ reveal });
 </script>
 
 <template>
@@ -113,6 +112,7 @@ defineExpose({ reveal });
                 :style="{ '--depth': indentation[node.nodeType] }"
                 :aria-expanded="hasChildren ? expanded.has(node.nodeId) : undefined"
                 :aria-pressed="!hasChildren ? activeId === node.nodeId : undefined"
+                :aria-haspopup="node.nodeType === 'point' ? 'dialog' : undefined"
                 @click="activate(node.nodeId, hasChildren)"
               >
                 <span aria-hidden="true" class="tree-indicator" :class="{ 'has-children': hasChildren }"></span>

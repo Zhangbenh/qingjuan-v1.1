@@ -67,6 +67,12 @@ POLICIES = (
         "/teacher/learning/students/{studentId}",
         query="subject from to page pageSize includeRecent includeRecentLossPoints",
     ),
+    policy(
+        "A76",
+        "GET",
+        "/teacher/learning/students/{studentId}/knowledge/{pointId}/answers",
+        query="subject mode from to page pageSize",
+    ),
     policy("P01", "POST", "/pi/auth/login", body=True),
     policy("P02", "POST", "/pi/auth/logout"),
     policy("P03", "GET", "/pi/me"),

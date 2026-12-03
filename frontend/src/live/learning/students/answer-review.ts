@@ -18,7 +18,11 @@ export function isReviewLoss({ score, fullScore }: AnswerScore) {
 
 export function answerReviewStatus(answer: ReviewAnswer): AnswerReviewStatus {
   const values = Array.isArray(answer.answerContent) ? answer.answerContent : [answer.answerContent];
-  if (values.every(value => !value.trim())) return "unanswered";
+  return pointAnswerStatus({ ...answer, hasAnswer: values.some(value => !!value.trim()) });
+}
+
+export function pointAnswerStatus(answer: AnswerScore & { hasAnswer: boolean }): AnswerReviewStatus {
+  if (!answer.hasAnswer) return "unanswered";
   if (answer.score === null) return "pending";
   if (!isReviewLoss(answer)) return "correct";
   return answer.score === 0 ? "wrong" : "partial";

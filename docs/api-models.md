@@ -1,6 +1,6 @@
 # API 字段模型 V1
 
-日期：2026-11-17。由 [OpenAPI](openapi.json) 的字段定义整理；接口使用位置见 [接口参考](api-reference.md)。保留75个操作编号，当前70项可用，图片识题A62—A66共5项已归档。历史识题模型只供追溯，见[归档说明](question-recognition-archive.md)。
+日期：2026-11-17。由 [OpenAPI](openapi.json) 的字段定义整理；接口使用位置见 [接口参考](api-reference.md)。保留76个操作编号，当前71项可用，图片识题A62—A66共5项已归档。历史识题模型只供追溯，见[归档说明](question-recognition-archive.md)。
 
 固定对象均拒绝未知字段。必填与可空分别判断：字段可以“必填且可空”。数组和嵌套对象沿引用展开；额外跨字段、权限与状态规则仍须后端执行。
 
@@ -3882,6 +3882,39 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | `total` | integer | 是 | 最小 `0` |
 | `recent` | [StudentLearningRecent](api-models.md#studentlearningrecent) | 否 | 选填的近期完整已阅成绩，独立于任务明细分页。 |
 | `recentLossPoints` | 数组＜[StudentLearningRecentLossPoint](api-models.md#studentlearningrecentlosspoint)＞ | 否 | 最多项 `10`；仅请求 includeRecentLossPoints=true 时返回。先按交卷时间倒序、taskId 升序取筛选范围内最近 3 份至少有一题正式评分的已交答卷，再将其中正式失分的作答按考点汇总。按 lossCount 降序、lostScore 降序、nodeId 升序取前 10 个考点。无可归类的近期失分时返回空数组。 |
+
+未知字段：拒绝。
+
+## StudentKnowledgeAnswer
+
+某个考点的一次正式提交作答摘要。原题、作答正文、参考答案和解析由 A43 按需返回。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `answerId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `taskId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `taskStudentId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `paperItemId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `taskTitle` | string | 是 | 最短 `1`；最长 `200` |
+| `submittedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `order` | integer | 是 | 最小 `1`；冻结答卷中的题号。 |
+| `score` | [Score](api-models.md#score) 或 null | 是 | 正式得分。待阅为 null，正式 0 分为 0。 |
+| `fullScore` | [PositiveScore](api-models.md#positivescore) | 是 | 见引用模型及业务规则 |
+| `hasAnswer` | boolean | 是 | 学生在提交的答卷中是否实际作答。 |
+
+未知字段：拒绝。
+
+## StudentKnowledgeAnswersPage
+
+跨试卷按交卷时间倒序排列，同一答卷内按题号排列。列表与总数使用同一次读取。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `items` | 数组＜[StudentKnowledgeAnswer](api-models.md#studentknowledgeanswer)＞ | 是 | 最多项 `100` |
+| `page` | integer | 是 | 最小 `1` |
+| `pageSize` | integer | 是 | 最小 `1`；最大 `100` |
+| `total` | integer | 是 | 最小 `0`；筛选范围内符合条件的作答题次。 |
+| `revision` | string | 是 | 格式规则 `"^[0-9a-f]{64}$"`；完整筛选结果按当前顺序计算的 SHA-256。分页改变时若完整结果相同，各页返回同一个 revision。匹配记录的顺序或返回内容变化时，该值随之变化。 |
 
 未知字段：拒绝。
 

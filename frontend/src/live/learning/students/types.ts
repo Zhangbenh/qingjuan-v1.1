@@ -34,5 +34,43 @@ export interface StudentRecentLossPoint {
   lossCount: number;
   lostScore: number;
 }
+export type StudentPointAnswerMode = "recent-losses" | "all";
+export interface StudentPointAnswerFilters {
+  subject: string;
+  mode: StudentPointAnswerMode;
+  from?: string;
+  to?: string;
+  page: number;
+  pageSize: number;
+}
+export interface StudentPointAnswerTarget {
+  studentId: string;
+  pointId: string;
+  name: string;
+  path: string;
+  subject: string;
+  from: string;
+  to: string;
+  mode: StudentPointAnswerMode;
+}
+export interface StudentPointAnswer {
+  answerId: string;
+  taskId: string;
+  taskStudentId: string;
+  paperItemId: string;
+  taskTitle: string;
+  submittedAt: string;
+  order: number;
+  score: number | null;
+  fullScore: number;
+  hasAnswer: boolean;
+}
+export interface StudentPointAnswerPage {
+  revision: string;
+  items: StudentPointAnswer[];
+  page: number;
+  pageSize: number;
+  total: number;
+}
 export interface StudentKnowledgePerformance { nodeId: string; nodeType: "book" | "unit" | "lesson" | "point"; parentId: string | null; name: string; sortOrder: number; scoreSum: number; fullScoreSum: number; rate: number; answerCount: number; taskCount: number }
 export interface StudentLearningAnalysis { student: LearningStudent; scope: { studentId: string; subject: string; from: string; to: string }; asOf: string; stats: { assigned: number; submitted: number; pending: number; graded: number; averageRate: number | null }; recent: { averageRate: number | null; items: StudentRecentGrade[] }; recentLossPoints: StudentRecentLossPoint[]; knowledgeCoverage: { gradedAnswers: number; classifiedAnswers: number; unclassifiedAnswers: number; unclassifiedTasks: number }; knowledge: StudentKnowledgePerformance[]; items: StudentLearningTask[]; page: number; pageSize: number; total: number }

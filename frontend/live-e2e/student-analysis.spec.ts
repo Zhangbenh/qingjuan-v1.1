@@ -155,7 +155,7 @@ test("近期已阅趋势、全范围汇总与知识点不受明细分页影响",
   await page.screenshot({ path: "artifacts/student-analysis/profile-page2-1440.png", fullPage: true, animations: "disabled" });
 });
 
-test("近期失分点按考点归并，点击高亮知识目录并保留当前任务页", async ({ page }) => {
+test("近期失分点直达跨卷失分题，按题核对后留在原分析页", async ({ page }) => {
   await login(page);
   await page.goto(profilePath({ page: "2" }));
   await metrics(page);
@@ -177,14 +177,117 @@ test("近期失分点按考点归并，点击高亮知识目录并保留当前�
   await expect(losses.first()).toContainText(/13\s*分/);
   await expect(losses.first()).toContainText(/2\s*(?:道|题次)/);
   await expect(losses.last()).toContainText(pointB.name);
+  const originalURL = page.url();
   await losses.first().click();
-  const panel = page.getByTestId("student-learning-knowledge");
-  await expect(knowledgeRow(panel, "point", fixture.pointA)).toHaveAttribute("data-selected", "true");
+  const dialog = page.getByRole("dialog", { name: "近期失分题", exact: true });
+  const drawer = dialog.getByTestId("student-point-answers");
+  const questions = drawer.getByTestId("student-point-answer-row");
+  const tasks = drawer.getByTestId("student-point-answer-task");
+  const detail = drawer.getByTestId("student-point-answer-detail");
+  await expect(drawer).toBeVisible();
+  await expect(drawer).toContainText(pointA.name);
+  await expect(questions).toHaveCount(data.recentLossPoints[0].lossCount);
+  await expect(tasks).toHaveCount(2);
+  await expect(tasks.first()).toContainText("部分阅完多标签任务");
+  await expect(tasks.last()).toContainText("10分非百分任务");
+  await expect(detail).toContainText("保留题干原文与换行");
+  await expect(detail).toContainText("保留的学生答案");
+  await expect(detail).toContainText("原样参考答案");
+  await expect(detail).toContainText(/2\s*\/\s*5\s*分/);
+  await expect(detail).toContainText("按实验条件与记录评分。");
+  await questions.last().click();
+  await expect(detail).toContainText(/10\s*\/\s*20\s*分/);
+  await expect(drawer.getByRole("button", { name: "确认评分", exact: true })).toHaveCount(0);
   await expect(page.getByTestId("student-answer-inspector")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(originalURL);
+  await expect(losses.first()).toBeInViewport();
   await expect(taskRow(page, fixture.partialTask)).toBeVisible();
+});
+
+test("具体考点的全部作答保留跨卷记录，可在当前日期与全部时间间切换", async ({ page }) => {
+  await login(page);
+  await page.goto(profilePath({ page: "2" }));
+  await metrics(page);
+  const data = await analysis(page, { page: "2" });
+  const point = data.knowledge.find((row: any) => row.nodeId === fixture.pointA);
+  const lesson = data.knowledge.find((row: any) => row.nodeId === point.parentId);
+  const panel = page.getByTestId("student-learning-knowledge");
+  const unitRow = knowledgeRow(panel, "unit", lesson.parentId);
+  const lessonRow = knowledgeRow(panel, "lesson", lesson.nodeId);
+  const pointRow = knowledgeRow(panel, "point", point.nodeId);
+  await knowledgeToggle(unitRow).click();
+  await knowledgeToggle(lessonRow).click();
+  await knowledgeToggle(pointRow).click();
+
+  const dialog = page.getByRole("dialog", { name: "考点作答记录", exact: true });
+  const drawer = dialog.getByTestId("student-point-answers");
+  const questions = drawer.getByTestId("student-point-answer-row");
+  const tasks = drawer.getByTestId("student-point-answer-task");
+  const task = (title: string) => tasks.filter({ hasText: title });
+  const detail = drawer.getByTestId("student-point-answer-detail");
+  const allTime = drawer.getByRole("button", { name: "全部时间", exact: true });
+  const currentTime = drawer.getByRole("button", { name: "当前时间范围", exact: true });
+  const currentAttempt = task("10分非百分任务");
+  const outsideAttempt = task("90天范围外任务");
+
+  await expect(questions).toHaveCount(4);
+  await expect(tasks).toHaveCount(3);
+  await expect(outsideAttempt).toHaveCount(0);
+  await expect(drawer).not.toContainText(/旧标签零分任务|未交练习|乙教师独立任务/);
+  await task("部分阅完多标签任务").getByTestId("student-point-answer-row").last().click();
+  await expect(detail).toContainText("待阅");
+  await task("90分历史任务").getByTestId("student-point-answer-row").click();
+  await expect(detail).toContainText("先核对作答中的关键观察，再对照评分依据。");
+
+  await allTime.click();
+  await expect(questions).toHaveCount(5);
+  await expect(tasks).toHaveCount(4);
+  await outsideAttempt.getByTestId("student-point-answer-row").click();
+  await expect(detail).toContainText(/20\s*\/\s*20\s*分/);
+  await currentAttempt.getByTestId("student-point-answer-row").click();
+  await expect(detail).toContainText(/10\s*\/\s*20\s*分/);
+  await currentTime.click();
+  await expect(questions).toHaveCount(4);
+  await expect(outsideAttempt).toHaveCount(0);
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(pointRow).toBeInViewport();
+  await expect(knowledgeToggle(unitRow)).toHaveAttribute("aria-expanded", "true");
   const query = new URL(page.url()).searchParams;
   expect(query.get("page")).toBe("2");
-  expect(query.get("knowledgeNode")).toBe(fixture.pointA);
+  expect(Date.parse(query.get("from") ?? "")).toBe(Date.parse(fixture.from));
+  expect(Date.parse(query.get("to") ?? "")).toBe(Date.parse(fixture.to));
+});
+
+test("翻页时失分集合发生变化会重新读取首批", async ({ page }) => {
+  await login(page);
+  await page.goto(profilePath());
+  await metrics(page);
+  const requests: string[] = [];
+  await page.route(/\/knowledge\/[^/]+\/answers\?/, async route => {
+    const requested = new URL(route.request().url()).searchParams.get("page")!;
+    requests.push(requested);
+    if (requests.length === 1) {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...await response.json(), total: 31 } });
+    } else if (requested === "2") {
+      await route.fulfill({ json: { items: [], page: 2, pageSize: 30, total: 2, revision: "a".repeat(64) } });
+    } else {
+      await route.continue();
+    }
+  });
+  await page.getByRole("button", { name: "近期失分点", exact: true }).click();
+  await page.getByTestId("student-recent-loss-point").first().click();
+  const drawer = page.getByTestId("student-point-answers");
+  const more = drawer.getByRole("button", { name: "加载更多", exact: true });
+  await more.click();
+  await expect(drawer.getByTestId("student-point-answer-detail")).toContainText("保留的学生答案");
+  await expect(drawer.getByTestId("student-point-answer-row")).toHaveCount(2);
+  await expect(more).toHaveCount(0);
+  expect(requests).toEqual(["1", "2", "1"]);
 });
 
 test("学科与北京时间日期筛选按发布时间，90与50得分率等权得到70", async ({ page }) => {
@@ -218,7 +321,7 @@ test("学科与北京时间日期筛选按发布时间，90与50得分率等权�
   await expect(subject).toBeVisible();
 });
 
-test("分层成绩表默认只看单元，优先复习定位考点并同步导图", async ({ page }) => {
+test("薄弱考点直接显示原题，分层成绩表与导图仍可联动", async ({ page }) => {
   await login(page);
   let reads = 0;
   page.on("request", request => { if (new URL(request.url()).pathname === endpoint()) reads++; });
@@ -252,7 +355,28 @@ test("分层成绩表默认只看单元，优先复习定位考点并同步导�
   await expect(lessonRow).toHaveCount(0);
   await expect(pointRow).toHaveCount(0);
 
-  await page.getByTestId("student-review-point").filter({ hasText: point.name }).click();
+  const originalURL = page.url();
+  const weakPoint = page.getByTestId("student-review-point").filter({ hasText: point.name });
+  await weakPoint.click();
+  const pointDrawer = page.getByRole("dialog", { name: "考点作答记录", exact: true });
+  const detail = pointDrawer.getByTestId("student-point-answer-detail");
+  await expect(pointDrawer).toContainText(point.name);
+  await expect(detail).toContainText("保留题干原文与换行");
+  await expect(detail).toContainText(/2\s*\/\s*5\s*分/);
+  await expect(page).toHaveURL(originalURL);
+  await page.keyboard.press("Escape");
+  await expect(pointDrawer).toBeHidden();
+  await expect(page).toHaveURL(originalURL);
+  await expect(weakPoint).toBeInViewport();
+  await expect(knowledgeToggle(unitRow)).toHaveAttribute("aria-expanded", "false");
+  await expect(pointRow).toHaveCount(0);
+
+  await knowledgeToggle(unitRow).click();
+  await expect(knowledgeToggle(lessonRow)).toHaveAttribute("aria-expanded", "true");
+  await knowledgeToggle(pointRow).click();
+  await expect(pointDrawer).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(pointDrawer).toBeHidden();
   await expect(knowledgeToggle(unitRow)).toHaveAttribute("aria-expanded", "true");
   await expect(knowledgeToggle(lessonRow)).toHaveAttribute("aria-expanded", "true");
   await expect(pointRow).toHaveAttribute("data-selected", "true");
@@ -352,6 +476,11 @@ test("旧知识点书签恢复分层表，弹窗导图支持缩放拖动及册�
   await node(1, 20).click();
   await expect(node(1, 20)).toHaveAttribute("aria-pressed", "true");
   await node(3, 20).click();
+  const pointDrawer = page.getByRole("dialog", { name: "考点作答记录", exact: true });
+  await expect(pointDrawer).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(pointDrawer).toBeHidden();
+  await expect(dialog).toBeVisible();
   await expect(node(2, 20)).toHaveAttribute("aria-pressed", "true");
   await expect(node(3, 20)).toHaveAttribute("aria-pressed", "true");
   expect(new URL(page.url()).searchParams.get("page")).toBe("2");

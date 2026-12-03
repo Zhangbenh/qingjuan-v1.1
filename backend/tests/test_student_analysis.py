@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from app.main import create_app
 
 from .dashboard_support import historical_task
-from .grading_support import grading_rows, save_draft
+from .grading_support import answer_detail, confirm_grade, grading_rows, save_draft
 from .knowledge_support import POINT_A, POINT_B, POINT_C, kid, seed_legacy_browser_paper
 from .paper_support import create_paper, new_item
 from .question_support import question_payload
@@ -285,14 +285,23 @@ def item_for_points(*points, kind="essay", order=1, full_score=5):
     return new_item(kind, order=order, score=full_score, content=content)
 
 
+def point_answers(client, student, point, **params):
+    url = API + BASE + f"/{student}/knowledge/{point}/answers"
+    response = client.get(url, params=params)
+    assert response.status_code == 200, response.text
+    assert response.headers["cache-control"] == "no-store"
+    assert_contract(response, "StudentKnowledgeAnswersPage")
+    return response.json()
+
+
 def test_recent_loss_points_aggregate_frozen_points_in_scope_independent_of_task_page(
     client, records, database, settings
 ):
     login(client)
     student = records["student"]
-    published(client, records, database, items=[item_for_points(POINT_C)], scores=[0])
+    fourth, _ = published(client, records, database, items=[item_for_points(POINT_C)], scores=[0])
     published(client, records, database, items=[item_for_points(POINT_C)], scores=[5])
-    published(
+    partial, _ = published(
         client,
         records,
         database,
@@ -344,6 +353,8 @@ def test_recent_loss_points_aggregate_frozen_points_in_scope_independent_of_task
         other_paper = create_paper(other_teacher, [item_for_points(POINT_C)])["paper"]
         other_task, _ = publish_ok(other_teacher, other_paper, [records["class_a"]])
         seed_recipient_answers(database, other_task, other_paper, submitted_scores={student: [0]})
+        other_answers = point_answers(other_teacher, student, POINT_C, mode="all", subject="科学")
+        assert [item["taskId"] for item in other_answers["items"]] == [other_task["taskId"]]
 
     first = analysis(client, student, pageSize=1, includeRecentLossPoints="true")
     last = analysis(client, student, page=6, pageSize=1, includeRecentLossPoints="true")
@@ -358,6 +369,31 @@ def test_recent_loss_points_aggregate_frozen_points_in_scope_independent_of_task
     assert {row["nodeId"] for row in first["recentLossPoints"]} <= {
         node["nodeId"] for node in first["knowledge"] if node["nodeType"] == "point"
     }
+    params = RANGE | {"mode": "recent-losses"}
+    for point in first["recentLossPoints"]:
+        answers = point_answers(client, student, point["nodeId"], **params)
+        assert answers["total"] == point["lossCount"]
+        assert (
+            sum(item["fullScore"] - item["score"] for item in answers["items"])
+            == (point["lostScore"])
+        )
+        assert answers["items"][0]["taskId"] == recent["taskId"]
+        part = point_answers(client, student, point["nodeId"], **params, page=2, pageSize=1)
+        assert part["items"] == answers["items"][1:2]
+        assert part["total"] == answers["total"]
+        assert part["revision"] == answers["revision"]
+        if point["nodeId"] == str(POINT_B):
+            assert any(not row["hasAnswer"] for row in answers["items"])
+    assert point_answers(client, student, POINT_C, **params)["total"] == 0
+    scoped_answers = point_answers(client, student, POINT_C, **RANGE, mode="all")
+    all_answers = point_answers(client, student, POINT_C, mode="all", subject="科学")
+    assert all_answers["total"] == scoped_answers["total"] + 1
+    assert scoped_answers["total"] == 4
+    assert all(item["hasAnswer"] for item in all_answers["items"])
+    task_ids = {item["taskId"] for item in all_answers["items"]}
+    assert {pending["taskId"], fourth["taskId"], out_of_range["taskId"]} <= task_ids
+    assert not {math_task["taskId"], other_task["taskId"]} & task_ids
+    assert any(item["score"] is None for item in all_answers["items"])
     disabled = analysis(client, student, includeRecent="true", includeRecentLossPoints="false")
     assert "recentLossPoints" not in disabled and "recent" in disabled
     assert (
@@ -374,6 +410,46 @@ def test_recent_loss_points_aggregate_frozen_points_in_scope_independent_of_task
     with_legacy = analysis(client, student, includeRecentLossPoints="true")
     assert with_legacy["knowledgeCoverage"]["unclassifiedAnswers"] == 1
     assert with_legacy["recentLossPoints"] == first["recentLossPoints"]
+
+    before = point_answers(client, student, POINT_A, **params)
+    target = next(item for item in before["items"] if item["taskId"] == partial["taskId"])
+    detail = answer_detail(client, partial, target["answerId"])
+    changed = confirm_grade(client, partial, target["answerId"], 5, version=detail["version"])
+    assert changed.status_code == 200, changed.text
+    after = point_answers(client, student, POINT_A, **params)
+    assert after["total"] == before["total"] - 1
+    assert after["revision"] != before["revision"]
+
+
+def test_knowledge_answer_permissions_and_filters(client, records, settings):
+    def url(student):
+        return API + BASE + f"/{student}/knowledge/{POINT_A}/answers"
+
+    student = records["student"]
+    params = {"subject": "科学", "mode": "all"}
+    assert client.get(url(student), params=params).status_code == 401
+    with student_client(settings) as student_session:
+        assert student_session.get(url(student), params=params).status_code == 403
+
+    login(client)
+    assert client.get(url(uuid4()), params=params).status_code == 404
+    for invalid in (
+        params | {"mode": "recent-losses"},
+        params | {"from": RANGE["from"]},
+        params | {"to": RANGE["to"]},
+        params | {"from": RANGE["to"], "to": RANGE["from"]},
+        params | {"mode": "other"},
+        params | {"pageSize": 101},
+        params | {"answerId": str(uuid4())},
+    ):
+        assert client.get(url(student), params=invalid).status_code == 422
+    empty = point_answers(client, student, POINT_A, **params)
+    assert {key: value for key, value in empty.items() if key != "revision"} == {
+        "items": [],
+        "total": 0,
+        "page": 1,
+        "pageSize": 20,
+    }
 
 
 def test_recent_loss_points_keep_only_ten_ranked_distinct_points(client, records, database):

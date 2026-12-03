@@ -1,0 +1,5 @@
+[data-status="correct"] { --status-color: #216145; --status-background: #e6f3eb; }
+[data-status="wrong"] { --status-color: #9f3131; --status-background: #faece9; }
+[data-status="partial"] { --status-color: #82541e; --status-background: #fcf0db; }
+[data-status="unanswered"] { --status-color: #576773; --status-background: #e7ecef; }
+[data-status="pending"] { --status-color: #365d84; --status-background: #e9f2fb; }

@@ -1,6 +1,6 @@
 # 青卷 API 请求与返回字段参考 V1
 
-日期：2026-11-17。保留**75个操作编号**，其中**70项当前可用**，**图片识题A62—A66共5项已归档**；另有班级与年级2个学情接口预留。归档接口当前只返回统一不可用错误，原请求模型用于追溯，见[归档说明](question-recognition-archive.md)。
+日期：2026-11-17。保留**76个操作编号**，其中**71项当前可用**，**图片识题A62—A66共5项已归档**；另有班级与年级2个学情接口预留。归档接口当前只返回统一不可用错误，原请求模型用于追溯，见[归档说明](question-recognition-archive.md)。
 
 - [接口清单与业务规则](api-contract.md)
 - [全部字段模型](api-models.md)
@@ -107,6 +107,7 @@
 | [A73](#a73) | GET | `/teacher/questions/catalog` | 读取本人题库已关联的知识点 |
 | [A74](#a74) | GET | `/teacher/tasks/{taskId}/analysis/questions/{paperItemId}/respondents` | 读取逐题作答分组名单 |
 | [A75](#a75) | GET | `/student/tasks/{taskId}/submission-status` | 核对本人收卷状态 |
+| [A76](#a76) | GET | `/teacher/learning/students/{studentId}/knowledge/{pointId}/answers` | 读取学生在指定考点的跨试卷作答 |
 
 ## A01
 
@@ -2369,6 +2370,39 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 | HTTP | 模型或内容 | 说明 |
 | --- | --- | --- |
 | 200 | [StudentSubmissionStatus](api-models.md#studentsubmissionstatus) | 成功 |
+
+本接口业务错误：`FORBIDDEN`、`RESOURCE_NOT_FOUND`、`VALIDATION_ERROR`。
+
+声明的错误HTTP状态：401、403、404、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A76
+
+**读取学生在指定考点的跨试卷作答**　`GET /api/v1/teacher/learning/students/{studentId}/knowledge/{pointId}/answers`
+
+仅限教师本人发布任务中的目标学生。按当前学科和任务发布时间范围筛选，再依据卷内完整冻结快照的考点编号归类。recent-losses 沿用 A68 最近失分的统计口径，先按交卷时间取范围内最近 3 份至少有一题正式评分的已交答卷，再返回该考点的正式失分题次，包含已判失分的未作答。all 返回已交答卷中有实际作答的题次，包含待阅。同一道题在不同答卷中的作答分别列出。单题内容通过 A43 读取。
+
+会话：须有效登录，并按对象范围检查权限。
+
+参数：
+
+| 名称 | 位置 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- | --- |
+| `studentId` | path | [UUID](api-models.md#uuid) | 是 | 稳定学生编号；非任务快照姓名或学号。 |
+| `pointId` | path | [UUID](api-models.md#uuid) | 是 | 卷内冻结的第四级考点编号。 |
+| `subject` | query | string | 是 | 最短 `1`；最长 `64`；去首尾空白后精确匹配，一个学科。 |
+| `mode` | query | string | 是 | 取值 `["recent-losses","all"]`；recent-losses 为近期失分题次，all 为实际作答题次。 |
+| `from` | query | [Timestamp](api-models.md#timestamp) | 否 | UTC、Z结尾，任务发布时间起点（包含）。与 to 一同提供，recent-losses 必须提供。 |
+| `to` | query | [Timestamp](api-models.md#timestamp) | 否 | UTC、Z结尾，任务发布时间终点（不包含），须晚于 from。与 from 同时省略仅适用于 all，表示全部时间。 |
+| `page` | query | integer | 否 | 默认 `1`；最小 `1` |
+| `pageSize` | query | integer | 否 | 默认 `20`；最小 `1`；最大 `100` |
+
+请求体：无。
+
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 200 | [StudentKnowledgeAnswersPage](api-models.md#studentknowledgeanswerspage) | 成功 |
 
 本接口业务错误：`FORBIDDEN`、`RESOURCE_NOT_FOUND`、`VALIDATION_ERROR`。
 

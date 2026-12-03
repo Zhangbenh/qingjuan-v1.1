@@ -2,13 +2,32 @@ import { LiveApiError } from "../../http";
 import { validId } from "../../papers/model";
 import { timeToken } from "../../tasks/model";
 import { compareInstants, sameInstant } from "../../tasks/timing";
-import type { LearningClass, LearningClassOption, LearningStudent, LearningStudentClassPage, LearningStudentPage, StudentAnalysisFilters, StudentFilters, StudentKnowledgePerformance, StudentLearningAnalysis, StudentLearningTask } from "./types";
+import type { LearningClass, LearningClassOption, LearningStudent, LearningStudentClassPage, LearningStudentPage, StudentAnalysisFilters, StudentFilters, StudentKnowledgePerformance, StudentLearningAnalysis, StudentLearningTask, StudentPointAnswerFilters, StudentPointAnswerPage } from "./types";
 export function invalidStudentAnalysis(): never { throw new LiveApiError(200, "INVALID_RESPONSE", "学生分析数据不完整、统计不一致或对象不匹配，请重新读取核对。"); }
 const integer = (value: unknown, minimum = 0, maximum = Number.MAX_SAFE_INTEGER): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= minimum && value <= maximum;
 const words = (value: unknown, minimum = 1, maximum = 200): value is string => typeof value === "string" && Array.from(value).length >= minimum && Array.from(value).length <= maximum;
 const number = (value: unknown, positive = false): value is number => typeof value === "number" && Number.isFinite(value) && value >= (positive ? .01 : 0) && Math.abs(value * 100 - Math.round(value * 100)) < Math.max(.00001, Math.abs(value) * Number.EPSILON * 200);
 const percent = (value: unknown): value is number => number(value) && value <= 100;
 function only(value: unknown, keys: string[]) { if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).some(key => !keys.includes(key))) invalidStudentAnalysis(); }
+export function assertPointAnswerPage(value: unknown, filters: StudentPointAnswerFilters): asserts value is StudentPointAnswerPage {
+  only(value, ["items", "page", "pageSize", "total", "revision"]);
+  const result = value as StudentPointAnswerPage;
+  if (result.page !== filters.page || result.pageSize !== filters.pageSize || !integer(result.total) ||
+      typeof result.revision !== "string" || !/^[a-f0-9]{64}$/.test(result.revision) ||
+      !Array.isArray(result.items) || result.items.length > result.pageSize || result.items.length > result.total)
+    invalidStudentAnalysis();
+  const ids = new Set<string>();
+  for (const item of result.items) {
+    only(item, ["answerId", "taskId", "taskStudentId", "paperItemId", "taskTitle", "submittedAt", "order", "score", "fullScore", "hasAnswer"]);
+    if (![item.answerId, item.taskId, item.taskStudentId, item.paperItemId].every(validId) || ids.has(item.answerId) ||
+        !words(item.taskTitle, 1, 200) || !timeToken(item.submittedAt) || !integer(item.order, 1) ||
+        !number(item.fullScore, true) || (item.score !== null && (!number(item.score) || item.score > item.fullScore)) ||
+        typeof item.hasAnswer !== "boolean" ||
+        (filters.mode === "all" ? !item.hasAnswer : item.score === null || item.score >= item.fullScore))
+      invalidStudentAnalysis();
+    ids.add(item.answerId);
+  }
+}
 function classroom(value: LearningClass) { only(value, ["classId", "name", "schoolYear", "gradeLevel"]); if (!validId(value.classId) || !words(value.name, 1, 80) || !/^\d{4}-\d{4}$/.test(value.schoolYear) || Number(value.schoolYear.slice(5)) !== Number(value.schoolYear.slice(0, 4)) + 1 || !integer(value.gradeLevel, 1, 12)) invalidStudentAnalysis(); }
 function classOption({ current, historical, ...item }: LearningClassOption) {
   classroom(item);

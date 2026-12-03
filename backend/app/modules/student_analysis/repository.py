@@ -1,5 +1,6 @@
 """One business statement per response: authorization scope and results share a snapshot."""
 
+from ..analytics.repository import UNANSWERED
 from ..tasks.repository import page_offset
 
 # Actor is already authenticated. Current visibility grants identity selection,
@@ -197,10 +198,7 @@ def class_cards(conn, actor_id, filters):
     ).fetchone()
 
 
-def performance(conn, actor_id, student_id, filters):
-    return conn.execute(
-        CANDIDATES
-        + """, target AS (SELECT * FROM candidates WHERE student_id=%s), scoped AS (
+ANALYSIS_SCOPE = """, target AS (SELECT * FROM candidates WHERE student_id=%s), scoped AS (
           SELECT t.id AS task_id,t.title,t.paper_id,t.published_at,p.title AS paper_title,p.subject,
           s.id AS task_student_id,s.student_id,s.student_name_snapshot,s.student_number_snapshot,
           s.class_id,s.class_name_snapshot,s.school_year_snapshot,s.grade_level_snapshot,
@@ -208,8 +206,39 @@ def performance(conn, actor_id, student_id, filters):
           FROM public.tasks t JOIN public.task_students s ON s.task_id=t.id
           JOIN public.papers p ON p.id=t.paper_id CROSS JOIN actor a
           WHERE t.published_by=a.id AND s.student_id=(SELECT student_id FROM target)
-            AND p.subject=%s AND t.published_at>=%s AND t.published_at<%s
-        ), paper_metrics AS (
+            AND p.subject=%s
+            AND t.published_at>=coalesce(%s::timestamptz,'-infinity')
+            AND t.published_at<coalesce(%s::timestamptz,'infinity')
+        ), answers AS (
+          SELECT a.id,a.task_student_id,a.paper_item_id,a.score,s.task_id,s.published_at,s.submitted_at,
+          i.sort_order,i.score AS full_score,i.question_snapshot->'knowledge_snapshot' AS knowledge
+          FROM scoped s JOIN public.answer_records a ON a.task_student_id=s.task_student_id
+          JOIN public.paper_items i ON i.id=a.paper_item_id AND i.paper_id=s.paper_id
+          WHERE s.status='submitted'
+        )
+"""
+
+RECENT_LOSS_ANSWERS = """, recent_scored_submissions AS (
+          SELECT task_student_id FROM answers WHERE %s AND score IS NOT NULL
+          GROUP BY task_student_id,submitted_at,task_id
+          ORDER BY submitted_at DESC,task_id LIMIT 3
+        ), recent_loss_answers AS (
+          SELECT a.* FROM recent_scored_submissions s JOIN answers a USING (task_student_id)
+          WHERE a.score<a.full_score
+        )
+"""
+
+
+def analysis_args(actor_id, student_id, filters):
+    return (actor_id, student_id, filters.subject, filters.from_, filters.to)
+
+
+def performance(conn, actor_id, student_id, filters):
+    return conn.execute(
+        CANDIDATES
+        + ANALYSIS_SCOPE
+        + RECENT_LOSS_ANSWERS
+        + """, paper_metrics AS (
           SELECT i.paper_id,count(*)::int AS question_count,sum(i.score) AS full_score
           FROM public.paper_items i JOIN (SELECT DISTINCT paper_id FROM scoped) p ON p.paper_id=i.paper_id
           GROUP BY i.paper_id
@@ -218,12 +247,6 @@ def performance(conn, actor_id, student_id, filters):
           i.question_snapshot->'knowledge_snapshot' AS knowledge,s.published_at,s.task_id
           FROM scoped s JOIN public.paper_items i ON i.paper_id=s.paper_id
           ORDER BY i.id,s.published_at DESC,s.task_id
-        ), answers AS (
-          SELECT a.id,a.task_student_id,a.paper_item_id,a.score,s.task_id,s.published_at,
-          i.sort_order,i.score AS full_score,i.question_snapshot->'knowledge_snapshot' AS knowledge
-          FROM scoped s JOIN public.answer_records a ON a.task_student_id=s.task_student_id
-          JOIN public.paper_items i ON i.id=a.paper_item_id AND i.paper_id=s.paper_id
-          WHERE s.status='submitted'
         ), counts AS (
           SELECT task_student_id,count(*)::int AS answer_count,count(score)::int AS graded_count,
           sum(score) AS score_sum FROM answers GROUP BY task_student_id
@@ -240,13 +263,9 @@ def performance(conn, actor_id, student_id, filters):
           SELECT task_id,title,published_at,total_score,full_score
           FROM prepared WHERE %s AND grading_status='graded'
           ORDER BY published_at DESC,task_id LIMIT 6
-        ), recent_scored_submissions AS (
-          SELECT task_student_id FROM prepared WHERE %s AND graded_count>0
-          ORDER BY submitted_at DESC,task_id LIMIT 3
         ), recent_losses AS (
           SELECT a.knowledge,count(*)::int AS loss_count,sum(a.full_score-a.score) AS lost_score
-          FROM recent_scored_submissions s JOIN answers a USING (task_student_id)
-          WHERE a.score<a.full_score
+          FROM recent_loss_answers a
           GROUP BY a.knowledge
         ), knowledge_items AS (
           SELECT paper_item_id,sort_order,knowledge,count(*)::int AS answer_count,
@@ -293,14 +312,51 @@ def performance(conn, actor_id, student_id, filters):
             FROM knowledge_items),'[]'::jsonb) AS knowledge_items
         """,
         (
-            actor_id,
-            student_id,
-            filters.subject,
-            filters.from_,
-            filters.to,
-            filters.includeRecent,
+            *analysis_args(actor_id, student_id, filters),
             filters.includeRecentLossPoints,
+            filters.includeRecent,
             filters.pageSize,
             page_offset(filters),
         ),
+    ).fetchone()
+
+
+def knowledge_answers(conn, actor_id, student_id, point_id, filters):
+    recent = filters.mode == "recent-losses"
+    scope = CANDIDATES + ANALYSIS_SCOPE
+    params = analysis_args(actor_id, student_id, filters)
+    if recent:
+        scope += RECENT_LOSS_ANSWERS
+        params += (True,)
+    source = "recent_loss_answers" if recent else "answers"
+
+    # Use the point ID as a prefilter. The service validates the complete frozen
+    # hierarchy once per paper item before counting or paging the results.
+    return conn.execute(
+        scope
+        + f""", point_candidates AS (
+          SELECT q.*,s.title,NOT {UNANSWERED} AS has_answer
+          FROM {source} q JOIN scoped s USING (task_student_id)
+          JOIN public.answer_records a ON a.id=q.id
+          WHERE EXISTS (
+            SELECT 1 FROM jsonb_array_elements_text(
+              CASE WHEN jsonb_typeof(q.knowledge->'knowledgePointIds')='array'
+              THEN q.knowledge->'knowledgePointIds' ELSE '[]'::jsonb END
+            ) point(id) WHERE lower(translate(replace(replace(point.id,'urn:',''),'uuid:',''),
+              '{{}}-',''))=%s
+          )
+        ), matching AS (
+          SELECT * FROM point_candidates WHERE %s OR has_answer
+        )
+        SELECT EXISTS(SELECT 1 FROM target) AS visible_student,
+          coalesce((SELECT jsonb_object_agg(paper_item_id,knowledge)
+            FROM (SELECT DISTINCT ON(paper_item_id) paper_item_id,knowledge
+              FROM matching ORDER BY paper_item_id) snapshots),'{{}}'::jsonb) AS snapshots,
+          coalesce((SELECT jsonb_agg(jsonb_build_object(
+            'answerId',id,'taskId',task_id,'taskStudentId',task_student_id,
+            'paperItemId',paper_item_id,'taskTitle',title,'submittedAt',submitted_at,
+            'order',sort_order,'score',score::text,'fullScore',full_score::text,'hasAnswer',has_answer)
+            ORDER BY submitted_at DESC,task_id,sort_order,id) FROM matching),'[]'::jsonb) AS items
+        """,
+        (*params, point_id.hex, recent),
     ).fetchone()

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from "vue";
+import { computed, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 import { formatBeijing } from "../../tasks/timing";
 import { answerLabels } from "../../tasks/model";
 import { useStudentAnalysis } from "./flow";
@@ -8,7 +9,11 @@ import LineChart from "./LineChart.vue";
 import KnowledgePerformancePanel from "./KnowledgePerformancePanel.vue";
 import KnowledgePerformanceTable from "./KnowledgePerformanceTable.vue";
 import StudentAnswerInspector from "./StudentAnswerInspector.vue";
+import StudentPointAnswerDrawer from "./StudentPointAnswerDrawer.vue";
+import { ancestorNames } from "./knowledge-performance";
+import type { StudentPointAnswerMode, StudentPointAnswerTarget } from "./types";
 const f = useStudentAnalysis();
+const route = useRoute();
 const percent = (value: number | null) => value === null ? '—' : `${value}%`;
 const student = computed(() => f.data.value?.student);
 const classroom = computed(() => student.value?.currentClass ?? student.value?.historicalClass);
@@ -22,8 +27,8 @@ const showingLossPoints = computed(() => reviewView.value === "losses");
 const reviewItems = computed(() => showingLossPoints.value
   ? f.reviewLossPoints.value.map(point => ({ ...point, score: `失分 ${point.lostScore} 分`, detail: `${point.lossCount} 题次失分` }))
   : f.reviewFocus.value.map(point => ({ ...point, score: `${point.rate}%`, detail: `已评 ${point.answerCount} 题次` })));
-const knowledgeTable = ref<InstanceType<typeof KnowledgePerformanceTable> | null>(null);
 const knowledgeMapOpen = ref(false);
+const pointAnswerTarget = ref<StudentPointAnswerTarget | null>(null);
 const initialKnowledgeNode = computed(() => {
   const scope = f.location.value;
   return scope.knowledgeNode || (scope.knowledgeView !== "unit" || scope.knowledgePage > 1 ? f.knowledgeNode.value : undefined);
@@ -31,12 +36,27 @@ const initialKnowledgeNode = computed(() => {
 async function applyFilters() {
   if (await f.search()) filterExpanded.value = false;
 }
-async function focusReviewPoint(nodeId: string) {
-  await f.selectKnowledge(nodeId);
-  await nextTick();
-  await knowledgeTable.value?.reveal(nodeId);
-  document.getElementById("student-knowledge-performance")?.scrollIntoView({ block: "start" });
+function openPointAnswers(pointId: string, mode: StudentPointAnswerMode) {
+  const data = f.data.value;
+  const node = data?.knowledge.find(node => node.nodeId === pointId && node.nodeType === "point");
+  if (!data || !node || mustChooseScope.value) return;
+  pointAnswerTarget.value = {
+    ...data.scope,
+    pointId,
+    name: node.name,
+    path: ancestorNames(data.knowledge, node).join(" / "),
+    mode,
+  };
 }
+function selectTablePoint(nodeId: string) {
+  void f.selectKnowledge(nodeId);
+  openPointAnswers(nodeId, "all");
+}
+watch(
+  [() => route.params.studentId, () => f.location.value.subject, () => f.location.value.from, () => f.location.value.to],
+  () => { pointAnswerTarget.value = null; },
+  { flush: "sync" },
+);
 </script>
 <template>
   <section class="student-analysis" data-testid="live-student-analysis">
@@ -87,7 +107,13 @@ async function focusReviewPoint(nodeId: string) {
           <p class="review-scope">{{ showingLossPoints ? '最近 3 份有正式评分的答卷' : '得分率低于 80%' }}</p>
           <ul v-if="reviewItems.length" :key="reviewView" class="review-points">
             <li v-for="point in reviewItems" :key="point.nodeId">
-              <button type="button" class="review-point" :data-testid="showingLossPoints ? 'student-recent-loss-point' : 'student-review-point'" @click="focusReviewPoint(point.nodeId)">
+              <button
+                type="button"
+                class="review-point"
+                aria-haspopup="dialog"
+                :data-testid="showingLossPoints ? 'student-recent-loss-point' : 'student-review-point'"
+                @click="openPointAnswers(point.nodeId, showingLossPoints ? 'recent-losses' : 'all')"
+              >
                 <span>
                   <strong>{{ point.name }}</strong>
                   <span v-if="point.path" class="review-path">{{ point.path }}</span>
@@ -106,13 +132,12 @@ async function focusReviewPoint(nodeId: string) {
       <div class="analysis-details">
         <div class="analysis-detail-columns" data-testid="student-analysis-detail-columns">
           <KnowledgePerformanceTable
-            ref="knowledgeTable"
             id="student-knowledge-performance"
             :subject="f.location.value.subject"
             :nodes="f.data.value.knowledge"
             :selected-id="initialKnowledgeNode"
             :unclassified-count="f.data.value.knowledgeCoverage.unclassifiedAnswers"
-            @select="f.selectKnowledge"
+            @select="selectTablePoint"
             @show-map="knowledgeMapOpen = true"
           />
           <el-card shadow="never" class="task-details" data-testid="student-learning-tasks">
@@ -189,6 +214,7 @@ async function focusReviewPoint(nodeId: string) {
         :initial-node-id="initialKnowledgeNode"
         :unclassified-count="f.data.value.knowledgeCoverage.unclassifiedAnswers"
         @select="f.selectKnowledge"
+        @point-answers="openPointAnswers($event, 'all')"
       />
     </el-dialog>
     <el-drawer class="student-answer-drawer" :model-value="f.inspectorOpen.value" title="学生答卷核查（只读）" size="min(1040px, 100%)" :destroy-on-close="true" @close="f.closeInspector">
@@ -203,6 +229,7 @@ async function focusReviewPoint(nodeId: string) {
         @retry="f.taskPageMatches.value ? f.inspect() : f.load()"
       />
     </el-drawer>
+    <StudentPointAnswerDrawer :target="pointAnswerTarget" @close="pointAnswerTarget = null" />
   </section>
 </template>
 <style scoped>
