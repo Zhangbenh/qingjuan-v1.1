@@ -1,14 +1,28 @@
 <script setup lang="ts">
+import { ref, watch } from "vue";
 import { reviewQuestionAnchor, type StudentReviewUnit } from "./review-groups";
 
-defineProps<{ units: StudentReviewUnit[]; activeGroup?: string; activeQuestion?: string }>();
+const props = defineProps<{ units: StudentReviewUnit[]; activeGroup?: string; activeQuestion?: string }>();
 const emit = defineEmits<{ navigate: [anchor: string] }>();
+const directoryList = ref<HTMLOListElement | null>(null);
+
+watch(() => props.activeQuestion, () => {
+  const list = directoryList.value;
+  if (!list || list.scrollHeight <= list.clientHeight) return;
+  const link = list.querySelector("a[aria-current='location']");
+  if (!link) return;
+
+  const listBounds = list.getBoundingClientRect();
+  const linkBounds = link.getBoundingClientRect();
+  if (linkBounds.top < listBounds.top) list.scrollTop += linkBounds.top - listBounds.top;
+  else if (linkBounds.bottom > listBounds.bottom) list.scrollTop += linkBounds.bottom - listBounds.bottom;
+}, { flush: "post" });
 </script>
 
 <template>
   <nav class="review-knowledge" aria-labelledby="review-knowledge-heading" data-testid="student-review-knowledge">
     <h2 id="review-knowledge-heading">失分考点目录</h2>
-    <ol v-if="units.length" class="unit-list">
+    <ol v-if="units.length" ref="directoryList" class="unit-list">
       <li v-for="unit in units" :key="unit.key">
         <h3 v-if="unit.name" class="unit-heading">{{ unit.name }}</h3>
         <ol class="lesson-list">
@@ -38,10 +52,10 @@ const emit = defineEmits<{ navigate: [anchor: string] }>();
 </template>
 
 <style scoped>
-.review-knowledge { min-width: 0; padding: 14px; background: #fff; border: 1px solid #dbe6e3; border-radius: 8px; }
+.review-knowledge { display: flex; flex-direction: column; min-width: 0; padding: 14px; background: #fff; border: 1px solid #dbe6e3; border-radius: 8px; }
 .review-knowledge h2 { margin: 0; color: #284b46; font-size: 17px; }
 .review-knowledge ol { margin: 0; padding: 0; list-style: none; }
-.review-knowledge .unit-list { display: grid; gap: 14px; margin-top: 12px; }
+.review-knowledge .unit-list { display: grid; min-height: 0; gap: 14px; margin-top: 12px; overflow-y: auto; scrollbar-width: thin; }
 .unit-heading, .lesson-heading, .point-heading { margin: 0; overflow-wrap: anywhere; line-height: 1.45; }
 .unit-heading { padding: 6px 9px; border-radius: 5px; background: #e5f2ed; color: #235b50; font-size: 14px; }
 .lesson-list { display: grid; gap: 10px; }

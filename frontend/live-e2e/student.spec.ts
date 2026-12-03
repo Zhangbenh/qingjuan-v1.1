@@ -290,10 +290,12 @@ test('五题型图文真实答题、提交回执与阅卷后错题回顾，三�
  expect(detailBox.x).toBeGreaterThanOrEqual(knowledgeBox.x + knowledgeBox.width);
 
  await page.setViewportSize({ width: 1280, height: 720 });
+ const directoryList = knowledge.locator('.unit-list');
+ await expect.poll(() => directoryList.evaluate(list => list.scrollHeight - list.clientHeight)).toBeLessThanOrEqual(1);
  const scrollPositions = () => reviewLayout.evaluate(layout => ({
    page: window.scrollY,
    question: layout.querySelector('[data-testid="student-review-question-detail"]')!.getBoundingClientRect().top,
-   directory: layout.querySelector('[data-testid="student-review-knowledge"]')!.scrollTop,
+   directory: layout.querySelector('[data-testid="student-review-knowledge"] .unit-list')!.scrollTop,
  }));
  const questionHeading = reviewLayout.getByRole('heading', { name: '错题回顾', exact: true });
  for (const heading of [questionHeading, knowledgeHeading]) {
@@ -351,7 +353,7 @@ test('五题型图文真实答题、提交回执与阅卷后错题回顾，三�
      { ...graded.review[2], knowledgePoints: [] },
    ] },
  }));
- await page.setViewportSize({ width: 1280, height: 720 });
+ await page.setViewportSize({ width: 1280, height: 360 });
  await page.reload();
  await page.evaluate(() => window.scrollTo(0, 0));
  await expect(knowledge.getByRole('heading', { level: 3 })).toHaveText(['验证单元', '后续单元']);
@@ -359,14 +361,51 @@ test('五题型图文真实答题、提交回执与阅卷后错题回顾，三�
  await expect(knowledge.getByRole('heading', { level: 5 })).toHaveCount(21);
  const orderedPoints = knowledge.getByRole('heading', { name: /^补充考点 \d+$/, level: 5 });
  await expect(orderedPoints).toHaveText(Array.from({ length: 18 }, (_, index) => `补充考点 ${index + 1}`));
+ await expect.poll(() => directoryList.evaluate(list => list.scrollHeight - list.clientHeight)).toBeGreaterThan(100);
+ await expect(knowledge).toHaveCSS('position', 'sticky');
+ await expect(knowledge).toHaveCSS('top', '90px');
+ await questionHeading.hover();
+ const beforeScroll = await scrollPositions();
+ await page.mouse.wheel(0, 440);
+ await expect.poll(async () => (await scrollPositions()).page - beforeScroll.page).toBeGreaterThanOrEqual(350);
+ const stickyPosition = async () => Math.abs((await knowledge.boundingBox())!.y - 90);
+ await expect.poll(stickyPosition).toBeLessThanOrEqual(2);
+ const stickyHeadingTop = (await knowledgeHeading.boundingBox())!.y;
+ const firstScroll = await scrollPositions();
+ await page.mouse.wheel(0, 440);
+ await expect.poll(async () => {
+   const current = await scrollPositions();
+   const distance = current.page - firstScroll.page;
+   return distance >= 350 && Math.abs(firstScroll.question - current.question - distance) <= 2;
+ }).toBe(true);
+ await expect.poll(stickyPosition).toBeLessThanOrEqual(2);
+ await expect.poll(async () => Math.abs((await knowledgeHeading.boundingBox())!.y - stickyHeadingTop)).toBeLessThanOrEqual(2);
+
+ await directoryList.hover();
+ const beforeDirectoryScroll = await scrollPositions();
+ await page.mouse.wheel(0, 150);
+ await expect.poll(async () => (await scrollPositions()).directory - beforeDirectoryScroll.directory).toBeGreaterThan(100);
+ expect(Math.abs((await scrollPositions()).page - beforeDirectoryScroll.page)).toBeLessThanOrEqual(2);
+
  const farLink = pointSection('补充考点 18').getByRole('link', { name: /^第\s*1\s*题$/ });
  await farLink.click();
  await expect(farLink).toHaveAttribute('aria-current', 'location');
  await expect(reviewLayout.getByRole('region', { name: '补充考点 18', exact: true })
    .getByTestId('student-review-question-detail')).toBeFocused();
+ await directoryList.evaluate(list => { list.scrollTop = 0; });
  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
- await expect(pointSection('未标注考点').getByRole('link', { name: /^第\s*5\s*题$/ }))
-   .toHaveAttribute('aria-current', 'location');
+ const finalLink = pointSection('未标注考点').getByRole('link', { name: /^第\s*5\s*题$/ });
+ await expect(finalLink).toHaveAttribute('aria-current', 'location');
+ await expect(finalLink).toBeInViewport();
+ await expect.poll(() => directoryList.evaluate(list => {
+   const active = list.querySelector('a[aria-current="location"]')?.getBoundingClientRect();
+   const top = list.getBoundingClientRect().top + list.clientTop;
+   return list.scrollTop > 0 && !!active && active.top >= top - 1
+     && active.bottom <= top + list.clientHeight + 1;
+ })).toBe(true);
+ await expect.poll(() => page.evaluate(() =>
+   document.documentElement.scrollHeight - window.innerHeight - window.scrollY,
+ )).toBeLessThanOrEqual(2);
 });
 
 test('限时开始前不发题，关闭网页后服务器自动收卷，未开始同学不交零分',async({page,context})=>{

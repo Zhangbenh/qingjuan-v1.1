@@ -18,19 +18,17 @@ const reviewDirectory = computed(() => buildReviewDirectory(review.value ?? []))
 const reviewGroups = computed(() => reviewDirectory.value.flatMap(unit => unit.lessons.flatMap(lesson => lesson.groups)));
 const reviewLayout = ref<HTMLElement | null>(null);
 const activeQuestion = shallowRef<HTMLElement | null>(null);
-const directoryFits = ref(false);
 let jumpPosition: number | undefined;
 
-watch([reviewLayout, reviewGroups], ([layout], _, onCleanup) => {
-  if (!layout) return;
-  const directory = layout.querySelector<HTMLElement>(".review-knowledge-panel")!;
+watch([reviewLayout, reviewGroups], ([element], _, onCleanup) => {
+  if (!element) return;
+  const layout = element;
   const questions = [...layout.querySelectorAll<HTMLElement>("[data-review-group]")];
   let frame = 0;
   jumpPosition = undefined;
 
   function update() {
-    const offset = parseFloat(getComputedStyle(directory).getPropertyValue("--review-scroll-top"));
-    directoryFits.value = directory.offsetHeight + offset + 12 <= window.innerHeight;
+    const offset = parseFloat(getComputedStyle(layout).getPropertyValue("--review-scroll-top"));
     if (jumpPosition === window.scrollY) return;
     jumpPosition = undefined;
 
@@ -57,7 +55,6 @@ watch([reviewLayout, reviewGroups], ([layout], _, onCleanup) => {
 
   const resize = new ResizeObserver(queueUpdate);
   resize.observe(layout);
-  resize.observe(directory);
   window.addEventListener("scroll", queueUpdate, { passive: true });
   window.addEventListener("resize", queueUpdate);
   update();
@@ -125,7 +122,7 @@ const submissionLabels = {
     </header>
     <div v-if="review !== null" ref="reviewLayout" class="review-layout" data-testid="student-review-layout">
       <StudentReviewKnowledge :units="reviewDirectory" :active-group="activeQuestion?.dataset.reviewGroup"
-        :active-question="activeQuestion?.id" class="review-knowledge-panel" :class="{ 'directory-fits': directoryFits }"
+        :active-question="activeQuestion?.id" class="review-knowledge-panel"
         @navigate="jumpToQuestion" />
       <StudentWrongAnswers :groups="reviewGroups" :question-count="review.length" />
     </div>
@@ -162,7 +159,11 @@ const submissionLabels = {
   display: grid; grid-template-columns: clamp(220px, 23%, 285px) minmax(0, 1fr);
   gap: 18px; align-items: start; margin-top: 20px;
 }
-.review-knowledge-panel.directory-fits { position: sticky; top: var(--review-scroll-top); }
+.review-knowledge-panel {
+  position: sticky;
+  top: var(--review-scroll-top);
+  max-height: calc(100dvh - var(--review-scroll-top) - 12px);
+}
 .receipt-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
 @media (max-width: 1050px) {
   .receipt-bar { grid-template-columns: minmax(0, 1fr) minmax(190px, .6fr); }
@@ -170,7 +171,7 @@ const submissionLabels = {
 }
 @media (max-width: 850px) {
   .review-layout { grid-template-columns: minmax(0, 1fr); }
-  .review-knowledge-panel.directory-fits { position: static; }
+  .review-knowledge-panel { position: static; max-height: none; }
 }
 @media (max-width: 580px) {
   .receipt-bar { grid-template-columns: minmax(0, 1fr); padding: 12px; }
