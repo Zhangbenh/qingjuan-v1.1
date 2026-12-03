@@ -1,13 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import BlocksView from "../questions/BlocksView.vue";
-import AnswerDisplay from "../grading/AnswerDisplay.vue";
-import { questionLabels } from "../questions/types";
 import { availabilityLabels, formatBeijing } from "../tasks/timing";
 import { useTaskContext } from "../tasks/detail-flow";
 import TaskOverviewPage from "../tasks/TaskOverviewPage.vue";
 import { useLiveSession } from "../session";
 import { learningListTarget } from "../learning/memory";
+import StudentAnswerDetail from "../learning/students/StudentAnswerDetail.vue";
 import QuestionPerformanceChart from "./QuestionPerformanceChart.vue";
 import QuestionPerformanceDialog from "./QuestionPerformanceDialog.vue";
 import StudentQuestionMatrix from "./StudentQuestionMatrix.vue";
@@ -147,15 +145,15 @@ watch(() => f.selection.value?.row.taskStudentId, id => {
     </el-dialog>
     <el-drawer :model-value="showingInspector" title="只读答案核查" size="min(900px, calc(100vw - 48px))" destroy-on-close @update:model-value="(open: boolean) => { if (!open) f.navigate({ answerId: undefined }); }">
       <div data-testid="live-analysis-inspector" class="analysis-inspector">
-        <p class="analysis-note">本窗口只核查已提交答案，不保存或放弃评分草稿。</p>
         <el-skeleton v-if="f.answerLoading.value || !f.selection.value && f.inspectionLoading.value" :rows="8" animated />
         <el-alert v-if="f.answerError.value || f.inspectionError.value || !f.inspectionTarget.value && !f.inspectionLoading.value" :title="f.answerError.value || f.inspectionError.value || '该答案不在当前页和班级范围，请返回成绩明细重新选择。'" type="error" :closable="false"><el-button v-if="f.inspectionTarget.value || f.inspectionError.value" link type="primary" @click="f.retryInspection">重试读取答案</el-button></el-alert>
-        <template v-if="f.answer.value">
-          <div class="inspector-heading"><div><h2>{{ f.answer.value.student.name }} · 第{{ f.answer.value.order }}题</h2><p>{{ f.answer.value.student.number }} · {{ f.answer.value.student.className }} · {{ questionLabels[f.answer.value.question.questionType] }}</p></div><router-link :to="f.gradingTarget()" class="el-button el-button--primary">进入阅卷</router-link></div>
-          <div class="inspector-comparison"><section><h3>学生作答</h3><AnswerDisplay :question="f.answer.value.question" :value="f.answer.value.answerContent" /></section><section><h3>参考答案</h3><AnswerDisplay :question="f.answer.value.question" :value="f.answer.value.question.referenceAnswer" /></section></div>
-          <div class="confirmed-grade"><span>正式得分 <b>{{ f.answer.value.score === null ? '待阅' : `${f.answer.value.score} / ${f.answer.value.fullScore}分` }}</b></span><p><strong>正式评语</strong><br>{{ f.answer.value.score === null ? '尚未确认评分' : f.answer.value.comment || '暂无正式评语' }}</p><p v-if="f.answer.value.gradingDraft" class="analysis-note">该题另有已保存评分草稿，不计入以上正式成绩。</p></div>
-          <el-collapse><el-collapse-item title="查看完整题干与评分说明" name="question"><BlocksView :blocks="f.answer.value.question.stem" lazy-images /><div v-for="option in f.answer.value.question.options" :key="option.id" class="option-distribution"><strong>{{ option.id }}</strong><BlocksView :blocks="option.content" lazy-images /></div><h3>评分说明</h3><p class="rubric">{{ f.answer.value.question.rubric || '暂无评分说明' }}</p></el-collapse-item></el-collapse>
-        </template>
+        <StudentAnswerDetail
+          v-if="f.answer.value"
+          :answer="f.answer.value"
+          :grading-target="f.gradingTarget()"
+          show-student-context
+          show-draft-note
+        />
       </div>
     </el-drawer>
   </section>
@@ -182,7 +180,10 @@ watch(() => f.selection.value?.row.taskStudentId, id => {
 .analysis-card :deep(.el-card__body) { min-width: 0; padding: 16px; }
 .analysis-note{font-size:12px;color:#71878f;line-height:1.75}
 .analysis-note{margin:12px 0}.analysis-alert{margin:16px 0}
-.analysis-card{margin:20px 0;min-width:0}h2{font-size:17px;margin:0;color:#294b47}h3{font-size:14px;margin:0 0 14px}.option-distribution{display:flex;gap:12px;align-items:flex-start;margin:12px 0}.option-distribution :deep(.blocks-view){flex:1}.option-distribution>span{white-space:nowrap}.analysis-link{color:#0f766e;display:inline-flex;padding:6px 0}.inspector-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:16px 0 24px}.inspector-heading p{font-size:13px;color:#71878f}.inspector-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.inspector-comparison section{background:#f6f9f8;border:1px solid #e0e8e6;border-radius:8px;padding:20px;min-width:0}.inspector-comparison h3{color:#0f766e}.confirmed-grade{margin:24px 0;font-size:14px;line-height:1.9;white-space:pre-wrap}.confirmed-grade b{font-size:22px;color:#0f766e;margin-left:12px}.rubric{white-space:pre-wrap;line-height:1.8}.analysis-inspector{min-width:0}
+.analysis-card { margin: 20px 0; min-width: 0; }
+h2 { font-size: 17px; margin: 0; color: #294b47; }
+.analysis-link { color: #0f766e; display: inline-flex; padding: 6px 0; }
+.analysis-inspector { min-width: 0; container-type: inline-size; }
 @media (max-width: 760px) {
   .analysis-header-row { flex-wrap: wrap; }
   .analysis-header-actions { max-width: 100%; flex-wrap: wrap; }

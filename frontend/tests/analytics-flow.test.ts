@@ -15,7 +15,7 @@ vi.mock("../src/live/papers/api", () => ({ usePaperApi: () => ctx.papers }));
 import { useAnalytics } from "../src/live/analytics/flow";
 let scope: EffectScope;
 const flush = async () => { for (let i = 0; i < 5; i++) { await Promise.resolve(); await nextTick(); } };
-function answer(): TeacherAnswer { const row = results().items[0]!; return { taskId: uuid(20), answerId: uuid(61), taskStudentId: row.taskStudentId, paperItemId: uuid(11), student: Object.fromEntries(Object.entries(row.student).reverse()) as typeof row.student, order: 1, question: { questionType: "essay", subject: "科学", stem: [{ type: "text", text: "题干" }], options: [], blankCount: 0, referenceAnswer: "参考", rubric: "依据证据", knowledgePointIds: [], knowledgeTags: [] }, fullScore: 5, answerContent: "", version: 3, score: 0, comment: "已确认零分", gradedBy: uuid(1), gradedAt: time, gradingSource: "teacher", gradingDraft: { score: 1, comment: "已有草稿", authorId: uuid(1), savedAt: time }, updatedAt: time }; }
+function answer(): TeacherAnswer & { explanation: string } { const row = results().items[0]!; return { taskId: uuid(20), answerId: uuid(61), taskStudentId: row.taskStudentId, paperItemId: uuid(11), student: Object.fromEntries(Object.entries(row.student).reverse()) as typeof row.student, order: 1, question: { questionType: "essay", subject: "科学", stem: [{ type: "text", text: "题干" }], options: [], blankCount: 0, referenceAnswer: "参考", rubric: "依据证据", knowledgePointIds: [], knowledgeTags: [] }, explanation: "结合观察证据推理", fullScore: 5, answerContent: "", version: 3, score: 0, comment: "已确认零分", gradedBy: uuid(1), gradedAt: time, gradingSource: "teacher", gradingDraft: { score: 1, comment: "已有草稿", authorId: uuid(1), savedAt: time }, updatedAt: time }; }
 const unavailable = () => new LiveApiError(503, "DEPENDENCY_UNAVAILABLE", "连接失败");
 const resultReads = () => ctx.api.results.mock.calls.map(([, { page, pageSize }]: [string, AnalysisLocation]) => [page, pageSize]);
 beforeEach(() => {
@@ -90,6 +90,7 @@ it("打开核查不重复读取，得分率滚动追加且保留成绩明细", a
   await flush();
   expect(f.answer.value?.score).toBe(0);
   expect(f.answer.value?.gradingDraft?.score).toBe(1);
+  expect(f.answer.value?.explanation).toBe("结合观察证据推理");
   expect(ctx.grading.answer).toHaveBeenCalledTimes(1);
   expect(ctx.grading.draft).not.toHaveBeenCalled();
   expect(ctx.grading.discard).not.toHaveBeenCalled();
@@ -319,7 +320,7 @@ it("改分使答案移出原排序批次时，核查返回仍须匹配班级、�
   await flush();
   expect(f.selection.value).toBeNull();
   expect(f.inspectionTarget.value).toEqual({ taskStudentId: uuid(41), paperItemId: uuid(11) });
-  expect(ctx.grading.answer).toHaveBeenCalledExactlyOnceWith(uuid(20), uuid(61), expect.any(AbortSignal));
+  expect(ctx.grading.answer).toHaveBeenCalledExactlyOnceWith(uuid(20), uuid(61), expect.any(AbortSignal), true);
   expect(f.answer.value?.answerId).toBe(uuid(61));
 
   const correct = answer();

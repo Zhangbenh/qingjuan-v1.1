@@ -10,6 +10,7 @@ import { answerReviewLabels, answerReviewStatus } from "./answer-review";
 const props = defineProps<{
   answer: TeacherAnswer & { explanation?: string };
   gradingTarget?: RouteLocationRaw | null;
+  showStudentContext?: boolean;
   showDraftNote?: boolean;
 }>();
 const answerStatus = computed(() => answerReviewStatus(props.answer));
@@ -24,7 +25,10 @@ const showRubric = computed(() => !!rubric.value && rubric.value !== explanation
       <header class="answer-header">
         <div>
           <h2>{{ answer.student.name }} · 第{{ answer.order }}题</h2>
-          <p>{{ questionLabels[answer.question.questionType] }}</p>
+          <p>
+            <template v-if="showStudentContext">{{ answer.student.number }} · {{ answer.student.className }} · </template>
+            {{ questionLabels[answer.question.questionType] }}
+          </p>
         </div>
         <strong class="formal-score">正式得分：{{ answer.score === null ? "待阅" : `${answer.score} / ${answer.fullScore}分` }}</strong>
         <span class="answer-status" :data-status="answerStatus">{{ answerReviewLabels[answerStatus] }}</span>

@@ -21,7 +21,7 @@ const refreshInterval = 15_000;
 export function useAnalytics() {
   const route = useRoute(), router = useRouter(), session = useLiveSession(), { task } = useTaskContext(), api = useAnalyticsApi(), grading = useGradingApi(), papers = usePaperApi();
   const location = computed(() => analysisLocation(route.query));
-  const answer = shallowRef<TeacherAnswer | null>(null), paper = shallowRef<PaperDetail | null>(null);
+  const answer = shallowRef<(TeacherAnswer & { explanation?: string }) | null>(null), paper = shallowRef<PaperDetail | null>(null);
   const answerLoading = ref(false), answerError = ref(""), paperLoading = ref(false), paperError = ref("");
   let answerSequence = 0, paperSequence = 0, answerController: AbortController | undefined, paperController: AbortController | undefined;
   const overviewKey = computed(() => JSON.stringify([task.value?.taskId, location.value.classId]));
@@ -326,8 +326,10 @@ export function useAnalytics() {
     const ticket = ++answerSequence, owner = session.workspaceEpoch, epoch = session.scopeEpoch;
     answerLoading.value = !retain;
     try {
-      const value = await grading.answer(current.taskId, answerId, abort.signal);
-      assertTeacherAnswer(value, current, { answerId, classId, taskStudentId: target.taskStudentId, paperItemId: target.paperItemId });
+      const value = await grading.answer(current.taskId, answerId, abort.signal, true);
+      assertTeacherAnswer(value, current, {
+        answerId, classId, taskStudentId: target.taskStudentId, paperItemId: target.paperItemId, includeExplanation: true,
+      });
       if (target.student && Object.entries(target.student).some(([key, expected]) => value.student[key as keyof typeof value.student] !== expected)) invalidAnalysis();
       if (ticket !== answerSequence || owner !== session.workspaceEpoch || epoch !== session.scopeEpoch
           || session.checking || location.value.answerId !== answerId || location.value.classId !== classId) return;

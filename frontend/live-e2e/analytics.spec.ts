@@ -352,13 +352,46 @@ test("学生得分率和成绩明细都可打开同一份只读作答", async ({
   expect(Math.abs(barBounds.x + barBounds.width - (trackBounds.x + trackBounds.width * 20 / 25))).toBeLessThanOrEqual(2);
 
   const drawer = page.getByTestId("live-analysis-inspector");
+  const matrixAnswer = matrix.getByRole("button", { name: `${gradedName} 第1题 0分`, exact: true });
+  const matrixScroll = matrix.getByTestId("matrix-scroll");
+  await matrixAnswer.scrollIntoViewIfNeeded();
+  const matrixUrl = new URL(page.url());
+  const matrixPosition = await matrixScroll.evaluate(element => element.scrollTop);
+  const pagePosition = await page.evaluate(() => window.scrollY);
   const readsBeforeDetail = resultReads;
-  await matrix.getByRole("button", { name: `${gradedName} 第1题 0分`, exact: true }).click();
+  const readAnswer = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return response.request().method() === "GET" && url.pathname === api(`answers/${fixture.zeroAnswerId}`)
+      && url.searchParams.get("includeExplanation") === "true";
+  });
+  await matrixAnswer.click();
+  expect((await readAnswer).status()).toBe(200);
   await expect(drawer.getByRole("heading", { name: `${gradedName} · 第1题`, exact: true })).toBeVisible();
-  await expect(drawer).toContainText(/正式得分\s*0\s*\/\s*5\s*分/);
+  const content = (heading: string) => drawer.locator("section").filter({
+    has: page.getByRole("heading", { name: heading, exact: true }),
+  });
+  const question = content("题目");
+  await expect(question.getByText("阅卷验证第1题 · single", { exact: true })).toBeInViewport();
+  await expect(question.getByText("选项甲", { exact: true })).toBeVisible();
+  await expect(question.getByText("选项乙", { exact: true })).toBeVisible();
+  const images = question.getByAltText("阅卷实验配图", { exact: true });
+  await expect(images).toHaveCount(2);
+  await expect.poll(() => images.evaluateAll(nodes => nodes.every(node => (node as HTMLImageElement).naturalWidth > 0))).toBe(true);
+  await expect(content("学生作答")).toContainText(/A\.\s*选项甲/);
+  await expect(content("参考答案")).toContainText(/A\.\s*选项甲/);
+  await expect(drawer).toContainText(/正式得分[：:]?\s*0\s*\/\s*5\s*分/);
   await page.keyboard.press("Escape");
   await expect(drawer).toBeHidden();
   await expect(losses).toBeHidden();
+  await expect.poll(() => new URL(page.url()).searchParams.has("answerId")).toBe(false);
+  const closedUrl = new URL(page.url());
+  expect(closedUrl.pathname).toBe(matrixUrl.pathname);
+  for (const key of ["pageSize", "classId", "detailSort"]) {
+    expect(closedUrl.searchParams.get(key)).toBe(matrixUrl.searchParams.get(key));
+  }
+  await expect.poll(async () => Math.abs(await matrixScroll.evaluate(element => element.scrollTop) - matrixPosition)).toBeLessThanOrEqual(2);
+  await expect.poll(async () => Math.abs(await page.evaluate(() => window.scrollY) - pagePosition)).toBeLessThanOrEqual(2);
+  await expect(matrixAnswer).toBeInViewport();
   expect(resultReads).toBe(readsBeforeDetail);
 
   await bar.click();
@@ -430,6 +463,7 @@ test("颜色矩阵区分正式得分、待阅和未交；只读答案核查不�
   await expect(drawer).toContainText("参考答案");
   await expect(drawer).toContainText("正式得分");
   await expect(drawer).toContainText("正式评语");
+  await expect(drawer).toContainText("本题另有评分草稿");
   await expect(drawer.getByRole("group", { name: "本题得分", exact: true })).toHaveCount(0);
   await expect(drawer.getByRole("button", { name: "确认评分", exact: true })).toHaveCount(0);
   await page.screenshot({ path: "artifacts/task-analysis/inspector-1440.png", fullPage: true, animations: "disabled" });
@@ -863,9 +897,10 @@ test("学生逐行独立横拖，超长试卷和后续学生仍能定位作答",
   simulated = simulatePaper(999, 981);
   const lastRow = simulated.results.items[studentCount - 1]!;
   const lastCell = lastRow.cells[998]!;
-  await page.route(`**/api/v1/teacher/tasks/${fixture.taskId}/answers/${lastCell.answerId}`, route => route.fulfill({
+  await page.route(url => url.pathname === api(`answers/${lastCell.answerId}`)
+    && url.searchParams.get("includeExplanation") === "true", route => route.fulfill({
     status: 200,
-    json: { ...answerTemplate, answerId: lastCell.answerId, taskStudentId: lastRow.taskStudentId, student: lastRow.student, paperItemId: lastCell.paperItemId, order: 999, score: 0 },
+    json: { ...answerTemplate, answerId: lastCell.answerId, taskStudentId: lastRow.taskStudentId, student: lastRow.student, paperItemId: lastCell.paperItemId, order: 999, score: 0, explanation: "" },
   }));
   await page.goto(matrixPath({ pageSize: "20", questionPage: "50" }));
   await expect(rows).toHaveCount(50);
