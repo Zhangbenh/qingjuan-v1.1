@@ -1,6 +1,6 @@
 export type ImportJobStatus = "queued" | "running" | "completed" | "partially_failed" | "failed";
 export type ImportItemStatus = "queued" | "running" | "matched" | "failed" | "discarded" | "confirmed";
-export interface MatchingSuggestion { knowledgePointId: string; path: string[]; reason: string; evidence: string }
+export interface MatchingSuggestion { knowledgePointId: string; path: string[]; reason: string; evidence: string; autoFillEligible?: boolean }
 export interface MatchingError { code: string; message: string }
 export interface ImportMatchingContext {
   jobId: string; importKey: string; sourceNumber: string | null; bookId: string;
@@ -38,6 +38,10 @@ type ImportMatchingStatus = ImportJobStatus | ImportItemStatus;
 type ImportJobProgress = Pick<ImportJobSummary, "status" | "matchingAvailable" | "error">;
 const matchingStatusLabels = { ...importJobLabels, ...importMatchingLabels };
 export const importMatchingPending = (status: ImportMatchingStatus): boolean => status === "queued" || status === "running";
+export function hasPrefillableSuggestions(matching: Pick<ImportMatchingContext, "status" | "suggestions" | "warnings">): boolean {
+  return matching.status === "matched" && matching.warnings.length === 0 && matching.suggestions.length > 0
+    && matching.suggestions.every((suggestion) => suggestion.autoFillEligible === true);
+}
 export const importJobPending = (job: Pick<ImportJobSummary, "status">): boolean => importMatchingPending(job.status);
 export const importJobShouldPoll = (job: Pick<ImportJobSummary, "status" | "matchingAvailable">): boolean => job.matchingAvailable && importJobPending(job);
 export const importJobWaitingForProvider = (job: ImportJobProgress): boolean => importJobShouldPoll(job) && job.error?.code === "MATCHING_PROVIDER_COOLDOWN";

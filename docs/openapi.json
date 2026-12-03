@@ -19795,6 +19795,11 @@
           },
           "evidence": {
             "type": "string"
+          },
+          "autoFillEligible": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "服务端判断本条建议可预填。仅在纯文字题的每条当前建议均通过题面证据校验且本题无疑点时为 true。历史建议可省略此字段，留给教师核对。"
           }
         },
         "required": [

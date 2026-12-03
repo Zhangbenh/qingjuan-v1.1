@@ -66,8 +66,7 @@ test("关闭审核标签后，从我的题库页面入口继续剩余草稿，�
   await earlier.close();
   const reopened = await context.newPage();
   try {
-    await reopened.goto("/");
-    await reopened.getByRole("link", { name: "已有真实账户？登录真实服务 →", exact: true }).click();
+    await reopened.goto("/live/teacher/workbench");
     await expect(reopened.getByTestId("live-identity")).toBeVisible();
     const navigation = reopened.getByRole("navigation", { name: "真实服务导航", exact: true });
     await expect(navigation.getByRole("link", { name: "导入校对", exact: true })).toHaveCount(0);
@@ -269,7 +268,7 @@ test("默认连续展示完整题面选项答案和知识点，每题一个确�
   await expect(fresh.getByRole("button", { name: "确认此题", exact: true })).toBeEnabled();
   await expect(fresh.getByRole("link", { name: "编辑题目", exact: true })).toHaveCount(0);
   await expect(summary.getByTestId("import-review-detail")).toHaveCount(0);
-  await expect(summary.getByRole("button", { name: /采用/ })).toHaveCount(0);
+  await expect(fresh.getByRole("button", { name: /采用/ })).toHaveCount(0);
   await expect(page.locator(".review-dirty-notice")).toHaveCount(0);
   await expect(summary.getByText(fixture!.longWarning, { exact: true })).toHaveCount(0);
   for (const [width, height] of [[1024, 800], [1280, 720], [1440, 900], [1920, 1080]]) {
@@ -282,6 +281,9 @@ test("默认连续展示完整题面选项答案和知识点，每题一个确�
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   const image = card(page, fixture!.items.image);
+  await expect(image.locator(".review-decision").getByText("待核对", { exact: true })).toBeVisible();
+  await expect(image.getByRole("button", { name: "采用建议", exact: true })).toBeEnabled();
+  await expect(image.getByRole("button", { name: "确认此题", exact: true })).toBeDisabled();
   await image.scrollIntoViewIfNeeded();
   await expect.poll(() => mediaReads).toBeGreaterThan(0);
   await expect.poll(() => image.locator(".real-question-preview img").evaluateAll((images) => images.length === 2
@@ -317,7 +319,7 @@ test("默认填入推荐但不写库不提示未保存，离开返回后单击�
     if (["PUT", "PATCH"].includes(request.method()) && new URL(request.url()).pathname.includes(`/teacher/questions/${item.questionId}`)) questionWrites++;
   });
   await expect(card(page, item).locator(".knowledge-selector .el-select")).toContainText(fixture!.points[0]!.name);
-  await expect(page.getByRole("button", { name: /采用/ })).toHaveCount(0);
+  await expect(card(page, item).getByRole("button", { name: /采用/ })).toHaveCount(0);
   await expect(page.locator(".review-dirty-notice")).toHaveCount(0);
   expect((await record(page, item)).content.knowledgePointIds).toEqual([]);
   await page.getByRole("link", { name: "← 导入批次", exact: true }).click();
@@ -407,9 +409,9 @@ test("题面更正沿用可见知识点，收起刷新保留输入，保存冲�
   const detail = card(page, item).getByTestId("import-review-detail");
   await detail.getByRole("textbox", { name: "题干文字 1", exact: true }).fill(changedStem);
   await expect(detail.getByRole("button", { name: /采用/ })).toHaveCount(0);
-  // A teacher can correct the wording and approve the visible, prefilled points with the same confirmation button.
-  await expect(card(page, item).getByRole("button", { name: "确认此题", exact: true })).toBeEnabled();
+  await expect(card(page, item).getByRole("button", { name: "确认此题", exact: true })).toBeDisabled();
   await setKnowledgeNode(page, fixture!.points[1]!, true, "题目知识点", card(page, item));
+  await expect(card(page, item).getByRole("button", { name: "确认此题", exact: true })).toBeEnabled();
   await card(page, item).locator("details.review-correction > summary").click();
   const refreshed = page.waitForResponse((response) => response.request().method() === "GET"
     && new URL(response.url()).pathname === `/api/v1/teacher/question-import-jobs/${fixture!.jobId}`);
@@ -437,6 +439,10 @@ test("题面更正沿用可见知识点，收起刷新保留输入，保存冲�
 test("选择内联配图期间遇到会话核验时保留本地图片，核验完成前禁止上传和确认", async ({ page }) => {
   await open(page);
   const item = fixture!.items.image;
+  const figure = card(page, item);
+  await expect(figure.getByRole("button", { name: "确认此题", exact: true })).toBeDisabled();
+  await figure.getByRole("button", { name: "采用建议", exact: true }).click();
+  await expect(figure.getByRole("button", { name: "确认此题", exact: true })).toBeEnabled();
   await expand(page, item);
   const current = card(page, item), detail = current.getByTestId("import-review-detail");
   const stem = detail.locator('.question-form > .el-card[data-quality-field="stem"]');
@@ -565,6 +571,7 @@ test("待校对题确认移出队列后，下一道未确认题停在顶栏下�
   expect(index).toBeGreaterThanOrEqual(0);
   const next = remaining[index + 1] ?? remaining[index - 1];
   expect(next).toBeTruthy();
+  await setKnowledgeNode(page, fixture!.points[1]!, true, "题目知识点", card(page, item));
   await expand(page, item);
   const current = card(page, item);
   await current.getByTestId("import-review-detail").getByRole("button", { name: "保存草稿", exact: true }).scrollIntoViewIfNeeded();

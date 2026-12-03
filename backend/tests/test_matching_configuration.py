@@ -32,9 +32,24 @@ def test_independent_matching_config_and_explicit_legacy_key_reuse(private_root)
     )
     options = config._matching_options()
     assert options["matching_api_key"] == "fixture-not-a-real-key"
-    assert options["matching_enabled"] and options["matching_model"] == "qwen3-vl-plus"
+    assert options["matching_enabled"] and options["matching_model"] == "qwen3.7-plus"
     assert config.Settings.__dataclass_fields__["recognition_archived"].default is True
     assert "recognition_enabled" not in options
+
+
+def test_zip_model_default_and_matching_override_keep_archived_vision_independent(
+    private_root, monkeypatch
+):
+    assert config.Settings(db_dsn="").matching_model == "qwen3.7-plus"
+    assert config.Settings(db_dsn="").ai_model == "qwen3-vl-plus"
+    assert config._matching_options()["matching_model"] == "qwen3.7-plus"
+    write_private(
+        private_root / "knowledge-matching.env",
+        "QINGJUAN_MATCHING_MODEL=fixture-configured-model\n",
+    )
+    assert config._matching_options()["matching_model"] == "fixture-configured-model"
+    monkeypatch.setenv("QINGJUAN_MATCHING_MODEL", "fixture-runtime-model")
+    assert config._matching_options()["matching_model"] == "fixture-runtime-model"
 
 
 def test_unsafe_private_file_rejected_and_explicit_disabled_never_loads_keys(

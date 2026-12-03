@@ -7,7 +7,7 @@ const count = (v: unknown): v is number => Number.isSafeInteger(v) && Number(v) 
 const nullableId = (v: unknown) => v === null || validKnowledgeId(v);
 const nullableText = (v: unknown) => v === null || typeof v === "string";
 function fail(): never { throw new LiveApiError(200, "INVALID_RESPONSE", "导入批次响应不完整，请重新读取核对，勿重复创建。"); }
-function suggestions(v: unknown): boolean { return Array.isArray(v) && v.length <= 20 && v.every((s) => object(s) && validKnowledgeId(s.knowledgePointId) && Array.isArray(s.path) && s.path.every((p) => typeof p === "string") && typeof s.reason === "string" && typeof s.evidence === "string"); }
+function suggestions(v: unknown): boolean { return Array.isArray(v) && v.length <= 20 && v.every((s) => object(s) && validKnowledgeId(s.knowledgePointId) && Array.isArray(s.path) && s.path.every((p) => typeof p === "string") && typeof s.reason === "string" && typeof s.evidence === "string" && (s.autoFillEligible === undefined || typeof s.autoFillEligible === "boolean")); }
 function error(v: unknown): boolean { return v === null || object(v) && typeof v.code === "string" && typeof v.message === "string"; }
 export function validImportMatching(v: unknown): v is ImportMatchingContext {
   return object(v) && validKnowledgeId(v.jobId) && validKnowledgeId(v.bookId) && typeof v.importKey === "string" && nullableText(v.sourceNumber) && nullableId(v.runId) && nullableText(v.basedOnUpdatedAt) && ["queued", "running", "matched", "failed", "discarded", "confirmed"].includes(String(v.status)) && suggestions(v.suggestions) && Array.isArray(v.warnings) && v.warnings.every((w) => typeof w === "string") && error(v.error) && typeof v.stale === "boolean" && typeof v.matchingAvailable === "boolean";

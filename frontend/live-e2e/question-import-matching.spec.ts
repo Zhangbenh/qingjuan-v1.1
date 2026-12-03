@@ -69,7 +69,10 @@ test("只读模拟推荐验证本地改题后过期，不调用已归档识图�
     row.importMatching = { jobId: result.job.id, importKey: "science-01", sourceNumber: "001", bookId: data.book.id, runId: randomUUID(), basedOnUpdatedAt: row.updatedAt, status: "matched", suggestions: [{ knowledgePointId: data.point.id, path: [data.book.name, "验收单元", "第1课目录验收", data.point.name], reason: "只读UI夹具：匹配概念", evidence: "光在空气中沿直线传播" }], warnings: [], error: null, stale: false, matchingAvailable: true };
     await route.fulfill({ response: upstream, json: row });
   });
-  await page.goto(`/live/teacher/questions/${questionId}/edit?status=draft&importJobId=${result.job.id}`); const panel = page.getByTestId("import-matching-context"); await expect(panel.getByText("题目依据：", { exact: true })).toBeVisible(); await expect(panel.getByRole("button", { name: "采用所选知识点", exact: true })).toBeEnabled();
+  await page.goto(`/live/teacher/questions/${questionId}/edit?status=draft&importJobId=${result.job.id}`); const panel = page.getByTestId("import-matching-context"); await expect(panel.getByText("题目依据：", { exact: true })).toBeVisible(); await expect(panel.getByText("待核对", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "采用所选知识点", exact: true })).toBeDisabled();
+  await panel.locator("label.el-checkbox").first().click();
+  await expect(panel.getByRole("button", { name: "采用所选知识点", exact: true })).toBeEnabled();
   await page.getByLabel("题干文字 1", { exact: true }).fill("已经改变题面，原建议不再适用。"); await expect(panel.getByText(/建议已过期：/)).toBeVisible(); await expect(panel.getByRole("button", { name: "采用所选知识点", exact: true })).toBeDisabled(); expect(recognitionCalls).toBe(0);
 });
 

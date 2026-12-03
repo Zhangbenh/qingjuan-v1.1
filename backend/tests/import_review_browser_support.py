@@ -90,12 +90,13 @@ def seed_import_review_browser_fixture(database, records, media_directory):
         "此说明只用于验证长提示的折叠展示，不应撑高汇总行。" * 12
     )
 
-    def suggestion(point, reason, evidence):
+    def suggestion(point, reason, evidence, *, auto_fill_eligible):
         return {
             "knowledgePointId": point["id"],
             "path": ["五年级上册", "验证单元", "第1课验证课", point["name"]],
             "reason": reason,
             "evidence": evidence,
+            "autoFillEligible": auto_fill_eligible,
         }
 
     with TestClient(create_app(settings), base_url=ORIGIN, raise_server_exceptions=False) as client:
@@ -125,9 +126,17 @@ def seed_import_review_browser_fixture(database, records, media_directory):
                     status, failure = "matched", None
                     if key == "image":
                         proposals = [
-                            suggestion(points[1], "直接考查实验条件控制。", "其他条件保持相同。"),
                             suggestion(
-                                points[2], "结合实验记录进行比较。", "对照配图比较实验方案。"
+                                points[1],
+                                "直接考查实验条件控制。",
+                                "其他条件保持相同。",
+                                auto_fill_eligible=False,
+                            ),
+                            suggestion(
+                                points[2],
+                                "结合实验记录进行比较。",
+                                "对照配图比较实验方案。",
+                                auto_fill_eligible=False,
                             ),
                         ]
                         warnings = [long_warning]
@@ -141,6 +150,7 @@ def seed_import_review_browser_fixture(database, records, media_directory):
                                 point,
                                 "隔离验收已有知识点建议。",
                                 titles[key],
+                                auto_fill_eligible=True,
                             )
                         ]
                         warnings = []

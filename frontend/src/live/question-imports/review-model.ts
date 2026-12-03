@@ -1,5 +1,5 @@
 import type { QuestionDetail } from "../questions/types";
-import type { ImportJobItem, MatchingReview } from "./types";
+import { hasPrefillableSuggestions, type ImportJobItem, type MatchingReview } from "./types";
 import { allBlocks, imageKey } from "../questions/model";
 import type { IncompleteQuestion, ImageChoice } from "../questions/types";
 
@@ -10,6 +10,12 @@ export function reviewItemFingerprint(item: ImportJobItem) {
 export function freshReviewSuggestions(question: QuestionDetail | null, item: ImportJobItem): boolean {
   const context = question?.importMatching;
   return !!question && question.status === "draft" && !!context && context.status === "matched" && item.status === "matched" && !!context.runId && context.runId === item.runId && !!context.basedOnUpdatedAt && context.basedOnUpdatedAt === item.basedOnUpdatedAt && context.basedOnUpdatedAt === question.updatedAt && !context.stale;
+}
+export function autoFillReviewSuggestions(question: QuestionDetail, item: ImportJobItem): boolean {
+  const context = question.importMatching;
+  return !!context && freshReviewSuggestions(question, item) && hasPrefillableSuggestions(context) && hasPrefillableSuggestions(item)
+    && reviewImageCount(question) === 0
+    && sameReviewPoints(context.suggestions.map((suggestion) => suggestion.knowledgePointId), item.suggestions.map((suggestion) => suggestion.knowledgePointId));
 }
 export function reviewSelectionStale(question: QuestionDetail | null, item: ImportJobItem, review: MatchingReview | null) {
   if (!question?.importMatching || question.status !== "draft") return false;

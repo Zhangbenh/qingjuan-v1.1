@@ -36,6 +36,8 @@ describe("V3导入接口边界", () => {
   it("推荐上下文独立于归档识图，保留证据与目录完整路径", () => {
     expect(validImportMatching(matchingFixture())).toBe(true);
     expect(validImportMatching({ ...matchingFixture(), suggestions: [{ ...matchingFixture().suggestions[0], knowledgePointId: "invented" }] })).toBe(false);
+    for (const autoFillEligible of [true, false]) expect(validImportMatching({ ...matchingFixture(), suggestions: [{ ...matchingFixture().suggestions[0], autoFillEligible }] })).toBe(true);
+    expect(validImportMatching({ ...matchingFixture(), suggestions: [{ ...matchingFixture().suggestions[0], autoFillEligible: "true" }] })).toBe(false);
   });
 });
 describe("知识点建议采用边界", () => {

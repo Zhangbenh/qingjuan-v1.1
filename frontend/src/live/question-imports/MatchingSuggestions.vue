@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { importMatchingPaused, importMatchingPending, type ImportMatchingContext } from "./types";
+import { hasPrefillableSuggestions, importMatchingPaused, importMatchingPending, type ImportMatchingContext } from "./types";
 const props = defineProps<{ context: ImportMatchingContext; stale: boolean; disabled: boolean; draft: boolean; adopted: boolean }>();
 const emit = defineEmits<{ adopt: [ids: string[]]; manual: [] }>();
 const selected = ref<string[]>([]);
 const matchingPaused = computed(() => importMatchingPaused(props.context.status, props.context.matchingAvailable));
+const needsReview = computed(() => props.draft && props.context.status === "matched" && !hasPrefillableSuggestions(props.context));
 const emptyHint = computed(() => {
   if (matchingPaused.value) return "匹配暂停，服务恢复后可到来源批次刷新进度。";
   if (importMatchingPending(props.context.status)) return "正在匹配，题目内容已保存。可去来源批次查看进度，或直接手工选择。";
   return "暂无可采用的建议，请在本册目录中手工选择。";
 });
-watch(() => JSON.stringify([props.context.runId, props.context.suggestions]), () => { selected.value = props.context.suggestions.map((s) => s.knowledgePointId); }, { immediate: true });
+watch(() => JSON.stringify([props.context.runId, props.context.status, props.context.suggestions, props.context.warnings]), () => {
+  selected.value = hasPrefillableSuggestions(props.context) ? props.context.suggestions.map((suggestion) => suggestion.knowledgePointId) : [];
+}, { immediate: true });
 function manualSelect() { document.querySelector<HTMLElement>('[data-quality-field="knowledgePointIds"]')?.scrollIntoView({ behavior: "smooth", block: "center" }); }
 </script>
 <template>
@@ -18,6 +21,7 @@ function manualSelect() { document.querySelector<HTMLElement>('[data-quality-fie
     <el-alert v-if="!context.matchingAvailable" title="AI匹配暂不可用。题库草稿已保存，可手工选择本册知识点，不影响校对确认。" type="warning" :closable="false" />
     <el-alert v-if="stale && context.suggestions.length && draft" title="建议已过期：题面或服务器版本有变化，不能直接采用。请保存后去批次重新匹配，或手工校对知识点。" type="warning" :closable="false" />
     <el-alert v-if="context.error" :title="context.error.message" type="warning" :closable="false" />
+    <el-tag v-if="needsReview" type="warning" size="small">待核对</el-tag>
     <p v-for="warning in context.warnings" :key="warning" class="matching-warning">{{ warning }}</p>
     <el-checkbox-group v-if="context.suggestions.length" v-model="selected" :disabled="disabled || stale || !draft" aria-label="AI知识点建议"><div v-for="suggestion in context.suggestions" :key="suggestion.knowledgePointId" class="matching-proposal"><el-checkbox :value="suggestion.knowledgePointId"><strong>{{ suggestion.path.join(' / ') }}</strong></el-checkbox><p><span>推荐理由：</span>{{ suggestion.reason }}</p><p><span>题目依据：</span>{{ suggestion.evidence }}</p></div></el-checkbox-group>
     <p v-else class="muted">{{ emptyHint }}</p>

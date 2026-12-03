@@ -10,7 +10,7 @@ import type { DraftBlock, DraftQuestionBody, IncompleteQuestion, MediaAsset, Med
 import { emptyKnowledgeGroups, groupTags, validKnowledgeId, type KnowledgeGroups } from "../knowledge/types";
 import { useDraftGuard } from "../roster/draft-guard";
 import type { ImportJob, ImportJobItem, MatchingReview } from "./types";
-import { freshReviewSuggestions, reviewItemFingerprint, reviewSelectionStale, sameReviewPoints } from "./review-model";
+import { autoFillReviewSuggestions, freshReviewSuggestions, reviewItemFingerprint, reviewSelectionStale, sameReviewPoints } from "./review-model";
 import { matchingContentSignature } from "./matching-model";
 
 export interface ReviewRow {
@@ -20,9 +20,10 @@ export interface ReviewRow {
   loading: boolean; saving: boolean; error: string; notice: string;
   selectedIds: string[]; selectedGroups: KnowledgeGroups;
   selectionMode: "saved" | "suggestion" | "manual";
+  automaticIds: string[] | null;
   dirty: boolean; stale: boolean; uncertain: boolean; conflict: boolean;
 }
-interface InternalRow extends ReviewRow { review: MatchingReview | null; requestedStamp: string; readVersion: number; automaticIds: string[] | null; manualOverride: boolean }
+interface InternalRow extends ReviewRow { review: MatchingReview | null; requestedStamp: string; readVersion: number; manualOverride: boolean }
 interface ReviewOptions { onSaved?: () => Promise<unknown> | unknown }
 class UploadFailure extends Error {}
 function stable(value: unknown): string {
@@ -72,7 +73,7 @@ export function useImportReview(job: Readonly<Ref<ImportJob | null>>, options: R
         row.selectedIds = [...detail.content.knowledgePointIds];
         row.selectedGroups = clone(detail.content.knowledgeGroups ?? emptyKnowledgeGroups());
         row.selectionMode = "saved"; row.review = null; row.conflict = false; row.automaticIds = null; row.manualOverride = false;
-        if (detail.status === "draft" && !detail.content.knowledgePointIds.length && freshReviewSuggestions(detail, row.item)) {
+        if (!detail.content.knowledgePointIds.length && autoFillReviewSuggestions(detail, row.item)) {
           const ids = detail.importMatching!.suggestions.map((suggestion) => suggestion.knowledgePointId);
           if (ids.length > 0 && ids.length <= 20 && ids.every(validKnowledgeId) && new Set(ids).size === ids.length) {
             row.selectedIds = [...ids]; row.form.content.knowledgePointIds = [...ids]; row.automaticIds = [...ids];
@@ -358,9 +359,10 @@ export function useImportReview(job: Readonly<Ref<ImportJob | null>>, options: R
       if (!equal && row.dirty && result.updatedAt !== row.detail?.updatedAt) {
         row.error = "服务器内容已变化，当前选择仍保留。请核对后放弃选择并重读，避免覆盖其他修改。"; row.conflict = true; row.uncertain = false; return false;
       }
-      apply(row, result, !equal && row.dirty); row.uncertain = false; row.error = "";
+      const preserveSelection = !equal && row.dirty;
+      apply(row, result, preserveSelection); row.uncertain = false; row.error = "";
       row.item = { ...row.item, questionStatus: result.status };
-      row.notice = result.status === "active" ? "已核对：该题已经可用。" : equal ? "已核对：知识点已保存为草稿，可以继续确认。" : "已读取服务器当前版本，原选择保留，请核对后操作。";
+      row.notice = result.status === "active" ? "已核对：该题已经可用。" : equal ? "已核对：知识点已保存为草稿，可以继续确认。" : preserveSelection ? "已读取服务器当前版本，原选择保留，请核对后操作。" : "已读取服务器当前版本，请核对后操作。";
       await refreshBatch(row, wanted, ticket); return true;
     } catch (failure) { if (sameScope(wanted, ticket)) row.error = `核对失败，当前选择保留。${liveErrorMessage(failure)}`; return false; }
     finally { if (sameScope(wanted, ticket)) { row.loading = false; enqueue(key); } }

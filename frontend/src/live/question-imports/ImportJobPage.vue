@@ -11,6 +11,7 @@ import QuestionPreview from "../questions/QuestionPreview.vue";
 import ImportReviewDetail from "./ImportReviewDetail.vue";
 import { useImportJob } from "./flow";
 import { useImportReview, type ReviewRow } from "./review-flow";
+import { freshReviewSuggestions } from "./review-model";
 import { importJobPending, importJobStatusLabel, importJobWaitingForProvider, importMatchingPaused, importMatchingPending, importMatchingStatusLabel, importQuestionState, type ImportItemStatus } from "./types";
 import { useLiveSession } from "../session";
 
@@ -84,7 +85,17 @@ const expanded = computed(() => typeof route.query.reviewItem === "string" ? rou
 function suggestions(row: ReviewRow) { return row.detail?.importMatching?.suggestions ?? row.item.suggestions; }
 function warnings(row: ReviewRow) { return [...new Set([...(row.detail?.importMatching?.warnings ?? []), ...row.item.warnings])]; }
 function status(row: ReviewRow) { return row.detail?.status ?? row.item.questionStatus; }
-function attention(row: ReviewRow) { return status(row) === "draft" && !!(warnings(row).length || row.stale || row.item.error || row.error || row.uncertain); }
+function needsMatchingReview(row: ReviewRow) { return status(row) === "draft" && row.item.status === "matched" && !!row.detail && !row.selectedIds.length; }
+function matchingReviewHint(row: ReviewRow) {
+  if (row.stale) return "建议已过期，请手工选择。";
+  const warning = warnings(row)[0];
+  return warning && warning.length <= 80 ? warning : "请核对建议或手工选择。";
+}
+function attention(row: ReviewRow) { return status(row) === "draft" && !!(needsMatchingReview(row) || warnings(row).length || row.stale || row.item.error || row.error || row.uncertain); }
+function canAdopt(row: ReviewRow) {
+  return !paused.value && !saving.value && !row.loading && !row.saving && !row.uncertain && !row.conflict && !row.contentDirty
+    && !!row.detail?.allowedActions.includes("edit") && freshReviewSuggestions(row.detail, row.item);
+}
 function matches(row: ReviewRow, view: View) {
   if (view === "all") return true;
   if (view === "draft") return status(row) === "draft";
@@ -135,7 +146,7 @@ function confirmHint(row: ReviewRow) {
   if (row.conflict) return "题目已有新版本，请展开核对。";
   if (row.selectionMode === "suggestion" && row.stale && !row.contentDirty) return "建议已过期，请手工校对知识点。";
   if (!row.selectedIds.length) return "请选择知识点后确认。";
-  return row.dirty ? "确认时保存当前题面和知识点。" : row.selectionMode === "suggestion" ? "已默认匹配知识点，核对无误即可确认。" : "题面与知识点无误，点击即可确认。";
+  return row.dirty ? "确认时保存当前题面和知识点。" : row.automaticIds ? "已默认匹配知识点，核对无误即可确认。" : "题面与知识点无误，点击即可确认。";
 }
 function emptyPointHint(status: ImportItemStatus, matchingAvailable: boolean) {
   if (importMatchingPaused(status, matchingAvailable)) return "可先手工选择知识点。";
@@ -202,8 +213,19 @@ async function rematch(row: ReviewRow) {
                   @groups-change="(groups) => { if (row.form) { row.form.content.knowledgeGroups = groups; row.form.content.knowledgeTags = groupTags(groups); } }" />
               </div>
               <div class="review-decision">
-                <div class="review-point-heading">{{ row.selectionMode === 'suggestion' ? '默认匹配的知识点' : row.dirty ? '当前知识点' : '已保存的知识点' }}</div>
-                <div class="review-point-tags"><el-tag v-for="point in pointNames(row)" :key="point.id" :title="point.path" size="small" effect="plain" :type="row.selectedIds.length ? 'success' : 'info'">{{ point.name }}</el-tag><p v-if="!row.selectedIds.length" class="muted">{{ emptyPointHint(row.item.status, job.matchingAvailable) }}</p></div>
+                <template v-if="needsMatchingReview(row)">
+                  <el-tag size="small" effect="light" type="warning">待核对</el-tag>
+                  <p class="review-manual-hint">{{ matchingReviewHint(row) }}</p>
+                  <div v-if="suggestions(row).length && !row.stale" class="review-candidate-list">
+                    <div class="review-point-heading">AI 建议</div>
+                    <div class="review-point-tags"><el-tag v-for="point in suggestions(row)" :key="point.knowledgePointId" :title="point.path.join(' / ')" size="small" effect="plain" type="info">{{ point.path.at(-1) }}</el-tag></div>
+                    <el-button link type="primary" :disabled="!canAdopt(row)" @click="review.applySuggested(row.key)">采用建议</el-button>
+                  </div>
+                </template>
+                <template v-else>
+                  <div class="review-point-heading">{{ row.automaticIds ? '默认匹配的知识点' : row.dirty ? '当前知识点' : '已保存的知识点' }}</div>
+                  <div class="review-point-tags"><el-tag v-for="point in pointNames(row)" :key="point.id" :title="point.path" size="small" effect="plain" type="success">{{ point.name }}</el-tag><p v-if="!row.selectedIds.length" class="muted">{{ emptyPointHint(row.item.status, job.matchingAvailable) }}</p></div>
+                </template>
                 <el-button v-if="status(row) === 'draft'" type="primary" class="confirm-question" :disabled="!canConfirm(row)" :loading="row.saving" @click="confirmQuestion(row)">确认此题</el-button>
                 <el-button v-else class="confirm-question" type="success" plain disabled>{{ status(row) === 'active' || status(row) === 'archived' ? '已确认' : '题目已丢弃' }}</el-button>
                 <p class="review-confirm-hint">{{ confirmHint(row) }}</p>
@@ -230,6 +252,10 @@ async function rematch(row: ReviewRow) {
 .review-side { position:sticky;top:calc(var(--live-header-height,72px) + 16px);display:grid;gap:12px;min-width:0; }
 .review-knowledge-edit { min-width:0;padding:12px 14px;background:#fff;border:1px solid #dfe9e4;border-radius:8px; }
 .review-knowledge-edit h3 { margin:0 0 8px;color:#294b44;font-size:13px; }
+.review-manual-hint { margin:8px 0 0; font-size:12px; color:#6b8276; line-height:1.7; }
+.review-candidate-list { margin-top:12px; }
+.review-candidate-list .review-point-heading { margin-bottom:6px; }
+.review-candidate-list .el-button { margin-top:8px; }
 .review-decision { min-width:0;padding:18px;border:1px solid #e2ebe5;background:#f7faf8;border-radius:8px; }.review-point-heading { font-size:12px;color:#6b8276;margin-bottom:12px; }.review-point-tags { display:flex;flex-wrap:wrap;align-items:flex-start;gap:7px;max-height:min(45vh,360px);overflow-y:auto;scrollbar-gutter:stable; }.review-point-tags .el-tag { max-width:100%;height:auto;min-height:24px;white-space:normal;line-height:1.7;padding:3px 7px; }.review-point-tags :deep(.el-tag__content) { white-space:normal;overflow-wrap:anywhere; }.confirm-question { width:100%;margin:18px 0 0;height:36px; }.review-confirm-hint { font-size:12px;color:#7c9083;line-height:1.8;margin:10px 0 0; }.row-feedback { font-size:12px;line-height:1.8;color:#548574;overflow-wrap:anywhere;margin:12px 0 0; }.item-error { color:#b44438; }.muted { color:#7b9084;font-size:13px;margin:0;line-height:1.8; }.review-loading { color:#7b9084;padding:24px 0; }
 .review-correction { border-top:1px solid #edf1ee;margin-top:18px; }.review-correction > summary { padding:12px 0;color:#5a8071;font-size:13px;display:flex;justify-content:flex-end;align-items:center;gap:6px;cursor:pointer;user-select:none;list-style:none; }.review-correction > summary::before { content:'▸';color:#7c988a; }.review-correction[open] > summary::before { content:'▾'; }.review-correction > summary::-webkit-details-marker { display:none; }.review-correction[open] > summary { background:#f7faf8; }.expanded-extra-actions { background:#f7faf9;padding:0 18px 18px;display:flex;gap:18px;flex-wrap:wrap; }.expanded-extra-actions .el-button { margin:0; }.empty-review { padding:40px 20px;text-align:center;color:#81958e; }.review-footer { color:#81958e;font-size:12px;line-height:1.8;margin:0; }
 @media(max-width:1200px){.review-search { flex:1 1 280px; }.review-card-body { grid-template-columns:minmax(0,1fr) 220px;gap:20px;padding:20px; }.review-decision { padding:14px; }}

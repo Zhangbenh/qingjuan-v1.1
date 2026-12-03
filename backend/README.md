@@ -216,18 +216,18 @@ A05一次一致读取本人全部历史任务的四项指标，以及独立的�
 
 [使用、文件及流程](../docs/question-import-matching.md)与[版本3格式校验](../docs/question-import-v3.schema.json)独立于已归档图片识题。先按管理流程备份并应用010，后端就绪检查要求新两表存在。没有AI配置仍可上传完整题面并保存普通草稿，教师可在固定册书内手动补选及确认。AI匹配不更新教师正文或正式关联。
 
-知识点匹配使用独立的私有配置文件`.local-database/knowledge-matching.env`，权限设为600；环境变量优先。默认北京兼容接口`https://dashscope.aliyuncs.com/compatible-mode/v1`，模型`qwen3-vl-plus`。服务随正常后端一起启动独立匹配执行器，无需另开命令。
+知识点匹配使用独立的私有配置文件`.local-database/knowledge-matching.env`，权限设为600，环境变量优先。默认使用北京兼容接口`https://dashscope.aliyuncs.com/compatible-mode/v1`和模型`qwen3.7-plus`。服务随正常后端一起启动独立匹配执行器。
 
 | 配置 | 含义 |
 | --- | --- |
 | `QINGJUAN_MATCHING_ENABLED` | 是否启动匹配，设false关闭；关闭不妨碍保存或手工确认草稿 |
 | `QINGJUAN_MATCHING_API_KEY` | 独立匹配密钥，只有后端读取 |
 | `QINGJUAN_MATCHING_BASE_URL` | 模型兼容REST地址，默认北京地域 |
-| `QINGJUAN_MATCHING_MODEL` | 默认qwen3-vl-plus |
+| `QINGJUAN_MATCHING_MODEL` | 默认`qwen3.7-plus`，显式配置优先 |
 | `QINGJUAN_MATCHING_TIMEOUT_SECONDS` | 单次请求超时，默认120秒 |
 | `QINGJUAN_MATCHING_INTERVAL_SECONDS` | 后台轮询间隔，默认2秒 |
-| `QINGJUAN_MATCHING_USE_EXISTING_AI` | 显式设true才复用受限`ai.env`的既有密钥、地址与模型；不会恢复图片识题 |
+| `QINGJUAN_MATCHING_USE_EXISTING_AI` | 显式设true才复用受限`ai.env`的既有密钥与地址。匹配模型仍由 `QINGJUAN_MATCHING_MODEL` 或默认值指定，图片识题保持归档 |
 
 未配置密钥时A69仍保存完整草稿，任务显示服务待配置；A72明确返回503 `MATCHING_NOT_CONFIGURED`。每题一次正常调用，至多一次已知格式错误纠正；超时或未知计费不自动重发。单次完整目录最多2000点、600KB，超限明确失败，不截断到某一部分。批次主动运行最多100次，每次运行通过requestId重放；模型费用依据供应商实际用量单独核验。
 
-AI知识点新推荐使用`zip-v3-knowledge-2`：通常1个，最多3个，只保留解题必需的点，无可靠匹配则空建议待校对。超3项拒绝并允许原有的一次有界纠正，不截取前三。历史响应与存储仍兼容20项，人工维护仍允许1—20点，不自动重写旧批次、题目或正式关联。切换代码前确认没有旧排队／运行中的匹配任务，重启本机后端使新规则生效；其他环境另行切换。
+AI知识点新推荐使用`zip-v3-knowledge-4`。通常推荐1个直接考查点，最多3个，无可靠匹配时留空待核对。模型使用请求内短编号，服务端映射回正式编号。文字线索充分的纯文字题使用最多24个同册候选，含图或线索不足时使用整册目录。含图时根据关键图上事实和直接设问匹配，仅给已复核的易混候选附加区分说明。当前建议全部有可核对的题面原文依据、且无疑点的纯文字题可预填，其余保留给教师核对。预填资格随建议保存，历史响应与存储仍兼容20项，人工维护仍允许1—20点。切换代码前确认匹配队列空闲，再重启本机后端使新规则生效。

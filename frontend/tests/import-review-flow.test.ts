@@ -19,7 +19,7 @@ function deferred<T>() { let resolve!: (value: T) => void; const promise = new P
 function question(n = 1): QuestionDetail {
   return { id: id(n), status: "draft", createdBy: id(90), createdAt: time(1), updatedAt: time(1), allowedActions: ["read", "edit", "activate", "delete"], defaultScore: 2,
     content: { questionType: "single", subject: "科学", stem: [{ type: "text", text: `观察实验${n}` }], options: [{ id: "A", content: [{ type: "text", text: "选项甲" }] }, { id: "B", content: [{ type: "text", text: "选项乙" }] }], blankCount: 0, referenceAnswer: "A", rubric: "选择A得2分", knowledgePointIds: [] },
-    importMatching: { jobId: id(80), bookId: id(81), importKey: `q${n}`, sourceNumber: String(n), runId: id(82), basedOnUpdatedAt: time(1), status: "matched", suggestions: [{ knowledgePointId: id(71), path: ["五年级上册", "验证单元", "验证课", "观察"], reason: "考查观察", evidence: "观察实验" }], warnings: [], error: null, stale: false, matchingAvailable: true } };
+    importMatching: { jobId: id(80), bookId: id(81), importKey: `q${n}`, sourceNumber: String(n), runId: id(82), basedOnUpdatedAt: time(1), status: "matched", suggestions: [{ knowledgePointId: id(71), path: ["五年级上册", "验证单元", "验证课", "观察"], reason: "考查观察", evidence: "观察实验", autoFillEligible: true }], warnings: [], error: null, stale: false, matchingAvailable: true } };
 }
 function batch(n = 1): ImportJob {
   return { id: id(80), packageId: id(83), bookId: id(81), book: { id: id(81), name: "五年级上册", subject: "科学", gradeLevel: 5, volume: "上册" }, status: "running", runId: id(82), runKind: "initial", questionCount: n, mediaCount: 0, matchedCount: n, failedCount: 0, draftCount: n, activeCount: 0, discardedCount: 0, createdAt: time(1), updatedAt: time(1), error: null, matchingAvailable: true, model: "test", promptVersion: "test", items: Array.from({ length: n }, (_, i) => ({ id: id(100 + i), importKey: `q${i + 1}`, sourceNumber: String(i + 1), questionId: id(i + 1), questionStatus: "draft", status: "matched", runId: id(82), basedOnUpdatedAt: time(1), suggestions: question(i + 1).importMatching!.suggestions, warnings: [], error: null, usage: {}, attemptCount: 1 })) };
@@ -44,6 +44,37 @@ async function flush() { for (let i = 0; i < 10; i++) { await nextTick(); await 
 async function use(n = 1, onSaved?: () => Promise<unknown>) { const job = shallowRef<ImportJob | null>(batch(n)); const flow = scope.run(() => useImportReview(job, { onSaved }))!; await flush(); return { job, flow }; }
 
 describe("导入批次逐题汇总审核", () => {
+  it.each(["含配图", "有疑点", "旧建议", "明确待核对"])("%s的建议可主动采用，保持表单知识点为空直到操作", async (mode) => {
+    const question = stored.get(id(1))!;
+    const matching = question.importMatching!;
+    if (mode === "含配图") question.content.options[0]!.content.push({ type: "image", mediaId: id(60) });
+    if (mode === "有疑点") matching.warnings = ["相邻知识点难区分"];
+    if (mode === "旧建议") delete matching.suggestions[0]!.autoFillEligible;
+    if (mode === "明确待核对") matching.suggestions[0]!.autoFillEligible = false;
+    const { flow } = await use();
+    const row = flow.rows.value[0]!;
+    expect(row.selectedIds).toEqual([]);
+    expect(row.form!.content.knowledgePointIds).toEqual([]);
+    expect(row.dirty).toBe(false);
+    expect(await flow.confirm("q1")).toBe(false);
+    expect(ctx.api.update).not.toHaveBeenCalled();
+    expect(flow.applySuggested("q1")).toBe(true);
+    expect(row.form!.content.knowledgePointIds).toEqual([id(71)]);
+    expect(row.dirty).toBe(true);
+    expect(ctx.api.update).not.toHaveBeenCalled();
+  });
+  it("批次疑点更新不保留无人采用的默认预填，也不改变老师已保存的点", async () => {
+    stored.get(id(2))!.content.knowledgePointIds = [id(72)];
+    const { flow, job } = await use(2);
+    const [first, second] = flow.rows.value;
+    expect(first!.selectedIds).toEqual([id(71)]);
+    expect(second!.selectedIds).toEqual([id(72)]);
+    const next = clone(job.value!);
+    next.items[0]!.warnings = ["本轮建议需要核对"];
+    job.value = next; await flush();
+    expect(first!.selectedIds).toEqual([]);
+    expect(second!.selectedIds).toEqual([id(72)]);
+  });
   it("最多4个详情请求并发，稳定poll不重复读取，元信息变化只重读对应题", async () => {
     const pending = Array.from({ length: 6 }, () => deferred<QuestionDetail>()); let current = 0, peak = 0;
     ctx.api.get.mockImplementation((qid: string) => { current++; peak = Math.max(peak, current); return pending[Number(qid.slice(-2)) - 1]!.promise.finally(() => { current--; }); });
@@ -161,7 +192,9 @@ describe("导入批次逐题汇总审核", () => {
     const { flow, job } = await use(); const row = flow.rows.value[0]!; ctx.api.update.mockRejectedValueOnce(new LiveApiError(0, "NETWORK_ERROR", "lost"));
     expect(await flow.confirm("q1")).toBe(false); expect(row.uncertain).toBe(true); expect(row.dirty).toBe(false);
     const poll = clone(job.value!); poll.items[0]!.warnings = ["后台新增疑点"]; job.value = poll; await flush(); expect(row.selectedIds).toEqual([id(71)]); expect(row.uncertain).toBe(true); expect(await flow.confirm("q1")).toBe(false); expect(ctx.api.update).toHaveBeenCalledTimes(1);
-    expect(await flow.reconcile("q1")).toBe(true); expect(row.uncertain).toBe(false); expect(await flow.confirm("q1")).toBe(true); expect(ctx.api.update).toHaveBeenCalledTimes(2);
+    expect(await flow.reconcile("q1")).toBe(true); expect(row.uncertain).toBe(false); expect(row.selectedIds).toEqual([]);
+    expect(await flow.confirm("q1")).toBe(false); expect(ctx.api.update).toHaveBeenCalledTimes(1);
+    expect(flow.applySuggested("q1")).toBe(true); expect(await flow.confirm("q1")).toBe(true); expect(ctx.api.update).toHaveBeenCalledTimes(2);
   });
   it("题面更正后保存草稿也按教师当前表单写入，不依赖旧AI令牌", async () => {
     const { flow } = await use(); const row = flow.rows.value[0]!; row.form!.content.referenceAnswer = "B"; expect(await flow.save("q1")).toBe(true); expect(ctx.api.update.mock.calls[0]![1]).not.toHaveProperty("knowledgeMatchingReview"); expect(ctx.api.status).not.toHaveBeenCalled(); expect(row.detail!.status).toBe("draft");

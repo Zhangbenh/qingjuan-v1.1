@@ -44,7 +44,7 @@ class Settings:
     matching_enabled: bool = False
     matching_api_key: str = field(default="", repr=False)
     matching_base_url: str = "https://dashscope.aliyuncs.com/compatible-mode/v1"
-    matching_model: str = "qwen3-vl-plus"
+    matching_model: str = "qwen3.7-plus"
     matching_timeout_seconds: float = 120.0
     matching_interval_seconds: float = 2.0
     # Release archive boundary. Re-enabling requires a reviewed code change.
@@ -282,9 +282,7 @@ def _matching_options():
                 "QINGJUAN_AI_BASE_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1"
             ),
         ),
-        "matching_model": option(
-            "QINGJUAN_MATCHING_MODEL", inherited.get("QINGJUAN_AI_MODEL", "qwen3-vl-plus")
-        ),
+        "matching_model": option("QINGJUAN_MATCHING_MODEL", "qwen3.7-plus"),
         "matching_timeout_seconds": float(option("QINGJUAN_MATCHING_TIMEOUT_SECONDS", "120")),
         "matching_interval_seconds": float(option("QINGJUAN_MATCHING_INTERVAL_SECONDS", "2")),
     }
