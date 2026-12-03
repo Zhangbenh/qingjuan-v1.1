@@ -9,7 +9,11 @@ export function useGradingApi() {
       return session.authorizedRequest<GradingQueue>(`${base(task)}/grading-queue?${query}`,{signal});
     },
     submission: (task:string,id:string,signal?:AbortSignal)=>session.authorizedRequest<Submission>(`${base(task)}/submissions/${encodeURIComponent(id)}`,{signal}),
-    answer: (task:string,id:string,signal?:AbortSignal)=>session.authorizedRequest<TeacherAnswer>(answer(task,id),{signal}),
+    answer: (task: string, id: string, signal?: AbortSignal, includeExplanation = false) =>
+      session.authorizedRequest<TeacherAnswer & { explanation?: string }>(
+        answer(task, id) + (includeExplanation ? "?includeExplanation=true" : ""),
+        { signal },
+      ),
     draft: (task:string,id:string,body:GradeInput)=>session.authorizedRequest<GradeResult>(`${answer(task,id)}/grading-draft`,{method:"PUT",body}),
     discard: (task:string,id:string,version:number)=>session.authorizedRequest<GradeResult>(`${answer(task,id)}/grading-draft?${new URLSearchParams({expectedVersion:String(version)})}`,{method:"DELETE"}),
     confirm: (task:string,id:string,body:GradeInput)=>session.authorizedRequest<GradeResult>(`${answer(task,id)}/grade`,{method:"PUT",body}),

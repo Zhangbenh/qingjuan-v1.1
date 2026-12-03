@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 
 mkdirSync("artifacts/student-analysis", { recursive: true });
@@ -46,14 +46,37 @@ async function sidebar(page: Page, compact: boolean) {
   await expect.poll(async () => Math.round((await page.getByTestId("live-sidebar").boundingBox())?.width || 0)).toBe(compact ? 72 : 224);
 }
 const taskRow = (page: Page, taskId: string) => page.getByTestId("student-learning-tasks").locator(".el-table__row").filter({ has: page.locator(`[data-task-id="${taskId}"]`) });
+const knowledgeRow = (panel: Locator, kind: string, nodeId: string) => panel.locator(`[data-kind="${kind}"][data-node-id="${nodeId}"]`);
+const knowledgeToggle = (row: Locator) => row.getByRole("button");
+async function openKnowledgeMap(page: Page) {
+  await page.getByTestId("student-learning-knowledge").getByRole("button", { name: "查看导图", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "知识导图", exact: true });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByTestId("student-knowledge-map")).toBeVisible();
+  return dialog;
+}
+async function closeKnowledgeMap(page: Page, dialog: Locator) {
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId("student-knowledge-map")).toHaveCount(0);
+}
 
-test("学情学生主入口、真实候选分页与历史身份隔离，无任务学生仍可选择", async ({ page }) => {
+test("学生分析入口整班显示，近期成绩着色，点击进入个人分析", async ({ page }) => {
   await login(page);
   await page.getByRole("navigation", { name: "真实服务导航", exact: true }).getByRole("link", { name: "学情分析", exact: true }).click();
   await page.getByRole("navigation", { name: "学情分析分区", exact: true }).getByRole("link", { name: "学生分析", exact: true }).click();
   const list = page.getByTestId("live-learning-students");
   await expect(list).toBeVisible();
-  await expect(list.getByRole("link", { name: "查看学生分析", exact: true })).toHaveCount(20);
+  const tiles = list.getByTestId("student-analysis-tile");
+  const tile = (id: string) => tiles.and(list.locator(`[data-student-id="${id}"]`));
+  await expect(list.getByTestId("student-class-group")).toHaveCount(2);
+  await expect(tiles).toHaveCount(25);
+  await expect(tile(fixture.studentId)).toContainText("46.67%");
+  await expect(tile(fixture.studentId)).toHaveAttribute("data-tone", "low");
+  await expect(tile(fixture.currentOnlyId)).toContainText("暂无近期任务");
+  await expect(tile(fixture.currentOnlyId)).toHaveAttribute("data-tone", "empty");
+  await expect(tile(fixture.departedStudentId)).toContainText(fixture.departedName);
+  await expect(tile(fixture.privateStudentId)).toHaveCount(0);
   await page.screenshot({ path: "artifacts/student-analysis/student-list-1440.png", fullPage: true, animations: "disabled" });
   const response = await page.request.get("/api/v1/teacher/learning/students?pageSize=100");
   expect(response.status()).toBe(200);
@@ -64,21 +87,25 @@ test("学情学生主入口、真实候选分页与历史身份隔离，无任�
   expect(history).toMatchObject({ name: fixture.departedName, number: fixture.departedNumber, identitySource: "history", currentClass: null });
   expect(all.items.find((row: any) => row.studentId === fixture.currentOnlyId)).toMatchObject({ identitySource: "current", lastTaskAt: null });
   expect(JSON.stringify(all)).not.toMatch(/迁出后的私有新姓名|PRIVATE-AFTER-MOVE|loginName|password|accountUpdatedAt/);
-  await list.getByLabel("第 2 页", { exact: true }).click();
-  await expect(page).toHaveURL(/page=2/);
-  await expect(list.getByRole("link", { name: "查看学生分析", exact: true })).toHaveCount(5);
   const classroom = all.classes.find((item: any) => item.classId === fixture.classId);
   await page.getByRole("combobox", { name: "关联班级", exact: true }).press("Enter");
   await page.getByRole("option").filter({ hasText: `${classroom.name} · ${classroom.schoolYear}` }).click();
   await page.getByRole("button", { name: "查询学生", exact: true }).click();
   expect(new URL(page.url()).searchParams.get("classId")).toBe(fixture.classId);
   expect(new URL(page.url()).searchParams.get("page")).toBe("1");
-  await expect(list).toContainText("共 24 条");
+  await expect(list.getByTestId("student-class-group")).toHaveCount(1);
+  await expect(tiles).toHaveCount(24);
   await page.getByLabel("学生姓名学号", { exact: true }).fill(fixture.studentNumber);
   await page.getByRole("button", { name: "查询学生", exact: true }).click();
-  await expect(list.getByRole("link", { name: "查看学生分析", exact: true })).toHaveCount(1);
-  await list.getByRole("link", { name: "查看学生分析", exact: true }).click();
+  await expect(tiles).toHaveCount(1);
+  await tile(fixture.studentId).click();
   await expect(page.getByTestId("live-student-analysis")).toBeVisible();
+  await expect(page).toHaveURL(url =>
+    url.pathname === `${listPath}/${fixture.studentId}` &&
+    url.searchParams.get("subject") === "科学" &&
+    Date.parse(url.searchParams.get("from") ?? "") === Date.parse(fixture.from) &&
+    Date.parse(url.searchParams.get("to") ?? "") === Date.parse(fixture.to),
+  );
   await metrics(page);
   await page.getByRole("link", { name: "返回学生选择", exact: false }).click();
   await expect(page.getByLabel("学生姓名学号", { exact: true })).toHaveValue(fixture.studentNumber);
@@ -87,7 +114,7 @@ test("学情学生主入口、真实候选分页与历史身份隔离，无任�
   await expect(page.getByTestId("student-metric-average")).toHaveText("—");
 });
 
-test("全范围汇总与知识点不受明细分页影响，待阅留空而正式零分为零", async ({ page }) => {
+test("近期已阅趋势、全范围汇总与知识点不受明细分页影响", async ({ page }) => {
   await login(page);
   await page.goto(profilePath());
   await metrics(page);
@@ -96,11 +123,19 @@ test("全范围汇总与知识点不受明细分页影响，待阅留空而正�
   expect(first.knowledgeCoverage).toEqual(fixture.coverage);
   expect(first.items).toHaveLength(20);
   expect(first.items.every((row: any) => row.scoreRate === null)).toBe(true);
-  await expect(page.getByTestId("student-learning-trend")).toHaveAttribute("data-score-rates", JSON.stringify(Array(20).fill(null)));
+  const trend = page.getByTestId("student-learning-trend");
+  const recentAverage = page.getByTestId("student-recent-average");
+  await expect(trend).toHaveAttribute("data-score-rates", "[90,50,0]");
+  await expect(recentAverage).toHaveText("46.67%");
   const pointA = first.knowledge.find((row: any) => row.nodeId === fixture.pointA);
   const pointB = first.knowledge.find((row: any) => row.nodeId === fixture.pointB);
   expect(pointA).toMatchObject({ rate: 81.6, scoreSum: 102, fullScoreSum: 125, answerCount: 3, taskCount: 3 });
   expect(pointB).toMatchObject({ rate: 40, scoreSum: 2, fullScoreSum: 5, answerCount: 1, taskCount: 1 });
+  const focus = page.getByTestId("student-review-focus");
+  await expect(focus).toBeInViewport();
+  await expect(focus.getByRole("button", { name: "薄弱考点", exact: true })).toBeVisible();
+  await expect(focus).not.toContainText(pointA.name);
+  await expect(focus).toContainText(pointB.name);
   const book = first.knowledge.find((row: any) => row.nodeType === "book");
   expect(book).toMatchObject({ scoreSum: 102, fullScoreSum: 125, answerCount: 3 });
   await expect(page.getByTestId("student-learning-knowledge")).toContainText("历史未归类1题次");
@@ -115,31 +150,75 @@ test("全范围汇总与知识点不受明细分页影响，待阅留空而正�
   expect(second.items.find((row: any) => row.taskId === fixture.partialTask)).toMatchObject({ scoreRate: null, totalScore: null, gradingStatus: "pending" });
   await expect(taskRow(page, fixture.zeroTask)).toContainText("0%");
   await expect(taskRow(page, fixture.partialTask)).toContainText("待阅");
-  await expect(page.getByTestId("student-learning-trend")).toHaveAttribute("data-score-rates", "[90,50,0,null]");
+  await expect(trend).toHaveAttribute("data-score-rates", "[90,50,0]");
+  await expect(recentAverage).toHaveText("46.67%");
   await page.screenshot({ path: "artifacts/student-analysis/profile-page2-1440.png", fullPage: true, animations: "disabled" });
+});
+
+test("近期失分点按考点归并，点击高亮知识目录并保留当前任务页", async ({ page }) => {
+  await login(page);
+  await page.goto(profilePath({ page: "2" }));
+  await metrics(page);
+  const focus = page.getByTestId("student-review-focus");
+  await expect(focus.getByRole("button", { name: "薄弱考点", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(taskRow(page, fixture.partialTask)).toBeVisible();
+  const data = await analysis(page, { page: "2", includeRecentLossPoints: "true" });
+  expect(data.recentLossPoints).toEqual([
+    { nodeId: fixture.pointA, lossCount: 2, lostScore: 13 },
+    { nodeId: fixture.pointB, lossCount: 1, lostScore: 3 },
+  ]);
+  const pointA = data.knowledge.find((row: any) => row.nodeId === fixture.pointA);
+  const pointB = data.knowledge.find((row: any) => row.nodeId === fixture.pointB);
+  await expect(focus).not.toContainText(pointA.name);
+  await focus.getByRole("button", { name: "近期失分点", exact: true }).click();
+  const losses = focus.getByTestId("student-recent-loss-point");
+  await expect(losses).toHaveCount(2);
+  await expect(losses.first()).toContainText(pointA.name);
+  await expect(losses.first()).toContainText(/13\s*分/);
+  await expect(losses.first()).toContainText(/2\s*(?:道|题次)/);
+  await expect(losses.last()).toContainText(pointB.name);
+  await losses.first().click();
+  const panel = page.getByTestId("student-learning-knowledge");
+  await expect(knowledgeRow(panel, "point", fixture.pointA)).toHaveAttribute("data-selected", "true");
+  await expect(page.getByTestId("student-answer-inspector")).toBeHidden();
+  await expect(taskRow(page, fixture.partialTask)).toBeVisible();
+  const query = new URL(page.url()).searchParams;
+  expect(query.get("page")).toBe("2");
+  expect(query.get("knowledgeNode")).toBe(fixture.pointA);
 });
 
 test("学科与北京时间日期筛选按发布时间，90与50得分率等权得到70", async ({ page }) => {
   await login(page);
   await page.goto(profilePath());
+  const toggle = page.getByRole("button", { name: "筛选", exact: true });
+  const subject = page.getByLabel("分析学科", { exact: true });
+  await expect(subject).toBeHidden();
+  await toggle.click();
+  await expect(subject).toBeVisible();
   const beijingDay = (value: string) => new Date(Date.parse(value) + 8 * 3_600_000).toISOString().slice(0, 10);
   await page.getByLabel("分析开始日期", { exact: true }).fill(beijingDay(fixture.pairFrom));
   await page.getByLabel("分析结束日期", { exact: true }).fill(beijingDay(new Date(Date.parse(fixture.pairTo) - 1).toISOString()));
   await page.getByRole("button", { name: "查询学情", exact: true }).click();
   await metrics(page, { assigned: 2, submitted: 2, pending: 0, graded: 2, averageRate: 70 });
+  await expect(subject).toBeHidden();
   const query = new URL(page.url()).searchParams;
   expect(Date.parse(query.get("from")!)).toBe(Date.parse(fixture.pairFrom));
   expect(Date.parse(query.get("to")!)).toBe(Date.parse(fixture.pairTo));
-  await page.getByLabel("分析学科", { exact: true }).fill("数学");
+  await toggle.click();
+  await subject.fill("数学");
   await page.getByRole("button", { name: "查询学情", exact: true }).click();
   await expect(page.getByTestId("student-metric-assigned")).toHaveText("0");
   await expect(page.getByTestId("student-metric-average")).toHaveText("—");
   await expect(page.getByTestId("live-student-analysis")).toContainText("暂无完整已阅答卷");
   await page.reload();
-  await expect(page.getByLabel("分析学科", { exact: true })).toHaveValue("数学");
+  await expect(subject).toBeHidden();
+  await toggle.click();
+  await expect(subject).toHaveValue("数学");
+  await page.goto(profilePath({ subject: "" }));
+  await expect(subject).toBeVisible();
 });
 
-test("单元、课时和知识点分别展示服务器去重统计，切换不重读分析或改变任务分页", async ({ page }) => {
+test("分层成绩表默认只看单元，优先复习定位考点并同步导图", async ({ page }) => {
   await login(page);
   let reads = 0;
   page.on("request", request => { if (new URL(request.url()).pathname === endpoint()) reads++; });
@@ -148,34 +227,68 @@ test("单元、课时和知识点分别展示服务器去重统计，切换不�
   const panel = page.getByTestId("student-learning-knowledge");
   const data = await analysis(page, { page: "2" });
   const before = reads;
-  for (const [view, label, title] of [["unit", "单元表现", "单元得分表现"], ["lesson", "课时表现", "课时得分表现"], ["point", "知识点表现", "知识点得分表现"]]) {
-    await panel.getByRole("tab", { name: label!, exact: true }).click();
-    await expect(panel.getByRole("heading", { name: title!, exact: true })).toBeVisible();
-    const rows = data.knowledge.filter((row: any) => row.nodeType === view);
-    const table = panel.locator(`[aria-label="${title!.replace("表现", "明细")}"]`);
-    await expect(table.locator(".el-table__body-wrapper .el-table__row")).toHaveCount(rows.length);
-    for (const row of rows) {
-      const displayed = table.locator(".el-table__row").filter({ has: page.locator(`[data-node-id="${row.nodeId}"]`) });
-      await expect(displayed).toContainText(`${row.scoreSum} / ${row.fullScoreSum}`);
-      await expect(displayed).toContainText(`${row.rate}%`);
-    }
-    expect(new URL(page.url()).searchParams.get("page")).toBe("2");
-    await metrics(page);
-  }
-  expect(new URL(page.url()).searchParams.get("knowledgeView")).toBe("point");
-  expect(reads).toBe(before);
+  const point = data.knowledge.find((row: any) => row.nodeId === fixture.pointB);
+  const lesson = data.knowledge.find((row: any) => row.nodeId === point.parentId);
+  const unit = data.knowledge.find((row: any) => row.nodeId === lesson.parentId);
+  const book = data.knowledge.find((row: any) => row.nodeId === unit.parentId);
+  const unitRow = knowledgeRow(panel, "unit", unit.nodeId);
+  const lessonRow = knowledgeRow(panel, "lesson", lesson.nodeId);
+  const pointRow = knowledgeRow(panel, "point", point.nodeId);
+  await expect(panel.getByRole("table", { name: "分层成绩表", exact: true })).toBeVisible();
+  await expect(panel.locator('[data-kind="unit"]')).toHaveCount(data.knowledge.filter((row: any) => row.nodeType === "unit").length);
+  await expect(panel.locator('[data-kind="lesson"], [data-kind="point"]')).toHaveCount(0);
+  await expect(page.getByTestId("student-knowledge-map")).toHaveCount(0);
+  await expect(unitRow).toContainText(unit.rate + "%");
+  await expect(knowledgeToggle(unitRow)).toHaveAttribute("aria-expanded", "false");
+  await knowledgeToggle(unitRow).click();
+  await expect(knowledgeToggle(unitRow)).toHaveAttribute("aria-expanded", "true");
+  await expect(lessonRow).toBeVisible();
+  await expect(pointRow).toHaveCount(0);
+  await expect(knowledgeToggle(lessonRow)).toHaveAttribute("aria-expanded", "false");
+  await knowledgeToggle(lessonRow).click();
+  await expect(knowledgeToggle(lessonRow)).toHaveAttribute("aria-expanded", "true");
+  await expect(pointRow).toBeVisible();
+  await knowledgeToggle(unitRow).click();
+  await expect(lessonRow).toHaveCount(0);
+  await expect(pointRow).toHaveCount(0);
+
+  await page.getByTestId("student-review-point").filter({ hasText: point.name }).click();
+  await expect(knowledgeToggle(unitRow)).toHaveAttribute("aria-expanded", "true");
+  await expect(knowledgeToggle(lessonRow)).toHaveAttribute("aria-expanded", "true");
+  await expect(pointRow).toHaveAttribute("data-selected", "true");
+  await expect(pointRow).toContainText(point.rate + "%");
+  await expect(pointRow.getByRole("cell").last()).toHaveText(String(point.answerCount));
+  await expect.poll(() => new URL(page.url()).searchParams.get("knowledgeNode")).toBe(point.nodeId);
+  expect(new URL(page.url()).searchParams.get("page")).toBe("2");
   await expect(panel).toContainText("历史未归类1题次");
+
+  const dialog = await openKnowledgeMap(page);
+  const map = dialog.getByRole("region", { name: "横向知识导图" });
+  await expect(map.getByText("科学 · " + book.name, { exact: true })).toBeVisible();
+  const horizontalOrder = [];
+  for (const node of [book, unit, lesson, point]) {
+    const row = map.locator('[data-node-id="' + node.nodeId + '"]');
+    await expect(row).toHaveAttribute("aria-pressed", "true");
+    await expect(row).toContainText(node.rate + "%");
+    await expect(row).toContainText(node.answerCount + " 题次");
+    await expect(row).toHaveAttribute("data-tone", /^(strong|steady|fair|low)$/);
+    horizontalOrder.push((await row.boundingBox())!.x);
+  }
+  expect(horizontalOrder).toEqual([...horizontalOrder].sort((a, b) => a - b));
+  await closeKnowledgeMap(page, dialog);
+  expect(reads).toBe(before);
 });
 
-test("目录先分层再按20项分组，切换重置分组且刷新恢复课时位置", async ({ page }) => {
+test("旧知识点书签恢复分层表，弹窗导图支持缩放拖动及册书切换", async ({ page }) => {
   await login(page);
+  const id = (kind: number, index: number) => `a${kind}000000-0000-4000-8000-${String(index).padStart(12, "0")}`;
   await page.route(`**/api/v1/teacher/learning/students/${fixture.studentId}?**`, async route => {
     const response = await route.fetch();
     const data = await response.json();
+    const book = data.knowledge.find((row: any) => row.nodeType === "book");
     const unit = data.knowledge.find((row: any) => row.nodeType === "unit");
     const lesson = data.knowledge.find((row: any) => row.nodeType === "lesson");
-    const point = data.knowledge.find((row: any) => row.nodeType === "point");
-    const id = (kind: number, index: number) => `a${kind}000000-0000-4000-8000-${String(index).padStart(12, "0")}`;
+    const point = data.knowledge.find((row: any) => row.nodeId === fixture.pointB);
     for (let index = 1; index <= 20; index++) {
       data.knowledge.push(
         { ...unit, nodeId: id(1, index), name: `容量单元${index}`, sortOrder: index + 1 },
@@ -183,27 +296,76 @@ test("目录先分层再按20项分组，切换重置分组且刷新恢复课时
         { ...point, nodeId: id(3, index), parentId: id(2, index), name: `容量知识点${index}`, sortOrder: 1 },
       );
     }
+    data.knowledge.push(
+      { ...book, nodeId: id(0, 21), name: "另一册教材", sortOrder: book.sortOrder + 1 },
+      { ...unit, nodeId: id(1, 21), parentId: id(0, 21), name: "另一册单元" },
+      { ...lesson, nodeId: id(2, 21), parentId: id(1, 21), name: "另一册课时" },
+      { ...point, nodeId: id(3, 21), parentId: id(2, 21), name: "另一册考点" },
+    );
     await route.fulfill({ response, json: data });
   });
   await page.goto(profilePath({ page: "2", knowledgeView: "point", knowledgePage: "2" }));
   await metrics(page);
+  const review = page.getByTestId("student-review-focus");
+  await expect(review.getByTestId("student-review-point")).toHaveCount(10);
+  const reviewBox = (await review.boundingBox())!;
+  const recentBox = (await page.getByTestId("student-recent-results").boundingBox())!;
+  expect(reviewBox.height).toBeGreaterThan(430);
+  expect(reviewBox.height).toBeLessThan(640);
+  expect(Math.abs(reviewBox.y + reviewBox.height - recentBox.y - recentBox.height)).toBeLessThan(2);
+  expect((await page.getByTestId("student-learning-trend").boundingBox())!.height).toBeGreaterThan(300);
+  await review.getByTestId("student-review-point").last().scrollIntoViewIfNeeded();
+  await expect(review.getByTestId("student-review-point").last()).toBeInViewport();
   const panel = page.getByTestId("student-learning-knowledge");
-  await expect(panel.getByRole("tab", { name: "知识点表现", exact: true })).toHaveAttribute("aria-selected", "true");
-  await expect(panel.locator('[aria-label="知识点得分明细"] .el-table__body-wrapper .el-table__row')).toHaveCount(2);
-  await panel.getByRole("tab", { name: "课时表现", exact: true }).click();
-  await expect.poll(() => new URL(page.url()).searchParams.get("knowledgePage")).toBe("1");
-  await expect(panel.locator('[aria-label="课时得分明细"] .el-table__body-wrapper .el-table__row')).toHaveCount(20);
-  await panel.getByLabel("第 2 页", { exact: true }).click();
-  await expect(panel.locator('[aria-label="课时得分明细"] .el-table__body-wrapper .el-table__row')).toHaveCount(1);
+  const tableScroll = panel.getByTestId("student-knowledge-table-scroll");
+  await expect(tableScroll).toBeVisible();
+  const tableHeight = (await tableScroll.boundingBox())!.height;
+  expect(tableHeight).toBeGreaterThan(480);
+  expect(tableHeight).toBeLessThanOrEqual(640);
+  const row = (kind: "unit" | "lesson" | "point", index: number) => knowledgeRow(panel, kind, id({ unit: 1, lesson: 2, point: 3 }[kind], index));
+  await expect(row("point", 19)).toHaveAttribute("data-selected", "true");
+  await expect(knowledgeToggle(row("unit", 19))).toHaveAttribute("aria-expanded", "true");
+  await expect(knowledgeToggle(row("lesson", 19))).toHaveAttribute("aria-expanded", "true");
+  await expect(row("point", 1)).toHaveCount(0);
+  await expect(row("point", 21)).toHaveCount(0);
+  await expect(page.getByTestId("student-knowledge-map")).toHaveCount(0);
+
+  const dialog = await openKnowledgeMap(page);
+  const map = dialog.getByTestId("student-knowledge-map");
+  const node = (kind: number, index: number) => map.locator('[data-node-id="' + id(kind, index) + '"]');
+  await expect(node(3, 19)).toHaveAttribute("aria-pressed", "true");
+  await expect(node(3, 1)).toHaveCount(1);
+  await expect(node(3, 21)).toHaveCount(1);
+  await map.scrollIntoViewIfNeeded();
+  const area = (await map.boundingBox())!;
+  const initialWidth = (await node(3, 19).boundingBox())!.width;
+  const pointer = { x: area.x + area.width / 2, y: area.y + area.height / 2 };
+  await page.mouse.move(pointer.x, pointer.y);
+  await page.mouse.wheel(0, -240);
+  await expect.poll(async () => (await node(3, 19).boundingBox())!.width).toBeGreaterThan(initialWidth);
+  const scrollBefore = await map.evaluate(element => element.scrollTop);
+  await page.mouse.down();
+  await page.mouse.move(pointer.x, pointer.y + (scrollBefore >= 100 ? 80 : -80), { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(() => map.evaluate(element => element.scrollTop)).not.toBe(scrollBefore);
+  expect(new URL(page.url()).searchParams.get("knowledgeNode")).toBeNull();
+  await node(1, 20).click();
+  await expect(node(1, 20)).toHaveAttribute("aria-pressed", "true");
+  await node(3, 20).click();
+  await expect(node(2, 20)).toHaveAttribute("aria-pressed", "true");
+  await expect(node(3, 20)).toHaveAttribute("aria-pressed", "true");
   expect(new URL(page.url()).searchParams.get("page")).toBe("2");
+  expect(new URL(page.url()).searchParams.get("knowledgeNode")).toBe(id(3, 20));
+  await closeKnowledgeMap(page, dialog);
+  await expect(row("point", 20)).toHaveAttribute("data-selected", "true");
   await page.reload();
-  await metrics(page);
-  await expect(panel.getByRole("tab", { name: "课时表现", exact: true })).toHaveAttribute("aria-selected", "true");
-  await expect(panel.locator('[aria-label="课时得分明细"] .el-table__body-wrapper .el-table__row')).toHaveCount(1);
-  expect(new URL(page.url()).searchParams.get("knowledgePage")).toBe("2");
-  await panel.getByRole("tab", { name: "单元表现", exact: true }).click();
-  await expect(panel.locator('[aria-label="单元得分明细"] .el-table__body-wrapper .el-table__row')).toHaveCount(20);
-  expect(new URL(page.url()).searchParams.get("knowledgePage")).toBe("1");
+  await expect(row("point", 20)).toHaveAttribute("data-selected", "true");
+  await expect(page.getByTestId("student-knowledge-map")).toHaveCount(0);
+  await openKnowledgeMap(page);
+  await expect(node(3, 20)).toHaveAttribute("aria-pressed", "true");
+  await dialog.getByRole("combobox", { name: "册书", exact: true }).selectOption(id(0, 21));
+  await expect(node(3, 21)).toHaveCount(1);
+  await expect(node(3, 20)).toHaveCount(0);
 });
 
 test("学生答卷核查只读不写评分、不清草稿，越范围深链不展示旧答案", async ({ page }) => {
@@ -218,6 +380,16 @@ test("学生答卷核查只读不写评分、不清草稿，越范围深链不�
   await expect(drawer).toContainText("参考答案");
   await expect(drawer).toContainText("正式得分：待阅");
   await expect(drawer).toContainText("本题另有评分草稿");
+  const tiles = drawer.getByRole("navigation", { name: "答卷题号" });
+  await expect(tiles).toHaveCSS("grid-template-columns", /^(?:[\d.]+px ){3}[\d.]+px$/);
+  const pendingTile = tiles.getByRole("button", { name: "核查第2题", exact: true });
+  await expect(pendingTile).toHaveAttribute("data-status", "pending");
+  await expect(pendingTile).toHaveAccessibleDescription("待阅");
+  await expect(pendingTile).toHaveAttribute("aria-current", "true");
+  await drawer.getByRole("checkbox", { name: "只看失分题" }).check();
+  await expect(drawer.getByRole("button", { name: "核查第2题", exact: true })).toHaveCount(0);
+  await expect(drawer.getByRole("button", { name: "核查第1题", exact: true })).toHaveAttribute("data-status", "partial");
+  await expect(drawer.getByRole("heading", { name: "评分说明", exact: true })).toBeVisible();
   await expect(drawer.getByRole("group", { name: "本题得分", exact: true })).toHaveCount(0);
   await expect(drawer.getByRole("button", { name: "确认评分", exact: true })).toHaveCount(0);
   await expect(drawer.getByRole("link", { name: "进入阅卷", exact: true })).toBeVisible();
@@ -240,11 +412,12 @@ test("教师间与学生权限隔离；刷新失败保留已读结果并可重�
     if (fail) await route.abort("failed"); else await route.continue();
   });
   await page.getByRole("button", { name: "刷新学生分析", exact: true }).click();
-  await expect(page.getByTestId("live-student-analysis")).toContainText("当前保留上次结果");
+  const savedResult = page.getByText(/显示上次结果/);
+  await expect(savedResult).toBeVisible();
   await metrics(page);
   fail = false;
   await page.getByRole("button", { name: "重试读取学生分析", exact: true }).click();
-  await expect(page.getByText("当前保留上次结果", { exact: true })).toHaveCount(0);
+  await expect(savedResult).toHaveCount(0);
   await metrics(page);
   for (const credentials of [otherTeacher, student]) {
     const context = await browser.newContext({ baseURL });
@@ -298,31 +471,78 @@ test("同标签跨窗口换人丢弃迟到学生分析响应，不残留甲教�
   await expect(page.getByTestId("student-answer-inspector")).toHaveCount(0);
 });
 
-test("三个桌面尺寸及侧栏展开折叠下局部表格滚动，筛选与刷新可操作", async ({ page }) => {
+test("桌面四个模块上下对齐，窄屏依次纵排，弹窗导图首次可见册书", async ({ page }) => {
   await login(page);
   await page.goto(profilePath({ page: "2" }));
+  const recent = page.getByTestId("student-recent-results");
+  const review = page.getByTestId("student-review-focus");
+  const panel = page.getByTestId("student-learning-knowledge");
+  const taskDetails = page.getByTestId("student-learning-tasks");
   for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
     await page.setViewportSize({ width: width!, height: height! });
     await metrics(page);
     for (const compact of [false, true]) {
       await sidebar(page, compact);
-      for (const [view, label] of [["unit", "单元表现"], ["lesson", "课时表现"], ["point", "知识点表现"]]) {
-        await page.getByTestId("student-learning-knowledge").getByRole("tab", { name: label!, exact: true }).click();
-        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-        await expect(page.getByRole("button", { name: "刷新学生分析", exact: true })).toBeVisible();
-        await page.evaluate(() => window.scrollTo(0, 0));
-        await page.screenshot({ path: `artifacts/student-analysis/profile-${width}-${compact ? "compact" : "expanded"}-${view}.png`, fullPage: true, animations: "disabled" });
+      await expect(panel.locator('[data-kind="unit"]').first()).toBeVisible();
+      await expect(page.getByTestId("student-knowledge-map")).toHaveCount(0);
+      const recentBox = (await recent.boundingBox())!;
+      const reviewBox = (await review.boundingBox())!;
+      const knowledgeBox = (await panel.boundingBox())!;
+      const taskBox = (await taskDetails.boundingBox())!;
+      expect(Math.abs(recentBox.y - reviewBox.y)).toBeLessThan(2);
+      expect(knowledgeBox.x + knowledgeBox.width).toBeLessThan(taskBox.x);
+      expect(Math.abs(knowledgeBox.y - taskBox.y)).toBeLessThan(2);
+      expect(Math.abs(knowledgeBox.y + knowledgeBox.height - taskBox.y - taskBox.height)).toBeLessThan(2);
+      expect(knowledgeBox.width).toBeGreaterThan(taskBox.width);
+      expect(recentBox.y + recentBox.height).toBeLessThan(knowledgeBox.y);
+      for (const [upper, lower] of [[recentBox, knowledgeBox], [reviewBox, taskBox]]) {
+        expect(Math.abs(upper!.x - lower!.x)).toBeLessThan(2);
+        expect(Math.abs(upper!.width - lower!.width)).toBeLessThan(2);
       }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await expect(page.getByRole("button", { name: "刷新学生分析", exact: true })).toBeVisible();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({ path: `artifacts/student-analysis/profile-${width}-${compact ? "compact" : "expanded"}-performance.png`, fullPage: true, animations: "disabled" });
+      const dialog = await openKnowledgeMap(page);
+      const map = dialog.getByTestId("student-knowledge-map");
+      await expect.poll(() => map.evaluate(element =>
+        element.querySelector(".map-track")!.getBoundingClientRect().width <= element.clientWidth + 1,
+      )).toBe(true);
+      await closeKnowledgeMap(page, dialog);
     }
   }
+  for (const width of [920, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const modules = [recent, review, panel, taskDetails];
+    await expect.poll(async () => {
+      const boxes = await Promise.all(modules.map(module => module.boundingBox()));
+      return boxes.every((box, index) => {
+        if (!box || box.x < 0 || box.x + box.width > width + 1) return false;
+        const previous = boxes[index - 1];
+        return !previous || previous.y + previous.height < box.y && Math.abs(previous.x - box.x) < 2 && Math.abs(previous.width - box.width) < 2;
+      });
+    }).toBe(true);
+  }
+  await page.setViewportSize({ width: 920, height: 900 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const dialog = await openKnowledgeMap(page);
+  const map = dialog.getByTestId("student-knowledge-map");
+  await expect.poll(() => map.evaluate(element => {
+    const book = element.querySelector('[data-testid="student-knowledge-book"] [data-node-id]')!;
+    const canvas = element.getBoundingClientRect(), node = book.getBoundingClientRect();
+    return element.scrollTop === 0 && node.top >= canvas.top && node.bottom <= canvas.bottom;
+  })).toBe(true);
+  await closeKnowledgeMap(page, dialog);
 });
 
 test("核查进入阅卷，草稿离页保护与安全回跳保留位置并刷新正式统计", async ({ page }) => {
   await login(page);
-  const original = { page: "2", knowledgeView: "point", knowledgePage: "1", taskId: fixture.task90, answerId: fixture.answer90 };
+  const original = { page: "2", knowledgeView: "point", knowledgePage: "1", knowledgeNode: fixture.pointB, taskId: fixture.task90, answerId: fixture.answer90 };
   await page.goto(profilePath(original));
   const drawer = page.getByTestId("student-answer-inspector");
   await expect(drawer).toContainText("90 / 100分");
+  await expect(drawer.getByRole("heading", { name: "题目", exact: true })).toBeVisible();
+  await expect(drawer).toContainText("先核对作答中的关键观察，再对照评分依据。");
   await drawer.getByRole("link", { name: "进入阅卷", exact: true }).click();
   await expect(page).toHaveURL(/\/grading\?/);
   await page.getByLabel("教师评语", { exact: true }).fill("保留草稿后返回学生分析");

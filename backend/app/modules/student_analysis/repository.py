@@ -21,7 +21,7 @@ visible_classes AS (
  SELECT DISTINCT ON(student_id) * FROM current_members
  ORDER BY student_id,joined_at DESC,class_id
 ), history AS (
- SELECT s.*,t.id AS published_task_id,t.published_at,p.subject
+ SELECT s.*,t.id AS published_task_id,t.paper_id,t.published_at,p.subject
  FROM public.task_students s JOIN public.tasks t ON t.id=s.task_id
  JOIN public.papers p ON p.id=t.paper_id CROSS JOIN actor a WHERE t.published_by=a.id
 ), latest_history AS (
@@ -29,6 +29,7 @@ visible_classes AS (
  ORDER BY student_id,published_at DESC,published_task_id
 ), candidates AS (
  SELECT coalesce(c.student_id,h.student_id) AS student_id,
+ coalesce(c.class_id,h.class_id) AS display_class_id,
  coalesce(c.name,h.student_name_snapshot) AS display_name,
  coalesce(c.identity_number,h.student_number_snapshot) AS display_number,
  jsonb_build_object(
@@ -47,36 +48,48 @@ visible_classes AS (
 )
 """
 
+CLASS_CHOICES = """
+, history_classes AS (
+ SELECT DISTINCT ON(class_id) class_id,class_name_snapshot,school_year_snapshot,
+ grade_level_snapshot FROM history ORDER BY class_id,published_at DESC,published_task_id
+), class_metadata AS (
+ SELECT coalesce(c.id,h.class_id) AS id,
+ coalesce(c.name,h.class_name_snapshot) AS name,
+ coalesce(c.school_year,h.school_year_snapshot) AS school_year,
+ coalesce(c.grade_level,h.grade_level_snapshot) AS grade_level,
+ c.id IS NOT NULL AS current,h.class_id IS NOT NULL AS historical
+ FROM visible_classes c FULL JOIN history_classes h ON h.class_id=c.id
+), classes AS (
+ SELECT *,jsonb_build_object(
+   'classId',id,'name',name,'schoolYear',school_year,'gradeLevel',grade_level,
+   'current',current,'historical',historical
+ ) AS class_view FROM class_metadata
+)
+"""
+
+FILTER_OPTIONS = """
+coalesce((SELECT jsonb_agg(class_view ORDER BY school_year DESC,grade_level,name COLLATE "C",id)
+  FROM classes),'[]'::jsonb) AS classes,
+ARRAY(SELECT DISTINCT subject COLLATE "C" FROM history ORDER BY subject COLLATE "C") AS subjects
+"""
+
 
 def students(conn, actor_id, filters):
     return conn.execute(
         CANDIDATES
-        + """, filtered AS (
+        + CLASS_CHOICES
+        + f""", filtered AS (
           SELECT c.* FROM candidates c WHERE
           (%s='' OR strpos(lower(c.display_name),lower(%s))>0 OR strpos(c.display_number,%s)>0)
           AND (%s::uuid IS NULL OR EXISTS(
             SELECT 1 FROM current_members m WHERE m.student_id=c.student_id AND m.class_id=%s)
             OR EXISTS(SELECT 1 FROM history h WHERE h.student_id=c.student_id AND h.class_id=%s))
-        ), history_classes AS (
-          SELECT DISTINCT ON(class_id) class_id,class_name_snapshot,school_year_snapshot,
-          grade_level_snapshot FROM history ORDER BY class_id,published_at DESC,published_task_id
-        ), classes AS (
-          SELECT coalesce(c.id,h.class_id) AS id,
-          coalesce(c.name,h.class_name_snapshot) AS name,
-          coalesce(c.school_year,h.school_year_snapshot) AS school_year,
-          coalesce(c.grade_level,h.grade_level_snapshot) AS grade_level,
-          c.id IS NOT NULL AS current,h.class_id IS NOT NULL AS historical
-          FROM visible_classes c FULL JOIN history_classes h ON h.class_id=c.id
         )
         SELECT (SELECT now FROM actor) AS as_of,(SELECT count(*) FROM filtered) AS total,
         coalesce((SELECT jsonb_agg(student ORDER BY display_number COLLATE "C",student_id)
           FROM (SELECT * FROM filtered ORDER BY display_number COLLATE "C",student_id
             LIMIT %s OFFSET %s) page),'[]'::jsonb) AS students,
-        coalesce((SELECT jsonb_agg(jsonb_build_object(
-          'classId',id,'name',name,'schoolYear',school_year,'gradeLevel',grade_level,
-          'current',current,'historical',historical)
-          ORDER BY school_year DESC,grade_level,name COLLATE "C",id) FROM classes),'[]'::jsonb) AS classes,
-        ARRAY(SELECT DISTINCT subject COLLATE "C" FROM history ORDER BY subject COLLATE "C") AS subjects
+        {FILTER_OPTIONS}
         """,
         (
             actor_id,
@@ -84,6 +97,98 @@ def students(conn, actor_id, filters):
             filters.keyword,
             filters.keyword,
             filters.classId,
+            filters.classId,
+            filters.classId,
+            filters.pageSize,
+            page_offset(filters),
+        ),
+    ).fetchone()
+
+
+def class_cards(conn, actor_id, filters):
+    keyword = filters.keyword or ""
+    return conn.execute(
+        CANDIDATES
+        + CLASS_CHOICES
+        + f""", scope AS (
+          SELECT coalesce(%s::text,(
+            SELECT subject FROM history ORDER BY published_at DESC,published_task_id LIMIT 1
+          )) AS subject,date_trunc('day',now AT TIME ZONE 'Asia/Shanghai') AS today
+          FROM actor
+        ), recent AS (
+          SELECT h.id AS task_student_id,h.student_id,h.published_task_id,h.paper_id,
+            h.published_at,h.status
+          FROM history h CROSS JOIN scope r
+          WHERE h.subject=r.subject
+            AND h.published_at >= ((r.today-interval '89 days') AT TIME ZONE 'Asia/Shanghai')
+            AND h.published_at < ((r.today+interval '1 day') AT TIME ZONE 'Asia/Shanghai')
+        ), activity AS (
+          SELECT student_id,count(*) FILTER (WHERE status='submitted') AS submitted_count
+          FROM recent GROUP BY student_id
+        ), class_activity AS (
+          SELECT c.display_class_id,sum(a.submitted_count) AS submitted_count
+          FROM candidates c JOIN activity a USING (student_id) GROUP BY c.display_class_id
+        ), filtered AS (
+          SELECT c.* FROM candidates c WHERE
+          (%s='' OR strpos(lower(c.display_name),lower(%s))>0 OR strpos(c.display_number,%s)>0)
+          AND (%s::uuid IS NULL OR c.display_class_id=%s)
+        ), matching_classes AS (
+          SELECT c.*,coalesce(a.submitted_count,0) AS submitted_count
+          FROM classes c LEFT JOIN class_activity a ON a.display_class_id=c.id
+          WHERE EXISTS(SELECT 1 FROM filtered f WHERE f.display_class_id=c.id)
+        ), class_page AS (
+          SELECT * FROM matching_classes
+          ORDER BY submitted_count DESC,school_year DESC,grade_level,name COLLATE "C",id
+          LIMIT %s OFFSET %s
+        ), page_students AS (
+          SELECT f.* FROM filtered f JOIN class_page c ON c.id=f.display_class_id
+        ), page_recent AS (
+          SELECT r.* FROM recent r JOIN page_students s USING (student_id)
+        ), paper_metrics AS (
+          SELECT i.paper_id,count(*) AS question_count,sum(i.score) AS full_score
+          FROM public.paper_items i
+          JOIN (SELECT DISTINCT paper_id FROM page_recent WHERE status='submitted') p USING (paper_id)
+          GROUP BY i.paper_id
+        ), graded_answers AS (
+          SELECT r.task_student_id,count(a.score) AS graded_count,sum(a.score) AS score_sum
+          FROM page_recent r JOIN public.answer_records a ON a.task_student_id=r.task_student_id
+          JOIN public.paper_items i ON i.id=a.paper_item_id AND i.paper_id=r.paper_id
+          WHERE r.status='submitted' GROUP BY r.task_student_id
+        ), ranked_grades AS (
+          SELECT r.student_id,a.score_sum/p.full_score*100 AS score_rate,
+            row_number() OVER(PARTITION BY r.student_id
+              ORDER BY r.published_at DESC,r.published_task_id) AS rank
+          FROM page_recent r JOIN paper_metrics p USING (paper_id)
+          JOIN graded_answers a USING (task_student_id)
+          WHERE a.graded_count=p.question_count
+        ), scores AS (
+          SELECT student_id,round(avg(score_rate),2) AS score_rate,count(*) AS graded_count
+          FROM ranked_grades WHERE rank <= 3 GROUP BY student_id
+        ), cards AS (
+          SELECT s.display_class_id,jsonb_agg(jsonb_build_object(
+            'student',s.student,'recent',jsonb_build_object(
+              'scoreRate',g.score_rate,'gradedCount',coalesce(g.graded_count,0),
+              'status',CASE WHEN g.graded_count IS NOT NULL THEN 'graded'
+                WHEN a.submitted_count > 0 THEN 'pending'
+                WHEN a.student_id IS NOT NULL THEN 'unsubmitted' ELSE 'no_task' END
+            )) ORDER BY coalesce(a.submitted_count,0) DESC,
+              s.display_number COLLATE "C",s.student_id) AS students
+          FROM page_students s LEFT JOIN scores g USING (student_id)
+          LEFT JOIN activity a USING (student_id) GROUP BY s.display_class_id
+        )
+        SELECT (SELECT now FROM actor) AS as_of,(SELECT subject FROM scope) AS subject,
+          (SELECT count(*) FROM matching_classes) AS total,
+          coalesce((SELECT jsonb_agg(jsonb_build_object('class',c.class_view,'students',s.students)
+            ORDER BY c.submitted_count DESC,c.school_year DESC,c.grade_level,c.name COLLATE "C",c.id)
+            FROM class_page c JOIN cards s ON s.display_class_id=c.id),'[]'::jsonb) AS groups,
+          {FILTER_OPTIONS}
+        """,
+        (
+            actor_id,
+            filters.subject,
+            keyword,
+            keyword,
+            keyword,
             filters.classId,
             filters.classId,
             filters.pageSize,
@@ -131,6 +236,18 @@ def performance(conn, actor_id, student_id, filters):
             AND c.graded_count=pm.question_count THEN c.score_sum ELSE NULL END AS total_score
           FROM scoped s JOIN paper_metrics pm ON pm.paper_id=s.paper_id
           LEFT JOIN counts c ON c.task_student_id=s.task_student_id
+        ), recent_grades AS (
+          SELECT task_id,title,published_at,total_score,full_score
+          FROM prepared WHERE %s AND grading_status='graded'
+          ORDER BY published_at DESC,task_id LIMIT 6
+        ), recent_scored_submissions AS (
+          SELECT task_student_id FROM prepared WHERE %s AND graded_count>0
+          ORDER BY submitted_at DESC,task_id LIMIT 3
+        ), recent_losses AS (
+          SELECT a.knowledge,count(*)::int AS loss_count,sum(a.full_score-a.score) AS lost_score
+          FROM recent_scored_submissions s JOIN answers a USING (task_student_id)
+          WHERE a.score<a.full_score
+          GROUP BY a.knowledge
         ), knowledge_items AS (
           SELECT paper_item_id,sort_order,knowledge,count(*)::int AS answer_count,
           sum(score) AS score_sum,sum(full_score) AS full_score_sum,
@@ -144,6 +261,16 @@ def performance(conn, actor_id, student_id, filters):
           (SELECT count(*) FROM prepared WHERE status='submitted') AS submitted,
           (SELECT count(*) FROM prepared WHERE grading_status='graded') AS graded,
           (SELECT avg(total_score/full_score*100) FROM prepared WHERE grading_status='graded') AS average_rate,
+          (SELECT round(avg(total_score/full_score*100),2)
+            FROM (SELECT total_score,full_score FROM recent_grades
+              ORDER BY published_at DESC,task_id LIMIT 3) latest) AS recent_average_rate,
+          coalesce((SELECT jsonb_agg(jsonb_build_object(
+            'taskId',task_id,'title',title,'publishedAt',published_at,
+            'totalScore',total_score::text,'fullScore',full_score::text) ORDER BY published_at DESC,task_id)
+            FROM recent_grades),'[]'::jsonb) AS recent_grades,
+          coalesce((SELECT jsonb_agg(jsonb_build_object(
+            'knowledge',knowledge,'lossCount',loss_count,'lostScore',lost_score::text))
+            FROM recent_losses),'[]'::jsonb) AS recent_losses,
           (SELECT count(*) FROM answers WHERE score IS NOT NULL) AS graded_answers,
           coalesce((SELECT jsonb_agg(knowledge ORDER BY published_at DESC,task_id,sort_order,paper_item_id)
             FROM frozen_metadata),'[]'::jsonb) AS frozen_metadata,
@@ -171,6 +298,8 @@ def performance(conn, actor_id, student_id, filters):
             filters.subject,
             filters.from_,
             filters.to,
+            filters.includeRecent,
+            filters.includeRecentLossPoints,
             filters.pageSize,
             page_offset(filters),
         ),

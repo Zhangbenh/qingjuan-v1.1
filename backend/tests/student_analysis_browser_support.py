@@ -45,6 +45,7 @@ def seed_student_analysis_browser_fixture(database, records, media_directory):
         login(client)
         one = new_item("essay", score=100)
         one["content"]["knowledgePointIds"] = [str(POINT_A)]
+        one["explanation"] = "先核对作答中的关键观察，再对照评分依据。"
         paper100 = create_paper(client, [one], title="学生分析百分卷")["paper"]
         one20 = new_item("essay", score=20)
         one20["content"]["knowledgePointIds"] = [str(POINT_A)]

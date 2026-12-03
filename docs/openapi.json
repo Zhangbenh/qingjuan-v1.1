@@ -5116,7 +5116,7 @@
       "get": {
         "operationId": "A43",
         "summary": "读取单题答案",
-        "description": "核对答案任务、试卷及已提交状态，返回教师题面、参考答案、实际答案、当前评分/草稿及共享版本；不得把该结构用于学生响应。",
+        "description": "核对答案任务、试卷及已提交状态，返回教师题面、参考答案、实际答案、当前评分/草稿及共享版本；不得把该结构用于学生响应。 传 includeExplanation=true 时另返回本卷发布时冻结的解题解析。",
         "tags": [
           "阅卷"
         ],
@@ -5138,6 +5138,16 @@
               "$ref": "#/components/schemas/UUID"
             },
             "description": "资源唯一编号；校验其属于当前身份可访问范围。"
+          },
+          {
+            "name": "includeExplanation",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "只接受 true 或 false。传 true 时返回 explanation，省略或传 false 时维持原响应。"
           }
         ],
         "responses": {
@@ -5146,7 +5156,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TeacherAnswer"
+                  "$ref": "#/components/schemas/TeacherAnswerDetail"
                 }
               }
             },
@@ -5195,6 +5205,7 @@
           "FORBIDDEN",
           "RESOURCE_NOT_FOUND",
           "NOT_SUBMITTED",
+          "VALIDATION_ERROR",
           "INTERNAL_ERROR",
           "DEPENDENCY_UNAVAILABLE"
         ]
@@ -7150,7 +7161,7 @@
       "get": {
         "operationId": "A67",
         "summary": "学生分析选择列表",
-        "description": "仅教师。候选为当前有权查看的在籍学生与本人历史发布任务接收者的并集，按studentId去重；班级筛选匹配当前可见关系或本人历史快照。历史身份不能授予当前其他班级或其他发布教师成绩权限。关键词按展示姓名和学号字面包含匹配。未知/重复参数和非法分页拒绝。",
+        "description": "仅教师。候选为当前有权查看的在籍学生与本人历史发布任务接收者的并集，按studentId去重；班级筛选匹配当前可见关系或本人历史快照。历史身份不能授予当前其他班级或其他发布教师成绩权限。关键词按展示姓名和学号字面包含匹配。未知/重复参数和非法分页拒绝。 view=classes 按展示班级分页，同一班级和同一学生各显示一次。近90个北京时间自然日内，按所选学科最近三份完整已阅试卷的得分率等权计算。省略 subject 使用本人最近发布任务的学科。",
         "tags": [
           "学生分析"
         ],
@@ -7195,6 +7206,29 @@
               "maximum": 100,
               "default": 20
             }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "classes"
+              ]
+            },
+            "description": "指定 classes 时返回班级色块；省略时返回按学生分页的列表。"
+          },
+          {
+            "name": "subject",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "description": "班级色块使用的统计学科。"
           }
         ],
         "responses": {
@@ -7203,7 +7237,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LearningStudentPage"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/LearningStudentPage"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LearningStudentClassPage"
+                    }
+                  ]
                 }
               }
             },
@@ -7254,7 +7295,7 @@
       "get": {
         "operationId": "A68",
         "summary": "学生个人跨任务分析",
-        "description": "落实原R01。仅教师，学生须属于A67同一授权候选并集；无权/未知404，授权学生在所选学科与日期无任务时200空结果。只纳入本人发布任务，时间按publishedAt左闭右开。完整已阅才能形成整卷总分和趋势，0分有效，草稿不参与。知识点使用冻结卷内快照；旧无标准编号记录只计历史未归类。任务明细分页不影响全范围指标与知识点，GET不保存或交卷。",
+        "description": "落实原R01。仅教师，学生须属于A67同一授权候选并集；无权/未知404，授权学生在所选学科与日期无任务时200空结果。只纳入本人发布任务，时间按publishedAt左闭右开。完整已阅才能形成整卷总分和趋势，0分有效，草稿不参与。知识点使用冻结卷内快照，旧无标准编号记录只计历史未归类。任务明细分页不影响全范围指标、知识点、近期成绩与近期失分点。includeRecent=true 返回最近 6 份完整已阅成绩与最近 3 份的平均得分率。includeRecentLossPoints=true 独立返回最近 3 份有正式评分的答卷中最多 10 个失分考点。GET 不保存或交卷。",
         "tags": [
           "学生分析"
         ],
@@ -7317,6 +7358,26 @@
               "maximum": 100,
               "default": 20
             }
+          },
+          {
+            "name": "includeRecent",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "只接受 true 或 false。传 true 时返回 recent，省略或传 false 时维持原响应。"
+          },
+          {
+            "name": "includeRecentLossPoints",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "只接受 true 或 false。传 true 时返回 recentLossPoints，可单独使用。省略或传 false 时省略此字段。"
           }
         ],
         "responses": {
@@ -12192,6 +12253,217 @@
           "updatedAt"
         ],
         "description": "仅任务发布教师读取已提交答案。未评分score/gradedBy/gradedAt/gradingSource为空、comment为空串；教师确认不得覆盖answerContent。",
+        "x-validation-rules": [
+          "score不得超过fullScore；正式评分字段完整性遵循数据库契约",
+          "所有版本归属于同一answer_records行，草稿和正式评分共用计数。"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "score": {
+                  "type": "null"
+                }
+              },
+              "required": [
+                "score"
+              ]
+            },
+            "then": {
+              "properties": {
+                "comment": {
+                  "const": ""
+                },
+                "gradedBy": {
+                  "type": "null"
+                },
+                "gradedAt": {
+                  "type": "null"
+                },
+                "gradingSource": {
+                  "type": "null"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "gradedAt": {
+                  "$ref": "#/components/schemas/Timestamp"
+                },
+                "gradingSource": {
+                  "type": "string",
+                  "enum": [
+                    "auto",
+                    "teacher"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "gradingSource": {
+                  "const": "auto"
+                }
+              },
+              "required": [
+                "gradingSource"
+              ]
+            },
+            "then": {
+              "properties": {
+                "gradedBy": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "gradingSource": {
+                  "const": "teacher"
+                }
+              },
+              "required": [
+                "gradingSource"
+              ]
+            },
+            "then": {
+              "properties": {
+                "gradedBy": {
+                  "$ref": "#/components/schemas/UUID"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "TeacherAnswerDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "answerId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "taskId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "taskStudentId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "paperItemId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "student": {
+            "$ref": "#/components/schemas/StudentSnapshot"
+          },
+          "order": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "question": {
+            "$ref": "#/components/schemas/PaperQuestionContent"
+          },
+          "fullScore": {
+            "$ref": "#/components/schemas/PositiveScore"
+          },
+          "answerContent": {
+            "$ref": "#/components/schemas/AnswerValue"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Score"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "comment": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 10000
+          },
+          "gradedBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UUID"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gradedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gradingSource": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "teacher"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gradingDraft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GradingDraft"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updatedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "explanation": {
+            "type": "string",
+            "maxLength": 10000,
+            "description": "仅 includeExplanation=true 时返回。读取已发布的卷内解析，未填写返回空字符串，评分说明仍在 question.rubric 中。"
+          }
+        },
+        "required": [
+          "answerId",
+          "taskId",
+          "taskStudentId",
+          "paperItemId",
+          "student",
+          "order",
+          "question",
+          "fullScore",
+          "answerContent",
+          "version",
+          "score",
+          "comment",
+          "gradedBy",
+          "gradedAt",
+          "gradingSource",
+          "gradingDraft",
+          "updatedAt"
+        ],
+        "description": "A43 单题读取响应。其他答卷和阅卷接口继续使用 TeacherAnswer。",
         "x-validation-rules": [
           "score不得超过fullScore；正式评分字段完整性遵循数据库契约",
           "所有版本归属于同一answer_records行，草稿和正式评分共用计数。"
@@ -18958,6 +19230,106 @@
         ],
         "description": "仅整卷完整正式已阅时返回totalScore与scoreRate；未交或部分阅卷保持空值，不能将待阅当0。不会返回未提交答案、answerId或评分草稿；已交核查另用A42/A43。"
       },
+      "StudentLearningRecentTask": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "taskId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "publishedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "totalScore": {
+            "$ref": "#/components/schemas/TotalScore"
+          },
+          "fullScore": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "multipleOf": 0.01
+          },
+          "scoreRate": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "multipleOf": 0.01
+          }
+        },
+        "required": [
+          "taskId",
+          "title",
+          "publishedAt",
+          "totalScore",
+          "fullScore",
+          "scoreRate"
+        ],
+        "description": "完整已阅的单次任务成绩。零分有效，得分率按原卷得分除以满分后四舍五入到两位小数。"
+      },
+      "StudentLearningRecent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "averageRate": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100,
+                "multipleOf": 0.01
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "按最近最多 3 份完整已阅任务的原始得分率等权平均，最后四舍五入到两位小数。无完整已阅时为空。"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudentLearningRecentTask"
+            },
+            "maxItems": 6,
+            "description": "最近最多 6 份完整已阅任务，按发布时间倒序、taskId 升序。"
+          }
+        },
+        "required": [
+          "averageRate",
+          "items"
+        ],
+        "description": "同一学生、学科和日期范围内本人发布任务的近期成绩，排除待阅与未提交。"
+      },
+      "StudentLearningRecentLossPoint": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "nodeId": {
+            "$ref": "#/components/schemas/UUID",
+            "description": "knowledge 中具体知识点的 nodeId。"
+          },
+          "lossCount": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "归到该考点且有正式失分的作答题次。同一次作答在同一考点只计一次。"
+          },
+          "lostScore": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "multipleOf": 0.01,
+            "description": "该考点所有失分题次的满分减正式得分之和。"
+          }
+        },
+        "required": [
+          "nodeId",
+          "lossCount",
+          "lostScore"
+        ],
+        "description": "按卷内冻结知识快照汇总到具体知识点的近期失分。一道题关联多个考点时，各考点分别计入。无完整知识快照的作答不参与归类。"
+      },
       "StudentLearningAnalysis": {
         "type": "object",
         "additionalProperties": false,
@@ -19002,6 +19374,18 @@
           "total": {
             "type": "integer",
             "minimum": 0
+          },
+          "recent": {
+            "$ref": "#/components/schemas/StudentLearningRecent",
+            "description": "选填的近期完整已阅成绩，独立于任务明细分页。"
+          },
+          "recentLossPoints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudentLearningRecentLossPoint"
+            },
+            "maxItems": 10,
+            "description": "仅请求 includeRecentLossPoints=true 时返回。先按交卷时间倒序、taskId 升序取筛选范围内最近 3 份至少有一题正式评分的已交答卷，再将其中正式失分的作答按考点汇总。按 lossCount 降序、lostScore 降序、nodeId 升序取前 10 个考点。无可归类的近期失分时返回空数组。"
           }
         },
         "required": [
@@ -19016,7 +19400,7 @@
           "pageSize",
           "total"
         ],
-        "description": "汇总和知识点覆盖完整筛选范围，items按发布时间倒序、taskId升序分页；趋势展示当前明细页并按时间正序绘制，未交或待阅为空值断点。所有业务数据共用一次读取快照，GET不生成答案、评分或交卷；asOf不是跨请求版本。"
+        "description": "汇总和知识点覆盖完整筛选范围。items 按发布时间倒序、taskId 升序分页，原有趋势可使用该页数据并按时间正序绘制，未交或待阅为空值断点。recent 和 recentLossPoints 各自按需返回，使用同一筛选范围并独立于任务分页。所有业务数据共用一次读取快照，GET 不生成答案、评分或交卷。asOf 不作为跨请求版本。"
       },
       "MatchingQuestionCreateRequest": {
         "type": "object",
@@ -20183,6 +20567,150 @@
           "total"
         ],
         "description": "名单及总数使用同一次读取。按发布时班级名称、学号及学生任务编号稳定分页。option 分组的 scope.optionId 返回选项编号，其余分组返回 null。"
+      },
+      "LearningStudentClassPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LearningStudentGroup"
+            },
+            "maxItems": 100
+          },
+          "classes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LearningClassOption"
+            }
+          },
+          "subjects": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "uniqueItems": true
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "asOf": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "groups",
+          "classes",
+          "subjects",
+          "page",
+          "pageSize",
+          "total",
+          "asOf",
+          "subject"
+        ],
+        "description": "班级按所属学生的近期交卷份数合计降序，班内按学生的近期交卷份数降序。计入所选学科近90天本人任务的已提交答卷。交卷份数相同时，班级按学年倒序及年级、名称和编号升序，学生按展示学号和编号升序。total 为命中班级数，页内班级完整返回。"
+      },
+      "LearningStudentGroup": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "class": {
+            "$ref": "#/components/schemas/LearningClassOption"
+          },
+          "students": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LearningStudentCard"
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "class",
+          "students"
+        ],
+        "description": "当前可见学生归入当前班级，仅有历史权限的学生归入本人最近发布任务的快照班级。"
+      },
+      "LearningStudentCard": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "student": {
+            "$ref": "#/components/schemas/LearningStudent"
+          },
+          "recent": {
+            "$ref": "#/components/schemas/LearningRecentScore"
+          }
+        },
+        "required": [
+          "student",
+          "recent"
+        ],
+        "description": "教师本人发布任务范围内的学生身份和近期成绩。"
+      },
+      "LearningRecentScore": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "scoreRate": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100,
+                "multipleOf": 0.01
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gradedCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "graded",
+              "pending",
+              "unsubmitted",
+              "no_task"
+            ]
+          }
+        },
+        "required": [
+          "scoreRate",
+          "gradedCount",
+          "status"
+        ],
+        "description": "完整已阅的试卷等权平均，四舍五入到两位小数。含零分。无完整已阅时得分率为空，按有已交任务、只有未交任务、无任务区分。"
       }
     }
   },

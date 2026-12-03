@@ -4,7 +4,13 @@ from fastapi import APIRouter, Request
 from starlette.concurrency import run_in_threadpool
 
 from ...request_body import body_model
-from .schemas import ConfirmGradeRequest, DiscardFilters, QueueFilters, SaveGradingDraftRequest
+from .schemas import (
+    AnswerFilters,
+    ConfirmGradeRequest,
+    DiscardFilters,
+    QueueFilters,
+    SaveGradingDraftRequest,
+)
 
 
 def build_router(service, settings):
@@ -28,7 +34,10 @@ def build_router(service, settings):
 
     @router.get("/tasks/{taskId}/answers/{answerId}", operation_id="A43")
     def answer(request: Request, taskId: UUID, answerId: UUID):
-        return service.answer(raw(request), taskId, answerId)
+        filters = AnswerFilters.model_validate(dict(request.query_params))
+        return service.answer(
+            raw(request), taskId, answerId, include_explanation=filters.includeExplanation
+        )
 
     @router.put("/tasks/{taskId}/answers/{answerId}/grading-draft", operation_id="A44")
     async def save_draft(request: Request, taskId: UUID, answerId: UUID):

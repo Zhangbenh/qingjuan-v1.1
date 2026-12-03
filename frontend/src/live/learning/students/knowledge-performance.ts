@@ -1,11 +1,5 @@
 import type { KnowledgePerformanceView, StudentKnowledgePerformance } from "./types";
 
-export const performanceViews = {
-  unit: { label: "单元表现", name: "单元" },
-  lesson: { label: "课时表现", name: "课时" },
-  point: { label: "知识点表现", name: "知识点" },
-} as const;
-
 export function isPerformanceView(value: unknown): value is KnowledgePerformanceView {
   return value === "unit" || value === "lesson" || value === "point";
 }
@@ -28,4 +22,16 @@ export function ancestorNames(nodes: StudentKnowledgePerformance[], node: Studen
     parentId = parent.parentId;
   }
   return names;
+}
+
+export function indexKnowledgeNodes(nodes: StudentKnowledgePerformance[]) {
+  const byId = new Map(nodes.map(node => [node.nodeId, node]));
+  const byParent = new Map<string | null, StudentKnowledgePerformance[]>();
+  const ordered = [...nodes].sort((a, b) => a.sortOrder - b.sortOrder || a.nodeId.localeCompare(b.nodeId));
+  for (const node of ordered) {
+    const siblings = byParent.get(node.parentId);
+    if (siblings) siblings.push(node);
+    else byParent.set(node.parentId, [node]);
+  }
+  return { byId, byParent };
 }

@@ -23,11 +23,17 @@ describe("学生分析阅卷返回地址的白名单", () => {
     expect(result).not.toBeNull();
     expect(Object.fromEntries(new URL(result!, "http://local").searchParams)).toEqual(Object.fromEntries(p));
   });
+  it("安全保留三层表现的选中节点", () => {
+    const p = params();
+    p.set("knowledgeNode", uuid(40));
+    const result = studentAnalysisReturnPath(taskId, { studentAnalysisReturn: path + "?" + p });
+    expect(new URL(result!, "http://local").searchParams.get("knowledgeNode")).toBe(uuid(40));
+  });
   it.each([
     ["page", "0"], ["pageSize", "101"], ["knowledgePage", "1.2"], ["page", "9007199254740992"],
     ["taskId", uuid(11)], ["answerId", "bad"], ["from", "yesterday"], ["subject", " 科学"],
     ["subject", ""], ["subject", "知".repeat(65)], ["to", "2026-08-20T16:00:00Z"],
-    ["knowledgeView", "book"], ["knowledgeView", "other"], ["knowledgeView", ""],
+    ["knowledgeView", "book"], ["knowledgeView", "other"], ["knowledgeView", ""], ["knowledgeNode", "bad"],
   ])("拒绝不匹配范围或非法位置 %s", (name, value) => {
     const p = params(); p.set(name, value);
     expect(studentAnalysisReturnPath(taskId, { studentAnalysisReturn: `${path}?${p}` })).toBeNull();

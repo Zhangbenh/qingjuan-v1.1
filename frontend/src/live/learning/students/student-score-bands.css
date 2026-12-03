@@ -1,0 +1,25 @@
+[data-tone="strong"] {
+  --score-bg: #cee9df;
+  --score-border: #9cccc0;
+  --score-ink: #155048;
+}
+[data-tone="steady"] {
+  --score-bg: #e5f3ec;
+  --score-border: #bfdcd1;
+  --score-ink: #2f6050;
+}
+[data-tone="fair"] {
+  --score-bg: #faf1d8;
+  --score-border: #e8d39e;
+  --score-ink: #704e08;
+}
+[data-tone="low"] {
+  --score-bg: #fbe7df;
+  --score-border: #edc4b4;
+  --score-ink: #803e29;
+}
+[data-tone="empty"] {
+  --score-bg: #f3f5f7;
+  --score-border: #dce3e7;
+  --score-ink: #4d626d;
+}

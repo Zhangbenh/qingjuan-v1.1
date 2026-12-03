@@ -144,14 +144,20 @@ class GradingService:
                 "answers": [answer_view(row) for row in rows],
             }
 
-    def answer(self, raw, task_id, answer_id):
+    def answer(self, raw, task_id, answer_id, *, include_explanation=False):
         with self.auth.authorized(raw, teacher=True) as (conn, actor, _):
             row = repository.read_answer(conn, actor["id"], task_id, answer_id)
             if row is None:
                 raise ApiError("RESOURCE_NOT_FOUND")
             if row["answer_status"] != "submitted":
                 raise ApiError("NOT_SUBMITTED")
-            return answer_view(row)
+            result = answer_view(row)
+            if include_explanation:
+                explanation = row["question_snapshot"].get("explanation")
+                result["explanation"] = (
+                    explanation if isinstance(explanation, str) and explanation.strip() else ""
+                )
+            return result
 
     def _write(self, raw, csrf, task_id, answer_id, version, *, action, model=None):
         with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (conn, actor, _):

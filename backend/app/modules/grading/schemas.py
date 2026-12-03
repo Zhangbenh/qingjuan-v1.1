@@ -6,8 +6,13 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ..questions.schemas import StrictModel
+from ..student_tasks.schemas import QueryBoolean
 
 Identifier = Annotated[UUID, Field(strict=False)]
+
+
+class AnswerFilters(StrictModel):
+    includeExplanation: QueryBoolean = False
 
 
 class QueueFilters(BaseModel):

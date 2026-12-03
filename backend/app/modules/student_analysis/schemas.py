@@ -1,10 +1,12 @@
 import re
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ..questions.schemas import TimeToken
+from ..student_tasks.schemas import QueryBoolean
 
 
 class Pagination(BaseModel):
@@ -25,12 +27,21 @@ class Pagination(BaseModel):
 class StudentFilters(Pagination):
     keyword: str = Field(default="", max_length=100)
     classId: UUID | None = None
+    view: Literal["classes"] | None = None
+    subject: str | None = Field(default=None, min_length=1, max_length=64)
+
+    @field_validator("subject", mode="before")
+    @classmethod
+    def normalized_subject(cls, value):
+        return value.strip() if isinstance(value, str) else value
 
 
 class PerformanceFilters(Pagination):
     subject: str = Field(min_length=1, max_length=64)
     from_: TimeToken = Field(alias="from")
     to: TimeToken
+    includeRecent: QueryBoolean = False
+    includeRecentLossPoints: QueryBoolean = False
 
     @field_validator("subject", mode="before")
     @classmethod

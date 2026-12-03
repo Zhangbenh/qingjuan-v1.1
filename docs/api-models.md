@@ -1402,6 +1402,125 @@ title可省略，默认原名前196字符加（副本）；总长最多200字符
 - score不得超过fullScore；正式评分字段完整性遵循数据库契约
 - 所有版本归属于同一answer_records行，草稿和正式评分共用计数。
 
+## TeacherAnswerDetail
+
+A43 单题读取响应。其他答卷和阅卷接口继续使用 TeacherAnswer。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `answerId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `taskId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `taskStudentId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `paperItemId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `student` | [StudentSnapshot](api-models.md#studentsnapshot) | 是 | 见引用模型及业务规则 |
+| `order` | integer | 是 | 最小 `1` |
+| `question` | [PaperQuestionContent](api-models.md#paperquestioncontent) | 是 | 见引用模型及业务规则 |
+| `fullScore` | [PositiveScore](api-models.md#positivescore) | 是 | 见引用模型及业务规则 |
+| `answerContent` | [AnswerValue](api-models.md#answervalue) | 是 | 见引用模型及业务规则 |
+| `version` | integer | 是 | 最小 `1` |
+| `score` | [Score](api-models.md#score) 或 null | 是 | 见引用模型及业务规则 |
+| `comment` | string | 是 | 最短 `0`；最长 `10000` |
+| `gradedBy` | [UUID](api-models.md#uuid) 或 null | 是 | 见引用模型及业务规则 |
+| `gradedAt` | [Timestamp](api-models.md#timestamp) 或 null | 是 | 见引用模型及业务规则 |
+| `gradingSource` | string 或 null | 是 | 见引用模型及业务规则 |
+| `gradingDraft` | [GradingDraft](api-models.md#gradingdraft) 或 null | 是 | 见引用模型及业务规则 |
+| `updatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `explanation` | string | 否 | 最长 `10000`；仅 includeExplanation=true 时返回。读取已发布的卷内解析，未填写返回空字符串，评分说明仍在 question.rubric 中。 |
+
+未知字段：拒绝。
+
+条件约束：
+
+```json
+[
+  {
+    "if": {
+      "properties": {
+        "score": {
+          "type": "null"
+        }
+      },
+      "required": [
+        "score"
+      ]
+    },
+    "then": {
+      "properties": {
+        "comment": {
+          "const": ""
+        },
+        "gradedBy": {
+          "type": "null"
+        },
+        "gradedAt": {
+          "type": "null"
+        },
+        "gradingSource": {
+          "type": "null"
+        }
+      }
+    },
+    "else": {
+      "properties": {
+        "gradedAt": {
+          "$ref": "#/components/schemas/Timestamp"
+        },
+        "gradingSource": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "teacher"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "if": {
+      "properties": {
+        "gradingSource": {
+          "const": "auto"
+        }
+      },
+      "required": [
+        "gradingSource"
+      ]
+    },
+    "then": {
+      "properties": {
+        "gradedBy": {
+          "type": "null"
+        }
+      }
+    }
+  },
+  {
+    "if": {
+      "properties": {
+        "gradingSource": {
+          "const": "teacher"
+        }
+      },
+      "required": [
+        "gradingSource"
+      ]
+    },
+    "then": {
+      "properties": {
+        "gradedBy": {
+          "$ref": "#/components/schemas/UUID"
+        }
+      }
+    }
+  }
+]
+```
+
+额外业务校验：
+
+- score不得超过fullScore；正式评分字段完整性遵循数据库契约
+- 所有版本归属于同一answer_records行，草稿和正式评分共用计数。
+
 ## SubmissionDetail
 
 整卷读取只开放已提交作答，返回全部题及每题版本；确认评分仍逐题执行。
@@ -3707,9 +3826,47 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 
 未知字段：拒绝。
 
+## StudentLearningRecentTask
+
+完整已阅的单次任务成绩。零分有效，得分率按原卷得分除以满分后四舍五入到两位小数。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `taskId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `title` | string | 是 | 最短 `1`；最长 `200` |
+| `publishedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `totalScore` | [TotalScore](api-models.md#totalscore) | 是 | 见引用模型及业务规则 |
+| `fullScore` | number | 是 | 大于 `0`；步长 `0.01` |
+| `scoreRate` | number | 是 | 最小 `0`；最大 `100`；步长 `0.01` |
+
+未知字段：拒绝。
+
+## StudentLearningRecent
+
+同一学生、学科和日期范围内本人发布任务的近期成绩，排除待阅与未提交。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `averageRate` | number 或 null | 是 | 按最近最多 3 份完整已阅任务的原始得分率等权平均，最后四舍五入到两位小数。无完整已阅时为空。 |
+| `items` | 数组＜[StudentLearningRecentTask](api-models.md#studentlearningrecenttask)＞ | 是 | 最多项 `6`；最近最多 6 份完整已阅任务，按发布时间倒序、taskId 升序。 |
+
+未知字段：拒绝。
+
+## StudentLearningRecentLossPoint
+
+按卷内冻结知识快照汇总到具体知识点的近期失分。一道题关联多个考点时，各考点分别计入。无完整知识快照的作答不参与归类。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `nodeId` | [UUID](api-models.md#uuid) | 是 | knowledge 中具体知识点的 nodeId。 |
+| `lossCount` | integer | 是 | 最小 `1`；归到该考点且有正式失分的作答题次。同一次作答在同一考点只计一次。 |
+| `lostScore` | number | 是 | 大于 `0`；步长 `0.01`；该考点所有失分题次的满分减正式得分之和。 |
+
+未知字段：拒绝。
+
 ## StudentLearningAnalysis
 
-汇总和知识点覆盖完整筛选范围，items按发布时间倒序、taskId升序分页；趋势展示当前明细页并按时间正序绘制，未交或待阅为空值断点。所有业务数据共用一次读取快照，GET不生成答案、评分或交卷；asOf不是跨请求版本。
+汇总和知识点覆盖完整筛选范围。items 按发布时间倒序、taskId 升序分页，原有趋势可使用该页数据并按时间正序绘制，未交或待阅为空值断点。recent 和 recentLossPoints 各自按需返回，使用同一筛选范围并独立于任务分页。所有业务数据共用一次读取快照，GET 不生成答案、评分或交卷。asOf 不作为跨请求版本。
 
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
@@ -3723,6 +3880,8 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | `page` | integer | 是 | 最小 `1` |
 | `pageSize` | integer | 是 | 最小 `1`；最大 `100` |
 | `total` | integer | 是 | 最小 `0` |
+| `recent` | [StudentLearningRecent](api-models.md#studentlearningrecent) | 否 | 选填的近期完整已阅成绩，独立于任务明细分页。 |
+| `recentLossPoints` | 数组＜[StudentLearningRecentLossPoint](api-models.md#studentlearningrecentlosspoint)＞ | 否 | 最多项 `10`；仅请求 includeRecentLossPoints=true 时返回。先按交卷时间倒序、taskId 升序取筛选范围内最近 3 份至少有一题正式评分的已交答卷，再将其中正式失分的作答按考点汇总。按 lossCount 降序、lostScore 降序、nodeId 升序取前 10 个考点。无可归类的近期失分时返回空数组。 |
 
 未知字段：拒绝。
 
@@ -4087,4 +4246,55 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | `number` | string | 是 | 最短 `1`；最长 `32`；发布时学号 |
 | `classId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
 | `className` | string | 是 | 最短 `1`；最长 `80` |
+
+## LearningStudentClassPage
+
+班级按所属学生的近期交卷份数合计降序，班内按学生的近期交卷份数降序。计入所选学科近90天本人任务的已提交答卷。交卷份数相同时，班级按学年倒序及年级、名称和编号升序，学生按展示学号和编号升序。total 为命中班级数，页内班级完整返回。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `groups` | 数组＜[LearningStudentGroup](api-models.md#learningstudentgroup)＞ | 是 | 最多项 `100` |
+| `classes` | 数组＜[LearningClassOption](api-models.md#learningclassoption)＞ | 是 | 见引用模型及业务规则 |
+| `subjects` | 数组＜string＞ | 是 | 项目不可重复 |
+| `page` | integer | 是 | 最小 `1` |
+| `pageSize` | integer | 是 | 最小 `1`；最大 `100` |
+| `total` | integer | 是 | 最小 `0` |
+| `asOf` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `subject` | string 或 null | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## LearningStudentGroup
+
+当前可见学生归入当前班级，仅有历史权限的学生归入本人最近发布任务的快照班级。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `class` | [LearningClassOption](api-models.md#learningclassoption) | 是 | 见引用模型及业务规则 |
+| `students` | 数组＜[LearningStudentCard](api-models.md#learningstudentcard)＞ | 是 | 最少项 `1` |
+
+未知字段：拒绝。
+
+## LearningStudentCard
+
+教师本人发布任务范围内的学生身份和近期成绩。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `student` | [LearningStudent](api-models.md#learningstudent) | 是 | 见引用模型及业务规则 |
+| `recent` | [LearningRecentScore](api-models.md#learningrecentscore) | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## LearningRecentScore
+
+完整已阅的试卷等权平均，四舍五入到两位小数。含零分。无完整已阅时得分率为空，按有已交任务、只有未交任务、无任务区分。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `scoreRate` | number 或 null | 是 | 见引用模型及业务规则 |
+| `gradedCount` | integer | 是 | 最小 `0`；最大 `3` |
+| `status` | string | 是 | 取值 `["graded","pending","unsubmitted","no_task"]` |
+
+未知字段：拒绝。
 

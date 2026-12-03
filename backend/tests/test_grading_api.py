@@ -15,12 +15,14 @@ from .grading_support import (
     confirm_grade,
     discard_draft,
     grading_path,
+    grading_rows,
     prepare_grading,
     save_draft,
 )
+from .paper_support import create_paper, new_item
 from .roster_support import snapshot_rows
 from .support import ORIGIN
-from .task_support import publish_ok
+from .task_support import publish_ok, seed_recipient_answers
 from .test_foundation_api import API, assert_contract, assert_error, bootstrap, headers, login
 from .test_student_tasks import student_client
 
@@ -88,6 +90,45 @@ def test_details_use_frozen_content_and_do_not_write(client, records, database, 
     assert one["question"]["referenceAnswer"] == "A" and one["answerContent"] == "A"
     assert one["student"]["number"] == "FIXTURE-001"
     assert one["gradingSource"] == "auto" and one["gradedBy"] is None
+    assert snapshot_rows(database, "SELECT * FROM public.answer_records ORDER BY id") == before
+
+
+def test_answer_explanation_is_opt_in(client, records, database):
+    login(client)
+    explanation = "先读题中的实验条件。\n再对照观察记录。"
+    paper = create_paper(
+        client,
+        [
+            {**new_item("single"), "explanation": explanation},
+            {**new_item(order=2), "explanation": " \n\t"},
+        ],
+    )["paper"]
+    task, _ = publish_ok(client, paper, [records["class_a"]])
+    seed_recipient_answers(database, task, paper, submitted_scores={records["student"]: [0, None]})
+    attempt = next(
+        row for row in grading_rows(database, task) if row["student_id"] == records["student"]
+    )
+    first, second = attempt["answerIds"]
+    target = API + grading_path(task, first)
+    before = snapshot_rows(database, "SELECT * FROM public.answer_records ORDER BY id")
+    original = answer_detail(client, task, first)
+    assert client.get(target, params={"includeExplanation": "false"}).json() == original
+    response = client.get(target, params={"includeExplanation": "true"})
+    assert response.status_code == 200, response.text
+    assert_contract(response, "TeacherAnswerDetail")
+    assert response.json() == {**original, "explanation": explanation}
+    assert_error(
+        client.get(target, params={"includeExplanation": "1"}), 422, "VALIDATION_ERROR"
+    )
+
+    response = client.get(API + grading_path(task, second), params={"includeExplanation": "true"})
+    assert response.status_code == 200, response.text
+    assert_contract(response, "TeacherAnswerDetail")
+    assert response.json()["explanation"] == "" and response.json()["question"]["rubric"]
+    response = client.get(API + grading_path(task, suffix=f"/submissions/{attempt['taskStudentId']}"))
+    assert response.status_code == 200, response.text
+    assert_contract(response, "SubmissionDetail")
+    assert all("explanation" not in answer for answer in response.json()["answers"])
     assert snapshot_rows(database, "SELECT * FROM public.answer_records ORDER BY id") == before
 
 
@@ -231,6 +272,11 @@ def test_only_publisher_can_grade_and_task_answer_mismatch_is_hidden(
     with TestClient(create_app(settings), base_url=ORIGIN, raise_server_exceptions=False) as other:
         login(other, "fixture.teacher.b")
         assert_error(other.get(API + grading_path(task, answer_id)), 404, "RESOURCE_NOT_FOUND")
+        assert_error(
+            other.get(API + grading_path(task, answer_id), params={"includeExplanation": "true"}),
+            404,
+            "RESOURCE_NOT_FOUND",
+        )
         assert_error(save_draft(other, task, answer_id, 4), 404, "RESOURCE_NOT_FOUND")
         assert_error(
             other.get(API + grading_path(task, suffix="/grading-queue")), 404, "RESOURCE_NOT_FOUND"
@@ -251,6 +297,13 @@ def test_unsubmitted_draft_is_never_exposed_to_teacher_details(client, records, 
         "NOT_SUBMITTED",
     )
     assert_error(client.get(API + grading_path(task, draft["answerIds"][4])), 409, "NOT_SUBMITTED")
+    assert_error(
+        client.get(
+            API + grading_path(task, draft["answerIds"][4]), params={"includeExplanation": "true"}
+        ),
+        409,
+        "NOT_SUBMITTED",
+    )
     assert_error(save_draft(client, task, draft["answerIds"][4], 4), 409, "NOT_SUBMITTED")
     assert queue(client, task)["counts"]["submittedStudents"] == 1
     empty_class = queue(client, task, classId=draft["classId"])

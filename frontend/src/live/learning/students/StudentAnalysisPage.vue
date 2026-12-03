@@ -1,65 +1,537 @@
 <script setup lang="ts">
-import PageHeading from "../../../shared/components/PageHeading.vue";
-import LearningNavigation from "../LearningNavigation.vue";
+import { computed, nextTick, ref } from "vue";
 import { formatBeijing } from "../../tasks/timing";
-import { answerLabels, gradingLabels } from "../../tasks/model";
-import { questionLabels } from "../../questions/types";
-import BlocksView from "../../questions/BlocksView.vue";
-import AnswerDisplay from "../../grading/AnswerDisplay.vue";
-import { performanceViews } from "./knowledge-performance";
+import { answerLabels } from "../../tasks/model";
 import { useStudentAnalysis } from "./flow";
+import { rangeDays, scopeError } from "./location";
 import LineChart from "./LineChart.vue";
+import KnowledgePerformancePanel from "./KnowledgePerformancePanel.vue";
+import KnowledgePerformanceTable from "./KnowledgePerformanceTable.vue";
+import StudentAnswerInspector from "./StudentAnswerInspector.vue";
 const f = useStudentAnalysis();
 const percent = (value: number | null) => value === null ? '—' : `${value}%`;
+const student = computed(() => f.data.value?.student);
+const classroom = computed(() => student.value?.currentClass ?? student.value?.historicalClass);
+const scopeDays = computed(() => rangeDays(f.location.value.from, f.location.value.to));
+const filterExpanded = ref(false);
+const mustChooseScope = computed(() => !!scopeError(f.location.value));
+const filtersOpen = computed(() => filterExpanded.value || mustChooseScope.value);
+const recentGradedCount = computed(() => Math.min(f.trend.value.length, 3));
+const reviewView = ref<"points" | "losses">("points");
+const showingLossPoints = computed(() => reviewView.value === "losses");
+const reviewItems = computed(() => showingLossPoints.value
+  ? f.reviewLossPoints.value.map(point => ({ ...point, score: `失分 ${point.lostScore} 分`, detail: `${point.lossCount} 题次失分` }))
+  : f.reviewFocus.value.map(point => ({ ...point, score: `${point.rate}%`, detail: `已评 ${point.answerCount} 题次` })));
+const knowledgeTable = ref<InstanceType<typeof KnowledgePerformanceTable> | null>(null);
+const knowledgeMapOpen = ref(false);
+const initialKnowledgeNode = computed(() => {
+  const scope = f.location.value;
+  return scope.knowledgeNode || (scope.knowledgeView !== "unit" || scope.knowledgePage > 1 ? f.knowledgeNode.value : undefined);
+});
+async function applyFilters() {
+  if (await f.search()) filterExpanded.value = false;
+}
+async function focusReviewPoint(nodeId: string) {
+  await f.selectKnowledge(nodeId);
+  await nextTick();
+  await knowledgeTable.value?.reveal(nodeId);
+  document.getElementById("student-knowledge-performance")?.scrollIntoView({ block: "start" });
+}
 </script>
 <template>
   <section class="student-analysis" data-testid="live-student-analysis">
-    <router-link :to="f.listTarget.value" class="back-link">← 返回学生选择</router-link>
-    <PageHeading :title="f.data.value ? `${f.data.value.student.name} · 学生分析` : '学生个人分析'" description="仅分析本人发布的任务，正式评分参与统计，历史快照保持原样。"><template #actions><el-button :loading="f.loading.value" @click="f.load">刷新学生分析</el-button></template></PageHeading>
-    <LearningNavigation active="students" />
-    <el-card shadow="never" class="scope-card">
-      <form class="analysis-filters" @submit.prevent="f.search">
+    <header class="profile-bar" data-testid="student-profile-header">
+      <div class="profile-identity">
+        <router-link :to="f.listTarget.value" class="back-link">← 返回学生选择</router-link>
+        <h1>{{ student?.name ?? '学生个人分析' }}</h1>
+        <span v-if="classroom" class="profile-class">{{ classroom.name }}{{ student?.identitySource === 'history' ? '（历史）' : '' }}</span>
+      </div>
+      <div class="profile-actions">
+        <span v-if="!mustChooseScope" class="profile-range">{{ f.location.value.subject }} · {{ scopeDays.fromDay }} 至 {{ scopeDays.toDay }}</span>
+        <el-button v-if="!mustChooseScope" aria-controls="student-analysis-filters" :aria-expanded="filtersOpen" @click="filterExpanded = !filterExpanded">筛选</el-button>
+        <el-button :loading="f.loading.value && f.taskPageMatches.value" aria-label="刷新学生分析" @click="f.load">刷新</el-button>
+      </div>
+    </header>
+    <el-card v-if="filtersOpen" id="student-analysis-filters" shadow="never" class="scope-card">
+      <form class="analysis-filters" @submit.prevent="applyFilters">
         <el-form-item label="分析学科"><el-input v-model="f.form.subject" aria-label="分析学科" :maxlength="64" placeholder="填写学科，如科学" clearable /></el-form-item>
         <el-form-item label="开始日期（北京）"><el-date-picker v-model="f.form.fromDay" aria-label="分析开始日期" type="date" value-format="YYYY-MM-DD" format="YYYY-MM-DD" placeholder="开始日期" /></el-form-item>
         <el-form-item label="结束日期（含当天，北京）"><el-date-picker v-model="f.form.toDay" aria-label="分析结束日期" type="date" value-format="YYYY-MM-DD" format="YYYY-MM-DD" placeholder="结束日期" /></el-form-item>
         <el-button type="primary" native-type="submit" :loading="f.loading.value">查询学情</el-button>
       </form>
-      <p class="note">按任务发布时间筛选，默认最近90天（含今天）。不同学科分别分析，提交时间在任务明细中显示。</p>
-      <div v-if="f.data.value" class="identity-scope"><span>学号：{{ f.data.value.student.number }}</span><el-tag :type="f.data.value.student.identitySource === 'current' ? 'success' : 'info'">{{ f.data.value.student.identitySource === 'current' ? '当前可见身份' : '历史身份快照' }}</el-tag><span>当前可见班级：{{ f.data.value.student.currentClass?.name ?? '无' }}</span><span>最近发布时班级：{{ f.data.value.student.historicalClass?.name ?? '尚无本人任务' }}</span><span class="note">计算于 {{ formatBeijing(f.data.value.asOf) }}</span></div>
     </el-card>
-    <el-alert v-if="f.error.value" :title="f.error.value" type="error" :closable="false" class="analysis-error"><span v-if="f.data.value">当前保留上次结果，请留意计算时间。</span><el-button link type="primary" @click="f.load">重试读取学生分析</el-button></el-alert>
+    <el-alert v-if="f.error.value" :title="f.error.value" type="error" :closable="false" class="analysis-error"><span v-if="f.data.value">显示上次结果（{{ formatBeijing(f.data.value.asOf) }}）。</span><el-button v-if="!mustChooseScope" link type="primary" @click="f.load">重试读取学生分析</el-button></el-alert>
     <el-skeleton v-if="f.loading.value && !f.data.value" :rows="7" animated class="analysis-skeleton" />
     <template v-if="f.data.value">
-      <div class="student-metrics" data-testid="student-learning-stats">
-        <div><span>已分配任务</span><strong data-testid="student-metric-assigned">{{ f.data.value.stats.assigned }}</strong></div><div><span>已交答卷</span><strong data-testid="student-metric-submitted">{{ f.data.value.stats.submitted }}</strong></div><div><span>待阅答卷</span><strong data-testid="student-metric-pending">{{ f.data.value.stats.pending }}</strong></div><div><span>完整已阅</span><strong data-testid="student-metric-graded">{{ f.data.value.stats.graded }}</strong></div><div class="average-metric"><span>平均每次得分率</span><strong data-testid="student-metric-average">{{ percent(f.data.value.stats.averageRate) }}</strong></div>
+      <div class="profile-overview" data-testid="student-profile-overview">
+        <el-card class="recent-results" shadow="never" data-testid="student-recent-results">
+          <div class="section-heading">
+            <h2>近期成绩</h2>
+            <span v-if="f.trend.value.length > recentGradedCount" class="note">图中显示最近 {{ f.trend.value.length }} 份已阅成绩</span>
+          </div>
+          <div class="recent-average">
+            <strong data-testid="student-recent-average">{{ percent(f.data.value.recent.averageRate) }}</strong>
+            <span v-if="recentGradedCount">最近 {{ recentGradedCount }} 份已阅的平均得分率</span>
+          </div>
+          <LineChart v-if="f.trend.value.length" :items="f.trend.value" />
+          <p v-else class="overview-empty">{{ f.data.value.stats.pending ? '已交答卷待阅，暂无整卷成绩。' : '此范围暂无完整已阅答卷。' }}</p>
+        </el-card>
+        <el-card class="review-focus" shadow="never" data-testid="student-review-focus">
+          <div class="section-heading">
+            <h2>优先复习</h2>
+            <div class="review-switch" role="group" aria-label="优先复习视图">
+              <button type="button" :aria-pressed="reviewView === 'points'" @click="reviewView = 'points'">薄弱考点</button>
+              <button type="button" :aria-pressed="showingLossPoints" @click="reviewView = 'losses'">近期失分点</button>
+            </div>
+          </div>
+          <p class="review-scope">{{ showingLossPoints ? '最近 3 份有正式评分的答卷' : '得分率低于 80%' }}</p>
+          <ul v-if="reviewItems.length" :key="reviewView" class="review-points">
+            <li v-for="point in reviewItems" :key="point.nodeId">
+              <button type="button" class="review-point" :data-testid="showingLossPoints ? 'student-recent-loss-point' : 'student-review-point'" @click="focusReviewPoint(point.nodeId)">
+                <span>
+                  <strong>{{ point.name }}</strong>
+                  <span v-if="point.path" class="review-path">{{ point.path }}</span>
+                </span>
+                <span class="point-score">
+                  <strong>{{ point.score }}</strong>
+                  <span>{{ point.detail }}</span>
+                </span>
+              </button>
+            </li>
+          </ul>
+          <p v-else-if="showingLossPoints" class="overview-empty">此范围暂无可归类的近期失分点。</p>
+          <p v-else class="overview-empty">{{ f.data.value.knowledgeCoverage.classifiedAnswers ? '此范围暂无薄弱考点。' : '此范围暂无按考点归类的已评分作答。' }}</p>
+        </el-card>
       </div>
-      <p class="note">平均每次得分率纳入完整已阅{{ f.data.value.stats.graded }}份，各任务等权；评分草稿不参与，待阅与未提交不作为零分。不同试卷难度不同，曲线不直接表示学习能力升降。</p>
-      <el-card shadow="never" class="analysis-card"><div class="section-heading"><div><h2>历次成绩变化</h2><p class="note">显示当前任务明细第{{ f.location.value.page }}页，{{ f.data.value.items.length }}次任务；按发布时间正序排列。未交、待阅留空断点。</p></div><span class="note">筛选范围共{{ f.data.value.total }}次任务</span></div><LineChart v-if="f.trend.value.length" :items="f.trend.value" /><el-empty v-else description="此范围暂无任务记录" /><p v-if="f.data.value.stats.graded === 0" class="empty-note">暂无完整已阅答卷，暂不生成有效成绩点。</p></el-card>
-      <el-card shadow="never" class="analysis-card" data-testid="student-learning-knowledge">
-        <el-tabs :model-value="f.location.value.knowledgeView" class="performance-tabs" aria-label="得分表现层次" @tab-change="f.changeKnowledgeView">
-          <el-tab-pane v-for="(view, key) in performanceViews" :key="key" :name="key" :label="view.label" />
-        </el-tabs>
-        <div class="section-heading"><div><h2>{{ f.knowledgeTitle.value }}得分表现</h2><p class="note">覆盖所选学科与日期的全部任务；得分率为相关正式得分之和／相关满分之和，不作为掌握度结论。</p></div></div>
-        <p class="note">有效评分{{ f.data.value.knowledgeCoverage.gradedAnswers }}题次，其中标准归类{{ f.data.value.knowledgeCoverage.classifiedAnswers }}题次。历史未归类{{ f.data.value.knowledgeCoverage.unclassifiedAnswers }}题次，涉及{{ f.data.value.knowledgeCoverage.unclassifiedTasks }}项任务；旧卷不倒填当前目录。</p>
-        <p class="note">使用发布时冻结的目录名称与归属；一题多标签分别进入各知识点，同一单元或课时内按作答去重，各行不能相加作为总成绩。</p>
-        <div v-if="f.knowledgeRows.value.length" class="knowledge-pages"><span class="note">{{ f.knowledgeTitle.value }}分组：第{{ f.knowledgePage.value }}／{{ f.knowledgePages.value }}组，共{{ f.knowledgeRows.value.length }}项，每组最多20项</span><el-pagination :current-page="f.knowledgePage.value" :page-size="20" :total="f.knowledgeRows.value.length" layout="prev, pager, next" :aria-label="`${f.knowledgeTitle.value}分组`" @current-change="(page: number) => f.navigate({ knowledgePage: page })" /></div>
-        <el-table :data="f.visibleKnowledge.value" row-key="nodeId" :empty-text="`暂无可按标准${f.knowledgeTitle.value}归类的正式评分`" :aria-label="`${f.knowledgeTitle.value}得分明细`">
-          <el-table-column :label="`${f.knowledgeTitle.value}（冻结名称）`" min-width="220"><template #default="{ row }"><strong :data-node-id="row.nodeId">{{ row.name }}</strong><p class="note performance-path">{{ f.knowledgeAncestors.value[row.nodeId] || '无上级目录记录' }}</p></template></el-table-column>
-          <el-table-column label="得分率" min-width="190"><template #default="{ row }"><el-progress :percentage="row.rate" :stroke-width="7" :format="() => `${row.rate}%`" color="#0f766e" /></template></el-table-column>
-          <el-table-column label="得分／满分合计" min-width="145"><template #default="{ row }">{{ row.scoreSum }} / {{ row.fullScoreSum }}</template></el-table-column><el-table-column prop="answerCount" label="有效评分题次" width="120" /><el-table-column prop="taskCount" label="涉及任务数" width="110" />
-        </el-table>
-      </el-card>
-      <el-card shadow="never" class="analysis-card" data-testid="student-learning-tasks"><div class="section-heading"><div><h2>任务明细</h2><p class="note">使用发布时的学生、班级和试卷快照。分页只影响明细与曲线，上方汇总及各层得分表现仍覆盖完整筛选范围。</p></div></div>
-        <el-table :data="f.data.value.items" row-key="taskId" empty-text="没有符合范围的本人发布任务" aria-label="学生历次任务"><el-table-column label="任务与试卷" min-width="200"><template #default="{ row }"><strong :data-task-id="row.taskId">{{ row.title }}</strong><p class="note">{{ row.paperTitle }}</p></template></el-table-column><el-table-column prop="student.className" label="发布时班级" min-width="130" /><el-table-column label="发布时间（北京）" min-width="175"><template #default="{ row }">{{ formatBeijing(row.publishedAt) }}</template></el-table-column><el-table-column label="作答／阅卷" min-width="140"><template #default="{ row }">{{ answerLabels[row.answerStatus as keyof typeof answerLabels] }} · {{ gradingLabels[row.gradingStatus as keyof typeof gradingLabels] }}<p class="note">{{ row.gradedCount }} / {{ row.questionCount }}题已评分</p></template></el-table-column><el-table-column label="提交时间（北京）" min-width="175"><template #default="{ row }">{{ row.submittedAt ? formatBeijing(row.submittedAt) : '—' }}</template></el-table-column><el-table-column label="总分／满分" min-width="125"><template #default="{ row }">{{ row.totalScore !== null ? `${row.totalScore} / ${row.fullScore}` : row.answerStatus === 'submitted' ? '待阅' : '未提交' }}</template></el-table-column><el-table-column label="得分率" width="95"><template #default="{ row }">{{ percent(row.scoreRate) }}</template></el-table-column><el-table-column label="答卷" fixed="right" width="110"><template #default="{ row }"><el-button v-if="row.answerStatus === 'submitted'" link type="primary" @click="f.openSubmission(row)">查看答卷</el-button><span v-else class="note">尚未提交</span></template></el-table-column></el-table>
-        <el-pagination class="task-pagination" :current-page="f.location.value.page" :page-size="f.location.value.pageSize" :page-sizes="[20,50,100]" :total="f.data.value.total" layout="total, sizes, prev, pager, next" @current-change="(page: number) => f.page(page)" @size-change="(size: number) => f.page(1, size)" />
-      </el-card>
+      <div class="analysis-details">
+        <div class="analysis-detail-columns" data-testid="student-analysis-detail-columns">
+          <KnowledgePerformanceTable
+            ref="knowledgeTable"
+            id="student-knowledge-performance"
+            :subject="f.location.value.subject"
+            :nodes="f.data.value.knowledge"
+            :selected-id="initialKnowledgeNode"
+            :unclassified-count="f.data.value.knowledgeCoverage.unclassifiedAnswers"
+            @select="f.selectKnowledge"
+            @show-map="knowledgeMapOpen = true"
+          />
+          <el-card shadow="never" class="task-details" data-testid="student-learning-tasks">
+            <div class="section-heading"><h2>任务明细</h2></div>
+            <div class="task-summary" data-testid="student-learning-stats">
+              <span>已分配 <strong data-testid="student-metric-assigned">{{ f.data.value.stats.assigned }}</strong></span>
+              <span>已交卷 <strong data-testid="student-metric-submitted">{{ f.data.value.stats.submitted }}</strong></span>
+              <span>待阅 <strong data-testid="student-metric-pending">{{ f.data.value.stats.pending }}</strong></span>
+              <span>已阅 <strong data-testid="student-metric-graded">{{ f.data.value.stats.graded }}</strong></span>
+              <span>已阅均分 <strong data-testid="student-metric-average">{{ percent(f.data.value.stats.averageRate) }}</strong></span>
+            </div>
+            <p v-if="!f.taskPageMatches.value && !f.loading.value" class="note">当前显示上次读取的任务第 {{ f.data.value.page }} 页。</p>
+            <el-table
+              v-loading="f.loading.value"
+              :data="f.data.value.items"
+              row-key="taskId"
+              :max-height="460"
+              class="task-table"
+              empty-text="此范围暂无任务"
+              aria-label="学生历次任务"
+            >
+              <el-table-column label="任务">
+                <template #default="{ row }">
+                  <strong :data-task-id="row.taskId" :title="row.title" class="task-name">{{ row.title }}</strong>
+                  <p v-if="row.paperTitle !== row.title" :title="row.paperTitle" class="task-paper">{{ row.paperTitle }}</p>
+                  <p class="task-meta task-times">
+                    <span :title="`发布时间 ${formatBeijing(row.publishedAt)}`">{{ formatBeijing(row.publishedAt).slice(0, 10) }} · {{ row.student.className }}</span>
+                    <span v-if="row.submittedAt" :title="formatBeijing(row.submittedAt)">提交于 {{ formatBeijing(row.submittedAt).slice(5, 16) }}</span>
+                  </p>
+                </template>
+              </el-table-column>
+              <el-table-column label="成绩与答卷" width="106" align="right">
+                <template #default="{ row }">
+                  <div class="task-result">
+                    <strong v-if="row.scoreRate !== null" class="task-rate">{{ percent(row.scoreRate) }}</strong>
+                    <span v-else class="task-status">{{ row.answerStatus === 'submitted' ? '待阅' : answerLabels[row.answerStatus as keyof typeof answerLabels] }}</span>
+                    <span v-if="row.totalScore !== null" class="task-meta">{{ row.totalScore }} / {{ row.fullScore }} 分</span>
+                    <span v-else-if="row.answerStatus === 'submitted'" class="task-meta">{{ row.gradedCount }} / {{ row.questionCount }} 题已评</span>
+                    <el-button v-if="row.answerStatus === 'submitted'" :disabled="!f.taskPageMatches.value" link type="primary" @click="f.openSubmission(row)">查看答卷</el-button>
+                    <span v-else class="task-meta">未提交</span>
+                  </div>
+                </template>
+              </el-table-column>
+            </el-table>
+            <el-pagination
+              v-if="f.data.value.total"
+              class="task-pagination"
+              :current-page="f.location.value.page"
+              :page-size="f.location.value.pageSize"
+              :page-sizes="[20, 50, 100]"
+              :pager-count="5"
+              :total="f.data.value.total"
+              layout="sizes, prev, pager, next"
+              @current-change="(page: number) => f.page(page)"
+              @size-change="(size: number) => f.page(1, size)"
+            />
+          </el-card>
+        </div>
+      </div>
     </template>
-    <el-drawer :model-value="f.inspectorOpen.value" title="学生答卷核查（只读）" size="min(980px, calc(100% - 40px))" :destroy-on-close="true" @close="f.closeInspector">
-      <div data-testid="student-answer-inspector" class="student-inspector"><p class="note">这里查看当前正式评分，不保存或清除评分草稿。需要改分时明确进入阅卷。</p><el-skeleton v-if="f.answerLoading.value" :rows="7" animated /><el-alert v-if="f.answerError.value" :title="f.answerError.value" type="error" :closable="false"><el-button link type="primary" @click="f.inspect">重试读取答卷</el-button></el-alert><nav v-if="f.submission.value" class="answer-navigation" aria-label="答卷题号"><el-button v-for="item in f.submission.value.answers" :key="item.answerId" :type="f.answer.value?.answerId === item.answerId ? 'primary' : 'default'" :aria-label="`核查第${item.order}题`" @click="f.chooseAnswer(item.answerId)">{{ item.order }}</el-button></nav><template v-if="f.answer.value"><div class="section-heading"><div><h2>{{ f.answer.value.student.name }} · 第{{ f.answer.value.order }}题</h2><p class="note">{{ f.answer.value.student.number }} · {{ f.answer.value.student.className }} · {{ questionLabels[f.answer.value.question.questionType] }}</p></div><router-link v-if="f.gradingTarget()" :to="f.gradingTarget()!" class="el-button el-button--primary">进入阅卷</router-link></div><div class="answer-comparison"><article><h3>学生作答</h3><AnswerDisplay :question="f.answer.value.question" :value="f.answer.value.answerContent" /></article><article><h3>参考答案</h3><AnswerDisplay :question="f.answer.value.question" :value="f.answer.value.question.referenceAnswer" /></article></div><div class="formal-grade"><strong>正式得分：{{ f.answer.value.score === null ? '待阅' : `${f.answer.value.score} / ${f.answer.value.fullScore}分` }}</strong><p>正式评语：{{ f.answer.value.score === null ? '尚未确认评分' : f.answer.value.comment || '暂无正式评语' }}</p><p v-if="f.answer.value.gradingDraft" class="note">本题另有评分草稿，不计入以上正式成绩。</p></div><el-collapse><el-collapse-item title="查看完整题干与评分说明" name="question"><BlocksView :blocks="f.answer.value.question.stem" lazy-images /><div v-for="option in f.answer.value.question.options" :key="option.id" class="answer-option"><strong>{{ option.id }}</strong><BlocksView :blocks="option.content" lazy-images /></div><h3>评分说明</h3><p class="rubric">{{ f.answer.value.question.rubric || '暂无评分说明' }}</p></el-collapse-item></el-collapse></template></div>
+    <el-dialog
+      v-if="f.data.value"
+      v-model="knowledgeMapOpen"
+      title="知识导图"
+      width="min(1160px, calc(100vw - 32px))"
+      top="8vh"
+      append-to-body
+      destroy-on-close
+    >
+      <KnowledgePerformancePanel
+        :subject="f.location.value.subject"
+        :nodes="f.data.value.knowledge"
+        :selected-id="f.knowledgeNode.value"
+        :initial-node-id="initialKnowledgeNode"
+        :unclassified-count="f.data.value.knowledgeCoverage.unclassifiedAnswers"
+        @select="f.selectKnowledge"
+      />
+    </el-dialog>
+    <el-drawer class="student-answer-drawer" :model-value="f.inspectorOpen.value" title="学生答卷核查（只读）" size="min(1040px, 100%)" :destroy-on-close="true" @close="f.closeInspector">
+      <StudentAnswerInspector
+        :submission="f.submission.value"
+        :answer="f.answer.value"
+        :active-answer-id="f.location.value.answerId"
+        :loading="f.answerLoading.value || !f.taskPageMatches.value && f.loading.value"
+        :error="f.answerError.value || (!f.taskPageMatches.value ? f.error.value : '')"
+        :grading-target="f.gradingTarget()"
+        @select="f.chooseAnswer"
+        @retry="f.taskPageMatches.value ? f.inspect() : f.load()"
+      />
     </el-drawer>
   </section>
 </template>
 <style scoped>
-.performance-tabs{margin-top:-8px}.performance-path{margin:5px 0 0}
-.student-analysis{min-width:0;max-width:100%}.back-link{display:inline-flex;color:#0f766e;font-size:13px;margin-bottom:18px;min-height:28px;align-items:center}.analysis-filters{display:grid;grid-template-columns:minmax(150px,1fr) minmax(170px,1fr) minmax(170px,1fr) auto;gap:14px;align-items:end}.analysis-filters .el-form-item{margin:0;display:block}.analysis-filters :deep(.el-form-item__label){display:block;height:auto;line-height:1.8;margin-bottom:7px}.analysis-filters :deep(.el-date-editor){width:100%}.identity-scope{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;font-size:12px;color:#526c72;border-top:1px solid #e6eeeb;padding-top:14px;margin-top:14px}.note{font-size:12px;line-height:1.8;color:#71878f;overflow-wrap:anywhere}.analysis-error{margin:18px 0}.analysis-skeleton{margin-top:20px}.student-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-top:20px}.student-metrics>div{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid #dfe8e5;border-radius:8px;padding:18px;background:white;color:#526d71;min-width:0}.student-metrics span{font-size:12px}.student-metrics strong{font-size:26px;color:#315c57;white-space:nowrap}.student-metrics .average-metric{background:#edf7f4;border-color:#b3d5ca}.analysis-card{margin-top:22px;min-width:0}.student-analysis:deep(.el-card__body){min-width:0}.section-heading,.knowledge-pages{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}h2{font-size:17px;color:#294b47;margin:0}h3{font-size:14px;color:#315c57;margin:0 0 14px}.section-heading p{margin:8px 0}.empty-note{font-size:13px;color:#71878f;text-align:center}.knowledge-pages{margin:12px 0 18px}.task-pagination{margin-top:20px;justify-content:flex-end;max-width:100%;overflow-x:auto;padding-bottom:5px}.answer-navigation{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}.answer-navigation .el-button{margin:0;min-width:36px}.answer-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:18px 0}.answer-comparison article{padding:20px;background:#f5f9f7;border:1px solid #dfe9e4;border-radius:8px;min-width:0}.formal-grade{margin:24px 0;color:#315c57;font-size:15px;line-height:1.8}.formal-grade p,.rubric{white-space:pre-wrap;line-height:1.8}.answer-option{display:flex;gap:12px;margin:12px 0;align-items:flex-start}.student-inspector{min-width:0}@media(max-width:1280px){.student-metrics{gap:10px}.student-metrics>div{padding:14px 12px}.student-metrics strong{font-size:23px}.analysis-filters{gap:10px}.student-metrics .average-metric{flex-direction:column;align-items:flex-start;gap:5px}}
+:global(body:has(.student-analysis)) {
+  min-width: 0;
+}
+.student-analysis {
+  container: student-analysis / inline-size;
+  --analysis-columns: minmax(0, 3fr) minmax(320px, 2fr);
+  --analysis-gap: 16px;
+}
+.student-analysis,
+.student-analysis :deep(.el-card__body) {
+  min-width: 0;
+}
+.profile-bar,
+.profile-identity,
+.profile-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.profile-bar {
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.profile-identity h1 {
+  margin: 0;
+  color: #263e43;
+  font-size: 24px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.back-link {
+  color: #0f766e;
+  font-size: 13px;
+  margin-right: 4px;
+}
+.profile-class,
+.profile-range {
+  color: #526a72;
+  font-size: 13px;
+}
+.profile-actions :deep(.el-button) {
+  margin-left: 0;
+}
+.scope-card,
+.analysis-error {
+  margin-bottom: 16px;
+}
+.analysis-filters {
+  display: grid;
+  grid-template-columns: minmax(130px,1fr) minmax(160px,1fr) minmax(160px,1fr) auto;
+  align-items: end;
+  gap: 12px;
+}
+.analysis-filters .el-form-item {
+  margin: 0;
+  display: block;
+}
+.analysis-filters :deep(.el-form-item__label) {
+  display: block;
+  height: auto;
+  line-height: 1.5;
+  margin-bottom: 6px;
+}
+.analysis-filters :deep(.el-date-editor) {
+  width: 100%;
+}
+.profile-overview,
+.analysis-detail-columns {
+  display: grid;
+  grid-template-columns: var(--analysis-columns);
+  gap: var(--analysis-gap);
+}
+.profile-overview > .el-card,
+.task-details {
+  min-width: 0;
+  border-color: #dfe8e5;
+  border-radius: 8px;
+}
+.profile-overview :deep(.el-card__body),
+.task-details :deep(.el-card__body) {
+  padding: 16px;
+}
+.recent-results,
+.recent-results :deep(.el-card__body) {
+  display: flex;
+  flex-direction: column;
+}
+.recent-results :deep(.el-card__body),
+.recent-results :deep(.student-trend-chart) {
+  flex-grow: 1;
+}
+.recent-average {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 8px 0 2px;
+}
+.recent-average strong {
+  color: #0b685e;
+  font-size: 30px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.recent-average span,
+.overview-empty {
+  color: #526a72;
+  font-size: 13px;
+}
+.overview-empty {
+  margin: 12px 0 0;
+}
+.review-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid #dbe8e4;
+  border-radius: 6px;
+  background: #f4f8f7;
+}
+.review-switch button {
+  border: 0;
+  border-radius: 4px;
+  padding: 5px 9px;
+  background: transparent;
+  color: #526a72;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.review-switch button[aria-pressed="true"] {
+  background: #dfefe9;
+  color: #0b685e;
+  font-weight: 600;
+}
+.review-switch button:focus-visible {
+  outline: 2px solid #0f766e;
+}
+.review-scope {
+  margin: 6px 0 0;
+  color: #526a72;
+  font-size: 12px;
+}
+.review-points {
+  list-style: none;
+  max-block-size: min(480px, 62vh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+  padding: 0;
+  margin: 8px 0 0;
+}
+.review-points li {
+  border-top: 1px solid #e4ecea;
+}
+.review-point {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px 14px;
+  border: 0;
+  padding: 8px 6px;
+  border-radius: 4px;
+  background: transparent;
+  text-align: left;
+  color: #294b47;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.review-point:hover {
+  background: #edf6f2;
+}
+.review-point:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: -2px;
+}
+.review-path,
+.point-score span {
+  color: #526a72;
+  font-size: 12px;
+}
+.review-path {
+  display: block;
+  margin: 3px 0 0;
+}
+.point-score {
+  display: grid;
+  justify-items: end;
+  color: #864c33;
+  white-space: nowrap;
+}
+.point-score strong {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.analysis-details {
+  margin-top: var(--analysis-gap);
+}
+.analysis-detail-columns {
+  align-items: start;
+}
+:global(.student-answer-drawer .el-drawer__header) {
+  margin-bottom: 0;
+  padding-block: 12px;
+  border-bottom: 1px solid #e5eeea;
+}
+:global(.student-answer-drawer .el-drawer__body) {
+  padding-block: 16px;
+}
+#student-knowledge-performance {
+  align-self: stretch;
+  scroll-margin-top: 84px;
+}
+.note {
+  font-size: 12px;
+  line-height: 1.8;
+  color: #657e86;
+  overflow-wrap: anywhere;
+}
+.section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  min-block-size: 32px;
+  gap: 8px 16px;
+}
+h2 {
+  font-size: 17px;
+  color: #294b47;
+  margin: 0;
+}
+.task-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: #f4f8f6;
+  color: #526a72;
+  font-size: 13px;
+  margin: 8px 0 10px;
+}
+.task-summary span {
+  white-space: nowrap;
+}
+.task-summary strong {
+  color: #294b47;
+}
+.task-table :deep(.el-table__cell) {
+  vertical-align: top;
+}
+.task-table {
+  --el-table-header-bg-color: #eef5f1;
+  --el-table-header-text-color: #35544f;
+  --el-table-border-color: #e1ebe7;
+  border: 1px solid #e1ebe7;
+  border-radius: 7px;
+}
+.task-name, .task-paper {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+.task-name {
+  -webkit-line-clamp: 2;
+  color: #294b47;
+  line-height: 1.5;
+}
+.task-paper {
+  -webkit-line-clamp: 1;
+}
+.task-paper, .task-meta {
+  margin: 3px 0 0;
+  color: #657e86;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.task-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px 10px;
+}
+.task-result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.task-rate {
+  color: #0b685e;
+  font-variant-numeric: tabular-nums;
+}
+.task-status {
+  color: #526a72;
+}
+.task-result :deep(.el-button) {
+  margin-top: 5px;
+  min-height: 26px;
+}
+.task-pagination {
+  margin-top: 12px;
+  flex-wrap: wrap;
+  row-gap: 6px;
+  justify-content: flex-end;
+  max-width: 100%;
+}
+@container student-analysis (max-width: 850px) {
+  .profile-overview,
+  .analysis-detail-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container student-analysis (max-width: 680px) {
+  .analysis-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container student-analysis (max-width: 360px) {
+  .analysis-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 </style>

@@ -8,7 +8,16 @@ import type { StudentAnalysisLocation, StudentFilters } from "./types";
 export const studentListPath = "/live/teacher/learning/students";
 const integer = (value: unknown, fallback: number, max = 2147483647) => typeof value === "string" && /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) <= max ? Number(value) : fallback;
 const text = (value: unknown) => typeof value === "string" ? value : "";
-export function studentFilters(query: LocationQuery): StudentFilters { return { keyword: text(query.keyword).slice(0, 100), ...(typeof query.classId === "string" && validId(query.classId) ? { classId: query.classId } : {}), page: integer(query.page, 1), pageSize: integer(query.pageSize, 20, 100) }; }
+export function studentFilters(query: LocationQuery): StudentFilters {
+  const subject = Array.from(text(query.subject).trim()).slice(0, 64).join("");
+  return {
+    keyword: text(query.keyword).slice(0, 100),
+    ...(validId(query.classId) ? { classId: query.classId.toLowerCase() } : {}),
+    ...(subject ? { subject } : {}),
+    page: integer(query.page, 1),
+    pageSize: integer(query.pageSize, 20, 100),
+  };
+}
 export function listQuery(filters: StudentFilters) { return Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined && value !== "").map(([key, value]) => [key, String(value)])); }
 
 const day = 86_400_000;
@@ -31,7 +40,18 @@ export function defaultRange(serverTime: string) {
 export function rangeDays(from: string, to: string) { return { fromDay: timeToken(from) ? beijingDay(from) : "", toDay: timeToken(to) ? beijingDay(new Date(Date.parse(to) - 1).toISOString()) : "" }; }
 export function analysisLocation(query: LocationQuery, serverTime: string): StudentAnalysisLocation {
   const defaults = defaultRange(serverTime);
-  return { subject: text(query.subject).trim(), from: query.from === undefined ? defaults.from : text(query.from), to: query.to === undefined ? defaults.to : text(query.to), page: integer(query.page, 1), pageSize: integer(query.pageSize, 20, 100), knowledgeView: isPerformanceView(query.knowledgeView) ? query.knowledgeView : "unit", knowledgePage: integer(query.knowledgePage, 1), ...(typeof query.taskId === "string" && validId(query.taskId) ? { taskId: query.taskId } : {}), ...(typeof query.answerId === "string" && validId(query.answerId) ? { answerId: query.answerId } : {}) };
+  return {
+    subject: text(query.subject).trim(),
+    from: query.from === undefined ? defaults.from : text(query.from),
+    to: query.to === undefined ? defaults.to : text(query.to),
+    page: integer(query.page, 1),
+    pageSize: integer(query.pageSize, 20, 100),
+    knowledgeView: isPerformanceView(query.knowledgeView) ? query.knowledgeView : "unit",
+    knowledgePage: integer(query.knowledgePage, 1),
+    ...(validId(query.knowledgeNode) ? { knowledgeNode: query.knowledgeNode.toLowerCase() } : {}),
+    ...(validId(query.taskId) ? { taskId: query.taskId.toLowerCase() } : {}),
+    ...(validId(query.answerId) ? { answerId: query.answerId.toLowerCase() } : {}),
+  };
 }
 export function scopeError(value: StudentAnalysisLocation): string {
   if (!value.subject || Array.from(value.subject).length > 64) return "请选择或填写1—64个字符的分析学科。";

@@ -55,12 +55,17 @@ POLICIES = (
     policy("A70", "GET", "/teacher/question-import-jobs", query="page pageSize bookId status"),
     policy("A71", "GET", "/teacher/question-import-jobs/{jobId}"),
     policy("A72", "POST", "/teacher/question-import-jobs/{jobId}/runs", body=True),
-    policy("A67", "GET", "/teacher/learning/students", query="keyword classId page pageSize"),
+    policy(
+        "A67",
+        "GET",
+        "/teacher/learning/students",
+        query="keyword classId page pageSize view subject",
+    ),
     policy(
         "A68",
         "GET",
         "/teacher/learning/students/{studentId}",
-        query="subject from to page pageSize",
+        query="subject from to page pageSize includeRecent includeRecentLossPoints",
     ),
     policy("P01", "POST", "/pi/auth/login", body=True),
     policy("P02", "POST", "/pi/auth/logout"),
@@ -72,7 +77,7 @@ POLICIES = (
         query="mode classId paperItemId reviewStatus pageSize cursor after",
     ),
     policy("A42", "GET", "/teacher/tasks/{taskId}/submissions/{taskStudentId}"),
-    policy("A43", "GET", "/teacher/tasks/{taskId}/answers/{answerId}"),
+    policy("A43", "GET", "/teacher/tasks/{taskId}/answers/{answerId}", query="includeExplanation"),
     policy("A44", "PUT", "/teacher/tasks/{taskId}/answers/{answerId}/grading-draft", body=True),
     policy(
         "A45",

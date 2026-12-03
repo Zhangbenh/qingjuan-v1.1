@@ -22,8 +22,12 @@ export function locationFromQuery(query:LocationQuery):GradingLocation {
 export function queryFromLocation(location:GradingLocation){return Object.fromEntries(Object.entries(location).filter(([,value])=>value!==undefined&&value!=="").map(([key,value])=>[key,String(value)]));}
 export function scopeKey(filters:QueueFilters){return JSON.stringify([filters.mode,filters.classId??null,filters.mode==="question"?filters.paperItemId??null:null,filters.reviewStatus,filters.pageSize]);}
 function assertStudent(student:StudentSnapshot,task:TaskDetail,classId?:string){only(student,["studentId","name","number","classId","className","schoolYear","gradeLevel"]);const group=task.classes.find(c=>c.classId===student.classId);if(!validId(student.studentId)||!text(student.name,1,80)||!text(student.number,1,32)||!group||classId&&group.classId!==classId||student.className!==group.name||student.schoolYear!==group.schoolYear||student.gradeLevel!==group.gradeLevel)invalidGrading();}
-export function assertTeacherAnswer(value:unknown,task:TaskDetail,expected:{answerId?:string;taskStudentId?:string;paperItemId?:string;classId?:string}={}):asserts value is TeacherAnswer {
-  only(value,["answerId","taskId","taskStudentId","paperItemId","student","order","question","fullScore","answerContent","version","score","comment","gradedBy","gradedAt","gradingSource","gradingDraft","updatedAt"]);const a=value as TeacherAnswer;
+export function assertTeacherAnswer(value:unknown,task:TaskDetail,expected:{answerId?:string;taskStudentId?:string;paperItemId?:string;classId?:string;includeExplanation?:boolean}={}):asserts value is TeacherAnswer {
+  const keys = ["answerId","taskId","taskStudentId","paperItemId","student","order","question","fullScore","answerContent","version","score","comment","gradedBy","gradedAt","gradingSource","gradingDraft","updatedAt"];
+  if (expected.includeExplanation) keys.push("explanation");
+  only(value, keys);
+  const a = value as TeacherAnswer & { explanation?: string };
+  if (expected.includeExplanation && !text(a.explanation)) invalidGrading();
   const item=task.questions.find(q=>q.paperItemId===a.paperItemId);
   if(a.taskId!==task.taskId||!validId(a.answerId)||!validId(a.taskStudentId)||!item||a.order!==item.order||a.fullScore!==item.score||!int(a.version,1)||!nullableScore(a.score,a.fullScore)||!text(a.comment)||!timeToken(a.updatedAt)||expected.answerId&&a.answerId!==expected.answerId||expected.taskStudentId&&a.taskStudentId!==expected.taskStudentId||expected.paperItemId&&a.paperItemId!==expected.paperItemId)invalidGrading();
   assertStudent(a.student,task,expected.classId);

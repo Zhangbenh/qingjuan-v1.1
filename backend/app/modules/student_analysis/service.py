@@ -87,15 +87,39 @@ def knowledge_view(items, graded_answers, frozen_metadata):
     }
 
 
-def task_view(task):
+def task_score_view(task):
     full, total = Decimal(task["fullScore"]), task["totalScore"]
     task["fullScore"] = number(full)
     task["totalScore"] = number(total)
     task["scoreRate"] = None if total is None else number(Decimal(total) / full * 100)
     task["publishedAt"] = timestamp(datetime.fromisoformat(task["publishedAt"]))
+
+
+def task_view(task):
+    task_score_view(task)
     if task["submittedAt"] is not None:
         task["submittedAt"] = timestamp(datetime.fromisoformat(task["submittedAt"]))
     return task
+
+
+def recent_loss_points(items):
+    points = {}
+    for item in items:
+        nodes = frozen_nodes(item["knowledge"]) or {}
+        lost_score = Decimal(item["lostScore"])
+        for node_id, node in nodes.items():
+            if node["nodeType"] != "point":
+                continue
+            point = points.setdefault(
+                node_id, {"nodeId": node_id, "lossCount": 0, "lostScore": Decimal(0)}
+            )
+            point["lossCount"] += item["lossCount"]
+            point["lostScore"] += lost_score
+    ranked = sorted(
+        points.values(),
+        key=lambda point: (-point["lossCount"], -point["lostScore"], point["nodeId"]),
+    )
+    return [{**point, "lostScore": number(point["lostScore"])} for point in ranked[:10]]
 
 
 class StudentAnalysisService:
@@ -104,9 +128,17 @@ class StudentAnalysisService:
 
     def students(self, raw, filters):
         with self.auth.authorized(raw, teacher=True) as (conn, actor, _):
-            packet = repository.students(conn, actor["id"], filters)
+            if filters.view == "classes":
+                packet = repository.class_cards(conn, actor["id"], filters)
+                for group in packet["groups"]:
+                    for card in group["students"]:
+                        student_view(card["student"])
+                result = {"groups": packet["groups"], "subject": packet["subject"]}
+            else:
+                packet = repository.students(conn, actor["id"], filters)
+                result = {"items": [student_view(item) for item in packet["students"]]}
             return {
-                "items": [student_view(item) for item in packet["students"]],
+                **result,
                 "classes": packet["classes"],
                 "subjects": packet["subjects"],
                 "page": filters.page,
@@ -123,7 +155,7 @@ class StudentAnalysisService:
             knowledge, coverage = knowledge_view(
                 packet["knowledge_items"], packet["graded_answers"], packet["frozen_metadata"]
             )
-            return {
+            result = {
                 "student": student_view(packet["student"]),
                 "scope": {
                     "studentId": str(student_id),
@@ -146,3 +178,13 @@ class StudentAnalysisService:
                 "pageSize": filters.pageSize,
                 "total": packet["assigned"],
             }
+            if filters.includeRecent:
+                for task in packet["recent_grades"]:
+                    task_score_view(task)
+                result["recent"] = {
+                    "averageRate": number(packet["recent_average_rate"]),
+                    "items": packet["recent_grades"],
+                }
+            if filters.includeRecentLossPoints:
+                result["recentLossPoints"] = recent_loss_points(packet["recent_losses"])
+            return result

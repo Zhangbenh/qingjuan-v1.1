@@ -4,7 +4,7 @@ import { timeToken } from "../tasks/model";
 import { compareInstants } from "../tasks/timing";
 import { isPerformanceView } from "../learning/students/knowledge-performance";
 
-const keys = ["subject", "from", "to", "page", "pageSize", "knowledgeView", "knowledgePage", "taskId", "answerId"] as const;
+const keys = ["subject", "from", "to", "page", "pageSize", "knowledgeView", "knowledgePage", "knowledgeNode", "taskId", "answerId"] as const;
 
 /** A fixed student-analysis position in the current task, never a general URL. */
 export function studentAnalysisReturnPath(taskId: string, query: LocationQuery): string | null {
@@ -22,6 +22,7 @@ export function studentAnalysisReturnPath(taskId: string, query: LocationQuery):
   if (!subject || subject !== subject.trim() || Array.from(subject).length > 64 || !timeToken(from) || !timeToken(to) || compareInstants(from, to)! >= 0) return null;
   if (!validId(params.get("taskId")) || params.get("taskId")!.toLowerCase() !== taskId.toLowerCase()) return null;
   if (params.has("answerId") && !validId(params.get("answerId"))) return null;
+  if (params.has("knowledgeNode") && !validId(params.get("knowledgeNode"))) return null;
   if (params.has("knowledgeView") && !isPerformanceView(params.get("knowledgeView"))) return null;
   for (const key of ["page", "pageSize", "knowledgePage"] as const) {
     const item = params.get(key);

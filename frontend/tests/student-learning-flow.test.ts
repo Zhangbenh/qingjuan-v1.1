@@ -4,8 +4,8 @@ import { LiveApiError } from "../src/live/http";
 import { clearLearningMemory, learningGeneration, learningIdentity } from "../src/live/learning/memory";
 import { studentListTarget } from "../src/live/learning/students/selection-memory";
 import { analysisQuery } from "../src/live/learning/students/location";
-import type { StudentKnowledgePerformance } from "../src/live/learning/students/types";
-import { filters, studentAnalysis, studentId, studentPage, submission, task, teacherAnswer, time, uuid } from "./student-learning-support";
+import type { LearningStudentClassPage, StudentKnowledgePerformance } from "../src/live/learning/students/types";
+import { filters, knowledgeResults, studentAnalysis, studentId, studentPage, submission, task, teacherAnswer, time, uuid } from "./student-learning-support";
 const ctx = vi.hoisted(() => ({ route: {} as any, session: {} as any, api: {} as any, tasks: {} as any, grading: {} as any, replace: vi.fn(), resolve: vi.fn() }));
 vi.mock("vue-router", () => ({ useRoute: () => ctx.route, useRouter: () => ({ replace: ctx.replace, resolve: ctx.resolve }) }));
 vi.mock("../src/live/session", () => ({ useLiveSession: () => ctx.session }));
@@ -17,13 +17,21 @@ import { useStudentList } from "../src/live/learning/students/list-flow";
 let scope: EffectScope;
 const flush = async () => { for (let i = 0; i < 9; i++) { await Promise.resolve(); await nextTick(); } };
 const response = (input = filters) => { const result = studentAnalysis(); result.page = input.page; result.pageSize = input.pageSize; result.scope = { studentId, subject: input.subject, from: input.from, to: input.to }; result.items.forEach(item => item.subject = input.subject); return result; };
+function classPage(): LearningStudentClassPage {
+  const { items, ...page } = studentPage();
+  return {
+    ...page,
+    subject: "科学",
+    groups: [{ class: page.classes[0]!, students: [{ student: items[0]!, recent: { scoreRate: 0, gradedCount: 1, status: "graded" } }] }],
+  };
+}
 beforeEach(() => {
   scope = effectScope(); clearLearningMemory(); learningIdentity(`${uuid(1)}:teacher`);
   ctx.route = reactive({ path: `/live/teacher/learning/students/${studentId}`, params: { studentId }, query: analysisQuery({ ...filters, knowledgeView: "unit", knowledgePage: 1 }) });
   ctx.session = reactive({ principalKey: `${uuid(1)}:teacher`, user: { id: uuid(1), role: "teacher" }, checking: false, error: "", scopeEpoch: 1, workspaceEpoch: 1, state: { serverTime: time } });
-  ctx.api = { analysis: vi.fn().mockImplementation(async (_id, input) => response(input)), list: vi.fn().mockImplementation(async input => ({ ...studentPage(), page: input.page, pageSize: input.pageSize })) };
+  ctx.api = { analysis: vi.fn().mockImplementation(async (_id, input) => response(input)), list: vi.fn().mockImplementation(async input => ({ ...classPage(), subject: input.subject ?? "科学", page: input.page, pageSize: input.pageSize })) };
   ctx.tasks = { get: vi.fn().mockImplementation(async () => task()) };
-  ctx.grading = { submission: vi.fn().mockImplementation(async () => submission()), answer: vi.fn().mockImplementation(async () => teacherAnswer()), draft: vi.fn(), discard: vi.fn(), confirm: vi.fn() };
+  ctx.grading = { submission: vi.fn().mockImplementation(async () => submission()), answer: vi.fn().mockImplementation(async () => ({ ...teacherAnswer(), explanation: "冻存在试卷的解析" })), draft: vi.fn(), discard: vi.fn(), confirm: vi.fn() };
   ctx.replace.mockReset().mockImplementation(async ({ query }) => { ctx.route.query = query; });
   ctx.resolve.mockReset().mockImplementation(({ path, query }) => ({ fullPath: `${path}?${new URLSearchParams(query)}` }));
 });
@@ -67,33 +75,68 @@ it("只读答卷按需核对A37/A42/A43，切知识点组不重复A68，完全�
   await f.navigate({ knowledgePage: 2 }); await flush(); expect(ctx.api.analysis).toHaveBeenCalledTimes(reads); expect(ctx.grading.draft).not.toHaveBeenCalled(); expect(ctx.grading.discard).not.toHaveBeenCalled(); expect(ctx.grading.confirm).not.toHaveBeenCalled();
   const target = f.gradingTarget(); expect(target?.query).toMatchObject({ taskStudentId: uuid(41), answerId: uuid(61), mode: "student", reviewStatus: "all" }); expect(target?.query.studentAnalysisReturn).toContain(`/learning/students/${studentId}?`); expect(target?.query.studentAnalysisReturn).toContain(`taskId=${uuid(20)}`); expect(target?.query).not.toHaveProperty("analysisReturn");
 });
-it("先按单元、课时、知识点层次过滤再分页，切视图只改工作位置并保留核查", async () => {
+it("薄弱考点严格筛选80%以下，低得分率优先且最多展示10个", async () => {
+  const eligible = [79.99, 79, 78, 77, 76, 75, 74, 73, 72, 71, 70];
+  ctx.api.analysis.mockResolvedValue({ ...response(), ...knowledgeResults([80, 81.6, ...eligible]) });
+  const f = scope.run(useStudentAnalysis)!;
+  await flush();
+  expect(f.reviewFocus.value.map(item => item.rate)).toEqual(eligible.slice(1).reverse());
+
+  ctx.api.analysis.mockResolvedValue({ ...response(), ...knowledgeResults([79.99, 80, 81.6]) });
+  await f.load();
+  expect(f.reviewFocus.value.map(item => item.rate)).toEqual([79.99]);
+});
+it("定位近期失分考点保留当前任务页和答卷状态", async () => {
+  const filtersOnSecondPage = { ...filters, page: 2, pageSize: 1 };
+  const value = { ...response(filtersOnSecondPage), ...knowledgeResults([90]) };
+  const loss = { nodeId: uuid(73), lossCount: 1, lostScore: 10 };
+  value.total = value.stats.assigned = 2;
+  value.recentLossPoints = [loss];
+  ctx.route.query = { ...ctx.route.query, page: "2", pageSize: "1" };
+  ctx.api.analysis.mockResolvedValue(value);
+  const f = scope.run(useStudentAnalysis)!;
+  await flush();
+  expect(f.reviewFocus.value).toHaveLength(0);
+  await f.selectKnowledge(loss.nodeId);
+  await flush();
+  expect(f.knowledgeNode.value).toBe(loss.nodeId);
+  expect(ctx.route.query).toMatchObject({ page: "2", pageSize: "1", knowledgeNode: loss.nodeId });
+  expect(ctx.api.analysis).toHaveBeenCalledTimes(1);
+  expect(f.inspectorOpen.value).toBe(false);
+  expect(ctx.grading.submission).not.toHaveBeenCalled();
+});
+it("保留旧的知识页定位，联动选择不重读成绩或答卷", async () => {
   const nodes: StudentKnowledgePerformance[] = [{ nodeId: uuid(70), nodeType: "book", parentId: null, name: "冻结册书", sortOrder: 1, scoreSum: 0, fullScoreSum: 5, rate: 0, answerCount: 1, taskCount: 1 }];
   for (let index = 0; index < 22; index++) {
     let parentId = uuid(70);
     for (const [level, nodeType] of (["unit", "lesson", "point"] as const).entries()) {
       const nodeId = uuid(100 + index * 3 + level);
-      nodes.push({ nodeId, nodeType, parentId, name: `${nodeType}${index + 1}`, sortOrder: index + 1, scoreSum: 0, fullScoreSum: 5, rate: 0, answerCount: 1, taskCount: 1 }); parentId = nodeId;
+      nodes.push({ nodeId, nodeType, parentId, name: nodeType + (index + 1), sortOrder: index + 1, scoreSum: 0, fullScoreSum: 5, rate: 0, answerCount: 1, taskCount: 1 });
+      parentId = nodeId;
     }
   }
   ctx.api.analysis.mockImplementation(async (_id: string, input: typeof filters) => {
-    const value = response(input); value.total = value.stats.assigned = 60; value.knowledge = nodes; value.knowledgeCoverage = { gradedAnswers: 1, classifiedAnswers: 1, unclassifiedAnswers: 0, unclassifiedTasks: 0 }; return value;
+    const value = response(input);
+    value.total = value.stats.assigned = 60;
+    value.knowledge = nodes;
+    value.knowledgeCoverage = { gradedAnswers: 1, classifiedAnswers: 1, unclassifiedAnswers: 0, unclassifiedTasks: 0 };
+    return value;
   });
-  ctx.route.query = { ...ctx.route.query, page: "2", pageSize: "50" };
-  const f = scope.run(useStudentAnalysis)!; await flush();
-  expect(f.visibleKnowledge.value).toHaveLength(20); expect(f.visibleKnowledge.value.every(node => node.nodeType === "unit")).toBe(true); expect(f.knowledgePages.value).toBe(2);
-  await f.openSubmission(f.data.value!.items[0]!); await flush(); await f.navigate({ knowledgePage: 2 }); await flush();
-  expect(f.visibleKnowledge.value.map(node => node.name)).toEqual(["unit21", "unit22"]);
+  ctx.route.query = { ...ctx.route.query, page: "2", pageSize: "50", knowledgeView: "lesson", knowledgePage: "2" };
+  const f = scope.run(useStudentAnalysis)!;
+  await flush();
+  expect(f.knowledgeNode.value).toBe(uuid(161));
+  await f.openSubmission(f.data.value!.items[0]!);
+  await flush();
   const reads = ctx.api.analysis.mock.calls.length, inspectorReads = ctx.grading.answer.mock.calls.length;
-  const scopeBefore = { subject: ctx.route.query.subject, from: ctx.route.query.from, to: ctx.route.query.to, page: ctx.route.query.page, pageSize: ctx.route.query.pageSize, taskId: ctx.route.query.taskId, answerId: ctx.route.query.answerId };
-  await f.changeKnowledgeView("lesson"); await flush();
-  expect(ctx.route.query).toMatchObject({ ...scopeBefore, knowledgeView: "lesson", knowledgePage: "1" });
-  expect(f.visibleKnowledge.value.map(node => node.name)).toEqual(Array.from({ length: 20 }, (_, index) => `lesson${index + 1}`));
-  expect(f.knowledgePages.value).toBe(2); expect(ctx.api.analysis).toHaveBeenCalledTimes(reads); expect(ctx.grading.answer).toHaveBeenCalledTimes(inspectorReads); expect(f.answer.value?.answerId).toBe(uuid(61));
-  await f.navigate({ knowledgePage: 2 }); await flush(); await f.changeKnowledgeView("point"); await flush();
-  expect(ctx.route.query.knowledgePage).toBe("1"); expect(f.visibleKnowledge.value.every(node => node.nodeType === "point")).toBe(true); expect(ctx.api.analysis).toHaveBeenCalledTimes(reads);
-  await f.navigate({ knowledgePage: 2 }); await flush();
-  expect(f.gradingTarget()?.query.studentAnalysisReturn).toContain("knowledgeView=point"); expect(f.gradingTarget()?.query.studentAnalysisReturn).toContain("knowledgePage=2");
+  await f.selectKnowledge(uuid(102));
+  await flush();
+  expect(f.knowledgeNode.value).toBe(uuid(102));
+  expect(ctx.route.query).toMatchObject({ page: "2", knowledgeNode: uuid(102), answerId: uuid(61) });
+  expect(ctx.api.analysis).toHaveBeenCalledTimes(reads);
+  expect(ctx.grading.answer).toHaveBeenCalledTimes(inspectorReads);
+  expect(f.answer.value?.explanation).toBe("冻存在试卷的解析");
+  expect(f.gradingTarget()?.query.studentAnalysisReturn).toContain("knowledgeNode=" + uuid(102));
 });
 it("刷新后恢复课时视图和知识页，不把定位字段发往A68", async () => {
   ctx.route.query = { ...ctx.route.query, knowledgeView: "lesson", knowledgePage: "3" };
@@ -108,30 +151,60 @@ it("拒绝当前页外深链和学生身份不符的答卷，不盲取单题", a
 });
 it("未知答案编号和其他学生的迟到答案不能显示", async () => {
   ctx.route.query.taskId = uuid(20); ctx.route.query.answerId = uuid(99); const f = scope.run(useStudentAnalysis)!; await flush(); expect(ctx.grading.answer).not.toHaveBeenCalled(); expect(f.answerError.value).toContain("不属于");
-  ctx.grading.answer.mockImplementation(async () => { const a = teacherAnswer(); a.student = { ...a.student, studentId: uuid(99) }; return a; }); await f.chooseAnswer(uuid(61)); await flush(); expect(f.answer.value).toBeNull(); expect(f.answerError.value).not.toBe("");
+  ctx.grading.answer.mockImplementation(async () => { const a = teacherAnswer(); a.student = { ...a.student, studentId: uuid(99) }; return { ...a, explanation: "" }; }); await f.chooseAnswer(uuid(61)); await flush(); expect(f.answer.value).toBeNull(); expect(f.answerError.value).not.toBe("");
 });
 it("分页或范围改变关闭核查，已提交名单不由未提交草稿替代", async () => {
   const f = scope.run(useStudentAnalysis)!; await flush(); await f.openSubmission(f.data.value!.items[0]!); await flush(); expect(f.inspectorOpen.value).toBe(true);
   await f.page(1, 50); await flush(); expect(f.inspectorOpen.value).toBe(false); expect(f.answer.value).toBeNull(); expect(ctx.api.analysis.mock.lastCall?.[1].pageSize).toBe(50);
 });
+it("明细翻页加载时保留近期成绩，并阻止打开旧页答卷", async () => {
+  const f = scope.run(useStudentAnalysis)!;
+  await flush();
+  const oldPage = f.data.value!;
+  let resolve!: (value: unknown) => void;
+  ctx.api.analysis.mockImplementationOnce(() => new Promise(done => resolve = done));
+  await f.page(2, 1);
+  await flush();
+  expect(f.data.value).toBe(oldPage);
+  expect(f.trend.value).toEqual(oldPage.recent.items);
+  expect(f.taskPageMatches.value).toBe(false);
+  await f.openSubmission(oldPage.items[0]!);
+  expect(f.inspectorOpen.value).toBe(false);
+  const nextPage = response({ ...filters, page: 2, pageSize: 1 });
+  nextPage.total = nextPage.stats.assigned = 2;
+  resolve(nextPage);
+  await flush();
+  expect(f.taskPageMatches.value).toBe(true);
+  expect(f.trend.value).toEqual(oldPage.recent.items);
+});
 it("学生选择列表通过已应用范围保留返回位置，换人或学习区代次变化不恢复旧筛选", async () => {
-  ctx.route.query = { keyword: "001", classId: uuid(30), page: "1", pageSize: "50" }; const f = scope.run(useStudentList)!; await flush();
-  expect(studentListTarget(ctx.session.principalKey).query).toMatchObject({ keyword: "001", classId: uuid(30), pageSize: "50" });
-  const target = f.target(f.data.value!.items[0]!); expect(target.query.subject).toBe("科学"); expect(target.query.from).toBeDefined(); f.form.keyword = "未查询"; expect(studentListTarget(ctx.session.principalKey).query.keyword).toBe("001");
+  ctx.route.query = { keyword: "001", classId: uuid(30), subject: "数学", page: "1", pageSize: "50" }; const f = scope.run(useStudentList)!; await flush();
+  expect(studentListTarget(ctx.session.principalKey).query).toMatchObject({ keyword: "001", classId: uuid(30), subject: "数学", pageSize: "50" });
+  const target = f.target(f.data.value!.groups[0]!.students[0]!.student); expect(target.query.subject).toBe("数学"); expect(target.query.from).toBeDefined(); f.form.keyword = "未查询"; expect(studentListTarget(ctx.session.principalKey).query.keyword).toBe("001");
   const oldGeneration = learningGeneration(); clearLearningMemory(); learningIdentity(`${uuid(1)}:teacher`); expect(learningGeneration()).toBeGreaterThan(oldGeneration); expect(studentListTarget(ctx.session.principalKey).query).toEqual({}); expect(studentListTarget(`${uuid(2)}:teacher`).query).toEqual({});
 });
-it("选择无本人任务学生时仅唯一历史学科可默认，多学科不猜测", async () => {
-  ctx.route.query = {}; ctx.api.list.mockImplementation(async () => { const value = studentPage(); value.items[0]!.lastSubject = null; value.items[0]!.lastTaskAt = null; value.items[0]!.historicalClass = null; value.subjects = ["科学", "数学"]; return value; }); const f = scope.run(useStudentList)!; await flush(); expect(f.target(f.data.value!.items[0]!).query.subject).toBeUndefined();
-  ctx.api.list.mockImplementation(async () => { const value = studentPage(); value.items[0]!.lastSubject = null; value.items[0]!.lastTaskAt = null; value.items[0]!.historicalClass = null; value.subjects = ["科学"]; return value; }); await f.load(); expect(f.target(f.data.value!.items[0]!).query.subject).toBe("科学");
+it("无近期成绩仍能按班级学科进入个人分析，无可用学科时留待选择", async () => {
+  ctx.route.query = {};
+  const value = classPage();
+  const card = value.groups[0]!.students[0]!;
+  Object.assign(card.student, { lastSubject: null, lastTaskAt: null, historicalClass: null });
+  card.recent = { scoreRate: null, gradedCount: 0, status: "no_task" };
+  ctx.api.list.mockResolvedValue(value);
+  const f = scope.run(useStudentList)!;
+  await flush();
+  expect(f.target(f.data.value!.groups[0]!.students[0]!.student).query.subject).toBe("科学");
+  ctx.api.list.mockResolvedValue({ ...value, subject: null, subjects: [] });
+  await f.load();
+  expect(f.target(f.data.value!.groups[0]!.students[0]!.student).query.subject).toBeUndefined();
 });
 it("学生列表同人核验保留尚未应用的查询，换人清空迟到列表", async () => {
   ctx.route.query = {}; const f = scope.run(useStudentList)!; await flush(); f.form.keyword = "尚未应用"; ctx.session.checking = true; ctx.session.scopeEpoch++; await flush(); ctx.session.checking = false; await flush(); expect(f.form.keyword).toBe("尚未应用");
-  let resolve!: (v: unknown) => void; ctx.api.list.mockImplementation(() => new Promise(r => resolve = r)); void f.load(); await flush(); ctx.session.principalKey = `${uuid(2)}:teacher`; ctx.session.workspaceEpoch++; await flush(); resolve(studentPage()); await flush(); expect(f.data.value).toBeNull();
+  let resolve!: (v: unknown) => void; ctx.api.list.mockImplementation(() => new Promise(r => resolve = r)); void f.load(); await flush(); ctx.session.principalKey = `${uuid(2)}:teacher`; ctx.session.workspaceEpoch++; await flush(); resolve(classPage()); await flush(); expect(f.data.value).toBeNull();
 });
 it("名单翻页请求新页，读取过程中清除旧页行但不把新页码改回第一页", async () => {
-  ctx.route.query = {}; ctx.api.list.mockImplementation(async (input: { page: number; pageSize: number }) => ({ ...studentPage(), total: 25, page: input.page, pageSize: input.pageSize }));
+  ctx.route.query = {}; ctx.api.list.mockImplementation(async (input: { page: number; pageSize: number }) => ({ ...classPage(), total: 25, page: input.page, pageSize: input.pageSize }));
   const f = scope.run(useStudentList)!; await flush(); expect(f.data.value?.page).toBe(1);
   let resolve!: (v: unknown) => void; ctx.api.list.mockImplementation(() => new Promise(r => resolve = r)); await f.page(2); await flush();
   expect(f.data.value).toBeNull(); expect(f.filters.value.page).toBe(2); expect(ctx.api.list.mock.lastCall?.[0].page).toBe(2);
-  resolve({ ...studentPage(), total: 25, page: 2 }); await flush(); expect(f.data.value?.page).toBe(2); expect(f.filters.value.page).toBe(2);
+  resolve({ ...classPage(), total: 25, page: 2 }); await flush(); expect(f.data.value?.page).toBe(2); expect(f.filters.value.page).toBe(2);
 });

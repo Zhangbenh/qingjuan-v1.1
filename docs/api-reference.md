@@ -1382,7 +1382,7 @@
 
 **读取单题答案**　`GET /api/v1/teacher/tasks/{taskId}/answers/{answerId}`
 
-核对答案任务、试卷及已提交状态，返回教师题面、参考答案、实际答案、当前评分/草稿及共享版本；不得把该结构用于学生响应。
+核对答案任务、试卷及已提交状态，返回教师题面、参考答案、实际答案、当前评分/草稿及共享版本；不得把该结构用于学生响应。 传 includeExplanation=true 时另返回本卷发布时冻结的解题解析。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -1392,6 +1392,7 @@
 | --- | --- | --- | --- | --- |
 | `taskId` | path | [UUID](api-models.md#uuid) | 是 | 资源唯一编号；校验其属于当前身份可访问范围。 |
 | `answerId` | path | [UUID](api-models.md#uuid) | 是 | 资源唯一编号；校验其属于当前身份可访问范围。 |
+| `includeExplanation` | query | boolean | 否 | 默认 `false`；只接受 true 或 false。传 true 时返回 explanation，省略或传 false 时维持原响应。 |
 
 请求体：无。
 
@@ -1399,9 +1400,9 @@
 
 | HTTP | 模型或内容 | 说明 |
 | --- | --- | --- |
-| 200 | [TeacherAnswer](api-models.md#teacheranswer) | 成功 |
+| 200 | [TeacherAnswerDetail](api-models.md#teacheranswerdetail) | 成功 |
 
-本接口业务错误：`FORBIDDEN`、`RESOURCE_NOT_FOUND`、`NOT_SUBMITTED`。
+本接口业务错误：`FORBIDDEN`、`RESOURCE_NOT_FOUND`、`NOT_SUBMITTED`、`VALIDATION_ERROR`。
 
 声明的错误HTTP状态：401、403、404、409、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
 
@@ -2106,7 +2107,7 @@
 
 **学生分析选择列表**　`GET /api/v1/teacher/learning/students`
 
-仅教师。候选为当前有权查看的在籍学生与本人历史发布任务接收者的并集，按studentId去重；班级筛选匹配当前可见关系或本人历史快照。历史身份不能授予当前其他班级或其他发布教师成绩权限。关键词按展示姓名和学号字面包含匹配。未知/重复参数和非法分页拒绝。
+仅教师。候选为当前有权查看的在籍学生与本人历史发布任务接收者的并集，按studentId去重；班级筛选匹配当前可见关系或本人历史快照。历史身份不能授予当前其他班级或其他发布教师成绩权限。关键词按展示姓名和学号字面包含匹配。未知/重复参数和非法分页拒绝。 view=classes 按展示班级分页，同一班级和同一学生各显示一次。近90个北京时间自然日内，按所选学科最近三份完整已阅试卷的得分率等权计算。省略 subject 使用本人最近发布任务的学科。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -2118,6 +2119,8 @@
 | `classId` | query | [UUID](api-models.md#uuid) | 否 | 关联班级：当前可见班级或本人任务的发布时班级。 |
 | `page` | query | integer | 否 | 默认 `1`；最小 `1` |
 | `pageSize` | query | integer | 否 | 默认 `20`；最小 `1`；最大 `100` |
+| `view` | query | string | 否 | 取值 `["classes"]`；指定 classes 时返回班级色块；省略时返回按学生分页的列表。 |
+| `subject` | query | string | 否 | 最短 `1`；最长 `64`；班级色块使用的统计学科。 |
 
 请求体：无。
 
@@ -2125,7 +2128,7 @@
 
 | HTTP | 模型或内容 | 说明 |
 | --- | --- | --- |
-| 200 | [LearningStudentPage](api-models.md#learningstudentpage) | 成功 |
+| 200 | [LearningStudentPage](api-models.md#learningstudentpage) 或 [LearningStudentClassPage](api-models.md#learningstudentclasspage) | 成功 |
 
 本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`。
 
@@ -2135,7 +2138,7 @@
 
 **学生个人跨任务分析**　`GET /api/v1/teacher/learning/students/{studentId}`
 
-落实原R01。仅教师，学生须属于A67同一授权候选并集；无权/未知404，授权学生在所选学科与日期无任务时200空结果。只纳入本人发布任务，时间按publishedAt左闭右开。完整已阅才能形成整卷总分和趋势，0分有效，草稿不参与。知识点使用冻结卷内快照；旧无标准编号记录只计历史未归类。任务明细分页不影响全范围指标与知识点，GET不保存或交卷。
+落实原R01。仅教师，学生须属于A67同一授权候选并集；无权/未知404，授权学生在所选学科与日期无任务时200空结果。只纳入本人发布任务，时间按publishedAt左闭右开。完整已阅才能形成整卷总分和趋势，0分有效，草稿不参与。知识点使用冻结卷内快照，旧无标准编号记录只计历史未归类。任务明细分页不影响全范围指标、知识点、近期成绩与近期失分点。includeRecent=true 返回最近 6 份完整已阅成绩与最近 3 份的平均得分率。includeRecentLossPoints=true 独立返回最近 3 份有正式评分的答卷中最多 10 个失分考点。GET 不保存或交卷。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -2149,6 +2152,8 @@
 | `to` | query | [Timestamp](api-models.md#timestamp) | 是 | UTC、Z结尾，任务发布时间终点（不包含），须晚于from。 |
 | `page` | query | integer | 否 | 默认 `1`；最小 `1` |
 | `pageSize` | query | integer | 否 | 默认 `20`；最小 `1`；最大 `100` |
+| `includeRecent` | query | boolean | 否 | 默认 `false`；只接受 true 或 false。传 true 时返回 recent，省略或传 false 时维持原响应。 |
+| `includeRecentLossPoints` | query | boolean | 否 | 默认 `false`；只接受 true 或 false。传 true 时返回 recentLossPoints，可单独使用。省略或传 false 时省略此字段。 |
 
 请求体：无。
 
