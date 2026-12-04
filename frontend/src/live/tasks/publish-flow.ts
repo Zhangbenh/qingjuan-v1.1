@@ -9,6 +9,7 @@ import { usePaperApi } from "../papers/api";
 import { assertPaperDetail, draftFromPaper, validId } from "../papers/model";
 import { mayHaveWritten } from "../questions/model";
 import type { ClassSummary } from "../types";
+import type { StudentBasic } from "../roster/types";
 import type { PaperDetail, PaperSummary } from "../papers/types";
 import { useTaskApi } from "./api";
 import { assertPublishResult, assertTaskDetail, normalizePublish } from "./model";
@@ -16,6 +17,8 @@ import { clearPending, readPending, writePending } from "./pending";
 import { beijingInput, timingFromForm, timingSummary } from "./timing";
 import type { PendingPublish, PublishBody, TaskDetail } from "./types";
 export interface PublishClass extends ClassSummary { subjectEligible: boolean; qualificationError?: string }
+export interface SelectedStudent { id: string; name: string; identityNumber: string }
+export type AudienceMode = "class" | "students";
 
 export function usePublishTask() {
   const route = useRoute(), router = useRouter(), session = useLiveSession(), api = useTaskApi(), papers = usePaperApi(), roster = useRosterApi();
@@ -28,18 +31,24 @@ export function usePublishTask() {
   const classFilters = reactive({ page: 1, keyword: "", schoolYear: "", gradeLevel: undefined as number | undefined });
   const selected = reactive<Record<string, PublishClass>>({});
   const selectedClasses = computed(() => Object.values(selected));
+  const audience = ref<AudienceMode>("class");
+  const selectedStudents = reactive<Record<string, SelectedStudent>>({});
+  const selectedStudentList = computed(() => Object.values(selectedStudents).sort((a, b) => a.identityNumber.localeCompare(b.identityNumber, "zh") || a.id.localeCompare(b.id)));
+  const studentRows = shallowRef<StudentBasic[]>([]), studentTotal = ref(0), studentLoading = ref(false), studentError = ref("");
+  const studentFilters = reactive({ page: 1, keyword: "" });
   const expected = computed(() => selectedClasses.value.reduce((sum, c) => sum + c.eligibleStudentCount, 0));
   const timingText = computed(() => { try { return timingSummary(pending.value?.body ?? timingFromForm(form)); } catch { return "请核对时间格式与时长。"; } });
-  const dirty = computed(() => JSON.stringify(form) !== initial || selectedClasses.value.length > 0);
+  const dirty = computed(() => JSON.stringify(form) !== initial || selectedClasses.value.length > 0 || audience.value === "students" || selectedStudentList.value.length > 0);
   const frozen = computed(() => !!pending.value || sending.value || checkingResult.value || !!confirmed.value || storageError.value);
   const previewDraft = computed(() => paper.value ? draftFromPaper(paper.value) : null);
-  const canPublish = computed(() => !frozen.value && !loadingPaper.value && !conflict.value && !!paper.value && paper.value.questionCount > 0 && paper.value.status !== "archived" && !!form.title.trim() && selectedClasses.value.length > 0);
-  let alive = true, paperSequence = 0, classSequence = 0, optionSequence = 0, initializing = true, skipLeave = false, choosingPaper = false, publishConfirmPending = false;
-  let paperController: AbortController | undefined, classController: AbortController | undefined;
+  const canPublish = computed(() => !frozen.value && !loadingPaper.value && !conflict.value && !!paper.value && paper.value.questionCount > 0 && paper.value.status !== "archived" && !!form.title.trim() && selectedClasses.value.length > 0 && (audience.value === "class" || selectedClasses.value.length === 1 && selectedStudentList.value.length > 0));
+  let alive = true, paperSequence = 0, classSequence = 0, optionSequence = 0, studentSequence = 0, initializing = true, skipLeave = false, choosingPaper = false, publishConfirmPending = false;
+  let paperController: AbortController | undefined, classController: AbortController | undefined, studentController: AbortController | undefined;
   async function confirm(message: string, title: string, confirmButtonText = "确认") {
     try { await ElMessageBox.confirm(message, title, { confirmButtonText, cancelButtonText: "取消", type: "warning", closeOnClickModal: false }); return true; } catch { return false; }
   }
-  function clearSelection() { Object.keys(selected).forEach((id) => delete selected[id]); }
+  function clearStudents() { Object.keys(selectedStudents).forEach((id) => delete selectedStudents[id]); studentRows.value = []; studentTotal.value = 0; studentFilters.page = 1; studentFilters.keyword = ""; studentError.value = ""; }
+  function clearSelection() { Object.keys(selected).forEach((id) => delete selected[id]); clearStudents(); }
   function sameOwner() { return alive && session.principalKey === owner && session.user?.id === ownerId && !session.error && !session.checking; }
   async function ensureOwner() { if (session.checking || !session.state) await session.ensureSession(); if (!sameOwner()) throw new StaleSessionError(); }
   async function loadPaperOptions() {
@@ -104,12 +113,60 @@ export function usePublishTask() {
     finally { if (ticket === classSequence) classLoading.value = false; }
   }
   function classReason(c: PublishClass) {
-    return c.qualificationError || (!c.subjectEligible ? "当前没有本卷学科任教关系" : c.eligibleStudentCount < 1 ? "没有正常在籍学生" : selectedClasses.value.length >= 100 && !selected[c.id] ? "最多选择100个班级" : selectedClasses.value.length && selectedClasses.value[0]!.schoolYear !== c.schoolYear ? "一次发布仅能选择同一学年" : "");
+    const base = c.qualificationError || (!c.subjectEligible ? "当前没有本卷学科任教关系" : c.eligibleStudentCount < 1 ? "没有正常在籍学生" : selectedClasses.value.length >= 100 && !selected[c.id] ? "最多选择100个班级" : selectedClasses.value.length && selectedClasses.value[0]!.schoolYear !== c.schoolYear ? "一次发布仅能选择同一学年" : "");
+    if (base) return base;
+    if (audience.value === "students" && selectedClasses.value.length === 1 && !selected[c.id]) return "指定学生一次只能选择一个班";
+    return "";
   }
   function toggleClass(c: PublishClass, checked: boolean) {
     if (frozen.value) return;
-    if (!checked) { delete selected[c.id]; return; }
+    if (!checked) { delete selected[c.id]; if (audience.value === "students") clearStudents(); return; }
     const failure = classReason(c); if (failure) { classError.value = failure; return; } selected[c.id] = c;
+    if (audience.value === "students") { clearStudents(); void loadStudents(); }
+  }
+  function setAudience(next: AudienceMode) {
+    if (frozen.value || next === audience.value) return;
+    if (next === "class") { audience.value = "class"; clearStudents(); return; }
+    if (selectedClasses.value.length > 1) { classError.value = "指定学生一次只能选择一个班。请先保留一个班级。"; return; }
+    audience.value = "students";
+    if (selectedClasses.value.length === 1) void loadStudents();
+  }
+  async function loadStudents() {
+    const classId = audience.value === "students" && selectedClasses.value.length === 1 ? selectedClasses.value[0]!.id : "";
+    if (!classId || !sameOwner() || frozen.value) return;
+    studentController?.abort(); const controller = new AbortController(); studentController = controller; const ticket = ++studentSequence;
+    studentLoading.value = true; studentError.value = "";
+    try {
+      const result = await roster.listStudents(classId, { page: studentFilters.page, pageSize: 20, keyword: studentFilters.keyword, status: "active" }, controller.signal);
+      if (!sameOwner() || ticket !== studentSequence || audience.value !== "students" || selectedClasses.value[0]?.id !== classId) return;
+      studentRows.value = result.items; studentTotal.value = result.total;
+    } catch (failure) { if (ticket === studentSequence && !controller.signal.aborted && !(failure instanceof StaleSessionError)) studentError.value = liveErrorMessage(failure); }
+    finally { if (ticket === studentSequence) studentLoading.value = false; }
+  }
+  function toggleStudent(row: StudentBasic, checked: boolean) {
+    if (frozen.value || row.status !== "active") return;
+    if (!checked) { delete selectedStudents[row.id]; return; }
+    selectedStudents[row.id] = { id: row.id, name: row.name, identityNumber: row.identityNumber };
+  }
+  async function resolveStudentLabels(classId: string) {
+    if (audience.value !== "students" || !Object.values(selectedStudents).some((student) => !student.name)) return;
+    let page = 1, total = 1;
+    while ((page - 1) * 100 < total && Object.values(selectedStudents).some((student) => !student.name) && page <= 20) {
+      const result = await roster.listStudents(classId, { page, pageSize: 100, keyword: "", status: "active" });
+      total = result.total;
+      result.items.forEach((row) => { if (selectedStudents[row.id] && !selectedStudents[row.id]!.name) selectedStudents[row.id] = { id: row.id, name: row.name, identityNumber: row.identityNumber }; });
+      page += 1;
+    }
+  }
+  async function restoreEditablePublish(body: PublishBody) {
+    if (body.studentIds?.length) audience.value = "students";
+    if (!paper.value) await loadPaper(body.paperId, true); else await loadClasses();
+    body.classIds.forEach((id) => { const found = classes.value.find((item) => item.id === id) ?? selected[id]; if (found) selected[found.id] = found; });
+    body.studentIds?.forEach((id) => { if (!selectedStudents[id]) selectedStudents[id] = { id, name: "", identityNumber: "" }; });
+    if (body.studentIds?.length === 1 || body.classIds.length === 1 && body.studentIds?.length) {
+      const classId = body.classIds[0]!;
+      if (selected[classId]) await resolveStudentLabels(classId);
+    }
   }
   function validate() {
     if (!paper.value || paper.value.id !== form.paperId || paper.value.createdBy !== ownerId) return "请先读取并核对试卷。";
@@ -118,6 +175,7 @@ export function usePublishTask() {
     if (!form.title.trim() || Array.from(form.title.trim()).length > 200) return "任务名称须为1–200个字符。";
     if (Array.from(form.instructions).length > 10000) return "任务说明不能超过10000个字符。";
     if (!selectedClasses.value.length || selectedClasses.value.length > 100 || new Set(selectedClasses.value.map((c) => c.schoolYear)).size !== 1 || selectedClasses.value.some((c) => c.status !== "active" || !c.subjectEligible || !!c.qualificationError || c.eligibleStudentCount < 1)) return "请核对同学年、同学科且有正常在籍学生的班级。";
+    if (audience.value === "students" && (selectedClasses.value.length !== 1 || !selectedStudentList.value.length || selectedStudentList.value.length > 500)) return selectedClasses.value.length === 1 ? "请至少选择一名学生，且一次不超过500人。" : "指定学生一次只能选择一个班。";
     return "";
   }
   async function openTask(task: Pick<TaskDetail, "taskId"> | null = confirmed.value ?? (pending.value?.phase === "confirmed" ? { taskId: pending.value.body.requestId } : null)) {
@@ -141,7 +199,7 @@ export function usePublishTask() {
   }
   async function sendFrozen(firstAttempt = false) {
     const record = pending.value; if (!record || record.phase === "confirmed" || sending.value || checkingResult.value || confirmed.value) return;
-    let resumeExpired: PublishBody | null = null;
+    let resumeExpired: PublishBody | null = null, resumeScope: PublishBody | null = null;
     sending.value = true; error.value = "";
     try {
       await ensureOwner(); const result = await api.publish(record.body); await ensureOwner(); assertPublishResult(result, record.body, ownerId);
@@ -155,6 +213,11 @@ export function usePublishTask() {
           try { if (clearPending(ownerId, record.body.requestId)) { pending.value = null; conflict.value = false; resumeExpired = record.body; error.value = "发布窗口已截止，服务器确认原请求未建立任务。设置已保留；请调整时间，再主动确认新发布。"; } }
           catch { storageError.value = true; error.value = "发布窗口已截止，但恢复记录暂不能安全更新。请保留原编号，恢复存储后核对。"; }
         }
+      }
+      else if (failure instanceof LiveApiError && failure.code === "SCOPE_CONFLICT" && sameOwner() && pending.value?.body.requestId === record.body.requestId && pending.value.phase === "pending") {
+        const kept = record.body;
+        try { if (clearPending(ownerId, record.body.requestId)) { pending.value = null; conflict.value = false; resumeScope = kept; error.value = "接收范围未通过核对，本次没有发布。已保留班级和学生选择，请核对后重新确认。"; } }
+        catch { storageError.value = true; error.value = "接收范围未通过核对，但恢复记录暂不能安全更新。请保留原编号，恢复存储后核对。"; }
       }
       else if (mayHaveWritten(failure)) error.value = "发布结果尚未确认，原编号和参数已保留。请核对结果，或主动使用同一请求重试；不要另建发布。";
       else if (failure instanceof LiveApiError && failure.code === "UPDATE_CONFLICT") {
@@ -175,6 +238,11 @@ export function usePublishTask() {
           notice.value = selectedClasses.value.length ? "原请求已明确拒绝。请重新核对试卷、时间和班级，再主动发布。" : "原请求已明确拒绝，时间和任务信息保留。请重新预览试卷、选择班级并调整时间，再主动发布。";
         }
       }
+      if (resumeScope && sameOwner() && !pending.value) {
+        const message = error.value;
+        await restoreEditablePublish(resumeScope);
+        if (sameOwner() && !pending.value) error.value = error.value && error.value !== message ? `${message} 重新读取失败：${error.value}` : message;
+      }
     }
   }
   async function publish() {
@@ -182,10 +250,11 @@ export function usePublishTask() {
     publishConfirmPending = true;
     try {
     error.value = validate(); if (error.value) return;
-    if (!(await confirm(`将“${form.title.trim()}”发布给${selectedClasses.value.length}个班级，当前预计${expected.value}名学生。${timingSummary(timingFromForm(form))}。服务器将按提交时有效名单固定范围；草稿试卷会同时锁定。`, "确认发布任务", "确认发布"))) return;
+    const recipientText = audience.value === "students" ? `${selectedClasses.value[0]!.name}的${selectedStudentList.value.length}名学生：${selectedStudentList.value.map((student) => `${student.name}（${student.identityNumber}）`).join("、")}。服务器会复核任课、在籍和启用状态，任一人不合格则整次不发布` : `${selectedClasses.value.length}个班级，当前预计${expected.value}名学生。服务器将按提交时有效名单固定范围`;
+    if (!(await confirm(`将“${form.title.trim()}”发布给${recipientText}。${timingSummary(timingFromForm(form))}。草稿试卷会同时锁定。`, "确认发布任务", "确认发布"))) return;
     if (frozen.value || !sameOwner()) return;
     error.value = validate(); if (error.value) return;
-    const body = normalizePublish({ ...timingFromForm(form), requestId: crypto.randomUUID(), paperId: paper.value!.id, expectedPaperUpdatedAt: paper.value!.updatedAt, classIds: selectedClasses.value.map((c) => c.id), title: form.title, instructions: form.instructions });
+    const body = normalizePublish({ ...timingFromForm(form), requestId: crypto.randomUUID(), paperId: paper.value!.id, expectedPaperUpdatedAt: paper.value!.updatedAt, classIds: selectedClasses.value.map((c) => c.id), ...(audience.value === "students" ? { studentIds: selectedStudentList.value.map((student) => student.id) } : {}), title: form.title, instructions: form.instructions });
     const record: PendingPublish = { version: 2, ownerId, body, phase: "pending" };
     try { writePending(record); pending.value = record; }
     catch { storageError.value = true; error.value = "无法保存本标签页的发布恢复记录，尚未发送请求。请允许会话存储后刷新重试。"; return; }
@@ -199,7 +268,7 @@ export function usePublishTask() {
     catch (failure) { error.value = failure instanceof LiveApiError && failure.code === "RESOURCE_NOT_FOUND" ? "暂未查到任务，仍可能有发布请求在处理中。请保留原编号，主动以同一请求重试。" : liveErrorMessage(failure); }
     finally { checkingResult.value = false; }
   }
-  async function retry() { if (!pending.value || pending.value.phase === "confirmed" || conflict.value || sending.value || checkingResult.value || confirmed.value || !(await confirm("将原请求编号、试卷版本、班级、名称、说明和时间设置原样重试。服务器会核对已有结果，避免重复建立任务。", "重试原发布请求", "同一请求重试"))) return; await sendFrozen(); }
+  async function retry() { if (!pending.value || pending.value.phase === "confirmed" || conflict.value || sending.value || checkingResult.value || confirmed.value || !(await confirm("将原请求编号、试卷版本、班级、指定学生、名称、说明和时间设置原样重试。服务器会核对已有结果，避免重复建立任务。", "重试原发布请求", "同一请求重试"))) return; await sendFrozen(); }
   async function recheckPendingVersion() {
     const record = pending.value;
     if (!record || record.phase === "confirmed" || sending.value || checkingResult.value || !conflict.value) return;
@@ -209,7 +278,7 @@ export function usePublishTask() {
       if (result.id !== record.body.paperId || result.createdBy !== ownerId) throw new LiveApiError(200, "INVALID_RESPONSE", "试卷响应对象不匹配");
       if (result.status === "archived" || !result.questionCount) throw new Error("原试卷当前不能新发布。原请求编号继续保留，请先核对原任务结果。");
       paper.value = result; preview.value = true;
-      if (!(await confirm("已读取最新试卷供预览。仅更换原请求中的试卷核对时间，原请求编号、班级、名称、说明和时间设置全部保持。确认后仍需主动重试，已有任务不会被修改。", "重新确认原请求的试卷版本"))) return;
+      if (!(await confirm("已读取最新试卷供预览。仅更换原请求中的试卷核对时间，原请求编号、班级、指定学生、名称、说明和时间设置全部保持。确认后仍需主动重试，已有任务不会被修改。", "重新确认原请求的试卷版本"))) return;
       await ensureOwner();
       const next: PendingPublish = { ...record, body: { ...record.body, expectedPaperUpdatedAt: result.updatedAt } };
       writePending(next); pending.value = next; conflict.value = false; notice.value = "原请求已重新核对试卷版本，请预览确认后主动使用同一请求重试。";
@@ -236,6 +305,6 @@ export function usePublishTask() {
     await loadPaperOptions();
   }
   watch(() => JSON.stringify([session.user?.id, session.scopeEpoch]), () => { if (initializing) void initialize(); else if (sameOwner() && paper.value && !frozen.value) void loadClasses(); }, { immediate: true });
-  onUnmounted(() => { alive = false; paperSequence++; classSequence++; optionSequence++; paperController?.abort(); classController?.abort(); unregister?.(); if (typeof window !== "undefined") window.removeEventListener("beforeunload", unload); });
-  return { route, form, paper, pending, confirmed, error, errorCode, notice, loadingPaper, sending, checkingResult, conflict, storageError, preview, previewPage, paperOptions, paperKeyword, paperPage, paperTotal, paperLoading, classes, classTotal, classLoading, classError, classFilters, selectedClasses, expected, timingText, dirty, frozen, previewDraft, canPublish, loadPaperOptions, choosePaper, rereadPaper, loadClasses, classReason, toggleClass, publish, checkResult, retry, recheckPendingVersion, openTask };
+  onUnmounted(() => { alive = false; paperSequence++; classSequence++; optionSequence++; studentSequence++; paperController?.abort(); classController?.abort(); studentController?.abort(); unregister?.(); if (typeof window !== "undefined") window.removeEventListener("beforeunload", unload); });
+  return { route, form, paper, pending, confirmed, error, errorCode, notice, loadingPaper, sending, checkingResult, conflict, storageError, preview, previewPage, paperOptions, paperKeyword, paperPage, paperTotal, paperLoading, classes, classTotal, classLoading, classError, classFilters, selectedClasses, audience, selectedStudentList, studentRows, studentTotal, studentLoading, studentError, studentFilters, expected, timingText, dirty, frozen, previewDraft, canPublish, loadPaperOptions, choosePaper, rereadPaper, loadClasses, loadStudents, classReason, toggleClass, setAudience, toggleStudent, publish, checkResult, retry, recheckPendingVersion, openTask };
 }

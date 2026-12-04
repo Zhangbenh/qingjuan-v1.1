@@ -187,6 +187,15 @@ def recipient_class_ids(conn, task_id):
     }
 
 
+def recipient_student_ids(conn, task_id):
+    return {
+        row["student_id"]
+        for row in conn.execute(
+            "SELECT student_id FROM public.task_students WHERE task_id=%s", (task_id,)
+        ).fetchall()
+    }
+
+
 def lock_paper(conn, paper_id, actor_id):
     return conn.execute(
         "SELECT * FROM public.papers WHERE id=%s AND created_by=%s FOR UPDATE",
@@ -242,11 +251,12 @@ def create_task(
     opens_at=None,
     closes_at=None,
     time_limit_minutes=None,
+    recipient_mode="class",
 ):
     return conn.execute(
         """INSERT INTO public.tasks(id,paper_id,title,instructions,published_by,published_at,
-        opens_at,closes_at,time_limit_minutes)
-        VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *""",
+        opens_at,closes_at,time_limit_minutes,recipient_mode)
+        VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *""",
         (
             request_id,
             paper_id,
@@ -257,6 +267,7 @@ def create_task(
             opens_at,
             closes_at,
             time_limit_minutes,
+            recipient_mode,
         ),
     ).fetchone()
 

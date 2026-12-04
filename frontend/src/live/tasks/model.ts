@@ -50,11 +50,17 @@ function normalizeInstant(value: string | null | undefined): string | null {
   return date.toISOString().replace(/\.\d{3}Z$/, `.${fraction.padEnd(6, "0")}Z`);
 }
 export function normalizePublish(body: PublishBody): PublishBody {
-  return { opensAt: normalizeInstant(body.opensAt), closesAt: normalizeInstant(body.closesAt), timeLimitMinutes: body.timeLimitMinutes ?? null, requestId: body.requestId.toLowerCase(), paperId: body.paperId.toLowerCase(), expectedPaperUpdatedAt: body.expectedPaperUpdatedAt, classIds: [...new Set(body.classIds.map((id) => id.toLowerCase()))].sort(), title: body.title.trim(), instructions: body.instructions };
+  const normalized: PublishBody = { opensAt: normalizeInstant(body.opensAt), closesAt: normalizeInstant(body.closesAt), timeLimitMinutes: body.timeLimitMinutes ?? null, requestId: body.requestId.toLowerCase(), paperId: body.paperId.toLowerCase(), expectedPaperUpdatedAt: body.expectedPaperUpdatedAt, classIds: [...new Set(body.classIds.map((id) => id.toLowerCase()))].sort(), title: body.title.trim(), instructions: body.instructions };
+  if (body.studentIds != null) normalized.studentIds = [...new Set(body.studentIds.map((id) => id.toLowerCase()))].sort();
+  return normalized;
 }
 export function assertPublishResult(value: unknown, body: PublishBody, ownerId: string): asserts value is PublishResult {
   const result = value as PublishResult; assertTaskDetail(result?.task, body.requestId, ownerId);
   if (!sameInstant(result.task.opensAt, body.opensAt ?? null) || !sameInstant(result.task.closesAt, body.closesAt ?? null) || result.task.timeLimitMinutes !== (body.timeLimitMinutes ?? null) || typeof result.replayed !== "boolean" || result.task.paperId !== body.paperId || result.task.title !== body.title.trim() || result.task.instructions !== body.instructions || JSON.stringify(result.task.classes.map((c) => c.classId).sort()) !== JSON.stringify([...new Set(body.classIds)].sort())) invalidTask();
+  if (body.studentIds != null) {
+    const count = new Set(body.studentIds.map((id) => id.toLowerCase())).size;
+    if (!count || result.task.classes.length !== 1 || result.task.classes[0]!.expected !== count || result.task.progress.expected !== count) invalidTask();
+  }
 }
 export function assertTaskPage(value: unknown, filters: TaskFilters): asserts value is TaskPage {
   const p = value as TaskPage;
@@ -86,5 +92,6 @@ export function toQuery(filters: object) { return Object.fromEntries(Object.entr
 export function assertPending(value: unknown, ownerId: string): asserts value is PendingPublish {
   const record = value as PendingPublish, b = record?.body;
   if (!record || record.version !== 2 || record.ownerId !== ownerId || !["pending", "confirmed"].includes(record.phase) || !b || !validId(b.requestId) || !validId(b.paperId) || !timeToken(b.expectedPaperUpdatedAt) || !Array.isArray(b.classIds) || !b.classIds.length || b.classIds.length > 100 || !b.classIds.every(validId) || !words(b.title, 1, 200) || !words(b.instructions, 0, 10000) || record.phase === "confirmed" && record.taskId !== b.requestId) invalidTask();
+  if (b.studentIds != null && (!Array.isArray(b.studentIds) || !b.studentIds.length || b.studentIds.length > 500 || new Set(b.studentIds).size !== b.studentIds.length || !b.studentIds.every(validId) || b.classIds.length !== 1)) invalidTask();
   assertTiming(b);
 }

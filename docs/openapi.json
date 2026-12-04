@@ -12039,6 +12039,23 @@
           "timeLimitMinutes": {
             "$ref": "#/components/schemas/TaskTimeLimitMinutes",
             "default": null
+          },
+          "studentIds": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/UUID"
+                },
+                "minItems": 1,
+                "maxItems": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "指定接收学生。省略或 null 表示整班。非空时班级去重后必须恰好一个，重复学生编号在核对前去重。任一人不合格则整次拒绝。",
+            "default": null
           }
         },
         "required": [
@@ -12048,12 +12065,13 @@
           "title",
           "expectedPaperUpdatedAt"
         ],
-        "description": "不能指定发布者、名单快照或分数，均由服务器生成。expectedPaperUpdatedAt保护首次发布内容与预览一致；requestId第一次发出后冻结业务参数，结果不明只能同编号同参数核对或重试。 三项时限可省略或为NULL，规范为无时限；时间按UTC同一时刻比较，并与paperId/title/instructions/classIds一起冻结和参与成功重放比较。是否已过截止仅在首发管理锁和请求锁内判断，不在通用模型校验中判断。",
+        "description": "不能指定发布者、名单快照或分数，均由服务器生成。expectedPaperUpdatedAt保护首次发布内容与预览一致；requestId第一次发出后冻结业务参数，结果不明只能同编号同参数核对或重试。 三项时限可省略或为NULL，规范为无时限；时间按UTC同一时刻比较，并与paperId/title/instructions/classIds一起冻结和参与成功重放比较。studentIds省略或NULL表示整班；非空数组表示指定学生，并与recipient_mode及接收学生集合一起核对。是否已过截止仅在首发管理锁和请求锁内判断，不在通用模型校验中判断。",
         "x-validation-rules": [
           "时间采用Timestamp格式，必须是有效有限UTC时刻；closesAt与opensAt同时非空时，closesAt必须严格晚于opensAt。",
           "timeLimitMinutes为NULL或1—2147483647的严格整数，不能使用布尔、小数或0。",
-          "已成功请求先识别原任务；当前时间是否已过截止不影响成功重放。",
-          "首发在等待管理锁/请求锁后重新取服务器时间，closesAt必须晚于该时刻；三项配置发布后不可修改。"
+          "studentIds为空数组、超过500个，或与多于一个班级同时出现时拒绝。非空名单中任一人不是该班当前在籍启用学生时，整次拒绝且不写子集。",
+          "已成功请求先识别原任务；当前时间是否已过截止不影响成功重放。重放还核对recipient_mode与学生集合。",
+          "首发在等待管理锁/请求锁后重新取服务器时间，closesAt必须晚于该时刻；三项配置、发布方式和接收名单发布后不可修改。"
         ]
       },
       "PublishTaskResult": {

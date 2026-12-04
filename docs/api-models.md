@@ -1184,7 +1184,7 @@ title可省略，默认原名前196字符加（副本）；总长最多200字符
 
 ## PublishTaskRequest
 
-不能指定发布者、名单快照或分数，均由服务器生成。expectedPaperUpdatedAt保护首次发布内容与预览一致；requestId第一次发出后冻结业务参数，结果不明只能同编号同参数核对或重试。 三项时限可省略或为NULL，规范为无时限；时间按UTC同一时刻比较，并与paperId/title/instructions/classIds一起冻结和参与成功重放比较。是否已过截止仅在首发管理锁和请求锁内判断，不在通用模型校验中判断。
+不能指定发布者、名单快照或分数，均由服务器生成。expectedPaperUpdatedAt保护首次发布内容与预览一致；requestId第一次发出后冻结业务参数，结果不明只能同编号同参数核对或重试。 三项时限可省略或为NULL，规范为无时限；时间按UTC同一时刻比较，并与paperId/title/instructions/classIds一起冻结和参与成功重放比较。studentIds省略或NULL表示整班；非空数组表示指定学生，与recipient_mode及接收学生集合一起核对。是否已过截止仅在首发管理锁和请求锁内判断，不在通用模型校验中判断。
 
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
@@ -1197,6 +1197,7 @@ title可省略，默认原名前196字符加（副本）；总长最多200字符
 | `opensAt` | [Timestamp](api-models.md#timestamp) 或 null | 否 | 默认 `null`；计划开放时间；省略或NULL表示从publishedAt立即开放。允许过去时间，不能因此在发布前作答。 |
 | `closesAt` | [Timestamp](api-models.md#timestamp) 或 null | 否 | 默认 `null`；任务统一硬截止；省略或NULL表示无自动截止。两项均非空时必须晚于opensAt，首发时还须晚于锁内实际发布时间。与closedAt不同。 |
 | `timeLimitMinutes` | [TaskTimeLimitMinutes](api-models.md#tasktimelimitminutes) | 否 | 默认 `null` |
+| `studentIds` | 数组＜[UUID](api-models.md#uuid)＞ 或 null | 否 | 默认 `null`；最少项 `1`；最多项 `500`；省略或 null 表示整班。非空时班级去重后必须恰好一个；重复编号核对前去重，不产生重复接收行。 |
 
 未知字段：拒绝。
 
@@ -1204,8 +1205,9 @@ title可省略，默认原名前196字符加（副本）；总长最多200字符
 
 - 时间采用Timestamp格式，必须是有效有限UTC时刻；closesAt与opensAt同时非空时，closesAt必须严格晚于opensAt。
 - timeLimitMinutes为NULL或1—2147483647的严格整数，不能使用布尔、小数或0。
-- 已成功请求先识别原任务；当前时间是否已过截止不影响成功重放。
-- 首发在等待管理锁/请求锁后重新取服务器时间，closesAt必须晚于该时刻；三项配置发布后不可修改。
+- studentIds为空数组、超过500个，或与多于一个班级同时出现时拒绝。非空名单中任一人不是该班当前在籍启用学生时，整次拒绝且不写子集。
+- 已成功请求先识别原任务；当前时间是否已过截止不影响成功重放。重放还核对recipient_mode与学生集合。
+- 首发在等待管理锁/请求锁后重新取服务器时间，closesAt必须晚于该时刻；三项配置、发布方式和接收名单发布后不可修改。
 
 ## PublishTaskResult
 

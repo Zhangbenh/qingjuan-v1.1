@@ -71,4 +71,23 @@ describe("发布确认、原请求与跨刷新恢复",()=>{
     ctx.api.publish.mockImplementation(async(value:any)=>({task:task(value),replayed:false}));await f.publish();
     expect(ctx.api.publish).toHaveBeenCalledTimes(2);expect(ctx.api.publish.mock.calls[1][0].requestId).not.toBe(b.requestId);expect(f.confirmed.value).not.toBeNull();
   });
+  it("指定学生跨搜索保留勾选，发布只提交去重后的学生",async()=>{
+    const f=await ready(); const pupil={ id:uuid(51),name:"甲",identityNumber:"001",status:"active" as const,classId:uuid(30),canManage:false }; const other={ ...pupil,id:uuid(52),name:"乙",identityNumber:"002" };
+    ctx.roster.listStudents=vi.fn().mockResolvedValueOnce({ items:[pupil,other],total:2,page:1,pageSize:20 }).mockResolvedValueOnce({ items:[other],total:1,page:1,pageSize:20 });
+    f.setAudience("students"); await flush(); expect(f.studentRows.value.map(row=>row.id)).toEqual([uuid(51),uuid(52)]);
+    f.toggleStudent(pupil,true); f.studentFilters.keyword="乙"; await f.loadStudents(); await flush();
+    expect(f.studentRows.value.map(row=>row.id)).toEqual([uuid(52)]); expect(f.selectedStudentList.value.map(row=>row.id)).toEqual([uuid(51)]);
+    ctx.api.publish.mockImplementation(async(value:any)=>{ const published=task(value); published.classes=[{ ...published.classes[0], expected:1 }]; published.progress={ ...published.progress, expected:1 }; return { task:published, replayed:false }; });
+    await f.publish(); expect(ctx.api.publish.mock.calls[0][0].studentIds).toEqual([uuid(51)]); expect(ctx.api.publish.mock.calls[0][0].classIds).toEqual([uuid(30)]);
+  });
+  it("已选多个班时不能改成指定学生",async()=>{ const f=await ready(); f.toggleClass({ ...classroom(), id:uuid(31), name:"验证2班" }, true); f.setAudience("students"); expect(f.audience.value).toBe("class"); expect(f.classError.value).toContain("一个班"); });
+  it("重试收到范围冲突后解除冻结并保留已选学生",async()=>{
+    const f=await ready(); const pupil={ id:uuid(51),name:"甲",identityNumber:"001",status:"active" as const,classId:uuid(30),canManage:false };
+    ctx.roster.listStudents=vi.fn().mockResolvedValue({ items:[pupil],total:1,page:1,pageSize:20 });
+    f.setAudience("students"); await flush(); f.toggleStudent(pupil,true);
+    ctx.api.publish.mockRejectedValueOnce(new LiveApiError(503,"DEPENDENCY_UNAVAILABLE","unknown")); await f.publish();
+    expect(f.pending.value?.body.studentIds).toEqual([uuid(51)]);
+    ctx.api.publish.mockRejectedValueOnce(new LiveApiError(409,"SCOPE_CONFLICT","scope")); await f.retry();
+    expect(f.pending.value).toBeNull(); expect(readPending(uuid(1))).toBeNull(); expect(f.audience.value).toBe("students"); expect(f.selectedStudentList.value.map(row=>row.id)).toEqual([uuid(51)]); expect(f.error.value).toContain("保留");
+  });
 });

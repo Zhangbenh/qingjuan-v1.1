@@ -156,6 +156,17 @@ def recipient_scope(conn, actor_id, subject, class_ids):
     return sorted(recipients, key=lambda item: (item[1]["id"], item[0]["id"])), now
 
 
+def chosen_recipients(recipients, student_ids):
+    """Keep every requested student, or the whole eligible roster when none were named."""
+    if student_ids is None:
+        return recipients
+    wanted = set(student_ids)
+    selected = [item for item in recipients if item[0]["id"] in wanted]
+    if len(selected) != len(wanted):
+        raise ApiError("SCOPE_CONFLICT")
+    return selected
+
+
 class TaskService:
     def __init__(self, auth):
         self.auth = auth
@@ -186,7 +197,12 @@ class TaskService:
             or task["instructions"] != model.instructions
             or (task["opens_at"], task["closes_at"], task["time_limit_minutes"])
             != input_timing(model)
+            or task["recipient_mode"] != ("students" if model.studentIds is not None else "class")
             or repository.recipient_class_ids(conn, task["id"]) != set(model.classIds)
+            or (
+                model.studentIds is not None
+                and repository.recipient_student_ids(conn, task["id"]) != set(model.studentIds)
+            )
         ):
             raise ApiError("PUBLISH_REQUEST_CONFLICT")
         record = require_task(repository.read_task(conn, actor_id, task["id"]))
@@ -227,6 +243,8 @@ class TaskService:
             recipients, now = recipient_scope(
                 conn, actor["id"], paper["subject"], set(model.classIds)
             )
+            # Reject the whole request before locking the paper or inserting rows.
+            recipients = chosen_recipients(recipients, model.studentIds)
             # Waiting for roster/student locks can cross the deadline. This same
             # final decision instant is the task's actual published_at.
             if closes_at is not None and closes_at <= now:
@@ -244,6 +262,7 @@ class TaskService:
                 opens_at=opens_at,
                 closes_at=closes_at,
                 time_limit_minutes=time_limit_minutes,
+                recipient_mode="students" if model.studentIds is not None else "class",
             )
             for student, classroom in recipients:
                 repository.create_recipient(conn, model.requestId, student, classroom)

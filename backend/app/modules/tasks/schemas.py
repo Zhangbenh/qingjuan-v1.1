@@ -22,6 +22,7 @@ class PublishTaskRequest(StrictModel):
     opensAt: TimeToken | None = None
     closesAt: TimeToken | None = None
     timeLimitMinutes: int | None = Field(default=None, ge=1, le=2147483647)
+    studentIds: list[Identifier] | None = Field(default=None, min_length=1, max_length=500)
 
     @field_validator("title", mode="before")
     @classmethod
@@ -44,6 +45,8 @@ class PublishTaskRequest(StrictModel):
             and datetime.fromisoformat(self.closesAt) <= datetime.fromisoformat(self.opensAt)
         ):
             raise ValueError("closesAt must follow opensAt")
+        if self.studentIds is not None and len(set(self.classIds)) != 1:
+            raise ValueError("studentIds require exactly one class")
         return self
 
 

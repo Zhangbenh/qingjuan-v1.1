@@ -1226,7 +1226,7 @@
 
 **发布试卷**　`POST /api/v1/teacher/tasks`
 
-来源与CSRF及真实身份预检通过后，发布事务先取得现有名单管理互斥锁，再锁内重验身份、按requestId取得事务锁并读取既有任务，READ COMMITTED。已有任务先比较发布者及规范化paperId/title/instructions/classIds，匹配返回200/replayed=true，不再校验expectedPaperUpdatedAt、现任教、名单或试卷状态。同编号不同参数或发布者409 PUBLISH_REQUEST_CONFLICT。首发先锁本人试卷并在锁内检查原截止；未过截止再比较expectedPaperUpdatedAt，不一致409 UPDATE_CONFLICT及currentUpdatedAt，只允许非空draft/locked卷。目标班须active、同学年，当前教师有效任教对应学科，各班至少一名正常在籍学生，跨班重复学生409 SCOPE_CONFLICT。首次令tasks.id=requestId；锁卷、建任务、完整快照分配同事务提交，无答案记录。失败含锁卷全回滚。 任务时限第一阶段：可选opensAt/closesAt/timeLimitMinutes规范缺省为NULL，按同一时刻纳入原参数核对；成功重放先于截止与试卷令牌检查。首发等待锁后重新取serverNow，确认本人试卷且查无原任务后，如closesAt<=该时刻则409 PUBLISH_WINDOW_EXPIRED，无任务/锁卷残留；格式与相对先后422。发布后配置冻结。本轮只保存配置和教师侧派生状态，无真实学生计时/自动交卷。
+来源与CSRF及真实身份预检通过后，发布事务先取得现有名单管理互斥锁，再锁内重验身份、按requestId取得事务锁并读取既有任务，READ COMMITTED。已有任务先比较发布者、规范化paperId/title/instructions/classIds、三项时间、recipient_mode及指定学生集合，匹配返回200/replayed=true，不再校验expectedPaperUpdatedAt、现任教、名单或试卷状态。同编号不同参数或发布者409 PUBLISH_REQUEST_CONFLICT。首发先锁本人试卷并在锁内检查原截止；未过截止再比较expectedPaperUpdatedAt，不一致409 UPDATE_CONFLICT及currentUpdatedAt，只允许非空draft/locked卷。目标班须active、同学年，当前教师有效任教对应学科，各班至少一名正常在籍学生，跨班重复学生409 SCOPE_CONFLICT。可选studentIds省略或null表示整班。提供非空数组时去重后只能对应一个班，每个学生都必须是该班当前在籍且启用的学生；任一人不合格则409 SCOPE_CONFLICT，不写入其余合格学生。首次令tasks.id=requestId，并写入tasks.recipient_mode（class或students）。锁卷、建任务、选中学生的完整快照同事务提交，无答案记录。失败含锁卷全回滚。重放同时核对发布方式和学生集合；方式或名单不同为409 PUBLISH_REQUEST_CONFLICT，不改已有行。成功重放不重新核对资格。 任务时限第一阶段：可选opensAt/closesAt/timeLimitMinutes规范缺省为NULL，按同一时刻纳入原参数核对；成功重放先于截止与试卷令牌检查。首发等待锁后重新取serverNow，确认本人试卷且查无原任务后，如closesAt<=该时刻则409 PUBLISH_WINDOW_EXPIRED，无任务/锁卷残留；格式与相对先后422。发布后配置冻结。本轮只保存配置和教师侧派生状态，无真实学生计时/自动交卷。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -1247,6 +1247,7 @@
 | `opensAt` | [Timestamp](api-models.md#timestamp) 或 null | 否 | 默认 `null`；计划开放时间；省略或NULL表示从publishedAt立即开放。允许过去时间，不能因此在发布前作答。 |
 | `closesAt` | [Timestamp](api-models.md#timestamp) 或 null | 否 | 默认 `null`；任务统一硬截止；省略或NULL表示无自动截止。两项均非空时必须晚于opensAt，首发时还须晚于锁内实际发布时间。与closedAt不同。 |
 | `timeLimitMinutes` | [TaskTimeLimitMinutes](api-models.md#tasktimelimitminutes) | 否 | 默认 `null` |
+| `studentIds` | 数组＜[UUID](api-models.md#uuid)＞ 或 null | 否 | 默认 `null`；最少项 `1`；最多项 `500`；省略或 null 表示整班。非空时班级去重后必须恰好一个，重复学生编号在核对前去重。 |
 
 成功返回：
 

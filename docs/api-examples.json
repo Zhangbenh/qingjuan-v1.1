@@ -864,6 +864,39 @@
     }
   },
   {
+    "name": "指定学生发布",
+    "schema": "PublishTaskRequest",
+    "valid": true,
+    "value": {
+      "requestId": "00000000-0000-4000-8000-000000000701",
+      "paperId": "00000000-0000-4000-8000-000000000501",
+      "classIds": [
+        "00000000-0000-4000-8000-000000000201"
+      ],
+      "studentIds": [
+        "00000000-0000-4000-8000-000000000301",
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "title": "科学周练",
+      "expectedPaperUpdatedAt": "2026-11-11T01:00:00.000001Z"
+    }
+  },
+  {
+    "name": "指定学生不能是空数组",
+    "schema": "PublishTaskRequest",
+    "valid": false,
+    "value": {
+      "requestId": "00000000-0000-4000-8000-000000000701",
+      "paperId": "00000000-0000-4000-8000-000000000501",
+      "classIds": [
+        "00000000-0000-4000-8000-000000000201"
+      ],
+      "studentIds": [],
+      "title": "科学周练",
+      "expectedPaperUpdatedAt": "2026-11-11T01:00:00.000001Z"
+    }
+  },
+  {
     "name": "发布请求带持久编号",
     "schema": "PublishTaskRequest",
     "valid": true,

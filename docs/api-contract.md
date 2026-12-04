@@ -143,7 +143,7 @@
 | --- | --- | --- | --- |
 | A36 | GET | `/teacher/tasks` | 查询任务摘要、收卷及阅卷进度 |
 | A37 | GET | `/teacher/tasks/{taskId}` | 获取任务概览、试卷摘要和发布范围 |
-| A38 | POST | `/teacher/tasks` | 锁定试卷、创建任务、固定全部接收学生 |
+| A38 | POST | `/teacher/tasks` | 锁定试卷、创建任务、按整班或指定学生固定接收学生 |
 | A39 | POST | `/teacher/tasks/{taskId}/close` | 结束任务 |
 | A40 | GET | `/teacher/tasks/{taskId}/collection` | 分页读取收卷名单、提交状态和阅卷进度 |
 
@@ -351,14 +351,14 @@ A38 使用客户端为本次发布生成的 UUID `requestId`，首次成功发�
 }
 ```
 
-统一规范化：UUID 解析后采用标准形式；`title` 去首尾空格；`instructions` 缺省为 `""`、其他文字原样保留；`classIds` 去重排序；`opensAt/closesAt/timeLimitMinutes`缺省统一为NULL，时间按UTC同一时刻比较。首次保存和重试比较采用相同规则，时间配置同样冻结。
+统一规范化：UUID 解析后采用标准形式；`title` 去首尾空格；`instructions` 缺省为 `""`、其他文字原样保留；`classIds` 去重排序；`studentIds` 省略或 null 表示整班，非空时去重；`opensAt/closesAt/timeLimitMinutes`缺省统一为NULL，时间按UTC同一时刻比较。首次保存和重试比较采用相同规则，时间配置、发布方式和接收范围同样冻结。
 
 1. 来源、CSRF及真实身份预检后，业务事务先取得现有名单管理互斥锁，再锁内重验身份并按 `requestId` 取得跨进程事务级互斥锁，获得锁后才查询任务。管理锁在身份行锁之前，请求锁在试卷及名单锁之前。发布事务使用 `READ COMMITTED`；同编号并发等待后读取已提交结果，不能只依赖主键冲突兜底。
-2. 已有任务时，检查发布者及规范化后的 `paperId/title/instructions/classIds/opensAt/closesAt/timeLimitMinutes`；相同则返回既有任务，例如 `200` 和 `replayed=true`，不重新锁卷或生成名单，当前已过截止也不影响成功重放。
+2. 已有任务时，检查发布者及规范化后的 `paperId/title/instructions/classIds/opensAt/closesAt/timeLimitMinutes`，并核对 `tasks.recipient_mode`。省略或 null 的 `studentIds` 必须对应 `class`；非空 `studentIds` 必须对应 `students`，且去重后的学生集合等于 `task_students.student_id`。相同则返回既有任务，例如 `200` 和 `replayed=true`，不重新锁卷或生成名单，当前已过截止、学生停用或离班也不影响成功重放。方式或名单不同返回冲突，不改已有行。
 3. 已有任务属于其他教师或业务参数不同，返回通用 `409 PUBLISH_REQUEST_CONFLICT`，不返回他人任务内容。
-4. 任务不存在时，先锁本人试卷，锁内重新取得实际服务器时间；原closesAt已过则409 PUBLISH_WINDOW_EXPIRED，证明该次未创建。未过期再比较原样expectedPaperUpdatedAt，不同409 UPDATE_CONFLICT及currentUpdatedAt；核对任教、班级、题目和学生范围，写入前再次按实际发布时间确认截止有效，在同一事务锁卷、建任务和全部名单；首次成功201、replayed=false。
+4. 任务不存在时，先锁本人试卷，锁内重新取得实际服务器时间；原closesAt已过则409 PUBLISH_WINDOW_EXPIRED，证明该次未创建。未过期再比较原样expectedPaperUpdatedAt，不同409 UPDATE_CONFLICT及currentUpdatedAt；核对任教、班级、题目和学生范围。`studentIds` 为空时写入该范围的全部合格学生；非空时每个编号都必须落在这份合格名单中，任一人不合格则409 SCOPE_CONFLICT，且在锁卷和插入之前退回，不写合格子集。写入前再次按实际发布时间确认截止有效，在同一事务锁卷、建任务和选中名单；首次成功201、replayed=false。`recipient_mode` 随任务插入，`class` 或 `students`。
 5. 同一次发布只选择同一学年的使用中班级；每个目标班至少有一名有效学生。任一班为空，整单拒绝。同一学生若对应多个目标班，返回范围冲突，不能随意挑选一个班后静默去重。
-6. 原 `classIds` 从不可变的 `task_students.class_id` 集合还原。全量名单须在发布事务中建立并封存，此后禁止追加、移除或修改接收者；现有数据库并未独立禁止向开放任务追加新接收者，仍须由后端控制。
+6. 原 `classIds` 从不可变的 `task_students.class_id` 集合还原；指定学生的编号从 `task_students.student_id` 还原，发布方式从 `tasks.recipient_mode` 还原。选中名单须在发布事务中建立并封存，此后禁止追加、移除或修改接收者；现有数据库并未独立禁止向开放任务追加新接收者，仍须由后端控制。
 7. 事务级请求锁排在试卷及名单锁之前；主键冲突仍作为兜底。发生冲突时回滚整个发布事务，包括锁卷，随后在新事务重新读取已提交任务并比较，不能另建任务或继续使用旧快照。
 
 试卷时间令牌只作首次发布前置检查，不加入业务参数去重比较。重试按既有发布结果处理，不重新校验该令牌，也不依赖当前名单、任教关系或试卷是否仍可发布。任务已结束或其试卷已归档时，仍返回既有任务及当前状态。保证的是成功发布的业务效果一致，不要求响应字节始终相同。
