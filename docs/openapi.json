@@ -11973,6 +11973,23 @@
           "serverNow"
         ]
       },
+      "StudentClassSelection": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "studentId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "classId": {
+            "$ref": "#/components/schemas/UUID"
+          }
+        },
+        "required": [
+          "studentId",
+          "classId"
+        ],
+        "description": "指定学生与教师确认时所在班级。首发时该班必须仍是该生当前在籍班。"
+      },
       "PublishTaskRequest": {
         "type": "object",
         "additionalProperties": false,
@@ -12054,7 +12071,24 @@
                 "type": "null"
               }
             ],
-            "description": "指定接收学生。省略或 null 表示整班。非空时可对应多个同学年班级，重复学生编号在核对前去重。每个提交的班至少要有一名被选中的学生，否则整次拒绝。任一人不合格则整次拒绝。",
+            "description": "指定接收学生。省略或 null 表示整班。非空时可对应多个同学年班级，重复学生编号在核对前去重。非空时必须同时给出 studentClasses。每个提交的班至少要有一名被选中的学生，否则整次拒绝。任一人不合格则整次拒绝。",
+            "default": null
+          },
+          "studentClasses": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/StudentClassSelection"
+                },
+                "minItems": 1,
+                "maxItems": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "指定学生时必填，列出每人在教师确认时所在的已选班级。省略或 null 仅用于整班。学生集合须与 studentIds 一致，班级必须属于 classIds。首发时每人当前在籍班必须与此一致，否则整次拒绝且不改各班人数。成功重放不重新核对这份班级对照。",
             "default": null
           }
         },
@@ -12065,11 +12099,11 @@
           "title",
           "expectedPaperUpdatedAt"
         ],
-        "description": "不能指定发布者、名单快照或分数，均由服务器生成。expectedPaperUpdatedAt保护首次发布内容与预览一致；requestId第一次发出后冻结业务参数，结果不明只能同编号同参数核对或重试。 三项时限可省略或为NULL，规范为无时限；时间按UTC同一时刻比较，并与paperId/title/instructions/classIds一起冻结和参与成功重放比较。studentIds省略或NULL表示整班；非空数组表示指定学生，并与recipient_mode及接收学生集合一起核对。是否已过截止仅在首发管理锁和请求锁内判断，不在通用模型校验中判断。",
+        "description": "不能指定发布者、名单快照或分数，均由服务器生成。expectedPaperUpdatedAt保护首次发布内容与预览一致；requestId第一次发出后冻结业务参数，结果不明只能同编号同参数核对或重试。 三项时限可省略或为NULL，规范为无时限；时间按UTC同一时刻比较，并与paperId/title/instructions/classIds一起冻结和参与成功重放比较。studentIds省略或NULL表示整班；非空数组表示指定学生，并与recipient_mode及接收学生集合一起核对。studentClasses只在指定学生时出现，首发核对当前在籍班，不参与成功重放比较。是否已过截止仅在首发管理锁和请求锁内判断，不在通用模型校验中判断。",
         "x-validation-rules": [
           "时间采用Timestamp格式，必须是有效有限UTC时刻；closesAt与opensAt同时非空时，closesAt必须严格晚于opensAt。",
           "timeLimitMinutes为NULL或1—2147483647的严格整数，不能使用布尔、小数或0。",
-          "studentIds为空数组或超过500个时拒绝。非空名单可以覆盖多个同学年班级；任一人不是这些班当前在籍启用学生，或某个提交的班没有被选中的学生时，整次拒绝且不写子集。",
+          "studentIds为空数组或超过500个时拒绝。非空名单必须同时给出studentClasses，学生集合一致，且每人所在班级属于classIds。可以覆盖多个同学年班级；任一人不是这些班当前在籍启用学生、当前在籍班与studentClasses不一致，或某个提交的班没有被选中的学生时，整次拒绝且不写子集、不改各班人数。成功重放不重新核对studentClasses。",
           "已成功请求先识别原任务；当前时间是否已过截止不影响成功重放。重放还核对recipient_mode与学生集合。",
           "首发在等待管理锁/请求锁后重新取服务器时间，closesAt必须晚于该时刻；三项配置、发布方式和接收名单发布后不可修改。"
         ]

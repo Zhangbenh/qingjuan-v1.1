@@ -167,6 +167,16 @@ def chosen_recipients(recipients, student_ids):
     return selected
 
 
+def confirmed_classes(recipients, student_classes):
+    """Reject when a student's current class is not the class the teacher confirmed."""
+    if not student_classes:
+        return
+    expected = {item.studentId: item.classId for item in student_classes}
+    for student, classroom in recipients:
+        if expected.get(student["id"]) != classroom["id"]:
+            raise ApiError("SCOPE_CONFLICT")
+
+
 class TaskService:
     def __init__(self, auth):
         self.auth = auth
@@ -251,6 +261,8 @@ class TaskService:
                 classroom["id"] for _, classroom in recipients
             } != set(model.classIds):
                 raise ApiError("SCOPE_CONFLICT")
+            # A transfer between selected classes must not silently change per-class counts.
+            confirmed_classes(recipients, model.studentClasses)
             # Waiting for roster/student locks can cross the deadline. This same
             # final decision instant is the task's actual published_at.
             if closes_at is not None and closes_at <= now:

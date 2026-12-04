@@ -52,6 +52,17 @@ function normalizeInstant(value: string | null | undefined): string | null {
 export function normalizePublish(body: PublishBody): PublishBody {
   const normalized: PublishBody = { opensAt: normalizeInstant(body.opensAt), closesAt: normalizeInstant(body.closesAt), timeLimitMinutes: body.timeLimitMinutes ?? null, requestId: body.requestId.toLowerCase(), paperId: body.paperId.toLowerCase(), expectedPaperUpdatedAt: body.expectedPaperUpdatedAt, classIds: [...new Set(body.classIds.map((id) => id.toLowerCase()))].sort(), title: body.title.trim(), instructions: body.instructions };
   if (body.studentIds != null) normalized.studentIds = [...new Set(body.studentIds.map((id) => id.toLowerCase()))].sort();
+  if (body.studentClasses != null) {
+    const seen = new Map<string, string>();
+    for (const item of body.studentClasses) {
+      const studentId = item.studentId.toLowerCase();
+      const classId = item.classId.toLowerCase();
+      if (seen.has(studentId) && seen.get(studentId) !== classId) invalidTask();
+      seen.set(studentId, classId);
+    }
+    normalized.studentClasses = [...seen.entries()].sort((left, right) => left[0].localeCompare(right[0])).map(([studentId, classId]) => ({ studentId, classId }));
+    if (normalized.studentIds && (normalized.studentClasses.length !== normalized.studentIds.length || normalized.studentClasses.some((item) => !normalized.studentIds!.includes(item.studentId)))) invalidTask();
+  }
   return normalized;
 }
 export function assertPublishResult(value: unknown, body: PublishBody, ownerId: string): asserts value is PublishResult {
@@ -60,6 +71,11 @@ export function assertPublishResult(value: unknown, body: PublishBody, ownerId: 
   if (body.studentIds != null) {
     const count = new Set(body.studentIds.map((id) => id.toLowerCase())).size;
     if (!count || result.task.progress.expected !== count) invalidTask();
+  }
+  if (body.studentClasses?.length) {
+    const counts = new Map<string, number>();
+    body.studentClasses.forEach((item) => { const classId = item.classId.toLowerCase(); counts.set(classId, (counts.get(classId) ?? 0) + 1); });
+    if (result.task.classes.some((item) => item.expected !== (counts.get(item.classId) ?? 0))) invalidTask();
   }
 }
 export function assertTaskPage(value: unknown, filters: TaskFilters): asserts value is TaskPage {
@@ -93,5 +109,9 @@ export function assertPending(value: unknown, ownerId: string): asserts value is
   const record = value as PendingPublish, b = record?.body;
   if (!record || record.version !== 2 || record.ownerId !== ownerId || !["pending", "confirmed"].includes(record.phase) || !b || !validId(b.requestId) || !validId(b.paperId) || !timeToken(b.expectedPaperUpdatedAt) || !Array.isArray(b.classIds) || !b.classIds.length || b.classIds.length > 100 || !b.classIds.every(validId) || !words(b.title, 1, 200) || !words(b.instructions, 0, 10000) || record.phase === "confirmed" && record.taskId !== b.requestId) invalidTask();
   if (b.studentIds != null && (!Array.isArray(b.studentIds) || !b.studentIds.length || b.studentIds.length > 500 || new Set(b.studentIds).size !== b.studentIds.length || !b.studentIds.every(validId))) invalidTask();
+  if (b.studentClasses != null) {
+    const ids = Array.isArray(b.studentClasses) ? b.studentClasses.map((item) => item?.studentId) : [];
+    if (!b.studentIds || ids.length !== b.studentIds.length || new Set(ids).size !== ids.length || ids.some((id) => !b.studentIds!.includes(id)) || !b.studentClasses.every((item) => validId(item?.studentId) && validId(item?.classId) && b.classIds.includes(item.classId))) invalidTask();
+  }
   assertTiming(b);
 }

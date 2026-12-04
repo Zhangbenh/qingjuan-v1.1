@@ -66,7 +66,7 @@ describe("发布确认、原请求与跨刷新恢复",()=>{
     ctx.api.get.mockRejectedValue(new LiveApiError(404,"RESOURCE_NOT_FOUND","missing"));const f=use();await flush();expect(f.paper.value).toBeNull();
     ctx.roster.listClasses.mockResolvedValue({items:[classroom()],total:1,page:1,pageSize:20});ctx.roster.getTeachers.mockResolvedValue({classId:uuid(30),teachers:[{teacherId:uuid(1),subject:"科学"}]});
     ctx.api.publish.mockRejectedValueOnce(new LiveApiError(409,"PUBLISH_WINDOW_EXPIRED","expired"));await f.retry();
-    expect(f.pending.value).toBeNull();expect(f.paper.value?.id).toBe(b.paperId);expect(f.classes.value).toHaveLength(1);expect(f.form.timeLimitMinutes).toBe("30");expect(f.notice.value).toContain("选择班级");
+    expect(f.pending.value).toBeNull();expect(f.paper.value?.id).toBe(b.paperId);expect(f.classes.value).toHaveLength(1);expect(f.selectedClasses.value.map(row=>row.id)).toEqual([uuid(30)]);expect(f.audience.value).toBe("class");expect(f.form.timeLimitMinutes).toBe("30");expect(f.notice.value).toContain("重新核对");
     f.form.closesAt="2026-11-12 10:00:00";f.toggleClass(f.classes.value[0]!,true);expect(ctx.api.publish).toHaveBeenCalledTimes(1);
     ctx.api.publish.mockImplementation(async(value:any)=>({task:task(value),replayed:false}));await f.publish();
     expect(ctx.api.publish).toHaveBeenCalledTimes(2);expect(ctx.api.publish.mock.calls[1][0].requestId).not.toBe(b.requestId);expect(f.confirmed.value).not.toBeNull();
@@ -78,7 +78,7 @@ describe("发布确认、原请求与跨刷新恢复",()=>{
     f.toggleStudent(pupil,true); f.studentFilters.keyword="乙"; await f.loadStudents(); await flush();
     expect(f.studentRows.value.map(row=>row.id)).toEqual([uuid(52)]); expect(f.selectedStudentList.value.map(row=>row.id)).toEqual([uuid(51)]);
     ctx.api.publish.mockImplementation(async(value:any)=>{ const published=task(value); published.classes=[{ ...published.classes[0], expected:1 }]; published.progress={ ...published.progress, expected:1 }; return { task:published, replayed:false }; });
-    await f.publish(); expect(ctx.api.publish.mock.calls[0][0].studentIds).toEqual([uuid(51)]); expect(ctx.api.publish.mock.calls[0][0].classIds).toEqual([uuid(30)]);
+    await f.publish(); expect(ctx.api.publish.mock.calls[0][0].studentIds).toEqual([uuid(51)]); expect(ctx.api.publish.mock.calls[0][0].studentClasses).toEqual([{ studentId: uuid(51), classId: uuid(30) }]); expect(ctx.api.publish.mock.calls[0][0].classIds).toEqual([uuid(30)]);
   });
   it("指定学生可以勾选多个同学年的班，搜索一个班不会清掉另一个班",async()=>{
     const f=await ready(); const second={ ...classroom(), id:uuid(31), name:"验证2班" };
@@ -92,7 +92,7 @@ describe("发布确认、原请求与跨刷新恢复",()=>{
     expect(f.selectedStudentList.value.map(row=>row.id).sort()).toEqual([uuid(51),uuid(52)]); expect(f.studentRows.value).toEqual([]);
     ctx.api.publish.mockImplementation(async(value:any)=>{ const published=task(value); published.classes=published.classes.map((item:any)=>({ ...item, expected:1 })); published.progress={ ...published.progress, expected:2 }; return { task:published, replayed:false }; });
     await f.publish(); const sent=ctx.api.publish.mock.calls[0][0];
-    expect(sent.classIds).toEqual([uuid(30),uuid(31)]); expect(sent.studentIds).toEqual([uuid(51),uuid(52)]);
+    expect(sent.classIds).toEqual([uuid(30),uuid(31)]); expect(sent.studentIds).toEqual([uuid(51),uuid(52)]); expect(sent.studentClasses).toEqual([{ studentId: uuid(51), classId: uuid(30) }, { studentId: uuid(52), classId: uuid(31) }]);
     expect(ctx.confirm.mock.calls[0][0]).toContain("验证1班：甲（001）"); expect(ctx.confirm.mock.calls[0][0]).toContain("验证2班：乙（002）");
   });
   it("取消一个班只去掉该班已选学生",async()=>{
@@ -134,5 +134,27 @@ describe("发布确认、原请求与跨刷新恢复",()=>{
     expect(f.pending.value).toBeNull(); expect(f.audience.value).toBe("students");
     expect(f.selectedClasses.value.map(row=>row.id)).toEqual([uuid(30),uuid(31)]);
     expect(f.selectedStudentList.value.map(row=>row.id).sort()).toEqual([uuid(51),uuid(52)]);
+  });
+  it("切班读取失败时清空当前花名册，不留下一班的学生",async()=>{
+    const f=await ready(); const second={ ...classroom(), id:uuid(31), name:"验证2班" };
+    const pupilA={ id:uuid(51),name:"甲",identityNumber:"001",status:"active" as const,classId:uuid(30),canManage:false };
+    ctx.roster.listStudents=vi.fn(async(classId:string)=>{ if (classId===uuid(31)) throw new LiveApiError(503,"DEPENDENCY_UNAVAILABLE","roster"); return { items:[pupilA], total:1, page:1, pageSize:20 }; });
+    f.toggleClass(second,true); f.setAudience("students"); await flush(); f.toggleStudent(pupilA,true);
+    f.showClassRoster(uuid(31)); await flush();
+    expect(f.activeClassId.value).toBe(uuid(31)); expect(f.studentRows.value).toEqual([]); expect(f.studentError.value).toBeTruthy();
+    expect(f.selectedStudentList.value.map(row=>row.id)).toEqual([uuid(51)]);
+  });
+  it("指定学生的待核对请求过期后仍保留指定模式和原名单",async()=>{
+    const second={ ...classroom(), id:uuid(31), name:"验证2班" };
+    const pendingBody={ ...body(), classIds:[uuid(30),uuid(31)], studentIds:[uuid(51),uuid(52)], studentClasses:[{ studentId:uuid(51), classId:uuid(30) },{ studentId:uuid(52), classId:uuid(31) }], closesAt:"2026-11-11T02:00:00.000000Z" };
+    writePending({ version:2, ownerId:uuid(1), phase:"pending", body:pendingBody });
+    ctx.api.get.mockRejectedValue(new LiveApiError(404,"RESOURCE_NOT_FOUND","missing")); const f=use(); await flush();
+    ctx.roster.listClasses.mockResolvedValue({ items:[classroom(), second], total:2, page:1, pageSize:20 });
+    ctx.roster.getTeachers.mockImplementation(async(classId:string)=>({ classId, teachers:[{ teacherId:uuid(1), subject:"科学" }] }));
+    ctx.roster.listStudents=vi.fn(async(classId:string)=>({ items:[{ id:classId===uuid(31)?uuid(52):uuid(51), name:classId===uuid(31)?"乙":"甲", identityNumber:classId===uuid(31)?"002":"001", status:"active" as const, classId, canManage:false }], total:1, page:1, pageSize:100 }));
+    ctx.api.publish.mockRejectedValueOnce(new LiveApiError(409,"PUBLISH_WINDOW_EXPIRED","expired")); await f.retry();
+    expect(f.pending.value).toBeNull(); expect(f.audience.value).toBe("students");
+    expect(f.selectedClasses.value.map(row=>row.id)).toEqual([uuid(30),uuid(31)]);
+    expect(f.selectedStudentList.value.map(row=>`${row.id}:${row.classId}`).sort()).toEqual([`${uuid(51)}:${uuid(30)}`, `${uuid(52)}:${uuid(31)}`]);
   });
 });

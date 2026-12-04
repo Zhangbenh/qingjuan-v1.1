@@ -12,6 +12,11 @@ from ..questions.schemas import StrictModel, TimeToken
 Identifier = Annotated[UUID, Field(strict=False)]
 
 
+class StudentClassSelection(StrictModel):
+    studentId: Identifier
+    classId: Identifier
+
+
 class PublishTaskRequest(StrictModel):
     requestId: Identifier
     paperId: Identifier
@@ -23,6 +28,9 @@ class PublishTaskRequest(StrictModel):
     closesAt: TimeToken | None = None
     timeLimitMinutes: int | None = Field(default=None, ge=1, le=2147483647)
     studentIds: list[Identifier] | None = Field(default=None, min_length=1, max_length=500)
+    studentClasses: list[StudentClassSelection] | None = Field(
+        default=None, min_length=1, max_length=500
+    )
 
     @field_validator("title", mode="before")
     @classmethod
@@ -45,6 +53,17 @@ class PublishTaskRequest(StrictModel):
             and datetime.fromisoformat(self.closesAt) <= datetime.fromisoformat(self.opensAt)
         ):
             raise ValueError("closesAt must follow opensAt")
+        if self.studentIds is None and self.studentClasses is not None:
+            raise ValueError("studentClasses require studentIds")
+        if self.studentIds is not None and self.studentClasses is None:
+            raise ValueError("studentIds require studentClasses")
+        if self.studentClasses is not None:
+            chosen = [item.studentId for item in self.studentClasses]
+            if len(chosen) != len(set(chosen)) or set(chosen) != set(self.studentIds or []):
+                raise ValueError("studentClasses must match studentIds")
+            allowed = set(self.classIds)
+            if any(item.classId not in allowed for item in self.studentClasses):
+                raise ValueError("student class must be one of classIds")
         return self
 
 

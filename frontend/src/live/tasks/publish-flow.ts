@@ -182,11 +182,12 @@ export function usePublishTask() {
     view.page = studentFilters.page; view.keyword = studentFilters.keyword;
     studentController?.abort(); const controller = new AbortController(); studentController = controller; const ticket = ++studentSequence;
     studentLoading.value = true; studentError.value = "";
+    studentRows.value = []; studentTotal.value = 0;
     try {
       const result = await roster.listStudents(classId, { page: view.page, pageSize: 20, keyword: view.keyword, status: "active" }, controller.signal);
       if (!sameOwner() || ticket !== studentSequence || audience.value !== "students" || activeClassId.value !== classId) return;
       studentRows.value = result.items; studentTotal.value = result.total;
-    } catch (failure) { if (ticket === studentSequence && !controller.signal.aborted && !(failure instanceof StaleSessionError)) studentError.value = liveErrorMessage(failure); }
+    } catch (failure) { if (ticket === studentSequence && !controller.signal.aborted && !(failure instanceof StaleSessionError)) { studentRows.value = []; studentTotal.value = 0; studentError.value = liveErrorMessage(failure); } }
     finally { if (ticket === studentSequence) studentLoading.value = false; }
   }
   function toggleStudent(row: StudentBasic, checked: boolean) {
@@ -203,7 +204,7 @@ export function usePublishTask() {
       total = result.total;
       result.items.forEach((row) => {
         const current = selectedStudents[row.id];
-        if (current && (!current.name || !current.classId)) selectedStudents[row.id] = { id: row.id, name: row.name, identityNumber: row.identityNumber, classId };
+        if (current && (!current.name || !current.classId)) selectedStudents[row.id] = { id: row.id, name: current.name || row.name, identityNumber: current.identityNumber || row.identityNumber, classId: current.classId || classId };
       });
       page += 1;
     }
@@ -212,7 +213,8 @@ export function usePublishTask() {
     if (body.studentIds?.length) audience.value = "students";
     if (!paper.value) await loadPaper(body.paperId, true); else await loadClasses();
     body.classIds.forEach((id) => { const found = classes.value.find((item) => item.id === id) ?? selected[id]; if (found) selected[found.id] = found; });
-    body.studentIds?.forEach((id) => { if (!selectedStudents[id]) selectedStudents[id] = { id, name: "", identityNumber: "", classId: "" }; });
+    const placed = new Map((body.studentClasses ?? []).map((item) => [item.studentId, item.classId]));
+    body.studentIds?.forEach((id) => { if (!selectedStudents[id]) selectedStudents[id] = { id, name: "", identityNumber: "", classId: placed.get(id) ?? "" }; });
     if (audience.value !== "students") return;
     for (const classId of body.classIds) { if (selected[classId]) await resolveStudentLabels(classId); }
     const first = body.classIds.find((id) => selected[id]);
@@ -226,6 +228,7 @@ export function usePublishTask() {
     if (Array.from(form.instructions).length > 10000) return "任务说明不能超过10000个字符。";
     if (!selectedClasses.value.length || selectedClasses.value.length > 100 || new Set(selectedClasses.value.map((c) => c.schoolYear)).size !== 1 || selectedClasses.value.some((c) => c.status !== "active" || !c.subjectEligible || !!c.qualificationError || c.eligibleStudentCount < 1)) return "请核对同学年、同学科且有正常在籍学生的班级。";
     if (audience.value === "students" && emptyClassMessage.value) return emptyClassMessage.value;
+    if (audience.value === "students" && selectedStudentList.value.some((student) => !student.classId || !selected[student.classId])) return "还有学生没有对上已选班级，请重新核对后再发布。";
     if (audience.value === "students" && (!selectedStudentList.value.length || selectedStudentList.value.length > 500)) return "请至少选择一名学生，且一次不超过500人。";
     return "";
   }
@@ -283,10 +286,10 @@ export function usePublishTask() {
       sending.value = false;
       if (resumeExpired && sameOwner() && !pending.value && form.paperId === resumeExpired.paperId) {
         const message = error.value;
-        if (!paper.value) await loadPaper(resumeExpired.paperId, true); else await loadClasses();
+        await restoreEditablePublish(resumeExpired);
         if (sameOwner() && !pending.value && form.paperId === resumeExpired.paperId) {
           if (error.value !== message && error.value) error.value = `${message} 重新读取试卷失败：${error.value}`; else error.value = message;
-          notice.value = selectedClasses.value.length ? "原请求已明确拒绝。请重新核对试卷、时间和班级，再主动发布。" : "原请求已明确拒绝，时间和任务信息保留。请重新预览试卷、选择班级并调整时间，再主动发布。";
+          notice.value = selectedClasses.value.length ? "原请求已明确拒绝。请重新核对试卷、时间和接收范围，再主动发布。" : "原请求已明确拒绝，时间和任务信息保留。请重新预览试卷、选择班级并调整时间，再主动发布。";
         }
       }
       if (resumeScope && sameOwner() && !pending.value) {
@@ -302,11 +305,11 @@ export function usePublishTask() {
     try {
     error.value = validate(); if (error.value) return;
     const grouped = selectedClasses.value.map((c) => `${c.name}：${selectedStudentList.value.filter((student) => student.classId === c.id).map((student) => `${student.name}（${student.identityNumber}）`).join("、")}`).join("。");
-    const recipientText = audience.value === "students" ? `${selectedClasses.value.length}个班的${selectedStudentList.value.length}名学生。${grouped}。服务器会复核任课、在籍和启用状态，任一人不合格则整次不发布` : `${selectedClasses.value.length}个班级，当前预计${expected.value}名学生。服务器将按提交时有效名单固定范围`;
+    const recipientText = audience.value === "students" ? `${selectedClasses.value.length}个班的${selectedStudentList.value.length}名学生。${grouped}。服务器会按每个学生当前在籍班级复核，名单和班级对不上则整次不发布，不会改人数` : `${selectedClasses.value.length}个班级，当前预计${expected.value}名学生。服务器将按提交时有效名单固定范围`;
     if (!(await confirm(`将“${form.title.trim()}”发布给${recipientText}。${timingSummary(timingFromForm(form))}。草稿试卷会同时锁定。`, "确认发布任务", "确认发布"))) return;
     if (frozen.value || !sameOwner()) return;
     error.value = validate(); if (error.value) return;
-    const body = normalizePublish({ ...timingFromForm(form), requestId: crypto.randomUUID(), paperId: paper.value!.id, expectedPaperUpdatedAt: paper.value!.updatedAt, classIds: selectedClasses.value.map((c) => c.id), ...(audience.value === "students" ? { studentIds: selectedStudentList.value.map((student) => student.id) } : {}), title: form.title, instructions: form.instructions });
+    const body = normalizePublish({ ...timingFromForm(form), requestId: crypto.randomUUID(), paperId: paper.value!.id, expectedPaperUpdatedAt: paper.value!.updatedAt, classIds: selectedClasses.value.map((c) => c.id), ...(audience.value === "students" ? { studentIds: selectedStudentList.value.map((student) => student.id), studentClasses: selectedStudentList.value.map((student) => ({ studentId: student.id, classId: student.classId })) } : {}), title: form.title, instructions: form.instructions });
     const record: PendingPublish = { version: 2, ownerId, body, phase: "pending" };
     try { writePending(record); pending.value = record; }
     catch { storageError.value = true; error.value = "无法保存本标签页的发布恢复记录，尚未发送请求。请允许会话存储后刷新重试。"; return; }

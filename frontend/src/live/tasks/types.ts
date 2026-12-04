@@ -10,7 +10,8 @@ export interface TaskSummary extends TaskTiming { availability: TaskAvailability
 export interface TaskDetail extends TaskSummary { serverNow: string; instructions: string; paper: PaperSummary; questions: { paperItemId: string; order: number; questionType: "single" | "multiple" | "judge" | "blank" | "essay"; score: number }[]; publishedBy: string }
 export interface TaskPage { serverNow: string; items: TaskSummary[]; page: number; pageSize: number; total: number }
 export interface TaskFilters { page: number; pageSize: number; keyword: string; status?: TaskStatus; subject?: string; schoolYear?: string; gradeLevel?: number; classId?: string; from?: string; to?: string }
-export interface PublishBody extends TaskTiming { requestId: string; paperId: string; expectedPaperUpdatedAt: string; classIds: string[]; title: string; instructions: string; studentIds?: string[] }
+export interface StudentClassSelection { studentId: string; classId: string }
+export interface PublishBody extends TaskTiming { requestId: string; paperId: string; expectedPaperUpdatedAt: string; classIds: string[]; title: string; instructions: string; studentIds?: string[]; studentClasses?: StudentClassSelection[] }
 export interface PublishResult { task: TaskDetail; replayed: boolean }
 export interface PendingPublish { version: 2; ownerId: string; body: PublishBody; phase: "pending" | "confirmed"; taskId?: string }
 export interface CollectionRow { taskStudentId: string; student: { studentId: string; name: string; number: string; classId: string; className: string; schoolYear: string; gradeLevel: number }; answerStatus: AnswerStatus; startedAt: string | null; savedAt: string | null; submittedAt: string | null; gradedCount: number; questionCount: number; gradingStatus: GradingStatus; totalScore: number | null }

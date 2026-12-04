@@ -56,7 +56,13 @@ def test_whole_class_publish_still_freezes_only_eligible_students_and_replays(
     replay = request_write(client, "POST", "/teacher/tasks", body)
     assert replay.status_code == 200, replay.text
     assert replay.json()["replayed"] is True
-    specified = {**body, "studentIds": [str(records["student"])]}
+    specified = {
+        **body,
+        "studentIds": [str(records["student"])],
+        "studentClasses": [
+            {"studentId": str(records["student"]), "classId": str(records["class_a"])}
+        ],
+    }
     assert_error(
         request_write(client, "POST", "/teacher/tasks", specified), 409, "PUBLISH_REQUEST_CONFLICT"
     )
@@ -152,9 +158,24 @@ def test_one_student_in_the_same_class_is_the_only_recipient(client, database, r
     assert replay.json()["replayed"] is True
     assert recipients(database, task["taskId"]) == rows
     for changed in (
-        {key: value for key, value in body.items() if key != "studentIds"},
-        {**body, "studentIds": [str(extra)]},
-        {**body, "studentIds": [str(records["student"]), str(extra)]},
+        {
+            key: value
+            for key, value in body.items()
+            if key not in {"studentIds", "studentClasses"}
+        },
+        {
+            **body,
+            "studentIds": [str(extra)],
+            "studentClasses": [{"studentId": str(extra), "classId": str(records["class_a"])}],
+        },
+        {
+            **body,
+            "studentIds": [str(records["student"]), str(extra)],
+            "studentClasses": [
+                {"studentId": str(records["student"]), "classId": str(records["class_a"])},
+                {"studentId": str(extra), "classId": str(records["class_a"])},
+            ],
+        },
     ):
         assert_error(
             request_write(client, "POST", "/teacher/tasks", changed),
@@ -195,7 +216,12 @@ def test_invalid_student_lists_write_nothing(client, database, records):
     before = publication_rows(database)
     empty = publish_body(paper, [records["class_a"]], studentIds=[])
     two_classes = publish_body(
-        paper, [records["class_a"], records["class_b"]], studentIds=[str(records["student"])]
+        paper,
+        [records["class_a"], records["class_b"]],
+        studentIds=[str(records["student"])],
+        studentClasses=[
+            {"studentId": str(records["student"]), "classId": str(records["class_a"])}
+        ],
     )
     foreign = publish_body(paper, [records["class_a"]], studentIds=[str(records["student_b"])])
     unknown = publish_body(
@@ -227,6 +253,10 @@ def test_two_classes_can_each_name_their_own_students(client, database, records,
         paper,
         [records["class_b"], records["class_a"]],
         studentIds=[str(records["student_b"]), str(records["student"])],
+        studentClasses=[
+            {"studentId": str(records["student"]), "classId": str(records["class_a"])},
+            {"studentId": str(records["student_b"]), "classId": str(records["class_b"])},
+        ],
     )
     assert task["progress"]["expected"] == 2
     assert {row["classId"]: row["expected"] for row in task["classes"]} == {
@@ -327,9 +357,26 @@ def test_two_classes_can_each_name_their_own_students(client, database, records,
     assert replay.json()["replayed"] is True
     assert recipients(database, task["taskId"]) == rows
     for changed in (
-        {key: value for key, value in body.items() if key != "studentIds"},
-        {**body, "studentIds": [str(records["student"])]},
-        {**body, "studentIds": [str(records["student"]), str(extras[0])]},
+        {
+            key: value
+            for key, value in body.items()
+            if key not in {"studentIds", "studentClasses"}
+        },
+        {
+            **body,
+            "studentIds": [str(records["student"])],
+            "studentClasses": [
+                {"studentId": str(records["student"]), "classId": str(records["class_a"])}
+            ],
+        },
+        {
+            **body,
+            "studentIds": [str(records["student"]), str(extras[0])],
+            "studentClasses": [
+                {"studentId": str(records["student"]), "classId": str(records["class_a"])},
+                {"studentId": str(extras[0]), "classId": str(records["class_a"])},
+            ],
+        },
     ):
         assert_error(
             request_write(client, "POST", "/teacher/tasks", changed),
@@ -346,6 +393,10 @@ def test_whole_class_replay_rejects_the_same_students_named_explicitly(client, d
     named = {
         **body,
         "studentIds": [str(records["student"]), str(records["student_b"])],
+        "studentClasses": [
+            {"studentId": str(records["student"]), "classId": str(records["class_a"])},
+            {"studentId": str(records["student_b"]), "classId": str(records["class_b"])},
+        ],
     }
     before = publication_rows(database)
     assert_error(
@@ -368,6 +419,10 @@ def test_specified_students_cannot_cross_school_years(client, database, records)
         paper,
         [records["class_a"], target["id"]],
         studentIds=[str(records["student"]), str(student)],
+        studentClasses=[
+            {"studentId": str(records["student"]), "classId": str(records["class_a"])},
+            {"studentId": str(student), "classId": str(target["id"])},
+        ],
     )
     assert_error(request_write(client, "POST", "/teacher/tasks", body), 409, "SCOPE_CONFLICT")
     assert publication_rows(database) == before
@@ -387,6 +442,10 @@ def test_one_unteaching_class_rejects_the_specified_publication(client, database
         paper,
         [records["class_a"], records["class_b"]],
         studentIds=[str(records["student"]), str(records["student_b"])],
+        studentClasses=[
+            {"studentId": str(records["student"]), "classId": str(records["class_a"])},
+            {"studentId": str(records["student_b"]), "classId": str(records["class_b"])},
+        ],
     )
     assert_error(request_write(client, "POST", "/teacher/tasks", body), 403, "FORBIDDEN")
     assert publication_rows(database) == before
@@ -412,6 +471,47 @@ def test_duplicate_enrollment_still_rejects_specified_students(client, database,
         paper,
         [records["class_a"], records["class_b"]],
         studentIds=[str(records["student"]), str(records["student_b"])],
+        studentClasses=[
+            {"studentId": str(records["student"]), "classId": str(records["class_a"])},
+            {"studentId": str(records["student_b"]), "classId": str(records["class_b"])},
+        ],
     )
     assert_error(request_write(client, "POST", "/teacher/tasks", body), 409, "SCOPE_CONFLICT")
     assert publication_rows(database) == before
+
+
+def test_transfer_between_selected_classes_rejects_without_writing(client, database, records):
+    login(client)
+    moved = add_students(database, records["class_a"], count=1, prefix="转班学生")[0]
+    paper = create_paper(client, [new_item()])["paper"]
+    with database.connect() as connection:
+        connection.execute(
+            "UPDATE public.class_members SET left_at=clock_timestamp() "
+            "WHERE class_id=%s AND user_id=%s AND subject IS NULL AND left_at IS NULL",
+            (records["class_a"], moved),
+        )
+        connection.execute(
+            "INSERT INTO public.class_members(class_id,user_id,joined_at) "
+            "VALUES(%s,%s,clock_timestamp()-interval '1 day')",
+            (records["class_b"], moved),
+        )
+    before = publication_rows(database)
+    body = publish_body(
+        paper,
+        [records["class_a"], records["class_b"]],
+        studentIds=[str(records["student"]), str(moved), str(records["student_b"])],
+        studentClasses=[
+            {"studentId": str(records["student"]), "classId": str(records["class_a"])},
+            {"studentId": str(moved), "classId": str(records["class_a"])},
+            {"studentId": str(records["student_b"]), "classId": str(records["class_b"])},
+        ],
+    )
+    rejected = request_write(client, "POST", "/teacher/tasks", body)
+    assert_error(rejected, 409, "SCOPE_CONFLICT")
+    assert str(moved) not in rejected.text
+    assert publication_rows(database) == before
+    assert before["papers"][0]["status"] == "draft"
+    assert (
+        snapshot_rows(database, "SELECT id FROM public.tasks WHERE id=%s", (body["requestId"],))
+        == []
+    )

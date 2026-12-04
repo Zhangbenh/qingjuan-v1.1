@@ -17,7 +17,7 @@ def task_business(task):
 
 
 def publish_body(paper, class_ids, **changes):
-    return {
+    body = {
         "requestId": str(uuid4()),
         "paperId": paper["id"],
         "classIds": [str(value) for value in class_ids],
@@ -26,6 +26,14 @@ def publish_body(paper, class_ids, **changes):
         "expectedPaperUpdatedAt": paper["updatedAt"],
         **changes,
     }
+    student_ids = body.get("studentIds") or []
+    if student_ids and "studentClasses" not in body and len(class_ids) == 1:
+        class_id = str(class_ids[0])
+        body["studentClasses"] = [
+            {"studentId": str(student_id), "classId": class_id}
+            for student_id in dict.fromkeys(student_ids)
+        ]
+    return body
 
 
 def publish_ok(client, paper, class_ids, **changes):
