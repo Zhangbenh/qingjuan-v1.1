@@ -109,6 +109,37 @@ export function usePublishTask() {
     await loadPaper(form.paperId, true);
     if (!error.value) notice.value = "已读取最新试卷，请重新预览并核对发布范围。";
   }
+  async function qualifyClasses(items: ClassSummary[], subject: string, signal?: AbortSignal) {
+    const values: PublishClass[] = [];
+    // At most 20 classes on a page, and at most 100 restored ids; batches stay bounded.
+    for (let offset = 0; offset < items.length; offset += 4) {
+      const batch = await Promise.all(items.slice(offset, offset + 4).map(async (c) => {
+        try { const assignments = await roster.getTeachers(c.id, signal); return { ...c, subjectEligible: assignments.classId === c.id && assignments.teachers.some((t) => t.teacherId === ownerId && t.subject === subject) }; }
+        catch (failure) { if (signal?.aborted || failure instanceof StaleSessionError) throw failure; return { ...c, subjectEligible: false, qualificationError: "任教资格读取失败，请刷新核对" }; }
+      }));
+      values.push(...batch);
+    }
+    return values;
+  }
+  async function selectClassesById(classIds: string[]) {
+    if (!paper.value || !sameOwner()) return;
+    const missing = classIds.filter((id) => !classes.value.some((item) => item.id === id) && !selected[id]);
+    if (!missing.length) return;
+    const subject = paper.value.subject;
+    const found: ClassSummary[] = [];
+    for (let offset = 0; offset < missing.length; offset += 4) {
+      const batch = await Promise.all(missing.slice(offset, offset + 4).map(async (id) => {
+        try { const detail = await roster.getClass(id); return detail.id === id ? detail : null; }
+        catch (failure) { if (failure instanceof StaleSessionError) throw failure; return null; }
+      }));
+      batch.forEach((item) => { if (item) found.push(item); });
+    }
+    if (!sameOwner() || paper.value.subject !== subject) return;
+    const qualified = await qualifyClasses(found, subject);
+    if (!sameOwner() || paper.value?.subject !== subject) return;
+    qualified.forEach((item) => { selected[item.id] = item; });
+    if (found.length !== missing.length) classError.value = "有已选班级不在当前列表页，且按编号读取失败。请翻页或刷新后再核对。";
+  }
   async function loadClasses() {
     if (!paper.value || !sameOwner() || frozen.value) return;
     classController?.abort(); const controller = new AbortController(); classController = controller; const ticket = ++classSequence, subject = paper.value.subject;
@@ -116,14 +147,7 @@ export function usePublishTask() {
     try {
       if (classFilters.schoolYear && !/^\d{4}-\d{4}$/.test(classFilters.schoolYear)) throw new Error("学年格式如2026-2027。");
       const result = await roster.listClasses({ page: classFilters.page, pageSize: 20, keyword: classFilters.keyword, status: "active", scope: "teaching", ...(classFilters.schoolYear ? { schoolYear: classFilters.schoolYear } : {}), ...(classFilters.gradeLevel ? { gradeLevel: classFilters.gradeLevel } : {}) }, controller.signal);
-      const values: PublishClass[] = [];
-      // Each page has at most20 classes; bounded batches avoid loading every roster or an unbounded fan-out.
-      for (let offset = 0; offset < result.items.length; offset += 4) {
-        const batch = await Promise.all(result.items.slice(offset, offset + 4).map(async (c) => {
-          try { const assignments = await roster.getTeachers(c.id, controller.signal); return { ...c, subjectEligible: assignments.classId === c.id && assignments.teachers.some((t) => t.teacherId === ownerId && t.subject === subject) }; }
-          catch (failure) { if (controller.signal.aborted || failure instanceof StaleSessionError) throw failure; return { ...c, subjectEligible: false, qualificationError: "任教资格读取失败，请刷新核对" }; }
-        })); values.push(...batch);
-      }
+      const values = await qualifyClasses(result.items, subject, controller.signal);
       if (!sameOwner() || ticket !== classSequence || paper.value?.subject !== subject) return;
       classes.value = values; classTotal.value = result.total;
       values.forEach((c) => { if (selected[c.id]) selected[c.id] = c; });
@@ -213,6 +237,7 @@ export function usePublishTask() {
     if (body.studentIds?.length) audience.value = "students";
     if (!paper.value) await loadPaper(body.paperId, true); else await loadClasses();
     body.classIds.forEach((id) => { const found = classes.value.find((item) => item.id === id) ?? selected[id]; if (found) selected[found.id] = found; });
+    await selectClassesById(body.classIds);
     const placed = new Map((body.studentClasses ?? []).map((item) => [item.studentId, item.classId]));
     body.studentIds?.forEach((id) => { if (!selectedStudents[id]) selectedStudents[id] = { id, name: "", identityNumber: "", classId: placed.get(id) ?? "" }; });
     if (audience.value !== "students") return;

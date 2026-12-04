@@ -157,4 +157,22 @@ describe("发布确认、原请求与跨刷新恢复",()=>{
     expect(f.selectedClasses.value.map(row=>row.id)).toEqual([uuid(30),uuid(31)]);
     expect(f.selectedStudentList.value.map(row=>`${row.id}:${row.classId}`).sort()).toEqual([`${uuid(51)}:${uuid(30)}`, `${uuid(52)}:${uuid(31)}`]);
   });
+  it("已选班在第二页，过期恢复后班级仍勾选且学生名单还在",async()=>{
+    const onPage={ ...classroom(), id:uuid(32), name:"第一页班" };
+    const offPage={ ...classroom(), id:uuid(33), name:"第二页班", createdAt:time, managedByName:"教师" };
+    const pendingBody={ ...body(), classIds:[uuid(33)], studentIds:[uuid(51)], studentClasses:[{ studentId:uuid(51), classId:uuid(33) }], closesAt:"2026-11-11T02:00:00.000000Z" };
+    writePending({ version:2, ownerId:uuid(1), phase:"pending", body:pendingBody });
+    ctx.api.get.mockRejectedValue(new LiveApiError(404,"RESOURCE_NOT_FOUND","missing")); const f=use(); await flush();
+    ctx.roster.listClasses.mockImplementation(async(filters?: { page?: number })=>{ expect(filters?.page ?? 1).toBe(1); return { items:[onPage], total:21, page:1, pageSize:20 }; });
+    ctx.roster.getClass=vi.fn(async(id:string)=>id===uuid(33)?offPage:Promise.reject(new LiveApiError(404,"RESOURCE_NOT_FOUND","missing")));
+    ctx.roster.getTeachers.mockImplementation(async(classId:string)=>({ classId, teachers:[{ teacherId:uuid(1), subject:"科学" }] }));
+    ctx.roster.listStudents=vi.fn(async()=>({ items:[{ id:uuid(51), name:"甲", identityNumber:"001", status:"active" as const, classId:uuid(33), canManage:false }], total:1, page:1, pageSize:20 }));
+    ctx.api.publish.mockRejectedValueOnce(new LiveApiError(409,"PUBLISH_WINDOW_EXPIRED","expired")); await f.retry();
+    expect(f.pending.value).toBeNull(); expect(f.audience.value).toBe("students");
+    expect(f.classes.value.map(row=>row.id)).toEqual([uuid(32)]);
+    expect(f.selectedClasses.value.map(row=>row.id)).toEqual([uuid(33)]);
+    expect(f.selectedClasses.value[0]?.name).toBe("第二页班");
+    expect(f.selectedStudentList.value.map(row=>`${row.id}:${row.classId}`)).toEqual([`${uuid(51)}:${uuid(33)}`]);
+    expect(ctx.roster.getClass).toHaveBeenCalledWith(uuid(33));
+  });
 });
