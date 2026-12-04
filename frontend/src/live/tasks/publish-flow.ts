@@ -17,7 +17,7 @@ import { clearPending, readPending, writePending } from "./pending";
 import { beijingInput, timingFromForm, timingSummary } from "./timing";
 import type { PendingPublish, PublishBody, TaskDetail } from "./types";
 export interface PublishClass extends ClassSummary { subjectEligible: boolean; qualificationError?: string }
-export interface SelectedStudent { id: string; name: string; identityNumber: string }
+export interface SelectedStudent { id: string; name: string; identityNumber: string; classId: string }
 export type AudienceMode = "class" | "students";
 
 export function usePublishTask() {
@@ -33,7 +33,20 @@ export function usePublishTask() {
   const selectedClasses = computed(() => Object.values(selected));
   const audience = ref<AudienceMode>("class");
   const selectedStudents = reactive<Record<string, SelectedStudent>>({});
+  const rosterViews = reactive<Record<string, { page: number; keyword: string }>>({});
+  const activeClassId = ref("");
   const selectedStudentList = computed(() => Object.values(selectedStudents).sort((a, b) => a.identityNumber.localeCompare(b.identityNumber, "zh") || a.id.localeCompare(b.id)));
+  const recipientGroups = computed(() => {
+    const groups = selectedClasses.value.map((c) => ({ classId: c.id, name: c.name, students: selectedStudentList.value.filter((student) => student.classId === c.id) }));
+    const loose = selectedStudentList.value.filter((student) => !groups.some((group) => group.students.some((item) => item.id === student.id)));
+    if (loose.length) groups.push({ classId: "", name: "待核对", students: loose });
+    return groups;
+  });
+  const emptyClassMessage = computed(() => {
+    if (audience.value !== "students" || !selectedClasses.value.length || selectedStudentList.value.some((student) => !student.classId)) return "";
+    const missing = selectedClasses.value.filter((c) => !selectedStudentList.value.some((student) => student.classId === c.id));
+    return missing.length ? `${missing.map((c) => c.name).join("、")}还没有选择学生。每个已选班级至少选择一人，或取消该班。` : "";
+  });
   const studentRows = shallowRef<StudentBasic[]>([]), studentTotal = ref(0), studentLoading = ref(false), studentError = ref("");
   const studentFilters = reactive({ page: 1, keyword: "" });
   const expected = computed(() => selectedClasses.value.reduce((sum, c) => sum + c.eligibleStudentCount, 0));
@@ -41,13 +54,18 @@ export function usePublishTask() {
   const dirty = computed(() => JSON.stringify(form) !== initial || selectedClasses.value.length > 0 || audience.value === "students" || selectedStudentList.value.length > 0);
   const frozen = computed(() => !!pending.value || sending.value || checkingResult.value || !!confirmed.value || storageError.value);
   const previewDraft = computed(() => paper.value ? draftFromPaper(paper.value) : null);
-  const canPublish = computed(() => !frozen.value && !loadingPaper.value && !conflict.value && !!paper.value && paper.value.questionCount > 0 && paper.value.status !== "archived" && !!form.title.trim() && selectedClasses.value.length > 0 && (audience.value === "class" || selectedClasses.value.length === 1 && selectedStudentList.value.length > 0));
+  const canPublish = computed(() => !frozen.value && !loadingPaper.value && !conflict.value && !!paper.value && paper.value.questionCount > 0 && paper.value.status !== "archived" && !!form.title.trim() && selectedClasses.value.length > 0 && (audience.value === "class" || selectedStudentList.value.length > 0 && selectedStudentList.value.length <= 500 && !emptyClassMessage.value));
   let alive = true, paperSequence = 0, classSequence = 0, optionSequence = 0, studentSequence = 0, initializing = true, skipLeave = false, choosingPaper = false, publishConfirmPending = false;
   let paperController: AbortController | undefined, classController: AbortController | undefined, studentController: AbortController | undefined;
   async function confirm(message: string, title: string, confirmButtonText = "确认") {
     try { await ElMessageBox.confirm(message, title, { confirmButtonText, cancelButtonText: "取消", type: "warning", closeOnClickModal: false }); return true; } catch { return false; }
   }
-  function clearStudents() { Object.keys(selectedStudents).forEach((id) => delete selectedStudents[id]); studentRows.value = []; studentTotal.value = 0; studentFilters.page = 1; studentFilters.keyword = ""; studentError.value = ""; }
+  function viewFor(classId: string) { rosterViews[classId] ??= { page: 1, keyword: "" }; return rosterViews[classId]!; }
+  function clearStudents() {
+    Object.keys(selectedStudents).forEach((id) => delete selectedStudents[id]);
+    Object.keys(rosterViews).forEach((id) => delete rosterViews[id]);
+    activeClassId.value = ""; studentRows.value = []; studentTotal.value = 0; studentFilters.page = 1; studentFilters.keyword = ""; studentError.value = "";
+  }
   function clearSelection() { Object.keys(selected).forEach((id) => delete selected[id]); clearStudents(); }
   function sameOwner() { return alive && session.principalKey === owner && session.user?.id === ownerId && !session.error && !session.checking; }
   async function ensureOwner() { if (session.checking || !session.state) await session.ensureSession(); if (!sameOwner()) throw new StaleSessionError(); }
@@ -113,32 +131,60 @@ export function usePublishTask() {
     finally { if (ticket === classSequence) classLoading.value = false; }
   }
   function classReason(c: PublishClass) {
-    const base = c.qualificationError || (!c.subjectEligible ? "当前没有本卷学科任教关系" : c.eligibleStudentCount < 1 ? "没有正常在籍学生" : selectedClasses.value.length >= 100 && !selected[c.id] ? "最多选择100个班级" : selectedClasses.value.length && selectedClasses.value[0]!.schoolYear !== c.schoolYear ? "一次发布仅能选择同一学年" : "");
-    if (base) return base;
-    if (audience.value === "students" && selectedClasses.value.length === 1 && !selected[c.id]) return "指定学生一次只能选择一个班";
-    return "";
+    return c.qualificationError || (!c.subjectEligible ? "当前没有本卷学科任教关系" : c.eligibleStudentCount < 1 ? "没有正常在籍学生" : selectedClasses.value.length >= 100 && !selected[c.id] ? "最多选择100个班级" : selectedClasses.value.length && selectedClasses.value[0]!.schoolYear !== c.schoolYear ? "一次发布仅能选择同一学年" : "");
+  }
+  function classTag(c: PublishClass) {
+    if (audience.value !== "students") return `${c.name} · ${c.eligibleStudentCount}人`;
+    const count = selectedStudentList.value.filter((student) => student.classId === c.id).length;
+    return count ? `${c.name} · 已选 ${count} 人` : `${c.name} · 尚未选人`;
+  }
+  function classNeedsStudents(c: PublishClass) {
+    return audience.value === "students" && !selectedStudentList.value.some((student) => !student.classId) && !selectedStudentList.value.some((student) => student.classId === c.id);
+  }
+  function removeClassStudents(classId: string) {
+    Object.values(selectedStudents).forEach((student) => { if (student.classId === classId) delete selectedStudents[student.id]; });
+    delete rosterViews[classId];
+    if (activeClassId.value !== classId) return;
+    studentRows.value = []; studentTotal.value = 0; studentError.value = ""; activeClassId.value = "";
+    const next = selectedClasses.value[0]?.id ?? "";
+    if (next) showClassRoster(next);
   }
   function toggleClass(c: PublishClass, checked: boolean) {
     if (frozen.value) return;
-    if (!checked) { delete selected[c.id]; if (audience.value === "students") clearStudents(); return; }
-    const failure = classReason(c); if (failure) { classError.value = failure; return; } selected[c.id] = c;
-    if (audience.value === "students") { clearStudents(); void loadStudents(); }
+    if (!checked) { delete selected[c.id]; if (audience.value === "students") removeClassStudents(c.id); return; }
+    const failure = classReason(c); if (failure) { classError.value = failure; return; }
+    selected[c.id] = c;
+    if (audience.value !== "students") return;
+    viewFor(c.id);
+    if (!activeClassId.value) showClassRoster(c.id);
   }
   function setAudience(next: AudienceMode) {
     if (frozen.value || next === audience.value) return;
     if (next === "class") { audience.value = "class"; clearStudents(); return; }
-    if (selectedClasses.value.length > 1) { classError.value = "指定学生一次只能选择一个班。请先保留一个班级。"; return; }
     audience.value = "students";
-    if (selectedClasses.value.length === 1) void loadStudents();
+    const first = selectedClasses.value[0]?.id ?? "";
+    if (first) showClassRoster(first);
   }
-  async function loadStudents() {
-    const classId = audience.value === "students" && selectedClasses.value.length === 1 ? selectedClasses.value[0]!.id : "";
-    if (!classId || !sameOwner() || frozen.value) return;
+  function showClassRoster(classId: string) {
+    if (frozen.value || audience.value !== "students" || !selected[classId]) return;
+    if (activeClassId.value && activeClassId.value !== classId) {
+      const current = viewFor(activeClassId.value);
+      current.page = studentFilters.page; current.keyword = studentFilters.keyword;
+    }
+    activeClassId.value = classId;
+    const next = viewFor(classId);
+    studentFilters.page = next.page; studentFilters.keyword = next.keyword;
+    void loadStudents(classId);
+  }
+  async function loadStudents(classId = activeClassId.value) {
+    if (audience.value !== "students" || !classId || !selected[classId] || !sameOwner() || frozen.value) return;
+    const view = viewFor(classId);
+    view.page = studentFilters.page; view.keyword = studentFilters.keyword;
     studentController?.abort(); const controller = new AbortController(); studentController = controller; const ticket = ++studentSequence;
     studentLoading.value = true; studentError.value = "";
     try {
-      const result = await roster.listStudents(classId, { page: studentFilters.page, pageSize: 20, keyword: studentFilters.keyword, status: "active" }, controller.signal);
-      if (!sameOwner() || ticket !== studentSequence || audience.value !== "students" || selectedClasses.value[0]?.id !== classId) return;
+      const result = await roster.listStudents(classId, { page: view.page, pageSize: 20, keyword: view.keyword, status: "active" }, controller.signal);
+      if (!sameOwner() || ticket !== studentSequence || audience.value !== "students" || activeClassId.value !== classId) return;
       studentRows.value = result.items; studentTotal.value = result.total;
     } catch (failure) { if (ticket === studentSequence && !controller.signal.aborted && !(failure instanceof StaleSessionError)) studentError.value = liveErrorMessage(failure); }
     finally { if (ticket === studentSequence) studentLoading.value = false; }
@@ -146,15 +192,19 @@ export function usePublishTask() {
   function toggleStudent(row: StudentBasic, checked: boolean) {
     if (frozen.value || row.status !== "active") return;
     if (!checked) { delete selectedStudents[row.id]; return; }
-    selectedStudents[row.id] = { id: row.id, name: row.name, identityNumber: row.identityNumber };
+    selectedStudents[row.id] = { id: row.id, name: row.name, identityNumber: row.identityNumber, classId: row.classId };
   }
   async function resolveStudentLabels(classId: string) {
-    if (audience.value !== "students" || !Object.values(selectedStudents).some((student) => !student.name)) return;
+    const missing = () => Object.values(selectedStudents).some((student) => !student.name || !student.classId);
+    if (audience.value !== "students" || !missing()) return;
     let page = 1, total = 1;
-    while ((page - 1) * 100 < total && Object.values(selectedStudents).some((student) => !student.name) && page <= 20) {
+    while ((page - 1) * 100 < total && missing() && page <= 20) {
       const result = await roster.listStudents(classId, { page, pageSize: 100, keyword: "", status: "active" });
       total = result.total;
-      result.items.forEach((row) => { if (selectedStudents[row.id] && !selectedStudents[row.id]!.name) selectedStudents[row.id] = { id: row.id, name: row.name, identityNumber: row.identityNumber }; });
+      result.items.forEach((row) => {
+        const current = selectedStudents[row.id];
+        if (current && (!current.name || !current.classId)) selectedStudents[row.id] = { id: row.id, name: row.name, identityNumber: row.identityNumber, classId };
+      });
       page += 1;
     }
   }
@@ -162,11 +212,11 @@ export function usePublishTask() {
     if (body.studentIds?.length) audience.value = "students";
     if (!paper.value) await loadPaper(body.paperId, true); else await loadClasses();
     body.classIds.forEach((id) => { const found = classes.value.find((item) => item.id === id) ?? selected[id]; if (found) selected[found.id] = found; });
-    body.studentIds?.forEach((id) => { if (!selectedStudents[id]) selectedStudents[id] = { id, name: "", identityNumber: "" }; });
-    if (body.studentIds?.length === 1 || body.classIds.length === 1 && body.studentIds?.length) {
-      const classId = body.classIds[0]!;
-      if (selected[classId]) await resolveStudentLabels(classId);
-    }
+    body.studentIds?.forEach((id) => { if (!selectedStudents[id]) selectedStudents[id] = { id, name: "", identityNumber: "", classId: "" }; });
+    if (audience.value !== "students") return;
+    for (const classId of body.classIds) { if (selected[classId]) await resolveStudentLabels(classId); }
+    const first = body.classIds.find((id) => selected[id]);
+    if (first) showClassRoster(first);
   }
   function validate() {
     if (!paper.value || paper.value.id !== form.paperId || paper.value.createdBy !== ownerId) return "请先读取并核对试卷。";
@@ -175,7 +225,8 @@ export function usePublishTask() {
     if (!form.title.trim() || Array.from(form.title.trim()).length > 200) return "任务名称须为1–200个字符。";
     if (Array.from(form.instructions).length > 10000) return "任务说明不能超过10000个字符。";
     if (!selectedClasses.value.length || selectedClasses.value.length > 100 || new Set(selectedClasses.value.map((c) => c.schoolYear)).size !== 1 || selectedClasses.value.some((c) => c.status !== "active" || !c.subjectEligible || !!c.qualificationError || c.eligibleStudentCount < 1)) return "请核对同学年、同学科且有正常在籍学生的班级。";
-    if (audience.value === "students" && (selectedClasses.value.length !== 1 || !selectedStudentList.value.length || selectedStudentList.value.length > 500)) return selectedClasses.value.length === 1 ? "请至少选择一名学生，且一次不超过500人。" : "指定学生一次只能选择一个班。";
+    if (audience.value === "students" && emptyClassMessage.value) return emptyClassMessage.value;
+    if (audience.value === "students" && (!selectedStudentList.value.length || selectedStudentList.value.length > 500)) return "请至少选择一名学生，且一次不超过500人。";
     return "";
   }
   async function openTask(task: Pick<TaskDetail, "taskId"> | null = confirmed.value ?? (pending.value?.phase === "confirmed" ? { taskId: pending.value.body.requestId } : null)) {
@@ -250,7 +301,8 @@ export function usePublishTask() {
     publishConfirmPending = true;
     try {
     error.value = validate(); if (error.value) return;
-    const recipientText = audience.value === "students" ? `${selectedClasses.value[0]!.name}的${selectedStudentList.value.length}名学生：${selectedStudentList.value.map((student) => `${student.name}（${student.identityNumber}）`).join("、")}。服务器会复核任课、在籍和启用状态，任一人不合格则整次不发布` : `${selectedClasses.value.length}个班级，当前预计${expected.value}名学生。服务器将按提交时有效名单固定范围`;
+    const grouped = selectedClasses.value.map((c) => `${c.name}：${selectedStudentList.value.filter((student) => student.classId === c.id).map((student) => `${student.name}（${student.identityNumber}）`).join("、")}`).join("。");
+    const recipientText = audience.value === "students" ? `${selectedClasses.value.length}个班的${selectedStudentList.value.length}名学生。${grouped}。服务器会复核任课、在籍和启用状态，任一人不合格则整次不发布` : `${selectedClasses.value.length}个班级，当前预计${expected.value}名学生。服务器将按提交时有效名单固定范围`;
     if (!(await confirm(`将“${form.title.trim()}”发布给${recipientText}。${timingSummary(timingFromForm(form))}。草稿试卷会同时锁定。`, "确认发布任务", "确认发布"))) return;
     if (frozen.value || !sameOwner()) return;
     error.value = validate(); if (error.value) return;
@@ -306,5 +358,5 @@ export function usePublishTask() {
   }
   watch(() => JSON.stringify([session.user?.id, session.scopeEpoch]), () => { if (initializing) void initialize(); else if (sameOwner() && paper.value && !frozen.value) void loadClasses(); }, { immediate: true });
   onUnmounted(() => { alive = false; paperSequence++; classSequence++; optionSequence++; studentSequence++; paperController?.abort(); classController?.abort(); studentController?.abort(); unregister?.(); if (typeof window !== "undefined") window.removeEventListener("beforeunload", unload); });
-  return { route, form, paper, pending, confirmed, error, errorCode, notice, loadingPaper, sending, checkingResult, conflict, storageError, preview, previewPage, paperOptions, paperKeyword, paperPage, paperTotal, paperLoading, classes, classTotal, classLoading, classError, classFilters, selectedClasses, audience, selectedStudentList, studentRows, studentTotal, studentLoading, studentError, studentFilters, expected, timingText, dirty, frozen, previewDraft, canPublish, loadPaperOptions, choosePaper, rereadPaper, loadClasses, loadStudents, classReason, toggleClass, setAudience, toggleStudent, publish, checkResult, retry, recheckPendingVersion, openTask };
+  return { route, form, paper, pending, confirmed, error, errorCode, notice, loadingPaper, sending, checkingResult, conflict, storageError, preview, previewPage, paperOptions, paperKeyword, paperPage, paperTotal, paperLoading, classes, classTotal, classLoading, classError, classFilters, selectedClasses, audience, activeClassId, recipientGroups, emptyClassMessage, selectedStudentList, studentRows, studentTotal, studentLoading, studentError, studentFilters, expected, timingText, dirty, frozen, previewDraft, canPublish, loadPaperOptions, choosePaper, rereadPaper, loadClasses, loadStudents, classReason, classTag, classNeedsStudents, toggleClass, setAudience, showClassRoster, toggleStudent, publish, checkResult, retry, recheckPendingVersion, openTask };
 }

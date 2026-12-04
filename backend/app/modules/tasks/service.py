@@ -245,6 +245,12 @@ class TaskService:
             )
             # Reject the whole request before locking the paper or inserting rows.
             recipients = chosen_recipients(recipients, model.studentIds)
+            # Every submitted class must keep a selected student, or replay cannot
+            # recover that class from task_students.
+            if model.studentIds is not None and {
+                classroom["id"] for _, classroom in recipients
+            } != set(model.classIds):
+                raise ApiError("SCOPE_CONFLICT")
             # Waiting for roster/student locks can cross the deadline. This same
             # final decision instant is the task's actual published_at.
             if closes_at is not None and closes_at <= now:

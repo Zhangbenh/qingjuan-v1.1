@@ -1197,7 +1197,7 @@ title可省略，默认原名前196字符加（副本）；总长最多200字符
 | `opensAt` | [Timestamp](api-models.md#timestamp) 或 null | 否 | 默认 `null`；计划开放时间；省略或NULL表示从publishedAt立即开放。允许过去时间，不能因此在发布前作答。 |
 | `closesAt` | [Timestamp](api-models.md#timestamp) 或 null | 否 | 默认 `null`；任务统一硬截止；省略或NULL表示无自动截止。两项均非空时必须晚于opensAt，首发时还须晚于锁内实际发布时间。与closedAt不同。 |
 | `timeLimitMinutes` | [TaskTimeLimitMinutes](api-models.md#tasktimelimitminutes) | 否 | 默认 `null` |
-| `studentIds` | 数组＜[UUID](api-models.md#uuid)＞ 或 null | 否 | 默认 `null`；最少项 `1`；最多项 `500`；省略或 null 表示整班。非空时班级去重后必须恰好一个；重复编号核对前去重，不产生重复接收行。 |
+| `studentIds` | 数组＜[UUID](api-models.md#uuid)＞ 或 null | 否 | 默认 `null`；最少项 `1`；最多项 `500`；省略或 null 表示整班。非空时可对应多个同学年班级；重复编号核对前去重，不产生重复接收行。每个提交的班至少要有一名被选中的学生，否则整次拒绝。 |
 
 未知字段：拒绝。
 
@@ -1205,7 +1205,7 @@ title可省略，默认原名前196字符加（副本）；总长最多200字符
 
 - 时间采用Timestamp格式，必须是有效有限UTC时刻；closesAt与opensAt同时非空时，closesAt必须严格晚于opensAt。
 - timeLimitMinutes为NULL或1—2147483647的严格整数，不能使用布尔、小数或0。
-- studentIds为空数组、超过500个，或与多于一个班级同时出现时拒绝。非空名单中任一人不是该班当前在籍启用学生时，整次拒绝且不写子集。
+- studentIds为空数组或超过500个时拒绝。非空名单可以覆盖多个同学年班级；任一人不是这些班当前在籍启用学生，或某个提交的班没有被选中的学生时，整次拒绝且不写子集。
 - 已成功请求先识别原任务；当前时间是否已过截止不影响成功重放。重放还核对recipient_mode与学生集合。
 - 首发在等待管理锁/请求锁后重新取服务器时间，closesAt必须晚于该时刻；三项配置、发布方式和接收名单发布后不可修改。
 
