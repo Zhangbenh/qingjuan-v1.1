@@ -228,6 +228,7 @@ def example():
                         "blankCount": 2 if kind == "blank" else 0,
                         "referenceAnswer": answer,
                         "rubric": "格式示例，请替换为实际评分说明。",
+                        "explanation": "格式示例，请替换为实际解题解析。组卷时优先使用这里的解析。",
                     },
                 },
             }

@@ -38,7 +38,7 @@ AI只提出建议。建议数量、置信措辞和处理完成状态都不能代
 
 ## 文件格式
 
-可下载[完整五题型示例ZIP](../frontend/public/templates/question-import-v3.zip)，用[版本3 JSON Schema](question-import-v3.schema.json)检查。示例包含五种题型、题干图片和选项图片；只供格式参考，选择合适册书后再导入。使用独立的新内容时生成新的`packageId`；原包重试保持编号不变。
+可下载[完整五题型示例ZIP](../frontend/public/templates/question-import-v3.zip)，用[版本3 JSON Schema](question-import-v3.schema.json)检查。示例包含五种题型、题干图片、选项图片和解题解析；只供格式参考，选择合适册书后再导入。使用独立的新内容时生成新的`packageId`；原包重试保持编号不变。
 
 ```text
 question-import-v3.zip
@@ -80,7 +80,8 @@ question-import-v3.zip
           ],
           "blankCount": 0,
           "referenceAnswer": "A",
-          "rubric": "依据凸透镜的形状特征判断。"
+          "rubric": "依据凸透镜的形状特征判断。",
+          "explanation": "中央厚、边缘薄的是凸透镜，对应镜片A。"
         }
       }
     }
@@ -95,6 +96,7 @@ question-import-v3.zip
 | 批次与题号 | `packageId`为固定UUID；`importKey`在本包唯一；`sourceNumber`可省略，非空字符串保留前导零 |
 | 题型 | `single`、`multiple`、`judge`、`blank`、`essay` |
 | 答案 | 单选选项ID；多选ID数组；判断字符串`true/false`；填空逐空数组；简答字符串 |
+| 解析 | 可选`explanation`，最长10000字符。省略表示未填写；不写入评分说明。组卷时非空白题目解析优先写入卷内快照 |
 | 分值 | 大于0的JSON数字，最多两位小数；不固定100分 |
 | 题量 | 1—100题 |
 | ZIP／请求 | 50 MiB／51 MiB |
