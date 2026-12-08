@@ -10,7 +10,7 @@ export type DraftBlock = ContentBlock | { type: "image"; mediaId: string; alt?: 
 export interface QuestionOption<B = ContentBlock> { id: string; content: B[] }
 export interface QuestionContent<B = ContentBlock> {
   questionType: QuestionType; subject: string; stem: B[]; options: QuestionOption<B>[];
-  blankCount: number; referenceAnswer: string | string[]; rubric: string; knowledgePointIds: string[]; knowledgeGroups?: KnowledgeGroups; knowledgeTags?: string[];
+  blankCount: number; referenceAnswer: string | string[]; rubric: string; explanation?: string; knowledgePointIds: string[]; knowledgeGroups?: KnowledgeGroups; knowledgeTags?: string[];
 }
 export type QuestionInputContent = Omit<QuestionContent, "knowledgeGroups" | "knowledgeTags">;
 export interface QuestionBody { content: QuestionInputContent; defaultScore: number }

@@ -66,6 +66,7 @@ export function useQuestionEditor() {
   function clearAssets() { Object.values(assets).forEach((asset) => { if (asset.previewUrl) URL.revokeObjectURL(asset.previewUrl); }); Object.keys(assets).forEach((key) => delete assets[key]); }
   function apply(record: QuestionDetail) {
     clearAssets(); detail.value = record; Object.assign(draft, clone({ content: record.content, defaultScore: record.defaultScore }));
+    draft.content.explanation ??= "";
     if (!id.value) knownCreatedId.value = record.id;
     scoreInput.value = record.defaultScore === null ? "" : String(record.defaultScore);
     Object.assign(qualityReview, emptyQualityReview(record.recognition?.quality?.revision));

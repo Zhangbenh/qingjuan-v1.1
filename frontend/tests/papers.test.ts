@@ -89,6 +89,20 @@ describe("完整保存结果先核验再建立基线", () => {
     delete empty.paper.items[0]!.explanation;
     expect(() => assertPaperSave(empty, cleared)).not.toThrow();
   });
+  it("题目解析不进入卷面内容，卷上另写的解析也不提交", () => {
+    const draftPaper = draft();
+    draftPaper.items[0]!.question.content.explanation = "题目解析";
+    draftPaper.items[0]!.explanation = "卷上解析";
+    const owned = serializePaper(draftPaper);
+    expect(owned.items[0]!.content).not.toHaveProperty("explanation");
+    expect(owned.items[0]).not.toHaveProperty("explanation");
+    draftPaper.items[0]!.question.content.explanation = "  ";
+    draftPaper.items[0]!.explanationFromQuestion = true;
+    draftPaper.items[0]!.explanation = "冻结解析";
+    const locked = serializePaper(draftPaper);
+    expect(locked.items[0]).not.toHaveProperty("explanation");
+    expect(locked.items[0]!.content).not.toHaveProperty("explanation");
+  });
   it("映射恰好覆盖所有新增项；同来源必须得到不同正式ID", () => {
     const body = serializePaper(draft()), value = result(body); expect(() => assertPaperSave(value, body)).not.toThrow();
     value.itemIdMap.pop(); expect(() => assertPaperSave(value, body)).toThrow("响应不完整");

@@ -56,6 +56,7 @@ def save_body(paper, *, items=None, **changes):
     result = {**body, **changes}
     for item in result["items"]:
         item["content"] = writable(item["content"])
+        item.pop("explanationFromQuestion", None)
     return result
 
 

@@ -149,7 +149,10 @@ def test_content_hash_ignores_score_and_curriculum_projection_but_not_answer_or_
         knowledgePointIds=["other"],
         knowledgeGroups={"book": "different"},
         knowledgeTags=["tag"],
+        explanation="只改解析不影响内容哈希",
     )
+    assert content_hash(raw) == digest
+    raw["explanation"] = ""
     assert content_hash(raw) == digest
     raw["referenceAnswer"] = "A"
     assert content_hash(raw) != digest

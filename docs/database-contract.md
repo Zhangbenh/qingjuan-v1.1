@@ -97,6 +97,7 @@
 | `blank_count` | smallint | 填空空位数，1—999；非填空题为 0；草稿可空 |
 | `reference_answer` | jsonb | 按题型保存的参考答案；草稿未知时为SQL NULL |
 | `rubric` | text | 评分说明 |
+| `explanation` | text | 可选解题解析，非空默认空串，最长10000字符。不加入题目校验必填键，不回填旧题，也不进入内容哈希 |
 | `knowledge_tags` | jsonb | 旧迁移备份；正式归属改由`question_knowledge_links`确定，API标签由目录生成 |
 | `default_score` | numeric(8,2) | 默认分值，非空时必须大于零；草稿可空 |
 | `created_by` | uuid | 创建教师，关联 `users.id` |
@@ -290,6 +291,8 @@
 ```
 
 本卷分值放在 `paper_items.score`，与题库默认分值分开管理。来源编号用于追溯，学生回看和教师阅卷始终使用卷内副本。
+
+`question_snapshot` 可以另有可选键 `explanation`。组卷时，来源题目的 `questions.explanation` 含非空白文字则写入该键，否则采用卷上教师解析；两者都没有非空白文字时不写这个键。已写入的快照保持冻结，复制试卷沿用该副本。题目校验函数不把 `explanation` 当作必填键，因此没有该键的旧快照仍然合法。
 
 ### 4.4 评分草稿
 

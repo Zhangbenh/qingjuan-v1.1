@@ -138,6 +138,7 @@ def content_values(content):
         content["blank_count"],
         None if content["reference_answer"] is None else Jsonb(content["reference_answer"]),
         content["rubric"],
+        content.get("explanation", ""),
         Jsonb(content.get("knowledge_tags", [])),
     )
 
@@ -145,8 +146,8 @@ def content_values(content):
 def create_question(conn, content, default_score, actor_id):
     return conn.execute(
         """INSERT INTO public.questions(question_type,subject,stem,options,blank_count,
-        reference_answer,rubric,knowledge_tags,default_score,created_by)
-        VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *""",
+        reference_answer,rubric,explanation,knowledge_tags,default_score,created_by)
+        VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *""",
         (*content_values(content), default_score, actor_id),
     ).fetchone()
 
@@ -156,8 +157,8 @@ def create_draft(
 ):
     return conn.execute(
         """INSERT INTO public.questions(question_type,subject,stem,options,blank_count,
-        reference_answer,rubric,knowledge_tags,default_score,created_by,status,
-        recognition_job_id,source_item_key) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'draft',%s,%s)
+        reference_answer,rubric,explanation,knowledge_tags,default_score,created_by,status,
+        recognition_job_id,source_item_key) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'draft',%s,%s)
         RETURNING *""",
         (*content_values(content), default_score, actor_id, recognition_job_id, source_item_key),
     ).fetchone()
@@ -172,7 +173,8 @@ def delete_draft(conn, question_id):
 def update_question(conn, question_id, content, default_score):
     return conn.execute(
         """UPDATE public.questions SET question_type=%s,subject=%s,stem=%s,options=%s,blank_count=%s,
-        reference_answer=%s,rubric=%s,knowledge_tags=knowledge_tags,default_score=%s WHERE id=%s RETURNING *""",
+        reference_answer=%s,rubric=%s,explanation=%s,knowledge_tags=knowledge_tags,default_score=%s
+        WHERE id=%s RETURNING *""",
         (*content_values(content)[:-1], default_score, question_id),
     ).fetchone()
 

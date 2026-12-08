@@ -122,7 +122,11 @@ def check_draft_scope(conn, record, content, review=None):
         raise ApiError("MATCHING_REVIEW_CONFLICT")
     if review:
         previous = to_public(record)
-        if any(content[key] != previous[key] for key in content if key != "knowledgePointIds"):
+        if any(
+            content[key] != previous[key]
+            for key in content
+            if key not in {"knowledgePointIds", "explanation"}
+        ):
             raise ApiError("MATCHING_REVIEW_CONFLICT")
 
 

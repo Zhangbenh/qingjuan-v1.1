@@ -38,7 +38,11 @@ def summary(record, *, count=None, total=None, task_refs=None):
     }
 
 
-def detail(record, items, *, task_refs):
+def dumped_content(item):
+    return item.content.model_dump(mode="json", exclude={"explanation"})
+
+
+def detail(record, items, *, task_refs, explanations=None):
     result = summary(
         record,
         count=len(items),
@@ -60,6 +64,9 @@ def detail(record, items, *, task_refs):
         }
         if explanation := snapshot.get("explanation"):
             value["explanation"] = explanation
+        question_text = (explanations or {}).get(item["source_question_id"], "")
+        if isinstance(question_text, str) and question_text.strip():
+            value["explanationFromQuestion"] = True
         result["items"].append(value)
     return result
 
@@ -88,7 +95,7 @@ def validate_items(items, subject, old_by_id):
             if item.sourceQuestionId != old["source_question_id"]:
                 raise ApiError("VALIDATION_ERROR")
         orders.append(item.order)
-        content = item.content.model_dump(mode="json")
+        content = dumped_content(item)
         validate_content(content)
         if content["subject"] != subject:
             raise ApiError("INVALID_QUESTION")
@@ -119,18 +126,33 @@ def authorize_inputs(conn, actor_id, subject, items, old_items):
     snapshots = {}
     old_by_id = {row["id"]: row for row in old_items}
     for item in items:
-        content = item.content.model_dump(mode="json")
+        content = dumped_content(item)
         old = old_by_id.get(item.paperItemId)
         previous = old["question_snapshot"] if old else None
         source = sources.get(item.sourceQuestionId) if old is None else None
         snapshot = knowledge_snapshot(conn, content, previous, source)
-        explanation = (
+        source_row = sources.get(item.sourceQuestionId)
+        question_text = source_row["explanation"] if source_row is not None else ""
+        if not isinstance(question_text, str):
+            question_text = ""
+        paper_text = (
             item.explanation
             if "explanation" in item.model_fields_set
             else (previous or {}).get("explanation", "")
         )
-        if explanation:
-            snapshot["explanation"] = explanation
+        body_changed = previous is None or (
+            item.order != old["sort_order"]
+            or item.score != old["score"]
+            or content != writable(to_public(previous))
+        )
+        if previous is None or body_changed:
+            chosen = question_text if question_text.strip() else paper_text
+        elif question_text.strip():
+            chosen = previous.get("explanation", "")
+        else:
+            chosen = paper_text
+        if chosen:
+            snapshot["explanation"] = chosen
         snapshots[id(item)] = snapshot
     old_pool = (
         set().union(*(media_ids(row["question_snapshot"]) for row in old_items))
@@ -138,7 +160,7 @@ def authorize_inputs(conn, actor_id, subject, items, old_items):
         else set()
     )
     requested = (
-        set().union(*(media_ids(item.content.model_dump(mode="json")) for item in items))
+        set().union(*(media_ids(dumped_content(item)) for item in items))
         if items
         else set()
     )
@@ -148,7 +170,7 @@ def authorize_inputs(conn, actor_id, subject, items, old_items):
     for item in items:
         source = sources.get(item.sourceQuestionId)
         allowed = old_pool | (media_ids(to_public(source)) if source is not None else set())
-        for media_id in media_ids(item.content.model_dump(mode="json")):
+        for media_id in media_ids(dumped_content(item)):
             if files[media_id]["uploaded_by"] != actor_id and media_id not in allowed:
                 raise ApiError("RESOURCE_NOT_FOUND")
     return snapshots
@@ -160,6 +182,7 @@ def knowledge_snapshot(conn, content, previous=None, source=None):
     old_ids = set(old_knowledge["knowledgePointIds"]) if old_knowledge else set()
     if previous and set(ids) == old_ids and content["subject"] == previous["subject"]:
         result = to_database(content)
+        result.pop("explanation", None)
         result["knowledge_tags"] = previous["knowledge_tags"]
         if old_knowledge is not None:
             result["knowledge_snapshot"] = old_knowledge
@@ -170,6 +193,7 @@ def knowledge_snapshot(conn, content, previous=None, source=None):
     projected = knowledge.validate_selection(conn, ids, content["subject"], retained)
     snapshot = {"version": 1, **projected, "capturedAt": timestamp(utcnow())}
     result = to_database(content)
+    result.pop("explanation", None)
     result["knowledge_tags"] = projected["knowledgeTags"]
     result["knowledge_snapshot"] = snapshot
     return result
@@ -181,8 +205,17 @@ def same_item(item, old, snapshot):
         item.order == old["sort_order"]
         and item.score == old["score"]
         and item.sourceQuestionId == old["source_question_id"]
-        and item.content.model_dump(mode="json") == writable(to_public(previous))
+        and dumped_content(item) == writable(to_public(previous))
         and snapshot.get("explanation", "") == previous.get("explanation", "")
+    )
+
+
+def render(conn, record, items, *, task_refs):
+    return detail(
+        record,
+        items,
+        task_refs=task_refs,
+        explanations=repository.source_explanations(conn, items),
     )
 
 
@@ -203,7 +236,8 @@ class PaperService:
     def read(self, raw, paper_id):
         with self.auth.authorized(raw, teacher=True) as (conn, user, _):
             record = require_paper(repository.find_paper(conn, paper_id, user["id"], lock="share"))
-            return detail(
+            return render(
+                conn,
                 record,
                 repository.list_items(conn, paper_id),
                 task_refs=repository.has_tasks(conn, paper_id),
@@ -229,7 +263,7 @@ class PaperService:
                 )
                 rows.append(row)
                 mapping.append({"clientItemKey": item.clientItemKey, "paperItemId": str(row["id"])})
-            return {"paper": detail(paper, rows, task_refs=False), "itemIdMap": mapping}
+            return {"paper": render(conn, paper, rows, task_refs=False), "itemIdMap": mapping}
 
     def save(self, raw, csrf, paper_id, model):
         with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (conn, user, _):
@@ -256,8 +290,8 @@ class PaperService:
                 )
             ):
                 return {
-                    "paper": detail(
-                        paper, old_items, task_refs=repository.has_tasks(conn, paper_id)
+                    "paper": render(
+                        conn, paper, old_items, task_refs=repository.has_tasks(conn, paper_id)
                     ),
                     "itemIdMap": [],
                 }
@@ -304,7 +338,8 @@ class PaperService:
                 conn, paper_id, model.title, model.subject, model.description
             )
             return {
-                "paper": detail(
+                "paper": render(
+                    conn,
                     paper,
                     repository.list_items(conn, paper_id),
                     task_refs=repository.has_tasks(conn, paper_id),
@@ -333,7 +368,7 @@ class PaperService:
                 )
                 for old in old_items
             ]
-            return detail(paper, rows, task_refs=False)
+            return render(conn, paper, rows, task_refs=False)
 
     def archive(self, raw, csrf, paper_id, model):
         with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (conn, user, _):
@@ -341,7 +376,8 @@ class PaperService:
             check_updated(paper, model.expectedUpdatedAt)
             if paper["status"] != "archived":
                 paper = repository.archive_paper(conn, paper_id)
-            return detail(
+            return render(
+                conn,
                 paper,
                 repository.list_items(conn, paper_id),
                 task_refs=repository.has_tasks(conn, paper_id),

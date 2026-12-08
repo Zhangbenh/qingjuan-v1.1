@@ -4,7 +4,7 @@ export { mayHaveWritten } from "../http";
 import { questionLabels, type DraftQuestion, type QuestionBody, type DraftBlock, type QuestionFilters, type QuestionType, type MediaAsset, type IncompleteQuestion, type DraftQuestionBody } from "./types";
 export const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 export function newQuestion(subject = ""): DraftQuestion {
-  return { content: { questionType: "single", subject, stem: [{ type: "text", text: "" }], options: ["A", "B", "C", "D"].map((id) => ({ id, content: [{ type: "text" as const, text: "" }] })), blankCount: 0, referenceAnswer: "", rubric: "", knowledgePointIds: [], knowledgeGroups: emptyKnowledgeGroups(), knowledgeTags: [] }, defaultScore: 5 };
+  return { content: { questionType: "single", subject, stem: [{ type: "text", text: "" }], options: ["A", "B", "C", "D"].map((id) => ({ id, content: [{ type: "text" as const, text: "" }] })), blankCount: 0, referenceAnswer: "", rubric: "", explanation: "", knowledgePointIds: [], knowledgeGroups: emptyKnowledgeGroups(), knowledgeTags: [] }, defaultScore: 5 };
 }
 function positive(value: unknown, fallback: number, max = Number.MAX_SAFE_INTEGER) { return typeof value === "string" && /^[1-9][0-9]*$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) <= max ? Number(value) : fallback; }
 const text = (value: unknown) => typeof value === "string" ? value : "";
@@ -33,6 +33,7 @@ export function validateQuestion(draft: IncompleteQuestion, assets: Record<strin
   if (draft.defaultScore === null || !Number.isFinite(draft.defaultScore) || draft.defaultScore <= 0 || draft.defaultScore > 999999.99 || Math.abs(draft.defaultScore * 100 - Math.round(draft.defaultScore * 100)) > 0.000001) return "默认分值须大于0、最多两位小数且不超过999999.99。";
   if (!Array.isArray(c.knowledgePointIds) || (!allowLegacyKnowledge && c.knowledgePointIds.length < 1) || c.knowledgePointIds.length > 20 || c.knowledgePointIds.some((id) => !validKnowledgeId(id)) || new Set(c.knowledgePointIds).size !== c.knowledgePointIds.length) return "请选择1—20个不重复的具体知识点。";
   if (length(c.rubric) > 10000) return "评分说明不能超过10000个字符。";
+  if (length(c.explanation ?? "") > 10000) return "解题解析不能超过10000个字符。";
   if (imageCount(draft) > 4) return "题干和全部选项最多引用四张不同图片。";
   for (const blocks of [c.stem, ...c.options.map((o) => o.content)]) {
     if (blocks.length < 1 || blocks.length > 200 || !blocks.some((b) => b.type === "image" || (b.type === "text" && b.text.trim()))) return "题干和每个选项须有文字或图片，最多200个内容块。";
@@ -76,7 +77,7 @@ export function validateDraftQuestion(draft: IncompleteQuestion, assets: Record<
   if (draft.defaultScore !== null && (!Number.isFinite(draft.defaultScore) || draft.defaultScore <= 0 || draft.defaultScore > 999999.99 || Math.abs(draft.defaultScore * 100 - Math.round(draft.defaultScore * 100)) > 0.000001)) return "分值须大于0且最多两位小数；未知时留空。";
   if (c.blankCount !== null && (!Number.isInteger(c.blankCount) || c.blankCount < 0 || c.blankCount > 999)) return "空位数量须为0–999或留空。";
   if (!Array.isArray(c.knowledgePointIds) || c.knowledgePointIds.length > 20 || c.knowledgePointIds.some((id) => !validKnowledgeId(id)) || new Set(c.knowledgePointIds).size !== c.knowledgePointIds.length) return "草稿可暂不选择知识点；已有选择须为不重复的有效编号，最多20项。";
-  if (length(c.rubric) > 10000 || imageCount(draft) > 4) return "请检查评分说明长度及每题最多四张不同图片的限制。";
+  if (length(c.rubric) > 10000 || length(c.explanation ?? "") > 10000 || imageCount(draft) > 4) return "请检查评分说明、解题解析长度及每题最多四张不同图片的限制。";
   if (c.options.length > 20 || c.options.some((o) => !/^[A-Za-z0-9_-]{1,16}$/.test(o.id)) || new Set(c.options.map((o) => o.id)).size !== c.options.length) return "选项编号须有效且不重复，最多20项。";
   for (const group of [c.stem, ...c.options.map((o) => o.content)]) {
     if (group.length > 200) return "每组最多200个图文块。";

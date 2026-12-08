@@ -2,7 +2,7 @@
 import KnowledgeTags from "../knowledge/KnowledgeTags.vue";
 import BlocksView from "./BlocksView.vue";
 import { questionLabels, type IncompleteQuestion, type MediaAsset } from "./types";
-defineProps<{ question: IncompleteQuestion; assets?: Record<string, MediaAsset>; showReference?: boolean; hideKnowledge?: boolean; hideHeading?: boolean; scoreText?: string; lazyImages?: boolean }>();
+defineProps<{ question: IncompleteQuestion; assets?: Record<string, MediaAsset>; showReference?: boolean; showEmptyExplanation?: boolean; hideKnowledge?: boolean; hideHeading?: boolean; scoreText?: string; lazyImages?: boolean }>();
 </script>
 <template>
   <article class="real-question-preview">
@@ -12,7 +12,7 @@ defineProps<{ question: IncompleteQuestion; assets?: Record<string, MediaAsset>;
     <p v-if="question.content.questionType === 'judge'" class="muted">○ 正确　○ 错误</p>
     <p v-if="question.content.questionType === 'blank'" class="muted">共 {{ question.content.blankCount }} 个空位</p>
     <KnowledgeTags v-if="showReference && !hideKnowledge" :groups="question.content.knowledgeGroups" :tags="question.content.knowledgeTags" />
-    <section v-if="showReference" class="reference-panel"><h3>参考答案</h3><p v-if="question.content.referenceAnswer === null">答案待核对</p><p v-else-if="question.content.questionType === 'judge'">{{ question.content.referenceAnswer === 'true' ? '正确' : '错误' }}</p><p v-else-if="Array.isArray(question.content.referenceAnswer)">{{ question.content.questionType === 'blank' ? question.content.referenceAnswer.map((value, index) => `第${index + 1}空：${value || '（留空）'}`).join('\n') : question.content.referenceAnswer.join('、') }}</p><p v-else>{{ question.content.referenceAnswer || '（留空）' }}</p><h3>评分说明</h3><p>{{ question.content.rubric || '未填写' }}</p></section>
+    <section v-if="showReference" class="reference-panel"><h3>参考答案</h3><p v-if="question.content.referenceAnswer === null">答案待核对</p><p v-else-if="question.content.questionType === 'judge'">{{ question.content.referenceAnswer === 'true' ? '正确' : '错误' }}</p><p v-else-if="Array.isArray(question.content.referenceAnswer)">{{ question.content.questionType === 'blank' ? question.content.referenceAnswer.map((value, index) => `第${index + 1}空：${value || '（留空）'}`).join('\n') : question.content.referenceAnswer.join('、') }}</p><p v-else>{{ question.content.referenceAnswer || '（留空）' }}</p><h3>评分说明</h3><p>{{ question.content.rubric || '未填写' }}</p><template v-if="question.content.explanation?.trim() || showEmptyExplanation"><h3>解题解析</h3><p>{{ question.content.explanation?.trim() ? question.content.explanation : '未填写' }}</p></template></section>
   </article>
 </template>
 <style scoped>

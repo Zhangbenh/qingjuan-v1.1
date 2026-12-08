@@ -130,6 +130,12 @@
           "type": "string",
           "minLength": 0,
           "maxLength": 10000
+        },
+        "explanation": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 10000,
+          "description": "可选解题解析。省略保留原值，空字符串清除。不参与必填校验和内容哈希，也不写入评分说明。"
         }
       },
       "required": [
@@ -266,6 +272,12 @@
           "type": "string",
           "minLength": 0,
           "maxLength": 10000
+        },
+        "explanation": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 10000,
+          "description": "可选解题解析。省略保留原值，空字符串清除。不参与必填校验和内容哈希，也不写入评分说明。"
         }
       },
       "required": [
@@ -318,6 +330,12 @@
           "type": "string",
           "minLength": 0,
           "maxLength": 10000
+        },
+        "explanation": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 10000,
+          "description": "可选解题解析。省略保留原值，空字符串清除。不参与必填校验和内容哈希，也不写入评分说明。"
         }
       },
       "required": [
@@ -374,6 +392,12 @@
           "type": "string",
           "minLength": 0,
           "maxLength": 10000
+        },
+        "explanation": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 10000,
+          "description": "可选解题解析。省略保留原值，空字符串清除。不参与必填校验和内容哈希，也不写入评分说明。"
         }
       },
       "required": [
@@ -424,6 +448,12 @@
           "type": "string",
           "minLength": 0,
           "maxLength": 10000
+        },
+        "explanation": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 10000,
+          "description": "可选解题解析。省略保留原值，空字符串清除。不参与必填校验和内容哈希，也不写入评分说明。"
         }
       },
       "required": [

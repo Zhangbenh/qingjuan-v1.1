@@ -27,6 +27,13 @@ const showPickerSelection = ref(false);
 const queueContent = ref<HTMLElement>();
 const editInfoOpen = ref(false), infoBusy = ref(false);
 const starting = computed(() => isNew.value && (!draft.title.trim() || !draft.subject));
+function questionOwnsExplanation(item: { explanationFromQuestion?: boolean; question: { content: { explanation?: string } } }) {
+  return Boolean(item.explanationFromQuestion || item.question.content.explanation?.trim());
+}
+function frozenExplanation(item: { explanation?: string; question: { content: { explanation?: string } } }) {
+  const owned = item.question.content.explanation;
+  return owned?.trim() ? owned : (item.explanation ?? "");
+}
 const previewVisible = computed(() => showDraft.value && !starting.value && (previewMode.value || readonly.value));
 const previewedPaper = ref<string>();
 watch([effectiveId, previewVisible], ([paperId, visible], previous) => {
@@ -276,10 +283,15 @@ function paperMenu(command: "reload" | "copy" | "archive" | "delete") {
         <el-alert v-if="itemEditError" :title="itemEditError" type="error" :closable="false" class="item-error" role="alert" />
         <QuestionFields :key="editingItem.key" :draft="editingItem.question" :assets="assets" :choices="choices"
           v-model:score-input="editingItem.scoreInput" :disabled="disabled" :blank-page="blankPage" :blank-indices="blankIndices"
-          :blank-control-key="blankControlKey" score-label="本卷分值" score-aria="卷内题目分值"
+          :blank-control-key="blankControlKey" score-label="本卷分值" score-aria="卷内题目分值" hide-explanation
           @change-type="changeType" @change-blank-count="changeBlankCount" @add-option="addOption" @remove-option="removeOption"
           @move-option="moveOption" @blank-group="blankGroup" @files="addFiles" @retry-asset="retryAsset" />
-        <el-card shadow="never" class="paper-item-explanation">
+        <el-card v-if="questionOwnsExplanation(editingItem)" shadow="never" class="paper-item-explanation">
+          <h2>解题解析</h2>
+          <p class="muted">这道题已有题目解析。卷上另写的解析不会使用，请到题目中修改。</p>
+          <p class="frozen-explanation">{{ frozenExplanation(editingItem) }}</p>
+        </el-card>
+        <el-card v-else shadow="never" class="paper-item-explanation">
           <el-form label-position="top" @submit.prevent>
             <el-form-item label="解题解析">
               <el-input v-model="editingItem.explanation" aria-label="解题解析" type="textarea" :rows="4"
@@ -322,6 +334,7 @@ function paperMenu(command: "reload" | "copy" | "archive" | "delete") {
 .paper-menu-pending { visibility: hidden; }
 .paper-alert { margin: 10px 0; }
 .paper-item-explanation { margin-top: 20px; }
+.frozen-explanation { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
 .paper-item-explanation :deep(.el-form-item) { margin-bottom: 0; }
 .paper-workspace, .paper-preview-card { margin-top: 12px; height: max(445px, calc(100dvh - 188px)); }
 .paper-workspace { display: grid; grid-template-columns: minmax(0, 1fr) var(--paper-gutter) var(--paper-width, 52%); }

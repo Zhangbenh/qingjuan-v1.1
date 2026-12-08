@@ -123,6 +123,16 @@ def lock_source_questions(conn, actor_id, source_ids):
     return {row["id"]: row for row in rows}
 
 
+def source_explanations(conn, items):
+    ids = [row["source_question_id"] for row in items if row.get("source_question_id")]
+    if not ids:
+        return {}
+    rows = conn.execute(
+        "SELECT id, explanation FROM public.questions WHERE id = ANY(%s)", (ids,)
+    ).fetchall()
+    return {row["id"]: row["explanation"] for row in rows}
+
+
 def has_tasks(conn, paper_id):
     return conn.execute(
         "SELECT EXISTS(SELECT 1 FROM public.tasks WHERE paper_id=%s) AS value", (paper_id,)

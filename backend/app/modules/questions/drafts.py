@@ -24,6 +24,7 @@ class DraftContent(StrictModel):
     blankCount: int | None = Field(default=None, ge=0, le=999)
     referenceAnswer: str | list[Annotated[str, Field(max_length=20000)]] | None = None
     rubric: str = Field(default="", max_length=10000)
+    explanation: str = Field(default="", max_length=10000)
     knowledgePointIds: list[Annotated[UUID, Field(strict=False)]] = Field(
         default_factory=list, max_length=20
     )
