@@ -397,6 +397,7 @@ def test_match_status_and_kp_review_are_read_only(
     failed = next(row for row in items if row["importKey"] == "failed")
     assert observed["stale"] == "true"
     assert observed["questionStatus"] == "draft"
+    assert observed["updatedAt"].endswith("Z")
     assert observed["suggestionPointIds"] == str(POINT_A)
     assert observed["suggestionPaths"] == "五年级上册 / 验证单元 / 第1课验证课 / 观察"
     assert observed["warnings"] == "请核对观察记录。"

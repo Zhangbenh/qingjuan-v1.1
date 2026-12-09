@@ -58,6 +58,7 @@ REVIEW_COLUMNS = (
     "contentScope",
     "description",
     "selectable",
+    "updatedAt",
 )
 
 
@@ -394,6 +395,9 @@ def review_rows(conn, job_id):
             errorCode=error["code"],
             errorMessage=error["message"],
             stale=stale,
+            updatedAt=""
+            if item["question_updated_at"] is None
+            else timestamp(item["question_updated_at"]),
         )
         rows.append(row)
     for point in points_under_book(conn, job["book_id"]):

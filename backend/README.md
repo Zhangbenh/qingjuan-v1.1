@@ -155,9 +155,11 @@ uv --directory backend run python -m app.cli revoke-restored-sessions
 
 第一条清理已到绝对期限的会话，保留尚未绝对过期的撤销记录。第二条在数据库恢复后撤销恢复出的会话，避免旧凭据重新有效；不修改业务数据。数据库管理工具也提供同名恢复撤销命令。恢复流程应在恢复库上检查数据、撤销会话后再恢复服务。
 
-## 题库只读运维
+## 题库运维
 
-`qj-ops` 只读取题库，用来代替手写的进度 SQL。它使用应用账号上的只读事务，不确认题目、不导入、不改知识点和关联。命令不打印环境文件里的连接串或密钥。册书和批次都用 UUID。
+`qj-ops` 用应用账号读题库，并在显式提交时调用应用自己的题目和知识点服务。命令不打印环境文件里的连接串、口令或用户行。册书和批次都用 UUID。`python -m app.ops` 与 `qj-ops` 是同一个入口。
+
+只读命令使用只读事务：
 
 ```sh
 uv --directory backend run qj-ops baseline
@@ -166,7 +168,19 @@ uv --directory backend run qj-ops match-status --job <批次UUID>
 uv --directory backend run qj-ops kp-review --job <批次UUID> -o kp_review.csv
 ```
 
-`baseline` 输出各状态题数、各层知识点数量、关联数，以及题目、知识点、关联和三者合成的全库指纹。`pkg validate` 调用服务器自己的 `parse_v3` / `validate_v3`，不写库，也不保留媒体编号。`match-status` 输出该批次的进度和失败条目。`kp-review` 把批次里的草稿、AI 建议和该册知识点写到一个新的 CSV；目标文件已存在时拒绝覆盖。`python -m app.ops` 与 `qj-ops` 是同一个入口。
+`baseline` 输出各状态题数、各层知识点数量、关联数，以及题目、知识点、关联和三者合成的全库指纹。指纹查询受应用连接 5 秒语句时限约束。`pkg validate` 调用服务器自己的 `parse_v3` / `validate_v3`，不写库，也不保留媒体编号。`match-status` 输出该批次的进度和失败条目。`kp-review` 把批次里的草稿、AI 建议、该册知识点和题目的 `updatedAt` 写到一个新的 CSV；目标文件已存在时拒绝覆盖。
+
+`confirm` 和 `kp-add` 默认在同一个事务里演练后回滚。`--apply` 才提交，并且必须同时给出已存在的审计目录和一份 12 小时内的备份记录。命令不会自己做备份。
+
+```sh
+uv --directory backend run qj-ops confirm 计划.csv --job <批次UUID> --login <教师登录名>
+uv --directory backend run qj-ops confirm 计划.csv --job <批次UUID> --login <教师登录名> --apply --backup 备份.json --audit-dir /var/log/qingjuan-ops
+uv --directory backend run qj-ops kp-add 计划.json --login <维护教师登录名> --apply --backup 备份.json --audit-dir /var/log/qingjuan-ops
+```
+
+确认计划只有三列：`questionId`、`knowledgePointIds`（分号分隔）、`expectedUpdatedAt`。它只改这些草稿的知识点，再经题目服务确认。目标必须是该批次里的草稿；已可用、已归档或不在该批次的题目会被拒绝。`kp-add` 的 JSON 必须带 `approval.id`、`approval.approvedAt` 和 `approval.statement`，并且只插入新的具体知识点。
+
+备份记录是一份 JSON，含 `id`、`createdAt`，以及 `database` 和 `media` 两个文件的 `path` 与 `sha256`。摘要不符、文件缺失或超过 12 小时都拒绝提交。提交前会先写下 `pending` 的回滚清单和审计行，提交成功后再记 `committed`。审计不包含口令、口令摘要或题干全文。若已有可用题或已有知识点的指纹发生变化，整次操作回滚。媒体文件不在数据库事务里；命令只把新建路径记入清单，不删除已有媒体。
 
 ## 测试与契约
 

@@ -1,1 +1,1 @@
-"""Read-only question-bank operator commands and a test-only identity seam."""
+"""Question-bank operator commands and the identity seam used by confirm and kp-add."""

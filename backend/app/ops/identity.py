@@ -7,8 +7,8 @@ it is not attached to any HTTP route.
 
 ``service_transaction(..., rollback=True)`` is the dry-run seam. Service
 methods commit the transaction owned by ``authorized``; joining those calls
-onto one outer transaction lets a later step roll them back without changing
-the services. The read-only CLI does not use this module.
+onto one outer transaction lets confirm and kp-add roll a whole plan back
+without changing the services. Read-only commands do not use this module.
 """
 
 import re

@@ -1,7 +1,9 @@
-"""Read-only operator commands for the question bank.
+"""Operator commands for the question bank.
 
-Every database statement runs in a read-only transaction. This module does not
-import the operator identity adapter and cannot confirm, import, or edit rows.
+baseline, pkg validate, match-status and kp-review only read. confirm and kp-add
+default to a dry-run. Their writes go through the application services and are
+loaded from app.ops.apply, which this module does not import until those
+commands run.
 """
 
 import argparse
@@ -27,7 +29,7 @@ def _emit(payload):
 
 
 def _parser():
-    parser = argparse.ArgumentParser(prog="qj-ops", description="青卷题库只读运维")
+    parser = argparse.ArgumentParser(prog="qj-ops", description="青卷题库运维")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("baseline", help="各状态题数、知识点数、关联数和全库指纹")
     package = commands.add_parser("pkg", help="导入包")
@@ -40,7 +42,24 @@ def _parser():
     review = commands.add_parser("kp-review", help="导出草稿、AI 建议和该册可选知识点")
     review.add_argument("--job", required=True, help="导入批次编号（UUID）")
     review.add_argument("-o", "--output", required=True, help="新建的 CSV 路径，不覆盖已有文件")
+    confirm = commands.add_parser("confirm", help="按计划改草稿知识点并确认入库")
+    confirm.add_argument("plan", help="确认计划 CSV")
+    confirm.add_argument("--job", required=True, help="导入批次编号（UUID）")
+    confirm.add_argument("--login", required=True, help="批次所属教师的登录名")
+    _write_flags(confirm)
+    points = commands.add_parser("kp-add", help="按已批准计划新增知识点")
+    points.add_argument("plan", help="带批准记录的知识点计划 JSON")
+    points.add_argument("--login", required=True, help="目录维护教师的登录名")
+    _write_flags(points)
     return parser
+
+
+def _write_flags(parser):
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true", help="默认：同一事务内演练后回滚")
+    mode.add_argument("--apply", action="store_true", help="显式提交；必须另有新鲜备份记录")
+    parser.add_argument("--backup", help="新鲜备份记录 JSON，--apply 时必填")
+    parser.add_argument("--audit-dir", help="已存在的审计目录，--apply 时必填")
 
 
 def _uuid(value):
@@ -84,6 +103,12 @@ def _run(args):
 
 def main():
     args = _parser().parse_args()
+    if args.command == "confirm" and _uuid(args.job) is None:
+        return 1
+    if args.command in {"confirm", "kp-add"}:
+        from .apply import run_write
+
+        return run_write(args)
     if args.command == "pkg":
         if _uuid(args.book) is None:
             return 1
