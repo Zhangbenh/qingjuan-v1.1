@@ -49,6 +49,13 @@ class Database:
             connection.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
             yield connection
 
+    @contextmanager
+    def readonly(self):
+        """Consistent snapshot for operator reports. Service code keeps transaction()."""
+        with self.pool.connection() as connection, connection.transaction():
+            connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            yield connection
+
     def ready(self):
         with self.transaction() as connection:
             connection.execute("SELECT id,node_type,parent_id FROM public.knowledge_nodes LIMIT 0")

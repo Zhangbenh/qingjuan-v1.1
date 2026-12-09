@@ -18,6 +18,7 @@ dev = ["pytest>=8,<10", "jsonschema>=4.25,<5", "referencing>=0.36,<1", "ruff>=0.
 
 [project.scripts]
 qingjuan = "app.cli:main"
+qj-ops = "app.ops.cli:main"
 
 [build-system]
 requires = ["hatchling"]

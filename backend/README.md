@@ -155,6 +155,19 @@ uv --directory backend run python -m app.cli revoke-restored-sessions
 
 第一条清理已到绝对期限的会话，保留尚未绝对过期的撤销记录。第二条在数据库恢复后撤销恢复出的会话，避免旧凭据重新有效；不修改业务数据。数据库管理工具也提供同名恢复撤销命令。恢复流程应在恢复库上检查数据、撤销会话后再恢复服务。
 
+## 题库只读运维
+
+`qj-ops` 只读取题库，用来代替手写的进度 SQL。它使用应用账号上的只读事务，不确认题目、不导入、不改知识点和关联。命令不打印环境文件里的连接串或密钥。册书和批次都用 UUID。
+
+```sh
+uv --directory backend run qj-ops baseline
+uv --directory backend run qj-ops pkg validate 包.zip --book <册书UUID>
+uv --directory backend run qj-ops match-status --job <批次UUID>
+uv --directory backend run qj-ops kp-review --job <批次UUID> -o kp_review.csv
+```
+
+`baseline` 输出各状态题数、各层知识点数量、关联数，以及题目、知识点、关联和三者合成的全库指纹。`pkg validate` 调用服务器自己的 `parse_v3` / `validate_v3`，不写库，也不保留媒体编号。`match-status` 输出该批次的进度和失败条目。`kp-review` 把批次里的草稿、AI 建议和该册知识点写到一个新的 CSV；目标文件已存在时拒绝覆盖。`python -m app.ops` 与 `qj-ops` 是同一个入口。
+
 ## 测试与契约
 
 ```sh
