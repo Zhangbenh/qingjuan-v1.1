@@ -1,9 +1,9 @@
 """Operator commands for the question bank.
 
-baseline, pkg validate, match-status and kp-review only read. confirm and kp-add
-default to a dry-run. Their writes go through the application services and are
-loaded from app.ops.apply, which this module does not import until those
-commands run.
+baseline, pkg validate, match-status and kp-review only read. confirm, kp-add
+and import default to a dry-run. Their writes go through the application
+services and are loaded from app.ops.apply, which this module does not import
+until those commands run.
 """
 
 import argparse
@@ -51,6 +51,11 @@ def _parser():
     points.add_argument("plan", help="带批准记录的知识点计划 JSON")
     points.add_argument("--login", required=True, help="目录维护教师的登录名")
     _write_flags(points)
+    import_cmd = commands.add_parser("import", help="用版本3包建立导入批次和草稿")
+    import_cmd.add_argument("package", help="版本3 ZIP 路径")
+    import_cmd.add_argument("--book", required=True, help="册书编号（UUID）")
+    import_cmd.add_argument("--login", required=True, help="导入教师的登录名")
+    _write_flags(import_cmd)
     return parser
 
 
@@ -105,7 +110,9 @@ def main():
     args = _parser().parse_args()
     if args.command == "confirm" and _uuid(args.job) is None:
         return 1
-    if args.command in {"confirm", "kp-add"}:
+    if args.command == "import" and _uuid(args.book) is None:
+        return 1
+    if args.command in {"confirm", "kp-add", "import"}:
         from .apply import run_write
 
         return run_write(args)

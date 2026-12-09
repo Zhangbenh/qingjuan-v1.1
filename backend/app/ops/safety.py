@@ -55,8 +55,10 @@ def parse_time(value, code, message):
 def load_backup(path):
     """Read a backup receipt. Refuse when it is missing, stale, or mismatched.
 
-    This does not start a backup. ``database`` and ``media`` must each name a
-    regular file whose bytes hash to the recorded sha256.
+    This does not start a backup. A receipt names either one ``archive`` file
+    or both a ``database`` file and a ``media`` file. Each named file must be
+    a regular file whose bytes hash to the recorded sha256. Freshness is the
+    same 12-hour window for both shapes.
     """
     receipt = Path(path) if path else None
     if receipt is None or not receipt.is_file():
@@ -81,14 +83,34 @@ def load_backup(path):
         or any(char in backup_id for char in "\r\n")
     ):
         raise OpsRefusal("BACKUP_REQUIRED", "备份记录缺少编号，已拒绝提交。")
-    database_path = _verify_artifact(payload.get("database"))
-    media_path = _verify_artifact(payload.get("media"))
+    archive = payload.get("archive")
+    database = payload.get("database")
+    media = payload.get("media")
+    if archive is not None and (database is not None or media is not None):
+        raise OpsRefusal("BACKUP_MISMATCH", "备份记录不能同时给出归档和分开的数据库、媒体文件。")
+    if archive is not None:
+        archive_path = _verify_artifact(archive)
+        database_path = None
+        media_path = None
+    else:
+        archive_path = None
+        database_path = _verify_artifact(database)
+        media_path = _verify_artifact(media)
     return {
         "id": backup_id,
         "createdAt": timestamp(created),
+        "archivePath": archive_path,
         "databasePath": database_path,
         "mediaPath": media_path,
     }
+
+
+def _file_sha256(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def _verify_artifact(entry):
@@ -104,10 +126,31 @@ def _verify_artifact(entry):
     file = Path(raw_path)
     if not file.is_file():
         raise OpsRefusal("BACKUP_MISMATCH", "备份记录与文件摘要不一致，已拒绝提交。")
-    actual = hashlib.sha256(file.read_bytes()).hexdigest()
-    if actual != digest:
+    if _file_sha256(file) != digest:
         raise OpsRefusal("BACKUP_MISMATCH", "备份记录与文件摘要不一致，已拒绝提交。")
     return str(file)
+
+
+def remove_proven_media(root, relative_paths):
+    """Unlink only relative paths the caller already proved this command created.
+
+    A path that is not a regular file inside the media root is left in place.
+    """
+    from ..modules.media.storage import InvalidStoragePath, checked_path
+
+    removed = []
+    for relative in relative_paths:
+        if not isinstance(relative, str):
+            continue
+        try:
+            path = checked_path(root, relative)
+        except InvalidStoragePath:
+            continue
+        if path.is_symlink() or not path.is_file():
+            continue
+        path.unlink(missing_ok=True)
+        removed.append(relative)
+    return removed
 
 
 def require_audit_dir(path):

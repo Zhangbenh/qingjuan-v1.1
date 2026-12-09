@@ -1,10 +1,13 @@
-"""confirm and kp-add. The whole plan stays inside one service_transaction.
+"""confirm, kp-add and import. The whole plan stays inside one service_transaction.
 
 Service methods commit when they own the connection. Joining them onto one
 outer transaction is what makes dry-run and the preservation check able to
-roll every write back. Read-only commands do not import this module.
+roll every write back. Image files are outside that transaction. import records
+keys it can prove it created, deletes those keys after a dry-run or a failed
+apply, and leaves every other file. Read-only commands do not import this module.
 """
 
+import hashlib
 import json
 import re
 import sys
@@ -19,6 +22,11 @@ from ..errors import ApiError
 from ..modules.auth import repository as accounts
 from ..modules.auth.service import timestamp
 from ..modules.knowledge.service import KnowledgeService
+from ..modules.media.images import inspect_image
+from ..modules.question_import_jobs.package import parse_v3
+from ..modules.question_import_jobs.service import QuestionImportJobService
+from ..modules.question_imports.package import MAX_ZIP_BYTES
+from ..modules.question_imports.service import media_id_for
 from ..modules.questions.content import writable
 from ..modules.questions.drafts import DraftQuestionUpdateRequest
 from ..modules.questions.schemas import QuestionStatusRequest
@@ -32,6 +40,7 @@ from .safety import (
     bank_counts,
     load_backup,
     media_files,
+    remove_proven_media,
     require_audit_dir,
     snapshot,
     write_json_file,
@@ -240,16 +249,22 @@ def _audit_record(outcome, *, result):
         record["jobId"] = outcome["jobId"]
     if outcome.get("backupId"):
         record["backupId"] = outcome["backupId"]
-        record["backupDatabase"] = outcome.get("backupDatabase")
-        record["backupMedia"] = outcome.get("backupMedia")
+        for key in ("backupArchive", "backupDatabase", "backupMedia"):
+            if outcome.get(key):
+                record[key] = outcome[key]
     if outcome.get("approvalId"):
         record["approvalId"] = outcome["approvalId"]
         record["approvedAt"] = outcome["approvedAt"]
+    if outcome["command"] == "import":
+        record["packageId"] = outcome["packageId"]
+        record["replayed"] = outcome["replayed"]
+        record["createdQuestionCount"] = outcome["createdQuestionCount"]
+        record["createdMediaCount"] = outcome["createdMediaCount"]
     return record
 
 
 def _rollback_document(outcome, persisted):
-    return {
+    document = {
         "operationId": outcome["operationId"],
         "command": outcome["command"],
         "persisted": persisted,
@@ -260,16 +275,23 @@ def _rollback_document(outcome, persisted):
         "mediaFilesCreated": outcome["mediaFilesCreated"],
         "note": "媒体路径只记录本命令新建的文件。已有媒体不删除。",
     }
+    if outcome.get("mediaFilesUnproven"):
+        document["mediaFilesUnproven"] = outcome["mediaFilesUnproven"]
+    return document
 
 
 def _public(outcome):
-    body = {
-        "ok": True,
-        "applied": outcome["applied"],
-        "command": outcome["command"],
-        "operationId": outcome["operationId"],
-        "login": outcome["login"],
-        "questions": [
+    if outcome["command"] == "import":
+        questions = [
+            {
+                "id": item["id"],
+                "importKey": item["importKey"],
+                "status": item["resultingStatus"],
+            }
+            for item in outcome["questions"]
+        ]
+    else:
+        questions = [
             {
                 "id": item["id"],
                 "previousStatus": item["previousStatus"],
@@ -277,7 +299,14 @@ def _public(outcome):
                 "knowledgePointIds": item["knowledgePointIds"],
             }
             for item in outcome["questions"]
-        ],
+        ]
+    body = {
+        "ok": True,
+        "applied": outcome["applied"],
+        "command": outcome["command"],
+        "operationId": outcome["operationId"],
+        "login": outcome["login"],
+        "questions": questions,
         "createdKnowledgePoints": [
             {"id": item["id"], "name": item["name"], "parentId": item["parentId"]}
             for item in outcome["created"]
@@ -292,6 +321,15 @@ def _public(outcome):
         body["jobId"] = outcome["jobId"]
     if outcome.get("approvalId"):
         body["approvalId"] = outcome["approvalId"]
+    if outcome["command"] == "import":
+        body["packageId"] = outcome["packageId"]
+        body["bookId"] = outcome["bookId"]
+        body["replayed"] = outcome["replayed"]
+        body["createdQuestionCount"] = outcome["createdQuestionCount"]
+        body["createdMediaCount"] = outcome["createdMediaCount"]
+        body["mediaFilesKept"] = outcome["applied"]
+    if outcome.get("mediaFilesUnproven"):
+        body["mediaFilesUnproven"] = outcome["mediaFilesUnproven"]
     return {key: value for key, value in body.items() if value is not None}
 
 
@@ -313,32 +351,50 @@ def _refusal_audit(directory, *, command, login, plan_hash, job_id, failure):
         return
 
 
-def _execute(settings, args, plan_hash, backup, audit_dir, operation):
+def _remember_backup(outcome, backup):
+    if backup is None:
+        return
+    outcome["backupId"] = backup["id"]
+    if backup.get("archivePath"):
+        outcome["backupArchive"] = backup["archivePath"]
+    if backup.get("databasePath"):
+        outcome["backupDatabase"] = backup["databasePath"]
+    if backup.get("mediaPath"):
+        outcome["backupMedia"] = backup["mediaPath"]
+
+
+def _execute(settings, args, plan_hash, backup, audit_dir, operation, media_state=None):
     started = time.monotonic()
     media_before = media_files(settings.media_root)
+    media_state = media_state if media_state is not None else {}
     database = Database(settings)
     database.pool.open(wait=False)
     committed = False
+    dry_report = None
     try:
-        dry_report = None
         with service_transaction(database, rollback=not args.apply) as joined:
             outcome = operation(joined)
             after = media_files(settings.media_root)
-            removed = sorted(media_before - after)
-            if removed:
+            disappeared = sorted(media_before - after)
+            if disappeared:
                 raise OpsRefusal(
                     "MEDIA_CHANGED",
                     "媒体目录有文件消失，已回滚数据库。已有媒体不会被删除。",
                 )
-            outcome["mediaFilesCreated"] = sorted(after - media_before)
+            fresh = after - media_before
+            proven = media_state.get("proven")
+            if proven is None:
+                outcome["mediaFilesCreated"] = sorted(fresh)
+            else:
+                outcome["mediaFilesCreated"] = sorted(fresh & set(proven))
+                unproven = sorted(fresh - set(proven))
+                if unproven:
+                    outcome["mediaFilesUnproven"] = unproven
             outcome["applied"] = bool(args.apply)
             outcome["login"] = args.login
             outcome["planSha256"] = plan_hash
             outcome["durationMs"] = int((time.monotonic() - started) * 1000)
-            if backup is not None:
-                outcome["backupId"] = backup["id"]
-                outcome["backupDatabase"] = backup["databasePath"]
-                outcome["backupMedia"] = backup["mediaPath"]
+            _remember_backup(outcome, backup)
             if args.apply:
                 rollback_path = audit_dir / f"{outcome['operationId']}.rollback.json"
                 write_json_file(
@@ -369,7 +425,28 @@ def _execute(settings, args, plan_hash, backup, audit_dir, operation):
             )
         raise
     finally:
-        database.pool.close()
+        pending = sys.exc_info()[1]
+        try:
+            proven = media_state.get("proven")
+            if not committed and proven is not None:
+                fresh = media_files(settings.media_root) - media_before
+                removed = remove_proven_media(settings.media_root, sorted(fresh & set(proven)))
+                still = sorted((fresh & set(proven)) - set(removed))
+                if dry_report is not None and pending is None:
+                    dry_report["mediaFilesRemoved"] = removed
+                    dry_report["mediaFilesCreated"] = still
+                    dry_report["mediaFilesKept"] = False
+                if still and pending is None:
+                    raise OpsRefusal(
+                        "MEDIA_CLEANUP_FAILED", "演练或失败提交新建的媒体文件未能删除。"
+                    )
+        except OSError:
+            if pending is None:
+                raise OpsRefusal(
+                    "MEDIA_CLEANUP_FAILED", "演练或失败提交新建的媒体文件未能删除。"
+                ) from None
+        finally:
+            database.pool.close()
 
 
 def execute_confirm(settings, args, plan, plan_hash, backup, audit_dir):
@@ -388,6 +465,92 @@ def execute_kp_add(settings, args, plan, plan_hash, backup, audit_dir):
     return _execute(settings, args, plan_hash, backup, audit_dir, operation)
 
 
+def load_import_package(path):
+    file = Path(path)
+    if not file.is_file():
+        raise OpsRefusal("PACKAGE_FILE_UNREADABLE", "导入包文件不存在或无法读取")
+    digest = hashlib.sha256()
+    size = 0
+    try:
+        with file.open("rb") as handle:
+            while chunk := handle.read(1024 * 1024):
+                size += len(chunk)
+                if size > MAX_ZIP_BYTES:
+                    raise OpsRefusal("PAYLOAD_TOO_LARGE", "导入包超过大小限制。")
+                digest.update(chunk)
+    except OSError:
+        raise OpsRefusal("PACKAGE_FILE_UNREADABLE", "导入包文件不存在或无法读取") from None
+    return file, digest.hexdigest()
+
+
+def predicted_media_keys(package_path, teacher_id):
+    """Storage keys validate_v3 would derive for this teacher and this package."""
+    keys = set()
+    try:
+        with package_path.open("rb") as handle, parse_v3(handle) as package:
+            ids = media_id_for(teacher_id, package)
+            for path, media in package.media.items():
+                try:
+                    _mime, extension = inspect_image(media.path.read_bytes())
+                except ApiError:
+                    continue
+                media_id = ids[path]
+                keys.add(f"{media_id.hex[:2]}/{media_id}.{extension}")
+    except OSError:
+        raise OpsRefusal("PACKAGE_FILE_UNREADABLE", "导入包文件不存在或无法读取") from None
+    return keys
+
+
+def _import_package(joined, settings, package_path, book_id, login, media_state):
+    actor = _teacher_id(joined.connection, login)
+    media_state["proven"] = predicted_media_keys(package_path, actor)
+    before_counts = bank_counts(joined.connection)
+    before = snapshot(joined.connection, [])
+    service = QuestionImportJobService(OperatorIdentity(joined, settings, login), settings)
+    with package_path.open("rb") as handle:
+        created = service.create("not-a-session", "not-a-csrf-token", handle, book_id)
+    fingerprints = assert_preserved(joined.connection, before)
+    job = created["job"]
+    questions = []
+    for item in job.get("items") or []:
+        question_id = item.get("questionId")
+        if not question_id:
+            continue
+        questions.append(
+            {
+                "id": question_id,
+                "importKey": item.get("importKey"),
+                "resultingStatus": item.get("questionStatus") or "draft",
+                "action": "imported",
+            }
+        )
+    return {
+        "command": "import",
+        "jobId": job["id"],
+        "packageId": job["packageId"],
+        "bookId": job["bookId"],
+        "replayed": created["replayed"],
+        "createdQuestionCount": created["createdQuestionCount"],
+        "createdMediaCount": created["createdMediaCount"],
+        "questions": questions,
+        "created": [],
+        "countsBefore": before_counts,
+        "countsAfter": bank_counts(joined.connection),
+        "fingerprints": fingerprints,
+        "operationId": str(uuid4()),
+    }
+
+
+def execute_import(settings, args, package_path, plan_hash, backup, audit_dir):
+    media_state = {}
+    book_id = UUID(args.book)
+
+    def operation(joined):
+        return _import_package(joined, settings, package_path, book_id, args.login, media_state)
+
+    return _execute(settings, args, plan_hash, backup, audit_dir, operation, media_state)
+
+
 def run_write(args):
     try:
         if not isinstance(args.login, str) or not _LOGIN.fullmatch(args.login):
@@ -395,8 +558,10 @@ def run_write(args):
             return 1
         if args.command == "confirm":
             plan, plan_hash = load_confirm_plan(args.plan)
-        else:
+        elif args.command == "kp-add":
             plan, plan_hash = load_point_plan(args.plan)
+        else:
+            plan, plan_hash = load_import_package(args.package)
         backup = None
         audit_dir = None
         if args.apply:
@@ -416,8 +581,10 @@ def run_write(args):
         settings = Settings.from_env()
         if args.command == "confirm":
             report = execute_confirm(settings, args, plan, plan_hash, backup, audit_dir)
-        else:
+        elif args.command == "kp-add":
             report = execute_kp_add(settings, args, plan, plan_hash, backup, audit_dir)
+        else:
+            report = execute_import(settings, args, plan, plan_hash, backup, audit_dir)
         _emit(report)
         return 0
     except OpsRefusal as failure:

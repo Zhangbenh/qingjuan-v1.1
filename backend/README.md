@@ -170,17 +170,29 @@ uv --directory backend run qj-ops kp-review --job <批次UUID> -o kp_review.csv
 
 `baseline` 输出各状态题数、各层知识点数量、关联数，以及题目、知识点、关联和三者合成的全库指纹。指纹查询受应用连接 5 秒语句时限约束。`pkg validate` 调用服务器自己的 `parse_v3` / `validate_v3`，不写库，也不保留媒体编号。`match-status` 输出该批次的进度和失败条目。`kp-review` 把批次里的草稿、AI 建议、该册知识点和题目的 `updatedAt` 写到一个新的 CSV；目标文件已存在时拒绝覆盖。
 
-`confirm` 和 `kp-add` 默认在同一个事务里演练后回滚。`--apply` 才提交，并且必须同时给出已存在的审计目录和一份 12 小时内的备份记录。命令不会自己做备份。
+`confirm`、`kp-add` 和 `import` 默认在同一个事务里演练后回滚。`--apply` 才提交，并且必须同时给出已存在的审计目录和一份 12 小时内的备份记录。命令不会自己做备份。
 
 ```sh
 uv --directory backend run qj-ops confirm 计划.csv --job <批次UUID> --login <教师登录名>
 uv --directory backend run qj-ops confirm 计划.csv --job <批次UUID> --login <教师登录名> --apply --backup 备份.json --audit-dir /var/log/qingjuan-ops
 uv --directory backend run qj-ops kp-add 计划.json --login <维护教师登录名> --apply --backup 备份.json --audit-dir /var/log/qingjuan-ops
+uv --directory backend run qj-ops import 包.zip --book <册书UUID> --login <教师登录名>
+uv --directory backend run qj-ops import 包.zip --book <册书UUID> --login <教师登录名> --apply --backup 备份.json --audit-dir /var/log/qingjuan-ops
 ```
 
 确认计划只有三列：`questionId`、`knowledgePointIds`（分号分隔）、`expectedUpdatedAt`。它只改这些草稿的知识点，再经题目服务确认。目标必须是该批次里的草稿；已可用、已归档或不在该批次的题目会被拒绝。`kp-add` 的 JSON 必须带 `approval.id`、`approval.approvedAt` 和 `approval.statement`，并且只插入新的具体知识点。
 
-备份记录是一份 JSON，含 `id`、`createdAt`，以及 `database` 和 `media` 两个文件的 `path` 与 `sha256`。摘要不符、文件缺失或超过 12 小时都拒绝提交。提交前会先写下 `pending` 的回滚清单和审计行，提交成功后再记 `committed`。审计不包含口令、口令摘要或题干全文。若已有可用题或已有知识点的指纹发生变化，整次操作回滚。媒体文件不在数据库事务里；命令只把新建路径记入清单，不删除已有媒体。
+`import` 调用应用自己的 `QuestionImportJobService.create`。登录名是这位教师的真实登录名，媒体编号也按该教师计算。同一教师、同一 `packageId`、同一内容再次提交会重放，不新建题目或媒体；内容不同则拒绝。包里的 `request.content.explanation` 写入 `questions.explanation`，不写入评分说明。导入后的批次状态是 `queued`。本机若已有匹配进程在跑，提交成功后会按现有规则开始匹配并产生同样的模型费用。演练会回滚批次，不会留下待匹配任务。
+
+备份记录是一份 JSON，含 `id` 和 `createdAt`。它可以只给出一份归档：
+
+```json
+{"id":"qingjuan-20261208T051102Z-ef93d9e6b1eb","createdAt":"2026-12-08T05:11:02Z","archive":{"path":"/var/backups/qingjuan/qingjuan-20261208T051102Z-ef93d9e6b1eb.tar.gz","sha256":"<64位小写十六进制>"}}
+```
+
+也可以继续给出 `database` 和 `media` 两个文件的 `path` 与 `sha256`。两种写法不能同时出现。摘要必须是文件字节的 sha256，超过 12 小时或超前 5 分钟都拒绝提交。命令不读取 systemd 日志，也不启动 `qingjuan-backup.service`。提交前会先写下 `pending` 的回滚清单和审计行，提交成功后再记 `committed`。审计不包含口令、口令摘要或题干全文。若已有可用题或已有知识点的指纹发生变化，整次操作回滚。
+
+媒体文件不在数据库事务里。`import` 在调用创建之前，用这位教师和包内容算出将要写入的存储键。演练结束或提交失败后，只删除“本次新出现且落在这些键上”的文件。已经存在的文件，以及无法证明是本命令创建的新文件，都保留。成功提交时把这些新路径写入回滚清单，不删除。
 
 ## 测试与契约
 
