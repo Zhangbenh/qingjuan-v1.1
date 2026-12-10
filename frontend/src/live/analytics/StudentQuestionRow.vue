@@ -2,9 +2,10 @@
 import { computed, ref, watch } from "vue";
 import { answerLabels, gradingLabels } from "../tasks/model";
 import { cellLabel, formatHundredScore } from "./model";
+import StudentNameLink from "./StudentNameLink.vue";
 import type { ResultCell, ResultQuestionHeader, ResultRow } from "./types";
 
-const props = defineProps<{ row: ResultRow; questions: ResultQuestionHeader[]; fullScore: number; selectedQuestionId?: string; inspectDisabled?: boolean }>();
+const props = defineProps<{ row: ResultRow; questions: ResultQuestionHeader[]; fullScore: number; selectedQuestionId?: string; inspectDisabled?: boolean; highlighted?: boolean }>();
 const emit = defineEmits<{ inspect: [row: ResultRow, cell: ResultCell] }>();
 const scroller = ref<HTMLElement>();
 const viewportWidth = ref(0);
@@ -120,10 +121,10 @@ watch([() => props.selectedQuestionId, viewportWidth], ([id, width]) => {
 </script>
 
 <template>
-  <li class="matrix-student-row" data-testid="matrix-student-row">
+  <li class="matrix-student-row" :class="{ 'is-return-focus': highlighted }" data-testid="matrix-student-row" :data-return-student="row.taskStudentId">
     <div class="matrix-identity">
       <div class="matrix-student-label" :title="`${row.student.name} · ${row.student.className} · ${row.student.number}`">
-        <strong>{{ row.student.name }}</strong>
+        <StudentNameLink class="matrix-student-name" :student-id="row.student.studentId" :task-student-id="row.taskStudentId" origin="matrix">{{ row.student.name }}</StudentNameLink>
         <small>{{ row.student.className }} · {{ row.student.number }}</small>
       </div>
       <strong v-if="row.totalScore !== null" class="matrix-total" data-testid="matrix-total-score"
@@ -160,6 +161,11 @@ watch([() => props.selectedQuestionId, viewportWidth], ([id, width]) => {
   font-size: 12px;
 }
 .matrix-student-row:hover { background: #f3f8f6; }
+.matrix-student-row.is-return-focus { animation: analysis-return-flash 3.2s ease; }
+@keyframes analysis-return-flash {
+  0%, 72% { background: #ffe08a; }
+  100% { background: transparent; }
+}
 .matrix-identity {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -169,7 +175,7 @@ watch([() => props.selectedQuestionId, viewportWidth], ([id, width]) => {
   padding: 1px 6px 1px 8px;
   border-right: 1px solid #e3ebe8;
 }
-.matrix-student-label strong, .matrix-student-label small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.matrix-student-label strong, .matrix-student-label :deep(.matrix-student-name), .matrix-student-label small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .matrix-student-label strong, .matrix-total { color: #294b47; }
 .matrix-student-label small { color: #617981; font-size: 10px; font-weight: 400; }
 .matrix-total { font-variant-numeric: tabular-nums; white-space: nowrap; }

@@ -1,4 +1,5 @@
 import type { LocationQuery } from "vue-router";
+import { canonicalAnalysisPath } from "../../grading/analysis-return";
 import { validId } from "../../papers/model";
 import { timeToken } from "../../tasks/model";
 import { compareInstants } from "../../tasks/timing";
@@ -38,8 +39,25 @@ export function defaultRange(serverTime: string) {
   return dateRange(new Date(today - 89 * day).toISOString().slice(0, 10), new Date(today).toISOString().slice(0, 10));
 }
 export function rangeDays(from: string, to: string) { return { fromDay: timeToken(from) ? beijingDay(from) : "", toDay: timeToken(to) ? beijingDay(new Date(Date.parse(to) - 1).toISOString()) : "" }; }
+export function paperTitleParam(value: unknown): string | undefined {
+  if (typeof value !== "string") return;
+  const title = value.trim();
+  if (!title || Array.from(title).length > 200 || /[\u0000-\u001f\u007f]/.test(title)) return;
+  return title;
+}
+/** Widen the default 90 Beijing days so the paper the teacher just opened stays inside the range. */
+export function rangeCoveringPublication(publishedAt: string, serverTime: string) {
+  const defaults = defaultRange(serverTime);
+  if (!timeToken(publishedAt)) return defaults;
+  const publishedDay = beijingDay(publishedAt);
+  const days = rangeDays(defaults.from, defaults.to);
+  if (!days.fromDay || !days.toDay || (publishedDay >= days.fromDay && publishedDay <= days.toDay)) return defaults;
+  return dateRange(publishedDay < days.fromDay ? publishedDay : days.fromDay, publishedDay > days.toDay ? publishedDay : days.toDay);
+}
 export function analysisLocation(query: LocationQuery, serverTime: string): StudentAnalysisLocation {
   const defaults = defaultRange(serverTime);
+  const paperReturn = canonicalAnalysisPath(text(query.paperReturn));
+  const paperTitle = paperTitleParam(query.paperTitle);
   return {
     subject: text(query.subject).trim(),
     from: query.from === undefined ? defaults.from : text(query.from),
@@ -51,6 +69,8 @@ export function analysisLocation(query: LocationQuery, serverTime: string): Stud
     ...(validId(query.knowledgeNode) ? { knowledgeNode: query.knowledgeNode.toLowerCase() } : {}),
     ...(validId(query.taskId) ? { taskId: query.taskId.toLowerCase() } : {}),
     ...(validId(query.answerId) ? { answerId: query.answerId.toLowerCase() } : {}),
+    ...(paperReturn ? { paperReturn } : {}),
+    ...(paperTitle ? { paperTitle } : {}),
   };
 }
 export function scopeError(value: StudentAnalysisLocation): string {

@@ -4290,6 +4290,7 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
 | `taskStudentId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `studentId` | [UUID](api-models.md#uuid) | 是 | 学生账号编号，用于打开该生的学生分析。姓名与学号仍是发布时快照。 |
 | `name` | string | 是 | 最短 `1`；最长 `80`；发布时姓名 |
 | `number` | string | 是 | 最短 `1`；最长 `32`；发布时学号 |
 | `classId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |

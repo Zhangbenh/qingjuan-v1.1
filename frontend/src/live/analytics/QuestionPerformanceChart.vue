@@ -8,6 +8,7 @@ const props = defineProps<{
   submitted: number;
   sort?: QuestionResultSort;
   initialIndex?: number;
+  restoreScrollLeft?: number;
 }>();
 const emit = defineEmits<{ select: [paperItemId: string]; "sort-change": [sort: QuestionResultSort] }>();
 const scroller = ref<HTMLElement>();
@@ -56,9 +57,15 @@ watch(scroller, (element, _, onCleanup) => {
   onCleanup(() => observer.disconnect());
 }, { flush: "post" });
 
-watch([() => props.initialIndex, () => props.sort, viewportWidth], ([index, sort, width], [previousIndex, previousSort, previousWidth]) => {
+watch([() => props.initialIndex, () => props.sort, viewportWidth, () => props.restoreScrollLeft], ([index, sort, width, held], [previousIndex, previousSort, previousWidth]) => {
   const element = scroller.value;
-  if (!element || !width || (previousWidth && index === previousIndex && sort === previousSort)) return;
+  if (!element || !width) return;
+  if (held != null && !previousWidth) {
+    element.scrollLeft = held;
+    measureScroll();
+    return;
+  }
+  if (previousWidth && index === previousIndex && sort === previousSort) return;
   element.scrollLeft = Math.max(0, Math.min(count.value - 1, index ?? 0)) * columnWidth.value;
   measureScroll();
 }, { flush: "post" });

@@ -19,7 +19,7 @@ export interface LearningStudentClassPage extends Omit<LearningStudentPage, "ite
 }
 export interface StudentAnalysisFilters { subject: string; from: string; to: string; page: number; pageSize: number }
 export type KnowledgePerformanceView = "unit" | "lesson" | "point";
-export interface StudentAnalysisLocation extends StudentAnalysisFilters { knowledgeView: KnowledgePerformanceView; knowledgePage: number; knowledgeNode?: string; taskId?: string; answerId?: string }
+export interface StudentAnalysisLocation extends StudentAnalysisFilters { knowledgeView: KnowledgePerformanceView; knowledgePage: number; knowledgeNode?: string; taskId?: string; answerId?: string; paperReturn?: string; paperTitle?: string }
 export interface StudentLearningTask { taskId: string; taskStudentId: string; title: string; paperId: string; paperTitle: string; subject: string; publishedAt: string; student: StudentSnapshot; answerStatus: AnswerStatus; gradingStatus: GradingStatus; submittedAt: string | null; questionCount: number; gradedCount: number; fullScore: number; totalScore: number | null; scoreRate: number | null }
 export interface StudentRecentGrade {
   taskId: string;

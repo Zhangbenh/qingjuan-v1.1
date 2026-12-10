@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { useDragScroll } from "./drag-scroll";
 import { formatHundredScore } from "./model";
+import StudentNameLink from "./StudentNameLink.vue";
 import type { AnalysisStats, DistributionBand, ResultCell, ResultRow, StudentResultSort, TaskResultsPage } from "./types";
 
 const props = defineProps<{
@@ -11,6 +12,7 @@ const props = defineProps<{
   fullScore: number;
   selectedId?: string;
   sort?: StudentResultSort;
+  highlightId?: string;
   hasMore?: boolean;
   loadingMore?: boolean;
   loadError?: string;
@@ -103,9 +105,9 @@ watch([scroller, sentinel, shouldLoad], ([root, target, active], _, onCleanup) =
               </span>
             </div>
           </div>
-          <div v-for="row in rows" :key="row.taskStudentId" class="scores-row">
+          <div v-for="row in rows" :key="row.taskStudentId" class="scores-row" :class="{ 'is-return-focus': highlightId === row.taskStudentId }" :data-return-student="row.taskStudentId">
             <div class="scores-student" :title="`${row.student.name} · ${row.student.className} · 学号 ${row.student.number}`">
-              <span class="scores-name" data-testid="student-score-name">{{ row.student.name }}</span>
+              <StudentNameLink class="scores-name" data-testid="student-score-name" :student-id="row.student.studentId" :task-student-id="row.taskStudentId" origin="scores">{{ row.student.name }}</StudentNameLink>
               <small v-if="(nameCounts.get(row.student.name) ?? 0) > 1" class="scores-student-number">{{ row.student.number }}</small>
             </div>
             <div class="scores-track">
@@ -160,7 +162,7 @@ watch([scroller, sentinel, shouldLoad], ([root, target, active], _, onCleanup) =
     <section v-if="selected" class="student-losses" data-testid="student-score-losses" aria-label="学生失分重点">
       <div class="scores-heading student-losses-heading">
         <div class="scores-intro">
-          <h3>{{ selected.student.name }}</h3>
+          <h3><StudentNameLink :student-id="selected.student.studentId" :task-student-id="selected.taskStudentId" origin="losses">{{ selected.student.name }}</StudentNameLink></h3>
           <span class="scores-note">{{ selected.student.className }} · {{ selected.student.number }}</span>
         </div>
         <strong class="student-total">{{ selected.totalScore }} / {{ fullScore }} 分</strong>
@@ -234,6 +236,11 @@ watch([scroller, sentinel, shouldLoad], ([root, target, active], _, onCleanup) =
   font-variant-numeric: tabular-nums;
 }
 .scores-row { block-size: var(--score-row-height); }
+.scores-row.is-return-focus { animation: analysis-return-flash 3.2s ease; }
+@keyframes analysis-return-flash {
+  0%, 72% { background: #ffe08a; }
+  100% { background: transparent; }
+}
 .scores-student { min-width: 0; color: #294b47; font-size: 13px; line-height: 15px; }
 .scores-name, .scores-student-number { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scores-student-number { color: #526870; font-size: 11px; line-height: 12px; }

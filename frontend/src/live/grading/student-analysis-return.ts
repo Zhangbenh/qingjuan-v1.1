@@ -1,10 +1,12 @@
 import type { LocationQuery } from "vue-router";
+import { canonicalAnalysisPath } from "./analysis-return";
+import { paperTitleParam } from "../learning/students/location";
 import { validId } from "../papers/model";
 import { timeToken } from "../tasks/model";
 import { compareInstants } from "../tasks/timing";
 import { isPerformanceView } from "../learning/students/knowledge-performance";
 
-const keys = ["subject", "from", "to", "page", "pageSize", "knowledgeView", "knowledgePage", "knowledgeNode", "taskId", "answerId"] as const;
+const keys = ["subject", "from", "to", "page", "pageSize", "knowledgeView", "knowledgePage", "knowledgeNode", "taskId", "answerId", "paperReturn", "paperTitle"] as const;
 
 /** A fixed student-analysis position in the current task, never a general URL. */
 export function studentAnalysisReturnPath(taskId: string, query: LocationQuery): string | null {
@@ -24,11 +26,17 @@ export function studentAnalysisReturnPath(taskId: string, query: LocationQuery):
   if (params.has("answerId") && !validId(params.get("answerId"))) return null;
   if (params.has("knowledgeNode") && !validId(params.get("knowledgeNode"))) return null;
   if (params.has("knowledgeView") && !isPerformanceView(params.get("knowledgeView"))) return null;
+  if (params.has("paperReturn") && !canonicalAnalysisPath(params.get("paperReturn")!)) return null;
+  if (params.has("paperTitle") && paperTitleParam(params.get("paperTitle")) !== params.get("paperTitle")) return null;
   for (const key of ["page", "pageSize", "knowledgePage"] as const) {
     const item = params.get(key);
     if (item !== null && (!/^[1-9]\d*$/.test(item) || !Number.isSafeInteger(Number(item)) || Number(item) > (key === "pageSize" ? 100 : 2147483647))) return null;
   }
   const clean = new URLSearchParams();
-  for (const key of keys) { const item = params.get(key); if (item !== null) clean.set(key, item); }
+  for (const key of keys) {
+    const item = params.get(key);
+    if (item === null) continue;
+    clean.set(key, key === "paperReturn" ? canonicalAnalysisPath(item)! : item);
+  }
   return `${path}?${clean}`;
 }

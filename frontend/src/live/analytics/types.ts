@@ -15,6 +15,7 @@ export type QuestionRespondentSelection =
 export type QuestionRespondentFilters = QuestionRespondentSelection & { classId?: string; page: number; pageSize: number };
 export interface QuestionRespondent {
   taskStudentId: string;
+  studentId: string;
   name: string;
   number: string;
   classId: string;
