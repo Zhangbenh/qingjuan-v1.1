@@ -147,7 +147,6 @@ onScopeDispose(() => clearTimeout(highlightTimer));
 const detailsOpen = ref(false);
 const questionDialogOpen = ref(false);
 const selectedQuestionId = ref<string>();
-const selectedStudentId = ref<string>();
 const questions = f.sortedQuestions;
 const questionIndex = computed(() => questions.value.findIndex(question => question.paperItemId === selectedQuestionId.value));
 const selectedQuestion = computed(() => questions.value[questionIndex.value]);
@@ -169,13 +168,6 @@ watch([() => session.workspaceEpoch, () => task.value?.taskId, () => f.location.
   questionDialogOpen.value = false;
   selectedQuestionId.value = undefined;
 });
-watch([
-  () => session.workspaceEpoch, () => task.value?.taskId,
-  () => f.location.value.classId,
-], () => { selectedStudentId.value = undefined; }, { flush: "sync" });
-watch(() => f.selection.value?.row.taskStudentId, id => {
-  if (id && f.location.value.matrixDisplay !== "table") selectedStudentId.value = id;
-}, { immediate: true });
 </script>
 <template>
   <section class="live-analysis-page" data-testid="live-analysis-page">
@@ -223,11 +215,11 @@ watch(() => f.selection.value?.row.taskStudentId, id => {
     <el-skeleton v-if="f.loading.value && !f.overview.value && !f.results.value" :rows="7" animated />
     <el-card v-if="task && (f.overview.value || f.results.value)" shadow="never" class="analysis-card">
       <StudentScoresView :results="f.results.value ?? undefined" :full-score="task.paper.fullScore"
-        :distribution="f.overview.value?.distribution" :summary="f.overview.value?.stats" :selected-id="selectedStudentId"
+        :distribution="f.overview.value?.distribution" :summary="f.overview.value?.stats"
         :sort="f.location.value.scoreSort" :highlight-id="highlightId" :has-more="f.scoresHasMore.value" :loading-more="f.scoresLoading.value"
-        :load-error="f.scoreError.value" :inspect-disabled="!f.scoresCurrent.value"
+        :load-error="f.scoreError.value"
         @sort-change="sort => f.navigate({ scoreSort: sort === 'number' ? undefined : sort, page: 1, answerId: undefined })"
-        @load-more="f.loadMoreScores" @select="id => { selectedStudentId = id; }" @inspect="f.openAnswer" />
+        @load-more="f.loadMoreScores" />
     </el-card>
     <template v-if="f.overview.value">
       <el-card shadow="never" class="analysis-card">

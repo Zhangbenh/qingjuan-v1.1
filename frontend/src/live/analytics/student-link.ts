@@ -5,7 +5,7 @@ import type { AnalysisLocation } from "./types";
 import { analysisQuery, paperTitleParam, rangeCoveringPublication, studentListPath } from "../learning/students/location";
 import { validId } from "../papers/model";
 
-export type AnalysisReturnOrigin = "scores" | "matrix" | "dialog" | "inspector" | "losses";
+export type AnalysisReturnOrigin = "scores" | "matrix" | "dialog" | "inspector";
 export interface AnalysisStudentLink {
   to: (studentId: string) => RouteLocationRaw;
   remember: (taskStudentId: string, origin: AnalysisReturnOrigin) => void;

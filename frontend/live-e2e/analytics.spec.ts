@@ -302,7 +302,7 @@ test("题目人数可按需打开真实学生名单，保持班级范围和各�
   await expect(list).toBeHidden();
 });
 
-test("学生得分率和成绩明细都可打开同一份只读作答", async ({ page }) => {
+test("学生得分率只展示分数，成绩明细打开只读作答", async ({ page }) => {
   await login(page);
   let resultReads = 0, ratingWrites = 0;
   page.on("request", request => {
@@ -313,13 +313,12 @@ test("学生得分率和成绩明细都可打开同一份只读作答", async ({
   await page.goto(analysisPath({ pageSize: "100" }));
   const chart = page.getByTestId("student-score-chart");
   const matrix = page.getByTestId("live-analysis-matrix");
-  const losses = page.getByTestId("student-score-losses");
   await expect(chart).toBeVisible();
   await expect(matrix.getByRole("heading", { name: "成绩明细", exact: true })).toBeVisible();
   const [chartBounds, matrixBounds] = await Promise.all([chart.boundingBox(), matrix.boundingBox()]);
   expect(matrixBounds!.y).toBeGreaterThanOrEqual(chartBounds!.y + chartBounds!.height);
   expect(new URL(page.url()).searchParams.has("matrixDisplay")).toBe(false);
-  await expect(losses).toBeHidden();
+  await expect(page.getByTestId("student-score-losses")).toHaveCount(0);
   const axis = chart.locator(".scores-axis-row");
   await expect(axis.getByText("0%", { exact: true })).toBeVisible();
   await expect(axis.getByText("100%", { exact: true })).toBeVisible();
@@ -339,8 +338,9 @@ test("学生得分率和成绩明细都可打开同一份只读作答", async ({
   const bar = gradedRow.getByTestId("student-score-bar");
   await expect(name).toBeVisible();
   await expect(bar).toContainText("80%");
+  await expect(bar).toHaveRole("img");
   await expect(bar).toHaveAccessibleName(new RegExp(`${gradedName}.*学号\\s+.+得分率\\s*80%.*总分\\s*20\\s*分`));
-  await expect(bar).toHaveAttribute("aria-pressed", "false");
+  await expect(bar).not.toHaveAttribute("aria-pressed");
   const [nameBounds, trackBounds, barBounds] = (await Promise.all([
     name.boundingBox(), gradedRow.locator(".scores-track").boundingBox(), bar.locator("i").boundingBox(),
   ])).map(bounds => bounds!);
@@ -380,9 +380,10 @@ test("学生得分率和成绩明细都可打开同一份只读作答", async ({
   await expect(content("学生作答")).toContainText(/A\.\s*选项甲/);
   await expect(content("参考答案")).toContainText(/A\.\s*选项甲/);
   await expect(drawer).toContainText(/正式得分[：:]?\s*0\s*\/\s*5\s*分/);
+  await expect(drawer.getByRole("button", { name: "确认评分", exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(drawer).toBeHidden();
-  await expect(losses).toBeHidden();
+  await expect(page.getByTestId("student-score-losses")).toHaveCount(0);
   await expect.poll(() => new URL(page.url()).searchParams.has("answerId")).toBe(false);
   const closedUrl = new URL(page.url());
   expect(closedUrl.pathname).toBe(matrixUrl.pathname);
@@ -393,21 +394,10 @@ test("学生得分率和成绩明细都可打开同一份只读作答", async ({
   await expect.poll(async () => Math.abs(await page.evaluate(() => window.scrollY) - pagePosition)).toBeLessThanOrEqual(2);
   await expect(matrixAnswer).toBeInViewport();
   expect(resultReads).toBe(readsBeforeDetail);
-
   await bar.click();
-  await expect(bar).toHaveAttribute("aria-pressed", "true");
-  const firstLoss = losses.getByRole("button", { name: /第1题/ });
-  await expect(firstLoss).toContainText(/0\s*\/\s*5/);
-  await expect(firstLoss).toContainText(/失\s*5\s*分/);
-  await page.screenshot({ path: "artifacts/task-analysis/student-score-chart-1440.png", fullPage: true, animations: "disabled" });
-  await firstLoss.click();
-  await expect(drawer.getByRole("heading", { name: `${gradedName} · 第1题`, exact: true })).toBeVisible();
-  await expect(drawer).toContainText("学生作答");
-  await expect(drawer).toContainText("参考答案");
-  expect(new URL(page.url()).searchParams.get("answerId")).toBe(fixture.zeroAnswerId);
-  await expect(drawer.getByRole("button", { name: "确认评分", exact: true })).toHaveCount(0);
-  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("student-score-losses")).toHaveCount(0);
   await expect(drawer).toBeHidden();
+  await expect.poll(() => new URL(page.url()).searchParams.has("answerId")).toBe(false);
 
   await expect(chart).toBeVisible();
   await expect(matrix).toBeVisible();

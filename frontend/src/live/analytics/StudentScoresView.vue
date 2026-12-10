@@ -3,24 +3,20 @@ import { computed, ref, watch } from "vue";
 import { useDragScroll } from "./drag-scroll";
 import { formatHundredScore } from "./model";
 import StudentNameLink from "./StudentNameLink.vue";
-import type { AnalysisStats, DistributionBand, ResultCell, ResultRow, StudentResultSort, TaskResultsPage } from "./types";
+import type { AnalysisStats, DistributionBand, StudentResultSort, TaskResultsPage } from "./types";
 
 const props = defineProps<{
-  results?: Pick<TaskResultsPage, "items" | "questions" | "total">;
+  results?: Pick<TaskResultsPage, "items" | "total">;
   distribution?: DistributionBand[];
   summary?: Pick<AnalysisStats, "average" | "max" | "min">;
   fullScore: number;
-  selectedId?: string;
   sort?: StudentResultSort;
   highlightId?: string;
   hasMore?: boolean;
   loadingMore?: boolean;
   loadError?: string;
-  inspectDisabled?: boolean;
 }>();
 const emit = defineEmits<{
-  select: [id: string];
-  inspect: [row: ResultRow, cell: ResultCell];
   "sort-change": [sort: StudentResultSort];
   "load-more": [];
 }>();
@@ -30,7 +26,6 @@ const { dragging, dragEvents, stopDragClick } = useDragScroll(scroller, "y");
 
 const rows = computed(() => props.results?.items ?? []);
 const graded = computed(() => rows.value.filter(row => row.totalScore !== null).length);
-const selected = computed(() => rows.value.find(row => row.taskStudentId === props.selectedId && row.totalScore !== null));
 const distributionCount = computed(() => props.distribution?.reduce((total, band) => total + band.count, 0) ?? 0);
 const summaryMetrics = [
   { key: "average", label: "平均分" },
@@ -46,17 +41,6 @@ const nameCounts = computed(() => {
 });
 const ticks = [0, 25, 50, 75, 100];
 const percent = new Intl.NumberFormat("zh-CN", { style: "percent", maximumFractionDigits: 1 });
-const maxQuestionScore = computed(() => props.results?.questions.reduce((max, question) => Math.max(max, question.fullScore), 0) ?? 0);
-const losses = computed(() => {
-  const row = selected.value;
-  if (!row || !props.results) return [];
-  return props.results.questions.flatMap((question, index) => {
-    const cell = row.cells[index];
-    if (!cell || cell.score === null || cell.gradingState !== "graded" || !cell.answerId) return [];
-    const lostCents = Math.round(question.fullScore * 100) - Math.round(cell.score * 100);
-    return lostCents > 0 ? [{ question, cell, score: cell.score, lost: lostCents / 100 }] : [];
-  }).sort((a, b) => b.lost - a.lost || a.question.order - b.question.order).slice(0, 3);
-});
 
 function scoreRate(score: number) {
   return props.fullScore > 0 ? score / props.fullScore : 0;
@@ -112,15 +96,13 @@ watch([scroller, sentinel, shouldLoad], ([root, target, active], _, onCleanup) =
             </div>
             <div class="scores-track">
               <i v-for="tick in ticks" :key="tick" class="score-guide" :style="{ left: `${tick}%` }" aria-hidden="true" />
-              <button v-if="row.totalScore !== null" type="button" class="score-bar-button" data-testid="student-score-bar"
+              <div v-if="row.totalScore !== null" class="score-bar-display" data-testid="student-score-bar" role="img"
                 :style="{ '--score-width': `${scoreRate(row.totalScore) * 100}%` }"
                 :aria-label="`${row.student.name} · 学号 ${row.student.number} · 得分率 ${scoreLabel(row.totalScore)} · 总分 ${row.totalScore} 分`"
-                :title="`${row.student.name} · ${row.totalScore} / ${fullScore} 分`"
-                :aria-pressed="selected?.taskStudentId === row.taskStudentId"
-                @click="emit('select', row.taskStudentId)">
+                :title="`${row.student.name} · ${row.totalScore} / ${fullScore} 分`">
                 <i class="score-bar" aria-hidden="true" />
                 <span>{{ scoreLabel(row.totalScore) }}</span>
-              </button>
+              </div>
               <span v-else class="scores-status" :class="{ 'is-pending': row.answerStatus === 'submitted' }"
                 data-testid="student-score-not-graded" :title="`${row.student.name} · ${row.student.className}`">
                 {{ row.answerStatus === 'submitted' ? '待阅' : '未交' }}
@@ -159,27 +141,6 @@ watch([scroller, sentinel, shouldLoad], ([root, target, active], _, onCleanup) =
         </section>
       </section>
     </div>
-    <section v-if="selected" class="student-losses" data-testid="student-score-losses" aria-label="学生失分重点">
-      <div class="scores-heading student-losses-heading">
-        <div class="scores-intro">
-          <h3><StudentNameLink :student-id="selected.student.studentId" :task-student-id="selected.taskStudentId" origin="losses">{{ selected.student.name }}</StudentNameLink></h3>
-          <span class="scores-note">{{ selected.student.className }} · {{ selected.student.number }}</span>
-        </div>
-        <strong class="student-total">{{ selected.totalScore }} / {{ fullScore }} 分</strong>
-      </div>
-      <h4 v-if="losses.length">失分最多的{{ losses.length === 3 ? '三道题' : losses.length === 2 ? '两道题' : '一道题' }}</h4>
-      <ul v-if="losses.length" class="losses-list">
-        <li v-for="item in losses" :key="item.question.paperItemId">
-          <button class="loss-button" type="button" :disabled="inspectDisabled" @click="emit('inspect', selected, item.cell)">
-            <strong>第{{ item.question.order }}题</strong>
-            <span class="loss-track" aria-hidden="true"><i :style="{ width: `${item.lost / maxQuestionScore * 100}%` }" /></span>
-            <span class="loss-score">{{ item.score }} / {{ item.question.fullScore }} 分</span>
-            <strong class="loss-total">失 {{ item.lost }} 分</strong>
-          </button>
-        </li>
-      </ul>
-      <p v-else class="scores-note">本次各题均未失分。</p>
-    </section>
   </section>
 </template>
 
@@ -187,9 +148,7 @@ watch([scroller, sentinel, shouldLoad], ([root, target, active], _, onCleanup) =
 .student-scores { --score-label-width: 56px; --score-row-height: 30px; --score-axis-height: 28px; min-width: 0; }
 .scores-heading, .scores-intro { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; }
 .scores-heading { justify-content: space-between; align-items: center; }
-.scores-heading h2, .scores-heading h3 { margin: 0; color: #294b47; }
-.scores-heading h2 { font-size: 17px; }
-.scores-heading h3 { font-size: 16px; }
+.scores-heading h2 { margin: 0; color: #294b47; font-size: 17px; }
 .scores-note { color: #526870; font-size: 12px; }
 .scores-sort { min-height: 28px; padding-inline: 8px; border: 1px solid #dce8e4; border-radius: 5px; color: #315c57; background: #fff; font: inherit; font-size: 12px; }
 .scores-comparison { display: grid; margin-top: 12px; gap: 16px; }
@@ -198,7 +157,7 @@ watch([scroller, sentinel, shouldLoad], ([root, target, active], _, onCleanup) =
 .scores-scroll { max-block-size: calc(var(--score-axis-height) + 20 * var(--score-row-height)); overflow: hidden auto; overflow-anchor: none; user-select: none; }
 .scores-scroll:focus-visible { outline: 2px solid #0f766e; outline-offset: -2px; }
 .scores-scroll.is-scrollable { cursor: grab; }
-.scores-scroll.is-dragging, .scores-scroll.is-dragging button { cursor: grabbing; }
+.scores-scroll.is-dragging, .scores-scroll.is-dragging a { cursor: grabbing; }
 .scores-load { min-height: 1px; color: #526870; font-size: 12px; text-align: center; }
 .scores-load:has(span) { padding: 6px 0; }
 .scores-load .el-button { margin-left: 8px; }
@@ -247,30 +206,19 @@ watch([scroller, sentinel, shouldLoad], ([root, target, active], _, onCleanup) =
 .scores-track { position: relative; align-self: stretch; min-width: 0; margin-inline: 13px var(--score-label-width); }
 .score-tick { position: absolute; top: 50%; transform: translate(-50%, -50%); white-space: nowrap; }
 .score-guide { position: absolute; inset-block: 0; border-left: 1px solid #e4ecea; pointer-events: none; }
-.score-bar-button {
+.score-bar-display {
   position: absolute;
   inset: 2px auto 2px 0;
   width: calc(var(--score-width) + var(--score-label-width));
   display: flex;
   align-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
   color: #315c57;
-  font: inherit;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  text-align: left;
   white-space: nowrap;
-  cursor: pointer;
 }
 .score-bar { flex: 1; height: 14px; border-radius: 0 3px 3px 0; background: #278379; }
-.score-bar-button span { box-sizing: border-box; flex: 0 0 var(--score-label-width); padding-left: 8px; }
-.score-bar-button:hover, .score-bar-button[aria-pressed="true"] { background: #edf7f5; }
-.score-bar-button[aria-pressed="true"] { color: #07564d; font-weight: 700; }
-.score-bar-button[aria-pressed="true"] .score-bar { background: #07564d; }
-.score-bar-button:focus-visible, .loss-button:focus-visible { outline: 2px solid #0f766e; outline-offset: -2px; }
+.score-bar-display span { box-sizing: border-box; flex: 0 0 var(--score-label-width); padding-left: 8px; }
 .scores-status {
   position: absolute;
   top: 50%;
@@ -283,26 +231,7 @@ watch([scroller, sentinel, shouldLoad], ([root, target, active], _, onCleanup) =
   white-space: nowrap;
 }
 .scores-status.is-pending { color: #855b14; }
-.student-losses { margin-top: 12px; border-top: 1px solid #e1e9e7; padding-top: 14px; }
-.student-losses h4 { color: #536a72; font-size: 13px; font-weight: 600; margin: 10px 0 6px; }
-.student-total, .loss-total { font-variant-numeric: tabular-nums; color: #294b47; }
-.losses-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.loss-button {
-  display: grid; grid-template-columns: 5em minmax(16px, 1fr) 6.6em 6em;
-  align-items: center; gap: 6px 12px; text-align: left; width: 100%;
-  border: 1px solid #dce8e4; border-radius: 6px; background: #f8fbfa; color: #315c57;
-  padding: 8px 10px; font: inherit; font-size: 13px; cursor: pointer;
-}
-.loss-button:hover { background: #edf7f5; border-color: #a7ccc3; }
-.loss-track { height: 7px; border-radius: 4px; background: #e4eeeb; overflow: hidden; }
-.loss-track i { display: block; height: 100%; border-radius: inherit; background: #278379; }
-.loss-score { color: #546c74; font-variant-numeric: tabular-nums; }
-.loss-score, .loss-total { text-align: right; }
 @media (max-width: 1060px) {
   .scores-comparison.has-distribution { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-width: 640px) {
-  .loss-button { grid-template-columns: 4em minmax(0, 1fr) auto; gap: 4px 8px; }
-  .loss-track { grid-row: 2; grid-column: 1 / -1; }
 }
 </style>

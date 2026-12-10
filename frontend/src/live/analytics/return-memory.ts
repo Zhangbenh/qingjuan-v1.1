@@ -22,7 +22,7 @@ export interface AnalysisReturnMemory {
 }
 interface KeyValueStore { getItem(key: string): string | null; setItem(key: string, value: string): void }
 
-const origins = new Set<AnalysisReturnOrigin>(["scores", "matrix", "dialog", "inspector", "losses"]);
+const origins = new Set<AnalysisReturnOrigin>(["scores", "matrix", "dialog", "inspector"]);
 const finite = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1_000_000;
 const pages = (value: unknown) => typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 40;
 
