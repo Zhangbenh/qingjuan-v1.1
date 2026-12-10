@@ -71,6 +71,7 @@ python3 database/manage.py test
 - `007_question_drafts_recognition`建立图片识题任务，扩展questions草稿、来源及首次确认字段；草稿可不完整，正式题、卷内副本和历史答案继续受完整校验保护。未确认草稿不能组卷。
 - `011_teacher_close_submission`允许服务器将教师提前收取的未到期答卷标为`teacher_close`，记录发起收卷时间。到期答卷仍标为`timeout`，迁移不更新已有答卷。
 - `012_task_recipient_mode`为tasks增加`recipient_mode`，取值`class`或`students`，默认`class`。旧任务不回填名单，发布后该列不可修改。
+- `013_question_explanation`为questions增加可选`explanation`，`text NOT NULL DEFAULT ''`，最长10000字符。旧题保持空串。该列不加入题目校验必填键。
 - 已发布试卷、历史作答及仍被引用的图片，通过约束与契约保护，日常操作使用归档。
 
 ## 备份

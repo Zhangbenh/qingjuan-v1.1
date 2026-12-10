@@ -341,21 +341,43 @@ def check_existing(conn, media_root, plan, *, lock):
     return "complete"
 
 
+def _has_explanation_column(conn):
+    return (
+        conn.execute(
+            """SELECT 1 FROM information_schema.columns
+            WHERE table_schema='public' AND table_name='questions' AND column_name='explanation'"""
+        ).fetchone()
+        is not None
+    )
+
+
 def insert_question(conn, item, teacher_id):
-    """Parameterized insertion with a predetermined ID; intentionally never UPDATE."""
+    """Parameterized insertion with a predetermined ID; intentionally never UPDATE.
+
+    content_values always yields explanation between rubric and knowledge_tags.
+    Migration 013 adds that column with default ''. This tool still reproduces a
+    pre-013 import, so the historical column list is used until the column exists.
+    """
     content = item.model.content.model_dump(mode="json")
     authorize_references(conn, teacher_id, content)
-    return conn.execute(
-        """INSERT INTO public.questions(id,question_type,subject,stem,options,blank_count,
+    values = question_repository.content_values(to_database(content))
+    if _has_explanation_column(conn):
+        statement = """INSERT INTO public.questions(id,question_type,subject,stem,options,blank_count,
+        reference_answer,rubric,explanation,knowledge_tags,default_score,created_by)
+        VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id"""
+        parameters = (item.question_id, *values, item.model.defaultScore, teacher_id)
+    else:
+        statement = """INSERT INTO public.questions(id,question_type,subject,stem,options,blank_count,
         reference_answer,rubric,knowledge_tags,default_score,created_by)
-        VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
-        (
+        VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id"""
+        parameters = (
             item.question_id,
-            *question_repository.content_values(to_database(content)),
+            *values[:7],
+            values[8],
             item.model.defaultScore,
             teacher_id,
-        ),
-    ).fetchone()
+        )
+    return conn.execute(statement, parameters).fetchone()
 
 
 def atomic_report(path, report):

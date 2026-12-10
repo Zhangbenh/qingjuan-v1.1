@@ -3242,7 +3242,7 @@
       "post": {
         "operationId": "A15",
         "summary": "创建试卷草稿",
-        "description": "创建教师由当前身份确定，允许空草稿。整卷最多999题及2 MiB JSON，同一事务保存父卷和全部卷内项，成功返回完整paper和所有新项itemIdMap。新sourceQuestionId可为空；非空须为本人、同学科且active的真实题库记录。图片引用由服务器核对本人上传及该来源题实际图片，不能借一般读取权授权。来源归档返回409 STATE_CONFLICT，来源不可访问404，跨学科或非法引用422 INVALID_QUESTION。 知识归属只接受knowledgePointIds；先锁对象并检查编辑令牌，再锁点及祖先校验。返回knowledgeGroups和独立knowledgeTags仅为只读展示。题库关联按差异更新；卷内只写冻结快照，不改题库。新增项可填写卷内解题解析 explanation，省略时视为空。",
+        "description": "创建教师由当前身份确定，允许空草稿。整卷最多999题及2 MiB JSON，同一事务保存父卷和全部卷内项，成功返回完整paper和所有新项itemIdMap。新sourceQuestionId可为空；非空须为本人、同学科且active的真实题库记录。图片引用由服务器核对本人上传及该来源题实际图片，不能借一般读取权授权。来源归档返回409 STATE_CONFLICT，来源不可访问404，跨学科或非法引用422 INVALID_QUESTION。 知识归属只接受knowledgePointIds；先锁对象并检查编辑令牌，再锁点及祖先校验。返回knowledgeGroups和独立knowledgeTags仅为只读展示。题库关联按差异更新；卷内只写冻结快照，不改题库。新增项可填写卷内解题解析 explanation，省略时视为空。来源题目含非空白解析时采用题目解析并返回 explanationFromQuestion，卷上另写的解析不进入快照；未改写快照的保存保留已冻结解析。",
         "tags": [
           "试卷"
         ],
@@ -3422,7 +3422,7 @@
       "put": {
         "operationId": "A16",
         "summary": "完整保存试卷草稿",
-        "description": "仅创建教师。先锁父卷，校验原样expectedUpdatedAt，再检查draft状态；旧令牌UPDATE_CONFLICT，非草稿PAPER_LOCKED。整卷替换、遗漏旧项即删除；最多999题及2 MiB，不能分批替代整卷保存。现有项须属于本卷，sourceQuestionId不可重绑；新增项null正式编号并附唯一clientItemKey。新来源须本人同科active；旧来源后续修改或归档不阻止保存，不回源覆盖卷内快照。图片授权取自本人上传、服务器核验该项真实来源及本卷锁定旧快照，不能信客户端旧图片集合。父卷和所有增删内容顺序分值一起提交，失败全回滚；仅子项变化亦推进父时间，整卷无变化不推进。正常重排延迟题序唯一约束；更换学科时先删除旧项、修改父卷、重建请求项，保留现有项编号和创建时间、变化项更新时间严格递增。成功必须同时采用paper、itemIdMap与updatedAt。 知识归属只接受knowledgePointIds；先锁对象并检查编辑令牌，再锁点及祖先校验。返回knowledgeGroups和独立knowledgeTags仅为只读展示。题库关联按差异更新；卷内只写冻结快照，不改题库。已有项省略 explanation 时保留原解析，传空字符串清除。新增项省略时视为空。",
+        "description": "仅创建教师。先锁父卷，校验原样expectedUpdatedAt，再检查draft状态；旧令牌UPDATE_CONFLICT，非草稿PAPER_LOCKED。整卷替换、遗漏旧项即删除；最多999题及2 MiB，不能分批替代整卷保存。现有项须属于本卷，sourceQuestionId不可重绑；新增项null正式编号并附唯一clientItemKey。新来源须本人同科active；旧来源后续修改或归档不阻止保存，不回源覆盖卷内快照。图片授权取自本人上传、服务器核验该项真实来源及本卷锁定旧快照，不能信客户端旧图片集合。父卷和所有增删内容顺序分值一起提交，失败全回滚；仅子项变化亦推进父时间，整卷无变化不推进。正常重排延迟题序唯一约束；更换学科时先删除旧项、修改父卷、重建请求项，保留现有项编号和创建时间、变化项更新时间严格递增。成功必须同时采用paper、itemIdMap与updatedAt。 知识归属只接受knowledgePointIds；先锁对象并检查编辑令牌，再锁点及祖先校验。返回knowledgeGroups和独立knowledgeTags仅为只读展示。题库关联按差异更新；卷内只写冻结快照，不改题库。已有项省略 explanation 时保留原解析，传空字符串清除。新增项省略时视为空。来源题目含非空白解析时采用题目解析并返回 explanationFromQuestion，卷上另写的解析不进入快照；未改写快照的保存保留已冻结解析。",
         "tags": [
           "试卷"
         ],
@@ -8763,6 +8763,12 @@
             "uniqueItems": true,
             "readOnly": true,
             "description": "服务器按四层生成的独立名称列表；同名仅兼容显示去重，不用于保存、筛选或统计。无空白，不拼接路径，不设旧的20标签总数上限。"
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000,
+            "description": "可选解题解析。仅在非空时返回，不参与题目必填校验和内容哈希。"
           }
         },
         "required": [
@@ -8849,6 +8855,12 @@
             "uniqueItems": true,
             "readOnly": true,
             "description": "服务器按四层生成的独立名称列表；同名仅兼容显示去重，不用于保存、筛选或统计。无空白，不拼接路径，不设旧的20标签总数上限。"
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000,
+            "description": "可选解题解析。仅在非空时返回，不参与题目必填校验和内容哈希。"
           }
         },
         "required": [
@@ -8930,6 +8942,12 @@
             "uniqueItems": true,
             "readOnly": true,
             "description": "服务器按四层生成的独立名称列表；同名仅兼容显示去重，不用于保存、筛选或统计。无空白，不拼接路径，不设旧的20标签总数上限。"
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000,
+            "description": "可选解题解析。仅在非空时返回，不参与题目必填校验和内容哈希。"
           }
         },
         "required": [
@@ -9015,6 +9033,12 @@
             "uniqueItems": true,
             "readOnly": true,
             "description": "服务器按四层生成的独立名称列表；同名仅兼容显示去重，不用于保存、筛选或统计。无空白，不拼接路径，不设旧的20标签总数上限。"
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000,
+            "description": "可选解题解析。仅在非空时返回，不参与题目必填校验和内容哈希。"
           }
         },
         "required": [
@@ -9094,6 +9118,12 @@
             "uniqueItems": true,
             "readOnly": true,
             "description": "服务器按四层生成的独立名称列表；同名仅兼容显示去重，不用于保存、筛选或统计。无空白，不拼接路径，不设旧的20标签总数上限。"
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000,
+            "description": "可选解题解析。仅在非空时返回，不参与题目必填校验和内容哈希。"
           }
         },
         "required": [
@@ -10042,6 +10072,11 @@
             "minLength": 1,
             "maxLength": 10000,
             "description": "本卷该题面向学生的解题解析。已填写才返回，发布后取冻结内容。"
+          },
+          "explanationFromQuestion": {
+            "type": "boolean",
+            "const": true,
+            "description": "来源题目当前含非空白解析。本项 explanation 是已冻结快照；卷上另写的解析不进入快照。要修改请改题目，并在改写该题快照时重新选定。"
           }
         },
         "required": [
@@ -16150,6 +16185,12 @@
             "maxItems": 20,
             "uniqueItems": true,
             "description": "仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。"
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 10000,
+            "description": "可选解题解析。省略保留原值，空字符串清除。不参与必填校验和内容哈希，也不写入评分说明。"
           }
         },
         "required": [
@@ -16357,6 +16398,12 @@
             "maxItems": 20,
             "uniqueItems": true,
             "description": "仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。"
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 10000,
+            "description": "可选解题解析。省略保留原值，空字符串清除。不参与必填校验和内容哈希，也不写入评分说明。"
           }
         },
         "required": [
@@ -16573,6 +16620,12 @@
             "maxItems": 20,
             "uniqueItems": true,
             "description": "仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。"
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 10000,
+            "description": "可选解题解析。省略保留原值，空字符串清除。不参与必填校验和内容哈希，也不写入评分说明。"
           }
         },
         "required": [
@@ -16783,6 +16836,12 @@
             "maxItems": 20,
             "uniqueItems": true,
             "description": "仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。"
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 10000,
+            "description": "可选解题解析。省略保留原值，空字符串清除。不参与必填校验和内容哈希，也不写入评分说明。"
           }
         },
         "required": [
@@ -16995,6 +17054,12 @@
             "maxItems": 20,
             "uniqueItems": true,
             "description": "仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。"
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 10000,
+            "description": "可选解题解析。省略保留原值，空字符串清除。不参与必填校验和内容哈希，也不写入评分说明。"
           }
         },
         "required": [
@@ -17393,6 +17458,12 @@
             "minItems": 0,
             "maxItems": 20,
             "uniqueItems": true
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 10000,
+            "description": "可选解题解析。省略保留原值，空字符串清除。不参与必填校验和内容哈希，也不写入评分说明。"
           }
         },
         "required": [
@@ -17486,6 +17557,12 @@
             "uniqueItems": true,
             "readOnly": true,
             "description": "服务器按四层生成的独立名称列表；同名仅兼容显示去重，不用于保存、筛选或统计。无空白，不拼接路径，不设旧的20标签总数上限。"
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000,
+            "description": "可选解题解析。仅在非空时返回，不参与题目必填校验和内容哈希。"
           }
         },
         "required": [
@@ -19760,6 +19837,12 @@
             "type": "string",
             "minLength": 0,
             "maxLength": 10000
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 10000,
+            "description": "可选解题解析。省略保留原值，空字符串清除。不参与必填校验和内容哈希，也不写入评分说明。"
           }
         },
         "required": [
@@ -19832,6 +19915,12 @@
             "type": "string",
             "minLength": 0,
             "maxLength": 10000
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 10000,
+            "description": "可选解题解析。省略保留原值，空字符串清除。不参与必填校验和内容哈希，也不写入评分说明。"
           }
         },
         "required": [
@@ -19907,6 +19996,12 @@
             "type": "string",
             "minLength": 0,
             "maxLength": 10000
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 10000,
+            "description": "可选解题解析。省略保留原值，空字符串清除。不参与必填校验和内容哈希，也不写入评分说明。"
           }
         },
         "required": [
@@ -19964,6 +20059,12 @@
             "type": "string",
             "minLength": 0,
             "maxLength": 10000
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 10000,
+            "description": "可选解题解析。省略保留原值，空字符串清除。不参与必填校验和内容哈希，也不写入评分说明。"
           }
         },
         "required": [
@@ -20020,6 +20121,12 @@
             "type": "string",
             "minLength": 0,
             "maxLength": 10000
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 10000,
+            "description": "可选解题解析。省略保留原值，空字符串清除。不参与必填校验和内容哈希，也不写入评分说明。"
           }
         },
         "required": [

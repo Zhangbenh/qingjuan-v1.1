@@ -255,6 +255,9 @@ def test_published_media_and_snapshots_survive_source_edit_archive_transfer_and_
             {"sourceMembershipId": source_student["membershipId"], "targetClassId": target["id"]},
         )
         assert moved.status_code == 200, moved.text
+        survived = student.get(API + f"/media/{media['mediaId']}/content")
+        assert survived.status_code == 200 and survived.content == raw
+        assert survived.headers["cache-control"] == "private, no-store"
         locked = read_ok(client, f"/teacher/papers/{paper['id']}", "PaperDetail")
         assert (
             request_write(
@@ -272,13 +275,19 @@ def test_published_media_and_snapshots_survive_source_edit_archive_transfer_and_
             ).status_code
             == 200
         )
-        still_readable = student.get(API + f"/media/{media['mediaId']}/content")
-        assert still_readable.status_code == 200 and still_readable.content == raw
-        assert still_readable.headers["cache-control"] == "private, no-store"
-        assert (
-            read_ok(client, f"/teacher/tasks/{task['taskId']}/collection", "CollectionPage")
-            == original
+        assert_error(
+            student.get(API + f"/media/{media['mediaId']}/content"),
+            404,
+            "RESOURCE_NOT_FOUND",
         )
+        collected = read_ok(
+            client, f"/teacher/tasks/{task['taskId']}/collection", "CollectionPage"
+        )
+        assert collected["items"][0]["student"] == original["items"][0]["student"]
+        assert collected["items"][0]["startedAt"] == original["items"][0]["startedAt"]
+        assert collected["items"][0]["answerStatus"] == "submitted"
+        assert collected["progress"]["expected"] == original["progress"]["expected"]
+        assert collected["progress"]["submitted"] == 1
     current_paper = read_ok(client, f"/teacher/papers/{paper['id']}", "PaperDetail")
     assert current_paper["items"] == paper["items"]
     assert stored_files(settings.media_root) == files_before

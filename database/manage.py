@@ -494,14 +494,57 @@ def test() -> None:
                 raise RuntimeError(f"Import matching upgrade changed historic fields or timestamps: {table}")
         print("PASS 010 preserves all historic business/session records and timestamps", flush=True)
         for path in test_files:
-            if path.stem < "010_question_import_matching":
+            if path.stem < "010_question_import_matching" or path.stem >= "013_question_explanation":
                 continue
             print(f"Running {path.name}", flush=True)
             sql(path.read_text(), name)
         verify_app_login(name)
         # Re-running migrate must not broaden append-only receipt privileges or
-        # replay an already applied schema change.
+        # replay an already applied schema change. 013 only adds an empty column.
+        def relation_columns(table):
+            if table not in {"questions", "paper_items"}:
+                raise RuntimeError("Unexpected explanation verification table")
+            columns = sql(
+                "SELECT column_name FROM information_schema.columns "
+                f"WHERE table_schema='public' AND table_name='{table}' ORDER BY ordinal_position;",
+                name,
+                capture=True,
+            ).splitlines()
+            if not columns or any(not re.fullmatch(r"[a-z_]+", column) for column in columns):
+                raise RuntimeError(f"Unexpected columns for {table}")
+            return columns
+
+        def relation_snapshot(table, columns):
+            listed = ", ".join(columns)
+            return sql(
+                "SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id::text),'[]') "
+                f"FROM (SELECT {listed} FROM public.{table}) t;",
+                name,
+                capture=True,
+            )
+
+        question_columns = relation_columns("questions")
+        item_columns = relation_columns("paper_items")
+        before_questions = relation_snapshot("questions", question_columns)
+        before_items = relation_snapshot("paper_items", item_columns)
         migrate(name)
+        if relation_snapshot("questions", question_columns) != before_questions:
+            raise RuntimeError("Question explanation upgrade rewrote historic question rows")
+        if relation_snapshot("paper_items", item_columns) != before_items:
+            raise RuntimeError("Question explanation upgrade rewrote paper snapshots")
+        blank = sql(
+            "SELECT count(*) FROM public.questions WHERE explanation IS DISTINCT FROM '';",
+            name,
+            capture=True,
+        ).strip()
+        if blank != "0":
+            raise RuntimeError("Question explanation upgrade backfilled historic questions")
+        print("PASS 013 adds an empty explanation without rewriting historic questions or snapshots", flush=True)
+        for path in test_files:
+            if path.stem < "013_question_explanation":
+                continue
+            print(f"Running {path.name}", flush=True)
+            sql(path.read_text(), name)
         verify_app_login(name)
         import importlib.util
         concurrency_path = BASE / "concurrency_checks.py"

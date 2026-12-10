@@ -244,7 +244,8 @@ export function usePaperEditor() {
   function finishItemEdit(): boolean {
     const item = editingItem.value, target = editTarget?.item;
     if (!item || !target || !currentItemEdit(item) || !canEditPaper()) return false;
-    itemEditError.value = validateScoreText(item.scoreInput).replace("默认分值", "本卷分值") || validatePaperItemExplanation(item.explanation) || validateQuestion(
+    const questionOwnsExplanation = Boolean(item.explanationFromQuestion || item.question.content.explanation?.trim());
+    itemEditError.value = validateScoreText(item.scoreInput).replace("默认分值", "本卷分值") || (questionOwnsExplanation ? "" : validatePaperItemExplanation(item.explanation)) || validateQuestion(
       { content: item.question.content, defaultScore: Number(item.scoreInput) },
       assets.value,
       true,
@@ -259,7 +260,8 @@ export function usePaperEditor() {
     }
     target.question = clone({ ...item.question, defaultScore: Number(item.scoreInput) });
     target.scoreInput = item.scoreInput;
-    target.explanation = item.explanation;
+    target.explanation = questionOwnsExplanation ? undefined : item.explanation;
+    target.explanationFromQuestion = questionOwnsExplanation ? true : undefined;
     cancelItemEdit();
     return true;
   }

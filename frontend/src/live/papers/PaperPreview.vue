@@ -20,7 +20,7 @@ watch(() => props.active, (active) => { if (active === false) references.value =
     <section v-for="(item, index) in visibleItems" :key="item.key" class="paper-preview-item">
       <h3>第{{ (currentPage - 1) * 10 + index + 1 }}题 · {{ item.scoreInput }}分</h3>
       <QuestionPreview :question="item.question" :assets="assets" :score-text="item.scoreInput" :show-reference="references" lazy-images />
-      <section v-if="references && item.explanation?.trim()" class="paper-preview-explanation">
+      <section v-if="references && !item.question.content.explanation?.trim() && item.explanation?.trim()" class="paper-preview-explanation">
         <h3>解题解析</h3>
         <p>{{ item.explanation }}</p>
       </section>

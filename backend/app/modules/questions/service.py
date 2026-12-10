@@ -25,9 +25,13 @@ def allowed_actions(status):
 
 
 def detail(record):
+    content = to_public(record)
+    explanation = record.get("explanation") or ""
+    if explanation:
+        content["explanation"] = explanation
     result = {
         "id": str(record["id"]),
-        "content": to_public(record),
+        "content": content,
         "defaultScore": None if record["default_score"] is None else float(record["default_score"]),
         "status": record["status"],
         "createdBy": str(record["created_by"]),
@@ -270,8 +274,26 @@ class QuestionService:
                 conn, content["knowledgePointIds"], content["subject"], previous
             )
             record["knowledge_projection"] = projection
-            old_content = writable(to_public(knowledge.attach(conn, [record])[0]))
-            changed = old_content != content or record["default_score"] != model.defaultScore
+            old_content = {
+                key: value
+                for key, value in writable(
+                    to_public(knowledge.attach(conn, [record])[0])
+                ).items()
+                if key != "explanation"
+            }
+            content_for_compare = {
+                key: value for key, value in content.items() if key != "explanation"
+            }
+            kept_explanation = (
+                content["explanation"]
+                if "explanation" in model.content.model_fields_set
+                else record["explanation"]
+            )
+            explanation_changed = kept_explanation != record["explanation"]
+            changed = (
+                old_content != content_for_compare
+                or record["default_score"] != model.defaultScore
+            )
             quality_changed = False
             if is_draft and item is not None and not self.auth.settings.recognition_archived:
                 old_quality = quality_state.project(
@@ -308,7 +330,7 @@ class QuestionService:
                 if quality_changed:
                     item["quality"] = new_quality
                     recognitions.update_items(conn, job["id"], job["items"])
-            if not changed and not quality_changed:
+            if not changed and not explanation_changed and not quality_changed:
                 return question_detail(
                     conn,
                     record,
@@ -318,11 +340,13 @@ class QuestionService:
                     and bool(self.auth.settings.matching_api_key),
                 )
             if {key: value for key, value in old_content.items() if key != "knowledgePointIds"} != {
-                key: value for key, value in content.items() if key != "knowledgePointIds"
-            } or record["default_score"] != model.defaultScore:
-                repository.update_question(
-                    conn, question_id, to_database(content), model.defaultScore
-                )
+                key: value
+                for key, value in content_for_compare.items()
+                if key != "knowledgePointIds"
+            } or record["default_score"] != model.defaultScore or explanation_changed:
+                stored = to_database(content_for_compare)
+                stored["explanation"] = kept_explanation
+                repository.update_question(conn, question_id, stored, model.defaultScore)
             elif quality_changed:
                 repository.touch_question(conn, question_id)
             knowledge.replace_links(

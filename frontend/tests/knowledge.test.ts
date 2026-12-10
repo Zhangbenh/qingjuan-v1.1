@@ -23,7 +23,11 @@ describe("标准知识点的身份、层次和写入边界", () => {
     const q = question(); const body = serialize(q);
     expect(body.content.knowledgePointIds).toEqual([uuid(4)]); expect(body.content).not.toHaveProperty("knowledgeGroups"); expect(body.content).not.toHaveProperty("knowledgeTags");
     const paper = { title: "试卷", subject: "科学", description: "", items: [itemFromQuestion(q, "one")] };
-    expect(serializePaper(paper).items[0]!.content).toEqual(body.content);
+    const paperContent = { ...body.content };
+    delete paperContent.explanation;
+    expect(body.content.explanation).toBe("");
+    expect(serializePaper(paper).items[0]!.content).toEqual(paperContent);
+    expect(serializePaper(paper).items[0]).not.toHaveProperty("explanation");
   });
   it("具体点必填且1—20个，拒绝重复、未知格式与超量；显示标签数量不限制", () => {
     const q = question(); q.content.knowledgeTags = Array.from({ length: 80 }, (_, i) => `标签${i}`); expect(validateQuestion(q)).toBe("");

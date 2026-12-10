@@ -27,6 +27,7 @@ export function draftFromPaper(record: PaperDetail, keyById: Map<string, string>
       scoreInput: String(item.score),
       legacyKnowledge: item.content.knowledgePointIds.length === 0,
       explanation: item.explanation,
+      ...(item.explanationFromQuestion ? { explanationFromQuestion: true } : {}),
     })),
   };
 }
@@ -40,11 +41,14 @@ export function serializePaper(draft: PaperDraft): PaperBody {
     title: draft.title.trim(), subject: draft.subject.trim(), description: draft.description,
     items: draft.items.map((item, index) => {
       const score = Number(item.scoreInput);
+      const content = serialize({ content: item.question.content, defaultScore: score }).content;
+      delete content.explanation;
+      const questionOwnsExplanation = Boolean(item.explanationFromQuestion || item.question.content.explanation?.trim());
       return {
         ...(item.paperItemId ? { paperItemId: item.paperItemId } : { paperItemId: null, clientItemKey: item.key }),
         sourceQuestionId: item.sourceQuestionId, order: index + 1, score,
-        content: serialize({ content: item.question.content, defaultScore: score }).content,
-        ...(item.explanation === undefined ? {} : { explanation: item.explanation }),
+        content,
+        ...(questionOwnsExplanation || item.explanation === undefined ? {} : { explanation: item.explanation }),
       };
     }),
   };

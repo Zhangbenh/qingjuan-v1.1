@@ -42,6 +42,7 @@ class CommonContent(StrictModel):
     subject: str = Field(min_length=1, max_length=64)
     stem: Blocks
     rubric: str = Field(max_length=10000)
+    explanation: str = Field(default="", max_length=10000)
     knowledgePointIds: list[Annotated[UUID, Field(strict=False)]] = Field(
         min_length=1, max_length=20
     )

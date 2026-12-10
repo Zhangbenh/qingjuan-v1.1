@@ -48,7 +48,7 @@ def _db_blocks(blocks):
 
 
 def to_database(content):
-    return {
+    result = {
         "question_type": content["questionType"],
         "subject": content["subject"],
         "stem": _db_blocks(content["stem"]),
@@ -61,6 +61,9 @@ def to_database(content):
         "rubric": content["rubric"],
         "knowledge_tags": content.get("knowledgeTags", []),
     }
+    if "explanation" in content:
+        result["explanation"] = content["explanation"]
+    return result
 
 
 def _api_blocks(blocks):
