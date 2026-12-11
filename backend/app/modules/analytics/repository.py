@@ -168,7 +168,7 @@ def respondents(conn, actor_id, task_id, paper_item_id, filters):
         ), criteria AS (
           SELECT %s::text AS response_group,%s::text AS option_id
         ), matched AS (
-          SELECT s.id,s.student_name_snapshot,s.student_number_snapshot,
+          SELECT s.id,s.student_id,s.student_name_snapshot,s.student_number_snapshot,
             s.class_id,s.class_name_snapshot
           FROM scoped s
           JOIN public.answer_records a ON a.task_student_id=s.id
@@ -193,7 +193,7 @@ def respondents(conn, actor_id, task_id, paper_item_id, filters):
           statement_timestamp() AS as_of,
           (SELECT count(*) FROM matched) AS total,
           coalesce((SELECT jsonb_agg(jsonb_build_object(
-            'taskStudentId',id,'name',student_name_snapshot,'number',student_number_snapshot,
+            'taskStudentId',id,'studentId',student_id,'name',student_name_snapshot,'number',student_number_snapshot,
             'classId',class_id,'className',class_name_snapshot)
             ORDER BY class_name_snapshot COLLATE "C",student_number_snapshot COLLATE "C",id
           ) FROM page),'[]'::jsonb) AS students""",

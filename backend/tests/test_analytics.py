@@ -283,7 +283,10 @@ def test_respondents_option_membership_and_frozen_scope_paginate_before_returnin
     names = {
         row["student"]["studentId"]: {
             "taskStudentId": row["taskStudentId"],
-            **{key: row["student"][key] for key in ["name", "number", "classId", "className"]},
+            **{
+                key: row["student"][key]
+                for key in ["studentId", "name", "number", "classId", "className"]
+            },
         }
         for row in read(client, task, "results")["items"]
     }

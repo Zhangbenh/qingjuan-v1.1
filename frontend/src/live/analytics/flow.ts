@@ -226,6 +226,7 @@ export function useAnalytics() {
 
     return {
       data, currentOrder, hasMore, loading, moreError, refreshError, clear, readPage, refresh, pageFor, pageAt,
+      loadedPages: computed(() => pages.value.has(1) ? nextPage.value - 1 : 0),
       loadingMore: computed(() => requests.has(nextPage.value)),
       pageLoading: (page: number) => requests.has(page) || !!refreshing.value && !pageAt(page),
       pageError: (page: number) => errors.get(page) ?? (pageAt(page) ? "" : refreshError.value),
@@ -390,8 +391,8 @@ export function useAnalytics() {
   });
   return {
     task, location, overview, results, details: details.data, sortedQuestions,
-    scoresCurrent: scores.currentOrder, scoresHasMore: scores.hasMore, scoresLoading: scores.loadingMore, scoreError: scores.moreError, loadMoreScores: scores.loadMore,
-    detailsCurrent: details.currentOrder, detailsHasMore: details.hasMore, detailLoading: details.loadingMore, detailError: computed(() => details.refreshError.value || details.moreError.value), loadMoreDetails: details.loadMore,
+    scoresCurrent: scores.currentOrder, scoresHasMore: scores.hasMore, scoresLoading: scores.loadingMore, scoreError: scores.moreError, loadMoreScores: scores.loadMore, loadedScorePages: scores.loadedPages,
+    detailsCurrent: details.currentOrder, detailsHasMore: details.hasMore, detailLoading: details.loadingMore, detailError: computed(() => details.refreshError.value || details.moreError.value), loadMoreDetails: details.loadMore, loadedDetailPages: details.loadedPages,
     answer, paper, loading, failures, inspectionTarget, inspectionLoading, inspectionError, answerLoading, answerError, paperLoading, paperError,
     selection, load, retryInspection, loadPaper, navigate, changeClass, openAnswer, gradingTarget,
   };

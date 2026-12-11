@@ -11,6 +11,7 @@ import { timeToken } from "../tasks/model";
 import type { TaskDetail } from "../tasks/types";
 import { useAnalyticsApi } from "./api";
 import { invalidAnalysis } from "./model";
+import StudentNameLink from "./StudentNameLink.vue";
 import type { QuestionAnalysis, QuestionRespondentFilters, QuestionRespondentSelection, QuestionRespondentsPage } from "./types";
 
 const open = defineModel<boolean>({ required: true });
@@ -86,7 +87,7 @@ function validRespondents(result: QuestionRespondentsPage, task: TaskDetail, que
   const expected = classes.reduce((count, group) => count + group.expected, 0);
   const pageCount = Math.max(0, Math.min(filters.pageSize, result.total - (filters.page - 1) * filters.pageSize));
   return classes.length > 0 && result.total <= expected && result.items.length === pageCount &&
-    result.items.every(item => item && validId(item.taskStudentId) && typeof item.name === "string" && item.name.trim() &&
+    result.items.every(item => item && validId(item.taskStudentId) && validId(item.studentId) && typeof item.name === "string" && item.name.trim() &&
       typeof item.number === "string" && item.number.trim() &&
       classes.some(group => group.classId === item.classId && group.name === item.className)) &&
     new Set(result.items.map(item => item.taskStudentId)).size === result.items.length;
@@ -233,7 +234,7 @@ watch(() => props.question?.paperItemId, () => {
                   <thead><tr><th scope="col">姓名</th><th scope="col">学号</th><th v-if="!classId" scope="col">班级</th></tr></thead>
                   <tbody>
                     <tr v-for="student in respondents.items" :key="student.taskStudentId">
-                      <td>{{ student.name }}</td><td>{{ student.number }}</td><td v-if="!classId">{{ student.className }}</td>
+                      <td><StudentNameLink :student-id="student.studentId" :task-student-id="student.taskStudentId" origin="dialog">{{ student.name }}</StudentNameLink></td><td>{{ student.number }}</td><td v-if="!classId">{{ student.className }}</td>
                     </tr>
                   </tbody>
                 </table>

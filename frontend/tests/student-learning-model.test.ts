@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analysisLocation, analysisQuery, analysisRequest, beijingDay, dateRange, defaultRange, rangeDays, scopeError, studentFilters } from "../src/live/learning/students/location";
+import { analysisLocation, analysisQuery, analysisRequest, beijingDay, dateRange, defaultRange, paperTitleParam, rangeCoveringPublication, rangeDays, scopeError, studentFilters } from "../src/live/learning/students/location";
 import { assertStudentAnalysis, assertStudentPage, trendTasks } from "../src/live/learning/students/model";
 import { answerReviewStatus, isReviewLoss } from "../src/live/learning/students/answer-review";
 import { filters, knowledgeResults, learningTask, studentAnalysis, studentId, studentPage, time, uuid } from "./student-learning-support";
@@ -33,6 +33,21 @@ describe("学生分析的时间与网址契约", () => {
       expect(analysisRequest(location)).toEqual(filters);
     }
     for (const knowledgeView of ["book", "other", "", ["lesson", "point"]]) expect(analysisLocation({ knowledgeView }, time).knowledgeView).toBe("unit");
+  });
+  it("试卷来源只保留合法分析地址和标题，发布时间超出近90天时把范围扩到那一天", () => {
+    const taskId = uuid(77);
+    const paperReturn = `/live/teacher/tasks/${taskId}/analysis?scoreSort=score_desc&classId=${uuid(30)}`;
+    const location = analysisLocation({ ...analysisQuery({ ...filters, knowledgeView: "unit", knowledgePage: 1 }), paperReturn, paperTitle: " 期中卷 " }, time);
+    expect(location.paperReturn).toBe(`/live/teacher/tasks/${taskId}/analysis?classId=${uuid(30)}&scoreSort=score_desc`);
+    expect(location.paperTitle).toBe("期中卷");
+    expect(analysisRequest(location)).toEqual(filters);
+    expect(analysisQuery(location).paperReturn).toBe(location.paperReturn);
+    expect(analysisLocation({ paperReturn: "https://example.com/live/teacher/tasks/" + taskId + "/analysis", paperTitle: "卷" }, time).paperReturn).toBeUndefined();
+    expect(paperTitleParam("")).toBeUndefined();
+    expect(paperTitleParam("题".repeat(201))).toBeUndefined();
+    const widened = rangeCoveringPublication("2026-01-15T02:00:00Z", "2026-11-16T16:00:00.000Z");
+    expect(beijingDay(widened.from)).toBe("2026-01-15");
+    expect(rangeCoveringPublication("2026-11-01T02:00:00Z", "2026-11-16T16:00:00.000Z")).toEqual(defaultRange("2026-11-16T16:00:00.000Z"));
   });
 });
 describe("答卷题号状态与失分筛选", () => {

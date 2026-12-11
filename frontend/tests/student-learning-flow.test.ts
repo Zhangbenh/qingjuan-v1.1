@@ -6,8 +6,8 @@ import { studentListTarget } from "../src/live/learning/students/selection-memor
 import { analysisQuery } from "../src/live/learning/students/location";
 import type { LearningStudentClassPage, StudentKnowledgePerformance } from "../src/live/learning/students/types";
 import { filters, knowledgeResults, studentAnalysis, studentId, studentPage, submission, task, teacherAnswer, time, uuid } from "./student-learning-support";
-const ctx = vi.hoisted(() => ({ route: {} as any, session: {} as any, api: {} as any, tasks: {} as any, grading: {} as any, replace: vi.fn(), resolve: vi.fn() }));
-vi.mock("vue-router", () => ({ useRoute: () => ctx.route, useRouter: () => ({ replace: ctx.replace, resolve: ctx.resolve }) }));
+const ctx = vi.hoisted(() => ({ route: {} as any, session: {} as any, api: {} as any, tasks: {} as any, grading: {} as any, replace: vi.fn(), resolve: vi.fn(), push: vi.fn() }));
+vi.mock("vue-router", () => ({ useRoute: () => ctx.route, useRouter: () => ({ replace: ctx.replace, resolve: ctx.resolve, push: ctx.push }) }));
 vi.mock("../src/live/session", () => ({ useLiveSession: () => ctx.session }));
 vi.mock("../src/live/learning/students/api", () => ({ useStudentLearningApi: () => ctx.api }));
 vi.mock("../src/live/tasks/api", () => ({ useTaskApi: () => ctx.tasks }));
@@ -33,6 +33,7 @@ beforeEach(() => {
   ctx.tasks = { get: vi.fn().mockImplementation(async () => task()) };
   ctx.grading = { submission: vi.fn().mockImplementation(async () => submission()), answer: vi.fn().mockImplementation(async () => ({ ...teacherAnswer(), explanation: "冻存在试卷的解析" })), draft: vi.fn(), discard: vi.fn(), confirm: vi.fn() };
   ctx.replace.mockReset().mockImplementation(async ({ query }) => { ctx.route.query = query; });
+  ctx.push.mockReset();
   ctx.resolve.mockReset().mockImplementation(({ path, query }) => ({ fullPath: `${path}?${new URLSearchParams(query)}` }));
 });
 afterEach(() => { scope.stop(); vi.restoreAllMocks(); });
@@ -201,6 +202,28 @@ it("明细翻页加载时保留近期成绩，并阻止打开旧页答卷", asyn
   await flush();
   expect(f.taskPageMatches.value).toBe(true);
   expect(f.trend.value).toEqual(oldPage.recent.items);
+});
+it("从试卷分析进入时保留返回地址，切同班学生和阅卷回链都不丢掉这张卷", async () => {
+  const paperTask = uuid(20);
+  const paperReturn = `/live/teacher/tasks/${paperTask}/analysis?scoreSort=score_asc`;
+  ctx.route.query = { ...ctx.route.query, paperReturn, paperTitle: "期中科学卷" };
+  const f = scope.run(useStudentAnalysis)!;
+  await flush();
+  expect(f.paperReturn.value).toBe(paperReturn);
+  expect(f.paperTitle.value).toBe("期中科学卷");
+  expect(ctx.api.analysis.mock.calls[0]![1]).not.toHaveProperty("paperReturn");
+  expect(ctx.api.analysis.mock.calls[0]![1]).not.toHaveProperty("paperTitle");
+  await f.switchStudent(uuid(901));
+  expect(ctx.push).toHaveBeenCalledWith(expect.objectContaining({
+    path: `/live/teacher/learning/students/${uuid(901)}`,
+    query: expect.objectContaining({ paperReturn, paperTitle: "期中科学卷", subject: "科学", page: "1" }),
+  }));
+  const target = f.gradingTarget();
+  expect(target).toBeNull();
+  await f.openSubmission(f.data.value!.items[0]!);
+  await flush();
+  expect(f.gradingTarget()?.query.studentAnalysisReturn).toContain("paperReturn=");
+  expect(f.gradingTarget()?.query.studentAnalysisReturn).toContain("paperTitle=");
 });
 it("学生选择列表通过已应用范围保留返回位置，换人或学习区代次变化不恢复旧筛选", async () => {
   ctx.route.query = { keyword: "001", classId: uuid(30), subject: "数学", page: "1", pageSize: "50" }; const f = scope.run(useStudentList)!; await flush();

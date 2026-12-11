@@ -11,8 +11,12 @@ import StudentAnswerInspector from "./StudentAnswerInspector.vue";
 import StudentClassSwitcher from "./StudentClassSwitcher.vue";
 import StudentPointAnswerDrawer from "./StudentPointAnswerDrawer.vue";
 import { ancestorNames } from "./knowledge-performance";
-import type { LearningClass, StudentPointAnswerMode, StudentPointAnswerTarget } from "./types";
+import { sourceTaskId } from "../../analytics/student-link";
+import type { LearningClass, StudentLearningTask, StudentPointAnswerMode, StudentPointAnswerTarget } from "./types";
 const f = useStudentAnalysis();
+const sourcePaperId = computed(() => sourceTaskId(f.paperReturn.value));
+function isSourcePaper(id: string) { return !!sourcePaperId.value && id.toLowerCase() === sourcePaperId.value.toLowerCase(); }
+function sourceRowClass({ row }: { row: StudentLearningTask }) { return isSourcePaper(row.taskId) ? "is-source-paper" : ""; }
 const percent = (value: number | null) => value === null ? '—' : `${value}%`;
 const student = computed(() => f.data.value?.student);
 const classroom = computed(() => student.value?.currentClass ?? student.value?.historicalClass);
@@ -73,6 +77,7 @@ watch(
 </script>
 <template>
   <section class="student-analysis" data-testid="live-student-analysis">
+    <router-link v-if="f.paperReturn.value" :to="f.paperReturn.value" class="paper-return" data-testid="return-paper-analysis">← 返回《{{ f.paperTitle.value || '试卷' }}》分析</router-link>
     <header class="profile-bar" data-testid="student-profile-header">
       <div class="profile-identity">
         <router-link :to="f.listTarget.value" class="back-link">← 返回学生选择</router-link>
@@ -116,7 +121,8 @@ watch(
                 <strong data-testid="student-recent-average">{{ percent(f.data.value.recent.averageRate) }}</strong>
                 <span v-if="recentGradedCount">最近 {{ recentGradedCount }} 份已阅的平均得分率</span>
               </div>
-              <LineChart v-if="f.trend.value.length" :items="f.trend.value" />
+              <p v-if="f.trend.value.some(item => isSourcePaper(item.taskId))" class="source-paper-note">图中较大的点是刚查看的试卷。</p>
+              <LineChart v-if="f.trend.value.length" :items="f.trend.value" :active-task-id="sourcePaperId" />
               <p v-else class="overview-empty">{{ f.data.value.stats.pending ? '已交答卷待阅，暂无整卷成绩。' : '此范围暂无完整已阅答卷。' }}</p>
             </el-card>
             <el-card class="review-focus" shadow="never" data-testid="student-review-focus">
@@ -177,6 +183,7 @@ watch(
                   v-loading="f.loading.value"
                   :data="f.data.value.items"
                   row-key="taskId"
+                  :row-class-name="sourceRowClass"
                   :max-height="460"
                   class="task-table"
                   empty-text="此范围暂无任务"
@@ -185,6 +192,7 @@ watch(
                   <el-table-column label="任务">
                     <template #default="{ row }">
                       <strong :data-task-id="row.taskId" :title="row.title" class="task-name">{{ row.title }}</strong>
+                      <span v-if="isSourcePaper(row.taskId)" class="source-paper-tag" data-testid="source-paper-tag">刚查看的试卷</span>
                       <p v-if="row.paperTitle !== row.title" :title="row.paperTitle" class="task-paper">{{ row.paperTitle }}</p>
                       <p class="task-meta task-times">
                         <span :title="`发布时间 ${formatBeijing(row.publishedAt)}`">{{ formatBeijing(row.publishedAt).slice(0, 10) }} · {{ row.student.className }}</span>
@@ -308,6 +316,39 @@ watch(
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
+.paper-return {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid #c7dfd9;
+  border-radius: 6px;
+  background: #f3faf7;
+  color: #0f766e;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.paper-return:hover { background: #e7f5f0; }
+.paper-return:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
+.source-paper-note { margin: 4px 0 0; color: #8a5a00; font-size: 12px; }
+.source-paper-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: #fff3bf;
+  color: #8a5a00;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+  vertical-align: 1px;
+}
+.task-table :deep(.is-source-paper) { --el-table-tr-bg-color: #fff8e8; }
+.task-table :deep(.is-source-paper td) { background: #fff8e8; }
 .back-link {
   color: #0f766e;
   font-size: 13px;

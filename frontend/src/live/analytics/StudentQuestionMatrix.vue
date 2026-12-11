@@ -13,6 +13,7 @@ const props = defineProps<{
   loadError?: string;
   sort?: StudentResultSort;
   inspectDisabled?: boolean;
+  highlightId?: string;
 }>();
 const emit = defineEmits<{ inspect: [row: ResultRow, cell: ResultCell]; "load-more": []; "sort-change": [sort: StudentResultSort] }>();
 const legend = [
@@ -65,6 +66,7 @@ watch([scroller, sentinel, shouldObserve], ([root, target, active], _, onCleanup
       <ol class="matrix-list" role="list">
         <StudentQuestionRow v-for="row in results.items" :key="row.taskStudentId" :row="row"
           :questions="results.questions" :full-score="fullScore" :inspect-disabled="inspectDisabled"
+          :highlighted="highlightId === row.taskStudentId"
           :selected-question-id="selectedStudentId === row.taskStudentId ? selectedQuestionId : undefined"
           @inspect="(student, cell) => emit('inspect', student, cell)" />
       </ol>

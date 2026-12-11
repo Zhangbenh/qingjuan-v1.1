@@ -57,6 +57,8 @@ export function useStudentAnalysis() {
     });
   });
   const listTarget = computed(() => studentListTarget(owner));
+  const paperReturn = computed(() => location.value.paperReturn ?? "");
+  const paperTitle = computed(() => location.value.paperTitle ?? "");
   const inspectorOpen = computed(() => !!location.value.taskId);
 
   watch(() => JSON.stringify([studentId.value, location.value.subject, location.value.from, location.value.to]), key => {
@@ -77,7 +79,7 @@ export function useStudentAnalysis() {
     }
     if (invalid) { data.value = null; loadedKey = ""; clearInspection(); error.value = invalid; loading.value = false; return; }
     const canonical = analysisQuery(location.value);
-    if (["subject", "from", "to", "page", "pageSize", "knowledgeView", "knowledgePage", "knowledgeNode"].some(key => route.query[key] !== canonical[key])) {
+    if (["subject", "from", "to", "page", "pageSize", "knowledgeView", "knowledgePage", "knowledgeNode", "paperReturn", "paperTitle"].some(key => route.query[key] !== canonical[key])) {
       loading.value = false; error.value = "";
       try { await router.replace({ query: canonical }); if (ticket === sequence && sameOwner() && key === JSON.stringify(request.value)) await load(); }
       catch (failure) { if (ticket === sequence && sameOwner()) error.value = liveErrorMessage(failure); }
@@ -97,10 +99,10 @@ export function useStudentAnalysis() {
   function navigate(change: Partial<StudentAnalysisLocation>) { return router.replace({ query: analysisQuery({ ...location.value, ...change }) }); }
   function switchStudent(id: string) {
     if (!sameOwner() || id === studentId.value || scopeError(location.value)) return;
-    const { subject, from, to, pageSize } = location.value;
+    const { subject, from, to, pageSize, paperReturn, paperTitle } = location.value;
     return router.push({
       path: `${studentListPath}/${id}`,
-      query: analysisQuery({ subject, from, to, pageSize, page: 1, knowledgeView: "unit", knowledgePage: 1 }),
+      query: analysisQuery({ subject, from, to, pageSize, page: 1, knowledgeView: "unit", knowledgePage: 1, paperReturn, paperTitle }),
     });
   }
   function selectKnowledge(nodeId: string) {
@@ -160,5 +162,5 @@ export function useStudentAnalysis() {
   watch(() => JSON.stringify([studentId.value, request.value, session.scopeEpoch, session.checking, session.error]), load, { immediate: true });
   watch(() => JSON.stringify([location.value.taskId, location.value.answerId, taskPageMatches.value, data.value?.asOf, session.scopeEpoch, session.checking, session.error]), inspect);
   onScopeDispose(() => { alive = false; clear(); });
-  return { studentId, location, form, data, loading, error, load, search, page, navigate, switchStudent, selectKnowledge, listTarget, trend, reviewFocus, reviewLossPoints, taskPageMatches, knowledgeNode, inspectorOpen, selection, submission, answer, answerLoading, answerError, inspect, openSubmission, closeInspector, chooseAnswer, gradingTarget };
+  return { studentId, location, form, data, loading, error, load, search, page, navigate, switchStudent, selectKnowledge, listTarget, paperReturn, paperTitle, trend, reviewFocus, reviewLossPoints, taskPageMatches, knowledgeNode, inspectorOpen, selection, submission, answer, answerLoading, answerError, inspect, openSubmission, closeInspector, chooseAnswer, gradingTarget };
 }

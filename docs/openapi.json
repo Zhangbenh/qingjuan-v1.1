@@ -20927,6 +20927,10 @@
                 "taskStudentId": {
                   "$ref": "#/components/schemas/UUID"
                 },
+                "studentId": {
+                  "$ref": "#/components/schemas/UUID",
+                  "description": "学生账号编号，用于打开该生的学生分析。姓名与学号仍是发布时快照。"
+                },
                 "name": {
                   "type": "string",
                   "minLength": 1,
@@ -20950,6 +20954,7 @@
               },
               "required": [
                 "taskStudentId",
+                "studentId",
                 "name",
                 "number",
                 "classId",

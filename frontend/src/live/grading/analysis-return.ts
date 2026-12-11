@@ -3,17 +3,7 @@ import { validId } from "../papers/model";
 
 const keys = ["view", "matrixDisplay", "classId", "page", "pageSize", "questionPage", "answerId", "detailPage", "scoreSort", "detailSort", "questionSort", "taskStudentId", "paperItemId"] as const;
 
-// Only a position in this task's analysis can survive grading navigation.
-// It is never a general return URL and cannot carry answer or scoring input.
-export function analysisReturnPath(taskId: string, query: LocationQuery): string | null {
-  const value = query.analysisReturn;
-  if (!validId(taskId) || typeof value !== "string" || value.length > 2048) return null;
-  const path = `/live/teacher/tasks/${taskId}/analysis`;
-  if (value !== path && !value.startsWith(`${path}?`)) return null;
-  let parsed: URL;
-  try { parsed = new URL(value, "http://analysis.invalid"); } catch { return null; }
-  if (parsed.origin !== "http://analysis.invalid" || parsed.pathname !== path || parsed.hash) return null;
-  const params = parsed.searchParams;
+function cleanAnalysisSearch(params: URLSearchParams): URLSearchParams | null {
   if ([...params.keys()].some(key => !keys.includes(key as typeof keys[number])) || keys.some(key => params.getAll(key).length > 1)) return null;
   if (params.has("detailPage") && (params.get("matrixDisplay") !== "table" || !validId(params.get("answerId")))) return null;
   if (params.has("taskStudentId") || params.has("paperItemId")) {
@@ -33,5 +23,30 @@ export function analysisReturnPath(taskId: string, query: LocationQuery): string
   }
   const clean = new URLSearchParams();
   for (const key of keys) { const item = params.get(key); if (item !== null) clean.set(key, item); }
+  return clean;
+}
+
+/** A same-origin analysis location, never a general URL. */
+export function canonicalAnalysisPath(value: string): string | null {
+  if (value.length > 2048) return null;
+  let parsed: URL;
+  try { parsed = new URL(value, "http://analysis.invalid"); } catch { return null; }
+  const taskMatch = /^\/live\/teacher\/tasks\/([^/]+)\/analysis$/.exec(parsed.pathname);
+  if (parsed.origin !== "http://analysis.invalid" || parsed.hash || !taskMatch || !validId(taskMatch[1])) return null;
+  const clean = cleanAnalysisSearch(parsed.searchParams);
+  if (!clean) return null;
+  const path = `/live/teacher/tasks/${taskMatch[1]}/analysis`;
   return `${path}${clean.size ? `?${clean}` : ""}`;
+}
+
+// Only a position in this task's analysis can survive grading navigation.
+// It is never a general return URL and cannot carry answer or scoring input.
+export function analysisReturnPath(taskId: string, query: LocationQuery): string | null {
+  const value = query.analysisReturn;
+  if (!validId(taskId) || typeof value !== "string" || value.length > 2048) return null;
+  const path = `/live/teacher/tasks/${taskId}/analysis`;
+  if (value !== path && !value.startsWith(`${path}?`)) return null;
+  const canonical = canonicalAnalysisPath(value);
+  if (!canonical || (canonical !== path && !canonical.startsWith(`${path}?`))) return null;
+  return canonical;
 }

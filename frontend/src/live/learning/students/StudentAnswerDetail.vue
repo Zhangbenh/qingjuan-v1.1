@@ -6,6 +6,7 @@ import type { TeacherAnswer } from "../../grading/types";
 import BlocksView from "../../questions/BlocksView.vue";
 import { questionLabels } from "../../questions/types";
 import { answerReviewLabels, answerReviewStatus } from "./answer-review";
+import StudentNameLink from "../../analytics/StudentNameLink.vue";
 
 const props = defineProps<{
   answer: TeacherAnswer & { explanation?: string };
@@ -24,7 +25,7 @@ const showRubric = computed(() => !!rubric.value && rubric.value !== explanation
     <section class="review-section">
       <header class="answer-header">
         <div>
-          <h2>{{ answer.student.name }} · 第{{ answer.order }}题</h2>
+          <h2><StudentNameLink :student-id="answer.student.studentId" :task-student-id="answer.taskStudentId" origin="inspector">{{ answer.student.name }}</StudentNameLink> · 第{{ answer.order }}题</h2>
           <p>
             <template v-if="showStudentContext">{{ answer.student.number }} · {{ answer.student.className }} · </template>
             {{ questionLabels[answer.question.questionType] }}

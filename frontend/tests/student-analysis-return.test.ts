@@ -38,6 +38,22 @@ describe("学生分析阅卷返回地址的白名单", () => {
     const p = params(); p.set(name, value);
     expect(studentAnalysisReturnPath(taskId, { studentAnalysisReturn: `${path}?${p}` })).toBeNull();
   });
+  it("阅卷回链可以带回试卷分析来源，并拒绝外部或带标题空白的来源", () => {
+    const paperTask = uuid(12);
+    const paperReturn = `/live/teacher/tasks/${paperTask}/analysis?scoreSort=score_asc&detailSort=score_desc`;
+    const p = params();
+    p.set("paperTitle", "期中科学卷");
+    p.set("paperReturn", `/live/teacher/tasks/${paperTask}/analysis?scoreSort=score_asc&detailSort=score_desc`);
+    const result = studentAnalysisReturnPath(taskId, { studentAnalysisReturn: `${path}?${p}` });
+    const returned = new URL(result!, "http://local").searchParams;
+    expect(returned.get("paperTitle")).toBe("期中科学卷");
+    expect(returned.get("paperReturn")).toBe(paperReturn);
+    p.set("paperReturn", "https://example.com/analysis");
+    expect(studentAnalysisReturnPath(taskId, { studentAnalysisReturn: `${path}?${p}` })).toBeNull();
+    p.set("paperReturn", paperReturn);
+    p.set("paperTitle", " 期中 ");
+    expect(studentAnalysisReturnPath(taskId, { studentAnalysisReturn: `${path}?${p}` })).toBeNull();
+  });
   it("拒绝外部地址、未知或重复参数、片段以及非学生详情路径", () => {
     for (const value of ["https://example.com", `//example.com${target()}`, `${target()}#other`, `${target()}&page=2`, `${target()}&score=3`, `${target()}&returnTo=outside`, `/live/teacher/learning/students?${params()}`, `/live/teacher/learning/classes/${studentId}?${params()}`, `/live/teacher/learning/students/invalid?${params()}`]) {
       expect(studentAnalysisReturnPath(taskId, { studentAnalysisReturn: value })).toBeNull();
