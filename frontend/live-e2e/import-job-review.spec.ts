@@ -48,7 +48,7 @@ async function record(page: Page, item: Item) {
 const mediaRequest = (url: string) => /\/api\/v1\/media\/[^/]+\/content/.test(new URL(url).pathname);
 const knowledgeCatalogRequest = (url: string) => new URL(url).pathname === "/api/v1/teacher/knowledge-nodes";
 
-test("关闭审核标签后，从我的题库页面入口继续剩余草稿，刷新与查看全部仍可用", async ({ page, context }) => {
+test("关闭审核标签后，从题库页面入口继续剩余草稿，刷新与查看全部仍可用", async ({ page, context }) => {
   await login(page);
   const response = await page.request.get(`/api/v1/teacher/question-import-jobs/${fixture!.jobId}`);
   expect(response.status()).toBe(200);
@@ -70,8 +70,8 @@ test("关闭审核标签后，从我的题库页面入口继续剩余草稿，�
     await expect(reopened.getByTestId("live-identity")).toBeVisible();
     const navigation = reopened.getByRole("navigation", { name: "真实服务导航", exact: true });
     await expect(navigation.getByRole("link", { name: "导入校对", exact: true })).toHaveCount(0);
-    await navigation.getByRole("link", { name: "我的题库", exact: true }).click();
-    await expect(reopened.getByRole("heading", { name: "我的题库", exact: true })).toBeVisible();
+    await navigation.getByRole("link", { name: "题库", exact: true }).click();
+    await expect(reopened.getByRole("heading", { name: "题库", exact: true })).toBeVisible();
     const importEntry = reopened.getByRole("main").getByRole("link", { name: "导入校对", exact: true });
     await expect(importEntry).toHaveAttribute("href", "/live/teacher/questions/imports");
     await importEntry.getByRole("button", { name: "导入校对", exact: true }).click();
@@ -239,7 +239,7 @@ test("未知地址可以原址刷新或返回真实入口", async ({ page }) => 
   await page.getByRole("link", { name: "返回真实服务", exact: true }).click();
   await expect(page).toHaveURL(/\/live\/teacher\/workbench$/);
   const navigation = page.getByRole("navigation", { name: "真实服务导航", exact: true });
-  await expect(navigation.getByRole("link", { name: "我的题库", exact: true })).toBeVisible();
+  await expect(navigation.getByRole("link", { name: "题库", exact: true })).toBeVisible();
   await expect(navigation.getByRole("link", { name: "导入校对", exact: true })).toHaveCount(0);
 });
 

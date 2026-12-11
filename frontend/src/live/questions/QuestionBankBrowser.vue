@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { ArrowRight, Search } from "@element-plus/icons-vue";
+import { useLiveSession } from "../session";
 import { useQuestionBankBrowser } from "./bank-browser-flow";
 import { questionLabels, type QuestionSummary } from "./types";
 import QuestionBankRow from "./QuestionBankRow.vue";
 
 const props = defineProps<{ saving: boolean; paperSubject?: string; paperQuestionNumbers?: ReadonlyMap<string, readonly number[]> }>();
+const session = useLiveSession();
 defineSlots<{
   selection?(props: { row: QuestionSummary }): unknown;
   actions?(props: { row: QuestionSummary }): unknown;
@@ -60,7 +62,7 @@ const searchPlaceholder = computed(() => ({ book: "搜索本册题目", director
           <option value="all">{{ paperSubject ? '本学科题库' : '全部题库' }}</option>
         </select>
         <select v-model="type" aria-label="题型筛选"><option value="">全部题型</option><option v-for="(label, value) in questionLabels" :key="value" :value="value">{{ label }}</option></select>
-        <select v-if="!paperSubject" v-model="status" aria-label="题目状态筛选"><option value="all">全部状态</option><option value="active">可用题目</option><option value="draft">待校对草稿</option><option value="archived">已归档</option></select>
+        <select v-if="!paperSubject" v-model="status" aria-label="题目状态筛选"><option value="all">全部状态</option><option value="active">可用题目</option><option v-if="session.user?.isAdmin === true" value="draft">待校对草稿</option><option value="archived">已归档</option></select>
         <el-button native-type="submit" type="primary" :loading="searchLoading" :disabled="!book && scope !== 'all'">查询题目</el-button>
       </form>
 

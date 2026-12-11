@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { activeTeacherNavigation, teacherNavigation } from "../src/live/layout/navigation";
+import { activeTeacherNavigation, teacherNavigation, visibleTeacherNavigation } from "../src/live/layout/navigation";
 import { canRenderLiveWorkspace } from "../src/live/layout/workspace";
 import { liveHome } from "../src/live/home";
 
 describe("真实教师空间的产品导航边界", () => {
   it("保持原产品顺序，工作台接通后所有主导航均指向真实页面", () => {
-    expect(teacherNavigation.map((item) => item.id)).toEqual(["workbench", "tasks", "questions", "knowledge", "papers", "classes", "learning"]);
+    expect(teacherNavigation.map((item) => item.id)).toEqual(["workbench", "tasks", "questions", "knowledge", "papers", "classes", "learning", "teachers", "audit"]);
     const available = teacherNavigation.filter((item) => "path" in item);
-    expect(available.map((item) => item.id)).toEqual(["workbench", "tasks", "questions", "knowledge", "papers", "classes", "learning"]);
+    expect(available.map((item) => item.id)).toEqual(["workbench", "tasks", "questions", "knowledge", "papers", "classes", "learning", "teachers", "audit"]);
     expect(new Set(available.map((item) => item.path)).size).toBe(available.length);
     const pending = teacherNavigation.filter((item) => !("path" in item));
     expect(pending).toEqual([]);
@@ -41,6 +41,10 @@ describe("真实教师空间的产品导航边界", () => {
     for (const path of ["/live/teacher/learning/tasks", "/live/teacher/learning/students", "/live/teacher/learning/classes", "/live/teacher/learning/grades", "/live/teacher/tasks/uuid/analysis"]) {
       expect(activeTeacherNavigation(path, "learning")?.id).toBe("learning");
     }
+    expect(activeTeacherNavigation("/live/teacher/admin/teachers")?.id).toBe("teachers");
+    expect(activeTeacherNavigation("/live/teacher/admin/audit")?.id).toBe("audit");
+    expect(visibleTeacherNavigation(false).map((item) => item.id)).toEqual(["workbench", "tasks", "questions", "knowledge", "papers", "classes", "learning"]);
+    expect(visibleTeacherNavigation(true).some((item) => item.id === "teachers")).toBe(true);
     expect(activeTeacherNavigation("/live/teacher/tasks/uuid/grading")?.id).toBe("tasks");
     expect(activeTeacherNavigation("/live/teacher/tasks/uuid/overview", "unknown")?.id).toBe("tasks");
     expect(activeTeacherNavigation("/teacher/learning/classes", "learning")).toBeUndefined();

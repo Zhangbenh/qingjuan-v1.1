@@ -104,7 +104,7 @@ async function logout() {
           <template v-if="session.user">
             <span class="live-header-divider" />
             <span class="live-avatar" aria-hidden="true">{{ avatar }}</span>
-            <span class="live-identity" data-testid="live-identity"><b>{{ session.user.name }}</b><small> · {{ session.user.role === 'teacher' ? '教师' : '学生' }}</small></span>
+            <span class="live-identity" data-testid="live-identity"><b>{{ session.user.name }}</b><small> · {{ session.user.role === 'teacher' ? (session.user.isAdmin ? '管理员' : '教师') : '学生' }}</small></span>
             <router-link v-if="session.user.role === 'student'" to="/live/student/tasks" class="live-account-link">我的试卷</router-link>
             <router-link to="/live/account" class="live-account-link">账户</router-link>
             <el-button :loading="loggingOut" :disabled="session.busy || session.checking" @click="logout">退出登录</el-button>

@@ -10,7 +10,7 @@ async function select(event: Event) {
   if (!accepted && selected.length === input.files?.length && selected.every((file, index) => file === input.files?.[index])) input.value = "";
 }
 </script>
-<template><section class="recognition-page"><router-link to="/live/teacher/questions?status=draft" class="back-link">← 我的题库草稿</router-link><PageHeading title="图片识题" description="一图一题 · 批量识别后直接保存为题库草稿"><template #actions><el-button :loading="loading" @click="flow.load">刷新任务</el-button></template></PageHeading>
+<template><section class="recognition-page"><router-link to="/live/teacher/questions?status=draft" class="back-link">← 题库草稿</router-link><PageHeading title="图片识题" description="一图一题 · 批量识别后直接保存为题库草稿"><template #actions><el-button :loading="loading" @click="flow.load">刷新任务</el-button></template></PageHeading>
   <el-alert v-if="selectionError" :title="selectionError" type="error" :closable="false" /><el-alert v-if="error" :title="error" type="error" :closable="false" /><el-alert v-if="notice" :title="notice" type="info" :closable="false" />
   <el-alert v-if="service && !service.configured" title="图片识题服务待配置：需在本机后端配置百炼北京地域密钥。现有题库、草稿编辑和ZIP导入可继续使用。" type="warning" :closable="false" />
   <el-card shadow="never"><h2>创建识别任务</h2><p class="muted">请选择清晰的印刷单题图片，每次1—10张，每张不超过10 MiB，总计不超过50 MiB。支持静态PNG、JPEG、WebP，最多2500万像素。题图将发送至已配置的百炼视觉服务。</p>

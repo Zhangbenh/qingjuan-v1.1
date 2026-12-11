@@ -197,7 +197,7 @@ test("题库按册书连续浏览，保留返回位置，分范围查同题并�
   const sidebar = page.getByRole("navigation", { name: "真实服务导航", exact: true });
   await sidebar.getByRole("link", { name: "工作台", exact: true }).click();
   await expect(page).toHaveURL(/\/live\/teacher\/workbench$/);
-  await sidebar.getByRole("link", { name: "我的题库", exact: true }).click();
+  await sidebar.getByRole("link", { name: "题库", exact: true }).click();
   await expect(rightSection).toBeAttached();
   await expect.poll(async () => Math.abs((await readingOffset(readingAnchor)) - savedPosition)).toBeLessThanOrEqual(2);
 
@@ -211,7 +211,7 @@ test("题库按册书连续浏览，保留返回位置，分范围查同题并�
   const editPosition = await readingOffset(editAnchor);
   await edit.click();
   await expect(page).toHaveURL(new RegExp(`/live/teacher/questions/${fixture.shared}/edit(?:\\?|$)`));
-  await page.getByRole("link", { name: "← 我的题库", exact: true }).click();
+  await page.getByRole("link", { name: "← 题库", exact: true }).click();
   await expect(question(rightSection, fixture.shared)).toBeInViewport();
   await expect.poll(async () => Math.abs((await readingOffset(editAnchor)) - editPosition)).toBeLessThanOrEqual(2);
 

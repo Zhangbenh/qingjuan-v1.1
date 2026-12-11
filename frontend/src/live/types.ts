@@ -4,6 +4,7 @@ export interface LiveUser {
   name: string;
   loginName: string;
   role: "teacher" | "student";
+  isAdmin?: boolean;
   identityNumber: string | null;
   status: "active";
   updatedAt: string;
@@ -33,7 +34,7 @@ export interface ClassSummary {
   studentCount: number;
   eligibleStudentCount: number;
   updatedAt: string;
-  allowedActions: ("read" | "edit" | "archive" | "manageRoster" | "manageTeachers" | "publish")[];
+  allowedActions: ("read" | "edit" | "archive" | "manageRoster" | "manageTeachers" | "publish" | "resetStudentPassword")[];
 }
 export interface ClassFilters {
   page: number;

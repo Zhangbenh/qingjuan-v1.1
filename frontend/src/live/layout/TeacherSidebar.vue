@@ -1,9 +1,13 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { ArrowRight, Expand, Fold } from "@element-plus/icons-vue";
-import { teacherNavigation } from "./navigation";
+import { visibleTeacherNavigation } from "./navigation";
 import { teacherHome } from "../home";
+import { useLiveSession } from "../session";
 const props = defineProps<{ collapsed: boolean; activeNavigation?: string }>();
 const emit = defineEmits<{ toggle: [] }>();
+const session = useLiveSession();
+const items = computed(() => visibleTeacherNavigation(session.user?.isAdmin === true));
 const active = (id: string) => props.activeNavigation === id;
 </script>
 
@@ -15,7 +19,7 @@ const active = (id: string) => props.activeNavigation === id;
     </router-link>
     <div v-if="!collapsed" class="live-workspace-label">教学工作空间</div>
     <nav class="live-side-nav" aria-label="真实服务导航">
-      <template v-for="item in teacherNavigation" :key="item.id">
+      <template v-for="item in items" :key="item.id">
         <router-link :to="item.path" :class="{ active: active(item.id) }" :title="item.label" :aria-label="item.label" :aria-current="active(item.id) ? 'page' : undefined">
           <el-icon :size="19"><component :is="item.icon" /></el-icon>
           <span v-if="!collapsed">{{ item.label }}</span>

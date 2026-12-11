@@ -64,7 +64,7 @@ test("学生登录后打开旧教师地址仍进入自己的试卷", async ({ pa
 test("教师班级范围、筛选及刷新分页来自真实服务", async ({ page }) => {
   await login(page, teacherA);
   await page.goto("/live/teacher/classes");
-  await expect(page.getByRole("heading", { name: "我的班级" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "班级" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "验证一班", exact: true })).toBeVisible();
   await expect(page.getByRole("cell", { name: "验证二班", exact: true })).toBeVisible();
   await expect(page.getByRole("cell", { name: "独立三班", exact: true })).toHaveCount(0);
@@ -82,7 +82,7 @@ test("教师班级范围、筛选及刷新分页来自真实服务", async ({ pa
   await expect(page.getByLabel("班级关键词")).toHaveValue("验证一班");
   await expect(page.getByRole("cell", { name: "验证一班", exact: true })).toBeVisible();
   await page.goto("/live/teacher/classes?page=2&pageSize=1&status=active&scope=visible");
-  await expect(page.getByRole("heading", { name: "我的班级" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "班级" })).toBeVisible();
   await expect(page.locator(".el-table__body tbody tr")).toHaveCount(1);
   await page.reload();
   await expect(page).toHaveURL(/page=2/);
@@ -104,7 +104,7 @@ test("两个教师看到各自班级，学生进入自己的试卷空间", async
     await expect(studentPage).toHaveURL(/\/live\/student\/tasks$/);
     await studentPage.goto("/live/teacher/classes");
     await expect(studentPage).toHaveURL(/\/live\/student\/tasks$/);
-    await expect(studentPage.getByRole("link", { name: "我的班级", exact: true })).toHaveCount(0);
+    await expect(studentPage.getByRole("link", { name: "班级", exact: true })).toHaveCount(0);
     await expect(studentPage.getByRole("heading", { name: "我的试卷" })).toBeVisible();
     await studentPage.screenshot({ path: "test-results/live-student-account.png", fullPage: true, animations: "disabled" });
   } finally { await teacherContext.close(); await studentContext.close(); }

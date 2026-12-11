@@ -27,7 +27,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("试卷副本、分值与整卷请求", () => {
   it("空草稿合法；新建不继承筛选学科，列表默认全部状态", () => {
     const p = newPaper(); expect(p.subject).toBe(""); p.title = "空草稿"; p.subject = "科学"; expect(validatePaper(p)).toBe(""); expect(serializePaper(p).items).toEqual([]);
-    expect(paperFilters({})).toEqual({ page: 1, pageSize: 20, keyword: "", status: "all" });
+    expect(paperFilters({})).toEqual({ page: 1, pageSize: 20, keyword: "", status: "all", owner: "all" });
   });
   it("同来源加入两次是深拷贝，彼此和题库都独立", () => {
     const q = question(), one = itemFromQuestion(q, "one"), two = itemFromQuestion(q, "two");
@@ -57,7 +57,7 @@ describe("试卷副本、分值与整卷请求", () => {
   });
   it("列表筛选与预览页、当前题目位置互相独立", () => {
     const filters = paperFilters({ page: "3", pageSize: "50", keyword: "复习", status: "locked", subject: "科学", previewId: uuid(3), itemId: "temp", previewPage: "7" });
-    expect(paperQuery(filters)).toEqual({ page: "3", pageSize: "50", keyword: "复习", status: "locked", subject: "科学" }); expect(paperFilters(paperQuery(filters))).toEqual(filters);
+    expect(paperQuery(filters)).toEqual({ page: "3", pageSize: "50", keyword: "复习", status: "locked", subject: "科学", owner: "all" }); expect(paperFilters(paperQuery(filters))).toEqual(filters);
   });
 });
 describe("完整保存结果先核验再建立基线", () => {

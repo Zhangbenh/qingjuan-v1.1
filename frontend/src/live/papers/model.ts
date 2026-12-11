@@ -8,7 +8,7 @@ const positive = (value: unknown, fallback: number, max = Number.MAX_SAFE_INTEGE
 const text = (value: unknown) => typeof value === "string" ? value : "";
 export function paperFilters(query: LocationQuery): PaperFilters {
   const status = text(query.status);
-  return { page: positive(query.page, 1), pageSize: positive(query.pageSize, 20, 100), keyword: text(query.keyword).slice(0, 100), status: status in paperStatusLabels ? status as PaperFilters["status"] : "all", ...(text(query.subject).trim() ? { subject: text(query.subject).trim().slice(0, 64) } : {}) };
+  return { page: positive(query.page, 1), pageSize: positive(query.pageSize, 20, 100), keyword: text(query.keyword).slice(0, 100), status: status in paperStatusLabels ? status as PaperFilters["status"] : "all", owner: query.owner === "mine" ? "mine" : "all", ...(text(query.subject).trim() ? { subject: text(query.subject).trim().slice(0, 64) } : {}) };
 }
 export function paperQuery(filters: PaperFilters) { return Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined && value !== "").map(([key, value]) => [key, String(value)])); }
 export function newPaper(): PaperDraft { return { title: "", subject: "", description: "", items: [] }; }
