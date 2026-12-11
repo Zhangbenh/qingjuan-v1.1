@@ -94,15 +94,13 @@ def test_usage_keeps_global_maintenance_totals_separate_from_question_read_autho
     archive(client, archived)
     client.cookies.clear()
     login(client, "fixture.teacher.b")
-    private_question = question_for(client, [POINT_A, POINT_B])
-    question_for(client, [MATH_POINT], subject="数学")
     # The API's timestamp comes from PostgreSQL, whose Docker VM clock can
     # differ from the host by milliseconds. Bound it with that same server.
     with database.connect() as connection:
         before = connection.execute("SELECT clock_timestamp() AS now").fetchone()["now"]
         data = usage(client, POINT_A)
         after = connection.execute("SELECT clock_timestamp() AS now").fetchone()["now"]
-    assert data["myQuestions"] == {"active": 1, "archived": 0, "total": 1}
+    assert data["myQuestions"] == {"active": 0, "archived": 0, "total": 0}
     assert data["catalogQuestions"] is None
     assert set(data) == {
         "nodeId",
@@ -119,20 +117,15 @@ def test_usage_keeps_global_maintenance_totals_separate_from_question_read_autho
         API + "/teacher/questions",
         params={"knowledgeNodeIds": str(POINT_A), "status": "all"},
     ).json()
-    assert listed["total"] == 1 and listed["items"][0]["id"] == private_question["id"]
-    assert_error(
-        client.get(API + "/teacher/questions/" + owner_question["id"]), 404, "RESOURCE_NOT_FOUND"
-    )
+    assert listed["total"] == 2
+    assert {row["id"] for row in listed["items"]} == {owner_question["id"], archived["id"]}
+    assert client.get(API + "/teacher/questions/" + owner_question["id"]).status_code == 200
 
     client.cookies.clear()
     login(client)
     maintainer = usage(client, POINT_A)
     assert maintainer["myQuestions"] == {"active": 1, "archived": 1, "total": 2}
-    assert maintainer["catalogQuestions"] == {"active": 2, "archived": 1, "total": 3}
-    assert private_question["id"] not in str(maintainer)
-    assert_error(
-        client.get(API + "/teacher/questions/" + private_question["id"]), 404, "RESOURCE_NOT_FOUND"
-    )
+    assert maintainer["catalogQuestions"] == {"active": 1, "archived": 1, "total": 2}
 
 
 def test_usage_counts_point_lesson_unit_and_book_without_duplicate_questions(client):
@@ -214,10 +207,8 @@ def test_usage_tracks_effective_activity_without_rewriting_existing_links_or_sna
 
 
 def test_usage_change_is_committed_snapshot_not_a_node_edit_token(client, database, records):
-    login(client, "fixture.teacher.b")
-    original = question_for(client, [POINT_A])
-    client.cookies.clear()
     login(client)
+    original = question_for(client, [POINT_A])
     before = usage(client, POINT_A)
     assert before["catalogQuestions"]["total"] == 1
     with database.connect() as connection:
@@ -226,8 +217,8 @@ def test_usage_change_is_committed_snapshot_not_a_node_edit_token(client, databa
             """INSERT INTO public.questions(id,question_type,subject,stem,options,blank_count,
             reference_answer,rubric,knowledge_tags,default_score,created_by)
             SELECT %s,question_type,subject,stem,options,blank_count,reference_answer,rubric,
-              knowledge_tags,default_score,created_by FROM public.questions WHERE id=%s""",
-            (new_id, original["id"]),
+              knowledge_tags,default_score,%s FROM public.questions WHERE id=%s""",
+            (new_id, records["teacher_b"], original["id"]),
         )
         connection.execute(
             "INSERT INTO public.question_knowledge_links(question_id,point_id,created_by) VALUES(%s,%s,%s)",

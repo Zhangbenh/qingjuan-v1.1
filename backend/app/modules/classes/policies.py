@@ -2,24 +2,25 @@
 
 from datetime import datetime
 
+from ...access import is_admin
 from ...errors import ApiError
 from ..auth.service import timestamp
 from . import repository
 
 
-def require_visible(conn, classroom, actor_id, now):
+def require_visible(conn, classroom, actor, now):
     if classroom is None:
         raise ApiError("RESOURCE_NOT_FOUND")
-    if classroom["managed_by"] != actor_id and not repository.is_teaching(
-        conn, classroom["id"], actor_id, now
-    ):
+    if is_admin(actor):
+        return classroom
+    if not repository.is_teaching(conn, classroom["id"], actor["id"], now):
         raise ApiError("RESOURCE_NOT_FOUND")
     return classroom
 
 
-def require_manager(conn, classroom, actor_id, now, *, active=True):
-    require_visible(conn, classroom, actor_id, now)
-    if classroom["managed_by"] != actor_id:
+def require_manager(conn, classroom, actor, now, *, active=True):
+    require_visible(conn, classroom, actor, now)
+    if not is_admin(actor):
         raise ApiError("FORBIDDEN")
     if active and classroom["status"] != "active":
         raise ApiError("STATE_CONFLICT")

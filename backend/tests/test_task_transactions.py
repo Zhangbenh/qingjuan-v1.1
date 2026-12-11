@@ -331,7 +331,7 @@ def test_publication_and_other_manager_teaching_changes_observe_management_lock_
     with TestClient(
         create_app(settings), base_url=ORIGIN, raise_server_exceptions=False
     ) as manager:
-        login(manager, "fixture.teacher.b")
+        login(manager)
         before = read_ok(
             manager, f"/teacher/classes/{records['class_b']}/teachers", "ClassTeachersResult"
         )
@@ -373,7 +373,7 @@ def test_publication_competing_with_removing_subject_teacher_does_not_reauthoriz
     with TestClient(
         create_app(settings), base_url=ORIGIN, raise_server_exceptions=False
     ) as manager:
-        login(manager, "fixture.teacher.b")
+        login(manager)
         before = read_ok(
             manager, f"/teacher/classes/{records['class_b']}/teachers", "ClassTeachersResult"
         )

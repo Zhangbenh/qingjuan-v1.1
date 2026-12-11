@@ -38,6 +38,7 @@ BUSINESS_TABLES = (
 
 @pytest.fixture
 def database():
+    # The importer replays a pre-005 batch. Admin is granted after 014 is applied.
     with verification_database(through="004_task_timing") as isolated:
         yield isolated
 
@@ -96,6 +97,9 @@ def legacy_batch(database, settings, app, client, tmp_path, legacy_tools):
     # success payload and the original name backup. IDs are synthetic test points.
     database_manager().migrate(database.name)
     with database.connect() as connection:
+        connection.execute(
+            "UPDATE public.users SET is_admin=true WHERE login_name='fixture.teacher.a'"
+        )
         teacher = connection.execute(
             "SELECT id FROM public.users WHERE login_name='fixture.teacher.a'"
         ).fetchone()["id"]

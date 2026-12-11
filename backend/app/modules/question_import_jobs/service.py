@@ -214,7 +214,7 @@ class QuestionImportJobService:
         try:
             with parse_v3(fileobj) as package:
                 with self.auth.authorized(
-                    raw, csrf, check_write=True, teacher=True, touch=False
+                    raw, csrf, check_write=True, teacher=True, admin=True, touch=False
                 ) as (conn, user, _):
                     teacher_id = user["id"]
                     existing = self._existing(conn, teacher_id, package, book_id)
@@ -227,7 +227,7 @@ class QuestionImportJobService:
                         }
                     selected = catalog.book(conn, book_id)
                 validated = validate_v3(package, teacher_id, selected["subject"])
-                with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (
+                with self.auth.authorized(raw, csrf, check_write=True, teacher=True, admin=True) as (
                     conn,
                     user,
                     _,
@@ -261,6 +261,16 @@ class QuestionImportJobService:
                             conn, to_database(content), model.defaultScore, teacher_id
                         )
                         repository.insert_item(conn, uuid4(), job_id, source, question, run_id)
+                    from ..admin_accounts.audit import write_audit
+
+                    write_audit(
+                        conn,
+                        teacher_id,
+                        "question.import",
+                        "import_job",
+                        job_id,
+                        {"createdQuestionCount": len(package.questions)},
+                    )
                     result = {
                         "job": self.detail(conn, job),
                         "replayed": False,
@@ -277,7 +287,7 @@ class QuestionImportJobService:
             raise
 
     def list(self, raw, filters):
-        with self.auth.authorized(raw, teacher=True) as (conn, user, _):
+        with self.auth.authorized(raw, teacher=True, admin=True) as (conn, user, _):
             conditions, values = ["teacher_id=%s"], [user["id"]]
             for key, column in (("bookId", "book_id"), ("status", "status")):
                 value = getattr(filters, key)
@@ -303,14 +313,14 @@ class QuestionImportJobService:
             }
 
     def read(self, raw, job_id):
-        with self.auth.authorized(raw, teacher=True) as (conn, user, _):
+        with self.auth.authorized(raw, teacher=True, admin=True) as (conn, user, _):
             job = repository.find_job(conn, job_id, user["id"])
             if job is None:
                 raise ApiError("RESOURCE_NOT_FOUND")
             return self.detail(conn, job)
 
     def rerun(self, raw, csrf, job_id, model):
-        with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (conn, user, _):
+        with self.auth.authorized(raw, csrf, check_write=True, teacher=True, admin=True) as (conn, user, _):
             job = repository.find_job(conn, job_id, user["id"], lock=True)
             if job is None:
                 raise ApiError("RESOURCE_NOT_FOUND")
@@ -452,9 +462,7 @@ class QuestionImportJobService:
             if selected is None:
                 self._finish(conn, job)
                 return 1
-            question = questions.find_question(
-                conn, selected["question_id"], teacher["id"], lock=True
-            )
+            question = questions.find_question(conn, selected["question_id"], lock=True)
             try:
                 candidates = catalog.candidates(conn, job["book_id"])
             except ApiError:
@@ -556,7 +564,7 @@ class QuestionImportJobService:
                     self._finish(conn, locked, retry_after=failure.retry_after if failure else None)
                 return 1
             question = (
-                questions.find_question(conn, item["question_id"], job["teacher_id"], lock=True)
+                questions.find_question(conn, item["question_id"], lock=True)
                 if item["question_id"]
                 else None
             )

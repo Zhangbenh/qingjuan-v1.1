@@ -10,6 +10,7 @@ import psycopg
 
 from .config import Settings
 from .db import Database
+from .modules.admin_accounts.audit import write_audit
 from .security import hash_password
 
 
@@ -17,8 +18,15 @@ def main():
     parser = argparse.ArgumentParser(description="青卷本地服务维护")
     parser.add_argument(
         "command",
-        choices=["create-teacher", "cleanup-sessions", "revoke-restored-sessions", "check-media"],
+        choices=[
+            "create-teacher",
+            "grant-admin",
+            "cleanup-sessions",
+            "revoke-restored-sessions",
+            "check-media",
+        ],
     )
+    parser.add_argument("--admin", action="store_true", help="创建教师时同时设为管理员")
     args = parser.parse_args()
     try:
         settings = Settings.from_env()
@@ -39,12 +47,46 @@ def main():
                 if not 15 <= len(password) <= 128 or password != confirmation:
                     raise ValueError("密码长度不符合要求或两次输入不一致")
                 with db.transaction() as conn:
-                    conn.execute(
-                        """INSERT INTO public.users(name,login_name,password_hash,role)
-                        VALUES(%s,%s,%s,'teacher')""",
-                        (name, login_name, hash_password(password)),
-                    )
+                    row = conn.execute(
+                        """INSERT INTO public.users(name,login_name,password_hash,role,is_admin)
+                        VALUES(%s,%s,%s,'teacher',%s) RETURNING id""",
+                        (name, login_name, hash_password(password), args.admin),
+                    ).fetchone()
+                    if args.admin:
+                        write_audit(
+                            conn,
+                            row["id"],
+                            "teacher.create",
+                            "teacher",
+                            row["id"],
+                            {"loginName": login_name, "isAdmin": True, "source": "cli"},
+                        )
                 print("教师账号已创建。")
+            elif args.command == "grant-admin":
+                login_name = input("登录名：").strip()
+                if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{2,63}", login_name):
+                    raise ValueError("登录名不符合规则")
+                with db.transaction() as conn:
+                    result = conn.execute(
+                        """UPDATE public.users SET is_admin=true
+                           WHERE lower(login_name)=lower(%s) AND role='teacher' AND status='active'""",
+                        (login_name,),
+                    )
+                    if result.rowcount != 1:
+                        raise ValueError("没有找到可授予的在职教师")
+                    row = conn.execute(
+                        "SELECT id FROM public.users WHERE lower(login_name)=lower(%s)",
+                        (login_name,),
+                    ).fetchone()
+                    write_audit(
+                        conn,
+                        row["id"],
+                        "teacher.grant_admin",
+                        "teacher",
+                        row["id"],
+                        {"loginName": login_name, "source": "cli"},
+                    )
+                print("已授予管理员。")
             elif args.command == "cleanup-sessions":
                 with db.transaction() as conn:
                     # Keep revoked/expired rows until absolute expiry so public errors remain stable.

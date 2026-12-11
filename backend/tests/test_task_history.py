@@ -23,7 +23,7 @@ from .test_foundation_api import API, assert_error, bootstrap, headers, login
 def test_historical_roster_and_task_permission_survive_rename_transfer_disable_and_teaching_removal(
     client, database, records, settings
 ):
-    login(client)
+    login(client, "fixture.teacher.b")
     paper = create_paper(client, [new_item()])["paper"]
     task, body = publish_ok(client, paper, [records["class_b"]])
     original_collection = read_ok(
@@ -35,7 +35,7 @@ def test_historical_roster_and_task_permission_survive_rename_transfer_disable_a
     with TestClient(
         create_app(settings), base_url=ORIGIN, raise_server_exceptions=False
     ) as manager:
-        login(manager, "fixture.teacher.b")
+        login(manager)
         class_path = f"/teacher/classes/{records['class_b']}"
         classroom = read_ok(manager, class_path, "ClassDetail")
         renamed = request_write(
@@ -75,7 +75,7 @@ def test_historical_roster_and_task_permission_survive_rename_transfer_disable_a
             "PUT",
             class_path + "/teachers",
             {
-                "teachers": [{"teacherId": str(records["teacher_b"]), "subject": "科学"}],
+                "teachers": [{"teacherId": str(records["teacher_a"]), "subject": "科学"}],
                 "expectedUpdatedAt": teachers["classUpdatedAt"],
             },
         )
@@ -88,9 +88,9 @@ def test_historical_roster_and_task_permission_survive_rename_transfer_disable_a
             {"status": "archived", "expectedUpdatedAt": current["updatedAt"]},
         )
         assert archived.status_code == 200, archived.text
-        assert_error(
-            manager.get(API + f"/teacher/tasks/{task['taskId']}"), 404, "RESOURCE_NOT_FOUND"
-        )
+        visible = manager.get(API + f"/teacher/tasks/{task['taskId']}")
+        assert visible.status_code == 200, visible.text
+        assert visible.json()["readOnly"] is True
     assert (
         snapshot_rows(
             database, "SELECT * FROM public.task_students WHERE task_id=%s", (task["taskId"],)

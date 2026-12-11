@@ -265,8 +265,8 @@ def test_only_current_subject_relationship_can_publish(client, database, records
         teach(database, records["teacher_a"], records["class_a"], future=True)
     assert_error(
         request_write(client, "POST", "/teacher/tasks", publish_body(paper, [records["class_a"]])),
-        403,
-        "FORBIDDEN",
+        404,
+        "RESOURCE_NOT_FOUND",
     )
     assert snapshot_rows(database, "SELECT id FROM public.tasks") == []
 

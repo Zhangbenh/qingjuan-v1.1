@@ -98,9 +98,27 @@ def test_new_sources_require_current_own_active_same_subject_and_content_agreeme
     if case == "missing":
         item["sourceQuestionId"] = str(uuid4())
     elif case == "foreign":
+        with database.connect() as connection:
+            connection.execute(
+                "UPDATE public.users SET is_admin=true WHERE login_name=%s",
+                ("fixture.teacher.b",),
+            )
         with TestClient(create_app(settings), base_url=ORIGIN) as other:
             login(other, "fixture.teacher.b")
             item["sourceQuestionId"] = create_question(other)["id"]
+        with database.connect() as connection:
+            connection.execute(
+                "UPDATE public.users SET is_admin=false WHERE login_name=%s",
+                ("fixture.teacher.b",),
+            )
+        saved = request_write(
+            client,
+            "POST",
+            "/teacher/papers",
+            {"title": "选用他人题目", "subject": "科学", "items": [item]},
+        )
+        assert saved.status_code == 201, saved.text
+        return
     elif case == "archived":
         assert (
             request_write(

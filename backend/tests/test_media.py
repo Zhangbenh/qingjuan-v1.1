@@ -286,22 +286,12 @@ def test_unauthorized_media_and_forged_question_reference_never_grant_access(
         payload = question_payload("essay")
         payload["content"]["stem"].append({"type": "image", "mediaId": private["mediaId"]})
         assert_error(
-            request_write(other, "POST", "/teacher/questions", payload), 404, "RESOURCE_NOT_FOUND"
-        )
-        own = create_question(other, question_payload("essay"))
-        assert_error(
-            request_write(
-                other,
-                "PUT",
-                f"/teacher/questions/{own['id']}",
-                {**payload, "expectedUpdatedAt": own["updatedAt"]},
-            ),
-            404,
-            "RESOURCE_NOT_FOUND",
+            request_write(other, "POST", "/teacher/questions", payload), 403, "FORBIDDEN"
         )
         assert_error(other.get(private["contentUrl"]), 404, "RESOURCE_NOT_FOUND")
-    row = snapshot_rows(database, "SELECT stem FROM public.questions WHERE id=%s", (own["id"],))[0]
-    assert all(block["type"] != "image" for block in row["stem"])
+    assert snapshot_rows(
+        database, "SELECT id FROM public.questions WHERE stem::text LIKE %s", (f"%{private['mediaId']}%",)
+    ) == []
 
 
 def test_image_limit_counts_distinct_ids_across_stem_and_options(client):

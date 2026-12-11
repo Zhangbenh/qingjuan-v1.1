@@ -5,6 +5,7 @@ from datetime import datetime
 from pydantic import ValidationError
 
 from ...errors import ApiError
+from ..admin_accounts.audit import write_audit
 from ..auth.service import timestamp, utcnow
 from ..knowledge import repository as knowledge
 from ..media import repository as media_repository
@@ -16,7 +17,9 @@ from .drafts import DraftQuestionCreateRequest, validate_draft_content
 from .schemas import QuestionCreateRequest
 
 
-def allowed_actions(status):
+def allowed_actions(status, *, can_edit=True):
+    if not can_edit:
+        return ["read"]
     return {
         "draft": ["read", "edit", "activate", "delete"],
         "active": ["read", "edit", "archive"],
@@ -24,7 +27,7 @@ def allowed_actions(status):
     }[status]
 
 
-def detail(record):
+def detail(record, *, can_edit=True):
     content = to_public(record)
     explanation = record.get("explanation") or ""
     if explanation:
@@ -37,7 +40,7 @@ def detail(record):
         "createdBy": str(record["created_by"]),
         "createdAt": timestamp(record["created_at"]),
         "updatedAt": timestamp(record["updated_at"]),
-        "allowedActions": allowed_actions(record["status"]),
+        "allowedActions": allowed_actions(record["status"], can_edit=can_edit),
     }
     if record.get("recognition_context") is not None:
         result["recognition"] = record["recognition_context"]
@@ -50,7 +53,7 @@ def detail(record):
     return result
 
 
-def summary(record, *, include_face=False):
+def summary(record, *, include_face=False, can_edit=True):
     preview = "\n".join(block["text"] for block in record["stem"] if block["type"] == "text")
     if not preview.strip() and any(block["type"] == "image" for block in record["stem"]):
         preview = "图片题干"
@@ -63,7 +66,7 @@ def summary(record, *, include_face=False):
         "defaultScore": None if record["default_score"] is None else float(record["default_score"]),
         "status": record["status"],
         "updatedAt": timestamp(record["updated_at"]),
-        "allowedActions": allowed_actions(record["status"]),
+        "allowedActions": allowed_actions(record["status"], can_edit=can_edit),
     }
     if include_face:
         result["face"] = compact_face(record)
@@ -82,7 +85,13 @@ def require_question(record):
 
 
 def question_detail(
-    conn, record, external_path_prefix="", *, recognition_archived=True, matching_available=False
+    conn,
+    record,
+    external_path_prefix="",
+    *,
+    recognition_archived=True,
+    matching_available=False,
+    can_edit=True,
 ):
     from ..question_import_jobs.service import question_context
 
@@ -93,17 +102,27 @@ def question_detail(
         from ..question_recognitions.repository import question_context
 
         record["recognition_context"] = question_context(conn, record, external_path_prefix)
-    return detail(knowledge.attach(conn, [record])[0])
+    return detail(knowledge.attach(conn, [record])[0], can_edit=can_edit)
 
 
-def authorize_references(conn, actor_id, content, previous_ids=frozenset()):
+def authorize_references(conn, actor_id, content, previous_ids=frozenset(), *, admin=False):
     requested = media_ids(content)
     records = media_repository.lock_references(conn, requested)
-    if requested != set(records) or any(
-        record["uploaded_by"] != actor_id and media_id not in previous_ids
-        for media_id, record in records.items()
-    ):
+    if requested != set(records):
         raise ApiError("RESOURCE_NOT_FOUND")
+    foreign = [
+        media_id
+        for media_id, record in records.items()
+        if record["uploaded_by"] != actor_id and media_id not in previous_ids
+    ]
+    if not foreign:
+        return
+    # Administrators may reuse an image already stored on any bank question.
+    if admin and media_repository.referenced_by_questions(conn, foreign, include_drafts=True) >= set(
+        foreign
+    ):
+        return
+    raise ApiError("RESOURCE_NOT_FOUND")
 
 
 def draft_projection(conn, point_ids, subject, retained=frozenset()):
@@ -133,7 +152,7 @@ def create_draft_record(
         source_item_key,
     )
     knowledge.replace_links(conn, record["id"], content["knowledgePointIds"], actor_id)
-    return repository.find_question(conn, record["id"], actor_id)
+    return repository.find_question(conn, record["id"])
 
 
 def complete_model(model):
@@ -149,15 +168,16 @@ def complete_model(model):
     )
 
 
-def lock_question_context(conn, question_id, actor_id, *, recognition_archived=True):
+def lock_question_context(conn, question_id, *, recognition_archived=True):
     from ..question_import_jobs.repository import lock_linked
 
-    lock_linked(conn, question_id, actor_id)
-    initial = require_question(repository.find_question(conn, question_id, actor_id))
+    initial = require_question(repository.find_question(conn, question_id))
+    owner_id = initial["created_by"]
+    lock_linked(conn, question_id, owner_id)
     job = None
     if initial.get("recognition_job_id"):
-        job = recognitions.lock_job(conn, initial["recognition_job_id"], actor_id)
-    record = require_question(repository.find_question(conn, question_id, actor_id, lock=True))
+        job = recognitions.lock_job(conn, initial["recognition_job_id"], owner_id)
+    record = require_question(repository.find_question(conn, question_id, lock=True))
     item = (
         next((i for i in job["items"] if i["itemKey"] == record["source_item_key"]), None)
         if job
@@ -184,24 +204,28 @@ class QuestionService:
 
     def list(self, raw, filters):
         with self.auth.authorized(raw, teacher=True) as (conn, user, _):
-            total, records = repository.list_questions(conn, user["id"], filters)
+            total, records = repository.list_questions(conn, user, filters)
+            can_edit = bool(user.get("is_admin"))
             return {
                 "items": [
-                    summary(record, include_face=filters.includeFace)
+                    summary(record, include_face=filters.includeFace, can_edit=can_edit)
                     for record in knowledge.attach(conn, records)
                 ],
                 "page": filters.page,
                 "pageSize": filters.pageSize,
                 "total": total,
+                "permissions": {"canEdit": can_edit},
             }
 
     def catalog(self, raw, filters):
         with self.auth.authorized(raw, teacher=True) as (conn, user, _):
-            return {"pointIds": repository.assigned_point_ids(conn, user["id"], filters)}
+            return {"pointIds": repository.assigned_point_ids(conn, user, filters)}
 
     def read(self, raw, question_id):
         with self.auth.authorized(raw, teacher=True) as (conn, user, _):
-            record = require_question(repository.find_question(conn, question_id, user["id"]))
+            record = require_question(repository.find_question(conn, question_id))
+            if record["status"] == "draft" and not user.get("is_admin"):
+                raise ApiError("RESOURCE_NOT_FOUND")
             return question_detail(
                 conn,
                 record,
@@ -209,13 +233,21 @@ class QuestionService:
                 recognition_archived=self.auth.settings.recognition_archived,
                 matching_available=self.auth.settings.matching_enabled
                 and bool(self.auth.settings.matching_api_key),
+                can_edit=bool(user.get("is_admin")),
             )
 
     def create(self, raw, csrf, model):
         if getattr(model, "status", "active") == "draft":
-            with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (conn, user, _):
+            with self.auth.authorized(raw, csrf, check_write=True, teacher=True, admin=True) as (
+                conn,
+                user,
+                _,
+            ):
                 record = create_draft_record(
                     conn, user["id"], model.content.model_dump(mode="json"), model.defaultScore
+                )
+                write_audit(
+                    conn, user["id"], "question.create", "question", record["id"], {"status": "draft"}
                 )
                 return question_detail(
                     conn,
@@ -228,8 +260,12 @@ class QuestionService:
         model = complete_model(model)
         content = model.content.model_dump(mode="json")
         validate_content(content)
-        with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (conn, user, _):
-            authorize_references(conn, user["id"], content)
+        with self.auth.authorized(raw, csrf, check_write=True, teacher=True, admin=True) as (
+            conn,
+            user,
+            _,
+        ):
+            authorize_references(conn, user["id"], content, admin=True)
             projection = knowledge.validate_selection(
                 conn, content["knowledgePointIds"], content["subject"]
             )
@@ -237,15 +273,26 @@ class QuestionService:
                 conn, to_database(content), model.defaultScore, user["id"]
             )
             knowledge.replace_links(conn, record["id"], content["knowledgePointIds"], user["id"])
-            record = repository.find_question(conn, record["id"], user["id"])
+            record = repository.find_question(conn, record["id"])
+            write_audit(
+                conn,
+                user["id"],
+                "question.create",
+                "question",
+                record["id"],
+                {"status": record["status"]},
+            )
             return detail({**record, "knowledge_projection": projection})
 
     def update(self, raw, csrf, question_id, model):
-        with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (conn, user, _):
+        with self.auth.authorized(raw, csrf, check_write=True, teacher=True, admin=True) as (
+            conn,
+            user,
+            _,
+        ):
             record, job, item = lock_question_context(
                 conn,
                 question_id,
-                user["id"],
                 recognition_archived=self.auth.settings.recognition_archived,
             )
             check_updated(record, model.expectedUpdatedAt)
@@ -268,7 +315,9 @@ class QuestionService:
 
             if is_draft:
                 check_draft_scope(conn, record, content, matching_review)
-            authorize_references(conn, user["id"], content, media_ids(to_public(record)))
+            authorize_references(
+                conn, user["id"], content, media_ids(to_public(record)), admin=True
+            )
             previous = knowledge.point_ids(conn, question_id)
             projection = (draft_projection if is_draft else knowledge.validate_selection)(
                 conn, content["knowledgePointIds"], content["subject"], previous
@@ -352,9 +401,18 @@ class QuestionService:
             knowledge.replace_links(
                 conn, question_id, content["knowledgePointIds"], user["id"], previous
             )
+            saved = repository.find_question(conn, question_id)
+            write_audit(
+                conn,
+                user["id"],
+                "question.update",
+                "question",
+                question_id,
+                {"status": saved["status"]},
+            )
             return question_detail(
                 conn,
-                repository.find_question(conn, question_id, user["id"]),
+                saved,
                 self.auth.settings.external_path_prefix,
                 recognition_archived=self.auth.settings.recognition_archived,
                 matching_available=self.auth.settings.matching_enabled
@@ -362,11 +420,14 @@ class QuestionService:
             )
 
     def change_status(self, raw, csrf, question_id, model):
-        with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (conn, user, _):
+        with self.auth.authorized(raw, csrf, check_write=True, teacher=True, admin=True) as (
+            conn,
+            user,
+            _,
+        ):
             record, job, item = lock_question_context(
                 conn,
                 question_id,
-                user["id"],
                 recognition_archived=self.auth.settings.recognition_archived,
             )
             check_updated(record, model.expectedUpdatedAt)
@@ -421,7 +482,16 @@ class QuestionService:
                     )
                     quality_state.require_confirmable(current_quality)
             if record["status"] != model.status:
+                previous_status = record["status"]
                 record = repository.change_status(conn, question_id, model.status)
+                write_audit(
+                    conn,
+                    user["id"],
+                    "question.restore" if model.status == "active" and previous_status == "archived" else "question.archive" if model.status == "archived" else "question.activate",
+                    "question",
+                    question_id,
+                    {"status": model.status},
+                )
                 from ..question_import_jobs import repository as import_jobs
 
                 linked = import_jobs.linked(conn, question_id)
@@ -432,7 +502,7 @@ class QuestionService:
                         import_jobs.set_item(conn, linked["id"], status="confirmed")
                     from ..question_import_jobs.service import settle_job
 
-                    matching_job = import_jobs.find_job(conn, linked["job_id"], user["id"])
+                    matching_job = import_jobs.find_job(conn, linked["job_id"], record["created_by"])
                     # Do not clear an unrelated item in flight's lease.
                     if not any(
                         i["status"] in {"queued", "running"}
@@ -449,19 +519,21 @@ class QuestionService:
             )
 
     def delete(self, raw, csrf, question_id, token):
-        with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (conn, user, _):
+        with self.auth.authorized(raw, csrf, check_write=True, teacher=True, admin=True) as (
+            conn,
+            user,
+            _,
+        ):
             from ..question_import_jobs.repository import lock_linked
 
-            matching_job, _matching_item = lock_linked(conn, question_id, user["id"])
-            initial = require_question(repository.find_question(conn, question_id, user["id"]))
+            initial = require_question(repository.find_question(conn, question_id))
+            matching_job, _matching_item = lock_linked(conn, question_id, initial["created_by"])
             job_id = initial.get("recognition_job_id")
             if job_id:
                 from ..question_recognitions.repository import lock_job
 
-                lock_job(conn, job_id, user["id"])
-            record = require_question(
-                repository.find_question(conn, question_id, user["id"], lock=True)
-            )
+                lock_job(conn, job_id, initial["created_by"])
+            record = require_question(repository.find_question(conn, question_id, lock=True))
             check_updated(record, token)
             if record["status"] != "draft":
                 raise ApiError("STATE_CONFLICT")
@@ -470,6 +542,7 @@ class QuestionService:
 
                 discard_item(conn, job_id, record["source_item_key"], question_id)
             repository.delete_draft(conn, question_id)
+            write_audit(conn, user["id"], "question.delete_draft", "question", question_id, {})
             from ..question_import_jobs import repository as import_jobs
             from ..question_import_jobs.service import settle_job
 

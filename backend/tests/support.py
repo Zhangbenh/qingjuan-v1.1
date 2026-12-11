@@ -148,6 +148,14 @@ def seed_records(database: VerificationDatabase, *, knowledge=True) -> dict[str,
                 "VALUES(%s,%s,%s,%s,%s,%s,%s)",
                 (user_id, name, login, password_hash, role, number, status),
             )
+        has_admin = connection.execute(
+            """SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='users' AND column_name='is_admin'"""
+        ).fetchone()
+        if has_admin:
+            connection.execute(
+                "UPDATE public.users SET is_admin=true WHERE id=%s", (ids["teacher_a"],)
+            )
         for key, label, class_number, teacher, status in [
             ("class_a", "验证一班", 1, "teacher_a", "active"),
             ("class_b", "验证二班", 2, "teacher_b", "active"),

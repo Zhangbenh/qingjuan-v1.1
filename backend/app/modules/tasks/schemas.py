@@ -89,6 +89,7 @@ class TaskFilters(PageFilters):
     classId: Identifier | None = None
     from_: TimeToken | None = Field(default=None, alias="from")
     to: TimeToken | None = None
+    owner: Literal["all", "mine"] = "all"
 
     @field_validator("subject", mode="before")
     @classmethod

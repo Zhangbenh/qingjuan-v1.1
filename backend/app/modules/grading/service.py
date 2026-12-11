@@ -1,5 +1,6 @@
 from datetime import datetime
 
+from ...access import is_admin
 from ...errors import ApiError
 from ..auth.service import timestamp, utcnow
 from ..questions.content import to_public
@@ -83,7 +84,9 @@ class GradingService:
         with self.auth.authorized(raw, teacher=True) as (conn, actor, _):
             binding = cursor.scope(actor["id"], task_id, filters)
             position = cursor.decode(filters.cursor, binding)
-            result = repository.queue(conn, actor["id"], task_id, filters, position)
+            result = repository.queue(
+                conn, actor["id"], task_id, filters, position, include_others=is_admin(actor)
+            )
             if not result["visible_task"]:
                 raise ApiError("RESOURCE_NOT_FOUND")
             if not result["scope_exists"] or not result["item_exists"]:
@@ -97,7 +100,7 @@ class GradingService:
             if len(result["items"]) > filters.pageSize:
                 last = rows[-1]
                 next_cursor = cursor.encode(binding, last["sortNumber"], last["entryId"])
-            return {
+            body = {
                 "mode": filters.mode,
                 "scope": {
                     "taskId": str(task_id),
@@ -118,10 +121,16 @@ class GradingService:
                 "nextCursor": next_cursor,
                 "items": [queue_item(row, filters.mode) for row in rows],
             }
+            if result["published_by"] != actor["id"]:
+                body["readOnly"] = True
+                body["publishedByName"] = result["published_by_name"] or ""
+            return body
 
     def submission(self, raw, task_id, attempt_id):
         with self.auth.authorized(raw, teacher=True) as (conn, actor, _):
-            rows = repository.read_submission(conn, actor["id"], task_id, attempt_id)
+            rows = repository.read_submission(
+                conn, actor["id"], task_id, attempt_id, include_others=is_admin(actor)
+            )
             if not rows or rows[0]["task_student_id"] is None:
                 raise ApiError("RESOURCE_NOT_FOUND")
             if rows[0]["answer_status"] != "submitted":
@@ -129,7 +138,7 @@ class GradingService:
             if any(row["answer_id"] is None for row in rows):
                 raise ApiError("INTERNAL_ERROR")
             graded = sum(row["score"] is not None for row in rows)
-            return {
+            body = {
                 "taskId": str(task_id),
                 "taskStudentId": str(attempt_id),
                 "student": student_snapshot(rows[0]),
@@ -143,15 +152,24 @@ class GradingService:
                 else None,
                 "answers": [answer_view(row) for row in rows],
             }
+            if rows[0]["published_by"] != actor["id"]:
+                body["readOnly"] = True
+                body["publishedByName"] = rows[0]["published_by_name"] or ""
+            return body
 
     def answer(self, raw, task_id, answer_id, *, include_explanation=False):
         with self.auth.authorized(raw, teacher=True) as (conn, actor, _):
-            row = repository.read_answer(conn, actor["id"], task_id, answer_id)
+            row = repository.read_answer(
+                conn, actor["id"], task_id, answer_id, include_others=is_admin(actor)
+            )
             if row is None:
                 raise ApiError("RESOURCE_NOT_FOUND")
             if row["answer_status"] != "submitted":
                 raise ApiError("NOT_SUBMITTED")
             result = answer_view(row)
+            if row["published_by"] != actor["id"]:
+                result["readOnly"] = True
+                result["publishedByName"] = row["published_by_name"] or ""
             if include_explanation:
                 explanation = row["question_snapshot"].get("explanation")
                 result["explanation"] = (

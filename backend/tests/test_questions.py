@@ -27,10 +27,10 @@ from .test_foundation_api import API, assert_contract, assert_error, bootstrap, 
 def test_five_question_types_round_trip_without_changing_answer_text(
     client, database, records, kind
 ):
-    login(client, "fixture.teacher.empty")
+    login(client)
     payload = question_payload(kind)
     created = create_question(client, payload)
-    assert created["createdBy"] == str(records["teacher_empty"])
+    assert created["createdBy"] == str(records["teacher_a"])
     assert created["status"] == "active"
     assert {
         key: value
@@ -173,13 +173,16 @@ def test_question_list_filters_literal_keywords_and_excludes_other_teachers(clie
         "page": 99,
         "pageSize": 1,
         "total": 2,
+        "permissions": {"canEdit": True},
     }
     assert all(
         "referenceAnswer" not in row and "rubric" not in row for row in literal_percent["items"]
     )
     client.cookies.clear()
     login(client, "fixture.teacher.b")
-    assert read_ok(client, "/teacher/questions", "QuestionPage")["total"] == 0
+    shared = read_ok(client, "/teacher/questions", "QuestionPage")
+    assert shared["total"] == 2
+    assert shared["permissions"]["canEdit"] is False
 
 
 def test_question_details_and_writes_are_owner_only(client, settings):
@@ -187,9 +190,9 @@ def test_question_details_and_writes_are_owner_only(client, settings):
     created = create_question(client)
     with TestClient(create_app(settings), base_url=ORIGIN) as other:
         login(other, "fixture.teacher.b")
-        assert_error(
-            other.get(API + f"/teacher/questions/{created['id']}"), 404, "RESOURCE_NOT_FOUND"
-        )
+        visible = other.get(API + f"/teacher/questions/{created['id']}")
+        assert visible.status_code == 200
+        assert visible.json()["allowedActions"] == ["read"]
         assert_error(
             request_write(
                 other,
@@ -197,8 +200,8 @@ def test_question_details_and_writes_are_owner_only(client, settings):
                 f"/teacher/questions/{created['id']}",
                 {**question_payload(), "expectedUpdatedAt": created["updatedAt"]},
             ),
-            404,
-            "RESOURCE_NOT_FOUND",
+            403,
+            "FORBIDDEN",
         )
         assert_error(
             request_write(
@@ -207,8 +210,8 @@ def test_question_details_and_writes_are_owner_only(client, settings):
                 f"/teacher/questions/{created['id']}/status",
                 {"status": "archived", "expectedUpdatedAt": created["updatedAt"]},
             ),
-            404,
-            "RESOURCE_NOT_FOUND",
+            403,
+            "FORBIDDEN",
         )
     with TestClient(create_app(settings), base_url=ORIGIN) as student:
         login(student, "fixture.student")

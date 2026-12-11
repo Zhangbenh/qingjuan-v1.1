@@ -5,6 +5,7 @@ from datetime import datetime
 from decimal import Decimal
 from hashlib import sha256
 
+from ...access import is_admin
 from ...errors import ApiError
 from ..analytics.service import number
 from ..auth.service import timestamp
@@ -131,13 +132,15 @@ class StudentAnalysisService:
     def students(self, raw, filters):
         with self.auth.authorized(raw, teacher=True) as (conn, actor, _):
             if filters.view == "classes":
-                packet = repository.class_cards(conn, actor["id"], filters)
+                packet = repository.class_cards(
+                    conn, actor["id"], filters, is_admin=is_admin(actor)
+                )
                 for group in packet["groups"]:
                     for card in group["students"]:
                         student_view(card["student"])
                 result = {"groups": packet["groups"], "subject": packet["subject"]}
             else:
-                packet = repository.students(conn, actor["id"], filters)
+                packet = repository.students(conn, actor["id"], filters, is_admin=is_admin(actor))
                 result = {"items": [student_view(item) for item in packet["students"]]}
             return {
                 **result,
@@ -151,7 +154,9 @@ class StudentAnalysisService:
 
     def performance(self, raw, student_id, filters):
         with self.auth.authorized(raw, teacher=True) as (conn, actor, _):
-            packet = repository.performance(conn, actor["id"], student_id, filters)
+            packet = repository.performance(
+                conn, actor["id"], student_id, filters, is_admin=is_admin(actor)
+            )
             if packet["student"] is None:
                 raise ApiError("RESOURCE_NOT_FOUND")
             knowledge, coverage = knowledge_view(
@@ -193,7 +198,9 @@ class StudentAnalysisService:
 
     def knowledge_answers(self, raw, student_id, point_id, filters):
         with self.auth.authorized(raw, teacher=True) as (conn, actor, _):
-            packet = repository.knowledge_answers(conn, actor["id"], student_id, point_id, filters)
+            packet = repository.knowledge_answers(
+                conn, actor["id"], student_id, point_id, filters, is_admin=is_admin(actor)
+            )
             if not packet["visible_student"]:
                 raise ApiError("RESOURCE_NOT_FOUND")
             key = str(point_id)

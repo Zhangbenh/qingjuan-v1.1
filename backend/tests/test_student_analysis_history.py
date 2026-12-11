@@ -3,6 +3,7 @@
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
@@ -15,8 +16,20 @@ from .question_support import question_payload
 from .roster_support import snapshot_rows
 from .student_analysis_support import analysis, published, selection, stable
 from .support import ORIGIN
-from .task_support import publication_rows, publish_ok, seed_recipient_answers
+from .task_support import publication_rows, publish_ok, seed_recipient_answers, teach
 from .test_foundation_api import API, login
+
+
+@pytest.fixture(autouse=True)
+def teacher_a_reads_as_an_ordinary_teacher(database, records):
+    """These cases describe a teaching teacher. Administrators see every class."""
+    with database.connect() as connection:
+        connection.execute(
+            "UPDATE public.users SET is_admin=true WHERE id=%s", (records["teacher_empty"],)
+        )
+        connection.execute(
+            "UPDATE public.users SET is_admin=false WHERE id=%s", (records["teacher_a"],)
+        )
 
 
 def node_rows(result):
@@ -80,6 +93,7 @@ def test_transfer_archive_and_rename_keep_only_authorized_historical_identity(
     choice = next(row for row in candidates["classes"] if row["classId"] == str(records["class_a"]))
     assert choice["name"] == "验证一班" and choice["historical"] and not choice["current"]
     assert selection(client, keyword="新姓名")["total"] == 0
+    teach(database, records["teacher_b"], records["class_private"])
     with TestClient(create_app(settings), base_url=ORIGIN) as teacher_b:
         login(teacher_b, "fixture.teacher.b")
         visible = analysis(teacher_b, records["student"])

@@ -203,7 +203,7 @@ class QuestionImportService:
     def import_file(self, raw, csrf, fileobj):
         with (
             parse_package(fileobj) as package,
-            self.auth.authorized(raw, csrf, check_write=True, teacher=True, touch=False) as (
+            self.auth.authorized(raw, csrf, check_write=True, teacher=True, admin=True, touch=False) as (
                 conn,
                 user,
                 _,

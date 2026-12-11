@@ -7,12 +7,16 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from ...errors import ApiError
+from ..admin_accounts.audit import write_audit
 from . import repository
 
 
 class KnowledgeService:
     def __init__(self, auth, maintainers):
         self.auth, self.maintainers = auth, set(maintainers)
+
+    def maintains(self, user):
+        return bool(user.get("is_admin")) or user["id"] in self.maintainers
 
     def list(self, raw, filters):
         with self.auth.authorized(raw, teacher=True) as (conn, user, _session):
@@ -38,7 +42,7 @@ class KnowledgeService:
                 result.append(repository.public_node(row, nodes))
             return {
                 "items": result,
-                "permissions": {"canManage": user["id"] in self.maintainers},
+                "permissions": {"canManage": self.maintains(user)},
             }
 
     def read(self, raw, node_id):
@@ -73,14 +77,14 @@ class KnowledgeService:
                         "archived": row["catalog_archived"],
                         "total": row["catalog_total"],
                     }
-                    if user["id"] in self.maintainers
+                    if self.maintains(user)
                     else None
                 ),
             }
 
     def write(self, raw, csrf, model, node_id=None):
         with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (conn, user, _):
-            if user["id"] not in self.maintainers:
+            if not self.maintains(user):
                 raise ApiError("FORBIDDEN")
             try:
                 if node_id is None:
@@ -150,4 +154,12 @@ class KnowledgeService:
             except (psycopg.errors.CheckViolation, psycopg.errors.ForeignKeyViolation):
                 raise ApiError("VALIDATION_ERROR") from None
             nodes = {value["id"]: value for value in repository.all_nodes(conn)}
+            write_audit(
+                conn,
+                user["id"],
+                "knowledge.create" if node_id is None else "knowledge.update",
+                "knowledge_node",
+                row["id"],
+                {"name": row["name"], "nodeType": row["node_type"]},
+            )
             return repository.public_node(row, nodes)

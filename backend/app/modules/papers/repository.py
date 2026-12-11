@@ -3,8 +3,11 @@
 from psycopg.types.json import Jsonb
 
 
-def list_papers(conn, actor_id, filters):
-    conditions, values = ["p.created_by=%s"], [actor_id]
+def list_papers(conn, actor_id, filters, *, include_others=False):
+    conditions, values = [], []
+    if not include_others:
+        conditions.append("p.created_by=%s")
+        values.append(actor_id)
     if filters.status != "all":
         conditions.append("p.status=%s")
         values.append(filters.status)
@@ -14,27 +17,35 @@ def list_papers(conn, actor_id, filters):
     if filters.keyword:
         conditions.append("strpos(lower(p.title),lower(%s))>0")
         values.append(filters.keyword)
+    if not conditions:
+        conditions.append("true")
     rows = conn.execute(
         "WITH visible AS (SELECT p.* FROM public.papers p WHERE "
         + " AND ".join(conditions)
         + """) SELECT totals.total,page.* FROM (SELECT count(*) AS total FROM visible) totals
         LEFT JOIN LATERAL (
-          SELECT p.*,
+          SELECT p.*, creator.name AS created_by_name,
             EXISTS(SELECT 1 FROM public.tasks t WHERE t.paper_id=p.id) AS has_tasks,
             (SELECT count(*) FROM public.paper_items i WHERE i.paper_id=p.id) AS question_count,
             (SELECT coalesce(sum(i.score),0) FROM public.paper_items i WHERE i.paper_id=p.id) AS full_score
-          FROM visible p ORDER BY p.updated_at DESC,p.id LIMIT %s OFFSET %s
+          FROM visible p JOIN public.users creator ON creator.id=p.created_by
+          ORDER BY p.updated_at DESC,p.id LIMIT %s OFFSET %s
         ) page ON true ORDER BY page.updated_at DESC,page.id""",
         [*values, filters.pageSize, min((filters.page - 1) * filters.pageSize, 2**63 - 1)],
     ).fetchall()
     return rows[0]["total"], [row for row in rows if row["id"] is not None]
 
 
-def find_paper(conn, paper_id, actor_id, *, lock=False):
-    suffix = " FOR SHARE" if lock == "share" else " FOR UPDATE" if lock else ""
+def find_paper(conn, paper_id, actor_id, *, lock=False, include_others=False):
+    suffix = " FOR SHARE OF p" if lock == "share" else " FOR UPDATE OF p" if lock else ""
+    owner = "" if include_others else " AND created_by=%s"
+    params = (paper_id,) if include_others else (paper_id, actor_id)
     return conn.execute(
-        "SELECT * FROM public.papers WHERE id=%s AND created_by=%s" + suffix,
-        (paper_id, actor_id),
+        "SELECT p.*, creator.name AS created_by_name FROM public.papers p "
+        "JOIN public.users creator ON creator.id=p.created_by WHERE p.id=%s"
+        + owner
+        + suffix,
+        params,
     ).fetchone()
 
 
@@ -112,13 +123,13 @@ def delete_item(conn, item_id):
     conn.execute("DELETE FROM public.paper_items WHERE id=%s", (item_id,))
 
 
-def lock_source_questions(conn, actor_id, source_ids):
+def lock_source_questions(conn, source_ids):
     if not source_ids:
         return {}
     rows = conn.execute(
-        """SELECT * FROM public.questions WHERE created_by=%s AND id=ANY(%s)
+        """SELECT * FROM public.questions WHERE id=ANY(%s)
         ORDER BY id FOR SHARE""",
-        (actor_id, list(source_ids)),
+        (list(source_ids),),
     ).fetchall()
     return {row["id"]: row for row in rows}
 

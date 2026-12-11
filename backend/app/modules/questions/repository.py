@@ -3,19 +3,27 @@
 from psycopg.types.json import Jsonb
 
 
-def question_scope(actor_id, filters):
-    conditions, values = ["q.created_by=%s"], [actor_id]
-    if filters.status != "all":
+def question_scope(actor, filters):
+    """School-wide bank. Drafts stay visible only to administrators."""
+    admin = bool(actor.get("is_admin"))
+    conditions, values = [], []
+    if filters.status == "draft" and not admin:
+        conditions.append("false")
+    elif filters.status == "all" and not admin:
+        conditions.append("q.status<>'draft'")
+    elif filters.status != "all":
         conditions.append("q.status=%s")
         values.append(filters.status)
     if filters.subject:
         conditions.append("q.subject=%s")
         values.append(filters.subject)
+    if not conditions:
+        conditions.append("true")
     return conditions, values
 
 
-def assigned_point_ids(conn, actor_id, filters):
-    conditions, values = question_scope(actor_id, filters)
+def assigned_point_ids(conn, actor, filters):
+    conditions, values = question_scope(actor, filters)
     rows = conn.execute(
         """SELECT DISTINCT link.point_id
            FROM public.questions q
@@ -28,8 +36,8 @@ def assigned_point_ids(conn, actor_id, filters):
     return [str(row["point_id"]) for row in rows]
 
 
-def list_questions(conn, actor_id, filters):
-    conditions, values = question_scope(actor_id, filters)
+def list_questions(conn, actor, filters):
+    conditions, values = question_scope(actor, filters)
     if filters.questionType:
         conditions.append("q.question_type=%s")
         values.append(filters.questionType)
@@ -62,7 +70,7 @@ def list_questions(conn, actor_id, filters):
     where = " AND ".join(conditions)
     paging = [filters.pageSize, min((filters.page - 1) * filters.pageSize, 2**63 - 1)]
     if filters.order == "created":
-        rows = list_questions_by_creation(conn, actor_id, where, values, paging)
+        rows = list_questions_by_creation(conn, where, values, paging)
     else:
         rows = conn.execute(
             "WITH visible AS (SELECT q.* FROM public.questions q WHERE "
@@ -76,9 +84,9 @@ def list_questions(conn, actor_id, filters):
     return rows[0]["total"], [row for row in rows if row["id"] is not None]
 
 
-def list_questions_by_creation(conn, actor_id, where, values, paging):
+def list_questions_by_creation(conn, where, values, paging):
     # A historical receipt may have been registered after the questions were created.
-    # Use actual question creation for its group date and the receipt array for item order.
+    # Group by the question author's receipt, not by whoever is reading the bank.
     return conn.execute(
         """
         WITH historical_items AS (
@@ -90,7 +98,6 @@ def list_questions_by_creation(conn, actor_id, where, values, paging):
             WITH ORDINALITY AS entry(item, position)
           JOIN public.questions q
             ON q.id::text=entry.item->>'questionId' AND q.created_by=receipt.teacher_id
-          WHERE receipt.teacher_id=%s
         ), historical AS (
           SELECT DISTINCT ON (question_id) question_id,group_id,group_created_at,position
           FROM historical_items
@@ -117,15 +124,14 @@ def list_questions_by_creation(conn, actor_id, where, values, paging):
         ) page ON true
         ORDER BY page.group_time DESC,page.group_key,page.item_time,page.item_position,page.item_key,page.id
         """,
-        [actor_id, *values, *paging],
+        [*values, *paging],
     ).fetchall()
 
 
-def find_question(conn, question_id, actor_id, *, lock=False):
+def find_question(conn, question_id, *, lock=False):
     return conn.execute(
-        "SELECT * FROM public.questions WHERE id=%s AND created_by=%s"
-        + (" FOR UPDATE" if lock else ""),
-        (question_id, actor_id),
+        "SELECT * FROM public.questions WHERE id=%s" + (" FOR UPDATE" if lock else ""),
+        (question_id,),
     ).fetchone()
 
 

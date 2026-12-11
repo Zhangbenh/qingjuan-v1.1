@@ -36,16 +36,34 @@ def lock_references(conn, media_ids):
     return {row["id"]: row for row in rows}
 
 
+def referenced_by_questions(conn, media_ids, *, include_drafts):
+    if not media_ids:
+        return set()
+    status = "" if include_drafts else " AND q.status<>'draft'"
+    rows = conn.execute(
+        """SELECT DISTINCT mid FROM public.questions q
+           CROSS JOIN LATERAL unnest(public.qj_media_ids(
+             jsonb_build_object('stem',q.stem,'options',q.options))) AS mid
+           WHERE mid=ANY(%s)"""
+        + status,
+        (list(media_ids),),
+    ).fetchall()
+    return {row["mid"] for row in rows}
+
+
 def can_read(conn, media, user):
     if user["role"] == "teacher":
         if media["uploaded_by"] == user["id"]:
             return True
+        admin = bool(user.get("is_admin"))
         return conn.execute(
-            """SELECT EXISTS(SELECT 1 FROM public.questions q WHERE q.created_by=%s
-              AND %s=ANY(public.qj_media_ids(jsonb_build_object('stem',q.stem,'options',q.options))))
+            """SELECT EXISTS(SELECT 1 FROM public.questions q
+              WHERE (%s OR q.status<>'draft')
+                AND %s=ANY(public.qj_media_ids(jsonb_build_object('stem',q.stem,'options',q.options))))
             OR EXISTS(SELECT 1 FROM public.paper_items pi JOIN public.papers p ON p.id=pi.paper_id
-              WHERE p.created_by=%s AND %s=ANY(public.qj_media_ids(pi.question_snapshot))) AS allowed""",
-            (user["id"], media["id"], user["id"], media["id"]),
+              WHERE (%s OR p.created_by=%s)
+                AND %s=ANY(public.qj_media_ids(pi.question_snapshot))) AS allowed""",
+            (admin, media["id"], admin, user["id"], media["id"]),
         ).fetchone()["allowed"]
     now = utcnow()
     records = conn.execute(
