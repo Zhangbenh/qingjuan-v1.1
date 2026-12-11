@@ -1,6 +1,6 @@
 # API 字段模型 V1
 
-日期：2026-11-17。由 [OpenAPI](openapi.json) 的字段定义整理；接口使用位置见 [接口参考](api-reference.md)。保留76个操作编号，当前71项可用，图片识题A62—A66共5项已归档。历史识题模型只供追溯，见[归档说明](question-recognition-archive.md)。
+日期：2026-11-17。由 [OpenAPI](openapi.json) 的字段定义整理；接口使用位置见 [接口参考](api-reference.md)。保留81个操作编号，当前76项可用，图片识题A62—A66共5项已归档。历史识题模型只供追溯，见[归档说明](question-recognition-archive.md)。
 
 固定对象均拒绝未知字段。必填与可空分别判断：字段可以“必填且可空”。数组和嵌套对象沿引用展开；额外跨字段、权限与状态规则仍须后端执行。
 
@@ -98,6 +98,7 @@ UTC RFC 3339 时间，使用Z。updatedAt 作为令牌时保留服务器返回�
 | `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
 | `knowledgeGroups` | [KnowledgeGroups](api-models.md#knowledgegroups) | 是 | 仅返回 |
 | `knowledgeTags` | 数组＜string＞ | 是 | 项目不可重复；仅返回；服务器按四层生成的独立名称列表；同名仅兼容显示去重，不用于保存、筛选或统计。无空白，不拼接路径，不设旧的20标签总数上限。 |
+| `explanation` | string | 否 | 最短 `1`；最长 `10000`；可选解题解析。仅在非空时返回，不参与题目必填校验和内容哈希。 |
 
 未知字段：拒绝。
 
@@ -117,6 +118,7 @@ UTC RFC 3339 时间，使用Z。updatedAt 作为令牌时保留服务器返回�
 | `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
 | `knowledgeGroups` | [KnowledgeGroups](api-models.md#knowledgegroups) | 是 | 仅返回 |
 | `knowledgeTags` | 数组＜string＞ | 是 | 项目不可重复；仅返回；服务器按四层生成的独立名称列表；同名仅兼容显示去重，不用于保存、筛选或统计。无空白，不拼接路径，不设旧的20标签总数上限。 |
+| `explanation` | string | 否 | 最短 `1`；最长 `10000`；可选解题解析。仅在非空时返回，不参与题目必填校验和内容哈希。 |
 
 未知字段：拒绝。
 
@@ -136,6 +138,7 @@ UTC RFC 3339 时间，使用Z。updatedAt 作为令牌时保留服务器返回�
 | `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
 | `knowledgeGroups` | [KnowledgeGroups](api-models.md#knowledgegroups) | 是 | 仅返回 |
 | `knowledgeTags` | 数组＜string＞ | 是 | 项目不可重复；仅返回；服务器按四层生成的独立名称列表；同名仅兼容显示去重，不用于保存、筛选或统计。无空白，不拼接路径，不设旧的20标签总数上限。 |
+| `explanation` | string | 否 | 最短 `1`；最长 `10000`；可选解题解析。仅在非空时返回，不参与题目必填校验和内容哈希。 |
 
 未知字段：拒绝。
 
@@ -155,6 +158,7 @@ UTC RFC 3339 时间，使用Z。updatedAt 作为令牌时保留服务器返回�
 | `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
 | `knowledgeGroups` | [KnowledgeGroups](api-models.md#knowledgegroups) | 是 | 仅返回 |
 | `knowledgeTags` | 数组＜string＞ | 是 | 项目不可重复；仅返回；服务器按四层生成的独立名称列表；同名仅兼容显示去重，不用于保存、筛选或统计。无空白，不拼接路径，不设旧的20标签总数上限。 |
+| `explanation` | string | 否 | 最短 `1`；最长 `10000`；可选解题解析。仅在非空时返回，不参与题目必填校验和内容哈希。 |
 
 未知字段：拒绝。
 
@@ -174,6 +178,7 @@ UTC RFC 3339 时间，使用Z。updatedAt 作为令牌时保留服务器返回�
 | `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
 | `knowledgeGroups` | [KnowledgeGroups](api-models.md#knowledgegroups) | 是 | 仅返回 |
 | `knowledgeTags` | 数组＜string＞ | 是 | 项目不可重复；仅返回；服务器按四层生成的独立名称列表；同名仅兼容显示去重，不用于保存、筛选或统计。无空白，不拼接路径，不设旧的20标签总数上限。 |
+| `explanation` | string | 否 | 最短 `1`；最长 `10000`；可选解题解析。仅在非空时返回，不参与题目必填校验和内容哈希。 |
 
 未知字段：拒绝。
 
@@ -204,6 +209,7 @@ UTC RFC 3339 时间，使用Z。updatedAt 作为令牌时保留服务器返回�
 | `status` | string | 是 | 固定 `"active"` |
 | `updatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
 | `currentClass` | object 或 null | 是 | 见引用模型及业务规则 |
+| `isAdmin` | boolean | 否 | 见引用模型及业务规则 |
 
 未知字段：拒绝。
 
@@ -482,8 +488,15 @@ UTC RFC 3339 时间，使用Z。updatedAt 作为令牌时保留服务器返回�
 | `page` | integer | 是 | 最小 `1` |
 | `pageSize` | integer | 是 | 最小 `1`；最大 `100` |
 | `total` | integer | 是 | 最小 `0` |
+| `permissions` | object | 否 | 见引用模型及业务规则 |
 
 未知字段：拒绝。
+
+内嵌字段 `permissions`（该对象存在时）：
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `canEdit` | boolean | 是 | 见引用模型及业务规则 |
 
 ## MediaUploadRequest
 
@@ -518,6 +531,7 @@ multipart/form-data；只接受一个file字段，不接受额外字段或重复
 | `score` | [PositiveScore](api-models.md#positivescore) | 是 | 见引用模型及业务规则 |
 | `content` | [PaperQuestionContent](api-models.md#paperquestioncontent) | 是 | 见引用模型及业务规则 |
 | `explanation` | string | 否 | 最短 `1`；最长 `10000`；本卷该题面向学生的解题解析。已填写才返回，发布后取冻结内容。 |
+| `explanationFromQuestion` | boolean | 否 | 固定 `true`；来源题目当前含非空白解析。本项 explanation 是已冻结快照；卷上另写的解析不进入快照。要修改请改题目，并在改写该题快照时重新选定。 |
 
 未知字段：拒绝。
 
@@ -574,6 +588,8 @@ draft可读、改、复制、归档，无任务引用才可删；locked只读、
 | `createdAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
 | `updatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
 | `allowedActions` | 数组＜string＞ | 是 | 最少项 `0`；项目不可重复 |
+| `readOnly` | boolean | 否 | 见引用模型及业务规则 |
+| `createdByName` | string | 否 | 最短 `0`；最长 `80` |
 
 未知字段：拒绝。
 
@@ -595,6 +611,8 @@ draft可读、改、复制、归档，无任务引用才可删；locked只读、
 | `allowedActions` | 数组＜string＞ | 是 | 最少项 `0`；项目不可重复 |
 | `createdBy` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
 | `items` | 数组＜[PaperItem](api-models.md#paperitem)＞ | 是 | 最少项 `0`；最多项 `999` |
+| `readOnly` | boolean | 否 | 见引用模型及业务规则 |
+| `createdByName` | string | 否 | 最短 `0`；最长 `80` |
 
 未知字段：拒绝。
 
@@ -839,9 +857,10 @@ title可省略，默认原名前196字符加（副本）；总长最多200字符
 | `classId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
 | `membershipId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
 | `joinedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
-| `canManage` | boolean | 是 | 固定 `true` |
+| `canManage` | boolean | 是 | 见引用模型及业务规则 |
 | `loginName` | string | 是 | 最短 `3`；最长 `64`；格式规则 `"^[A-Za-z0-9][A-Za-z0-9_.-]{2,63}$"`；登录名大小写不敏感；首尾不能有空格。 |
 | `updatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `canResetPassword` | boolean | 否 | 见引用模型及业务规则 |
 
 未知字段：拒绝。
 
@@ -952,6 +971,7 @@ title可省略，默认原名前196字符加（副本）；总长最多200字符
 | `status` | string | 是 | 取值 `["active","disabled"]` |
 | `classId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
 | `canManage` | boolean | 是 | 见引用模型及业务规则 |
+| `canResetPassword` | boolean | 否 | 见引用模型及业务规则 |
 
 未知字段：拒绝。
 
@@ -965,12 +985,14 @@ title可省略，默认原名前196字符加（副本）；总长最多200字符
 | `status` | string | 是 | 取值 `["active","disabled"]` |
 | `classId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
 | `canManage` | boolean | 是 | 固定 `false` |
+| `canResetPassword` | boolean | 否 | 见引用模型及业务规则 |
+| `loginName` | string | 否 | 最短 `1`；最长 `64` |
 
 未知字段：拒绝。
 
 ## StudentReadResult
 
-负责人返回含账号维护字段的StudentDetail；仅有任教读取权返回最小StudentReadOnly，不包含登录名、在班关系编号或账号更新时间。
+管理员返回含账号维护字段的StudentDetail。当前任课教师返回只读资料，含登录名和canResetPassword，不含在班关系编号或账号更新时间。
 
 类型：[StudentReadOnly](api-models.md#studentreadonly) 或 [StudentDetail](api-models.md#studentdetail)。
 
@@ -1040,6 +1062,8 @@ title可省略，默认原名前196字符加（副本）；总长最多200字符
 | `closesAt` | [Timestamp](api-models.md#timestamp) 或 null | 是 | 任务统一硬截止；省略或NULL表示无自动截止。两项均非空时必须晚于opensAt，首发时还须晚于锁内实际发布时间。与closedAt不同。 |
 | `timeLimitMinutes` | [TaskTimeLimitMinutes](api-models.md#tasktimelimitminutes) | 是 | 见引用模型及业务规则 |
 | `availability` | [TaskAvailability](api-models.md#taskavailability) | 是 | 见引用模型及业务规则 |
+| `readOnly` | boolean | 否 | 见引用模型及业务规则 |
+| `publishedByName` | string | 否 | 最短 `0`；最长 `80` |
 
 未知字段：拒绝。
 
@@ -1105,6 +1129,8 @@ title可省略，默认原名前196字符加（副本）；总长最多200字符
 | `timeLimitMinutes` | [TaskTimeLimitMinutes](api-models.md#tasktimelimitminutes) | 是 | 见引用模型及业务规则 |
 | `availability` | [TaskAvailability](api-models.md#taskavailability) | 是 | 见引用模型及业务规则 |
 | `serverNow` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `readOnly` | boolean | 否 | 见引用模型及业务规则 |
+| `publishedByName` | string | 否 | 最短 `0`；最长 `80` |
 
 未知字段：拒绝。
 
@@ -1188,14 +1214,14 @@ title可省略，默认原名前196字符加（副本）；总长最多200字符
 
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
-| `studentId` | [UUID](api-models.md#uuid) | 是 | 教师确认时选中的学生。 |
-| `classId` | [UUID](api-models.md#uuid) | 是 | 该学生在教师确认时所在的已选班级。 |
+| `studentId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `classId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
 
 未知字段：拒绝。
 
 ## PublishTaskRequest
 
-不能指定发布者、名单快照或分数，均由服务器生成。expectedPaperUpdatedAt保护首次发布内容与预览一致；requestId第一次发出后冻结业务参数，结果不明只能同编号同参数核对或重试。 三项时限可省略或为NULL，规范为无时限；时间按UTC同一时刻比较，并与paperId/title/instructions/classIds一起冻结和参与成功重放比较。studentIds省略或NULL表示整班；非空数组表示指定学生，与recipient_mode及接收学生集合一起核对。studentClasses只在指定学生时出现，首发核对当前在籍班，不参与成功重放比较。是否已过截止仅在首发管理锁和请求锁内判断，不在通用模型校验中判断。
+不能指定发布者、名单快照或分数，均由服务器生成。expectedPaperUpdatedAt保护首次发布内容与预览一致；requestId第一次发出后冻结业务参数，结果不明只能同编号同参数核对或重试。 三项时限可省略或为NULL，规范为无时限；时间按UTC同一时刻比较，并与paperId/title/instructions/classIds一起冻结和参与成功重放比较。studentIds省略或NULL表示整班；非空数组表示指定学生，并与recipient_mode及接收学生集合一起核对。studentClasses只在指定学生时出现，首发核对当前在籍班，不参与成功重放比较。是否已过截止仅在首发管理锁和请求锁内判断，不在通用模型校验中判断。
 
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
@@ -1208,8 +1234,8 @@ title可省略，默认原名前196字符加（副本）；总长最多200字符
 | `opensAt` | [Timestamp](api-models.md#timestamp) 或 null | 否 | 默认 `null`；计划开放时间；省略或NULL表示从publishedAt立即开放。允许过去时间，不能因此在发布前作答。 |
 | `closesAt` | [Timestamp](api-models.md#timestamp) 或 null | 否 | 默认 `null`；任务统一硬截止；省略或NULL表示无自动截止。两项均非空时必须晚于opensAt，首发时还须晚于锁内实际发布时间。与closedAt不同。 |
 | `timeLimitMinutes` | [TaskTimeLimitMinutes](api-models.md#tasktimelimitminutes) | 否 | 默认 `null` |
-| `studentIds` | 数组＜[UUID](api-models.md#uuid)＞ 或 null | 否 | 默认 `null`；最少项 `1`；最多项 `500`；省略或 null 表示整班。非空时可对应多个同学年班级；重复编号核对前去重，不产生重复接收行。非空时必须同时给出 studentClasses。每个提交的班至少要有一名被选中的学生，否则整次拒绝。 |
-| `studentClasses` | 数组＜[StudentClassSelection](api-models.md#studentclassselection)＞ 或 null | 否 | 默认 `null`；最少项 `1`；最多项 `500`；指定学生时必填。学生集合须与 studentIds 一致，班级必须属于 classIds。首发时每人当前在籍班必须与此一致，否则整次拒绝且不改各班人数。成功重放不重新核对。 |
+| `studentIds` | 数组＜[UUID](api-models.md#uuid)＞ 或 null | 否 | 默认 `null`；指定接收学生。省略或 null 表示整班。非空时可对应多个同学年班级，重复学生编号在核对前去重。非空时必须同时给出 studentClasses。每个提交的班至少要有一名被选中的学生，否则整次拒绝。任一人不合格则整次拒绝。 |
+| `studentClasses` | 数组＜[StudentClassSelection](api-models.md#studentclassselection)＞ 或 null | 否 | 默认 `null`；指定学生时必填，列出每人在教师确认时所在的已选班级。省略或 null 仅用于整班。学生集合须与 studentIds 一致，班级必须属于 classIds。首发时每人当前在籍班必须与此一致，否则整次拒绝且不改各班人数。成功重放不重新核对这份班级对照。 |
 
 未知字段：拒绝。
 
@@ -1440,6 +1466,8 @@ A43 单题读取响应。其他答卷和阅卷接口继续使用 TeacherAnswer�
 | `gradingDraft` | [GradingDraft](api-models.md#gradingdraft) 或 null | 是 | 见引用模型及业务规则 |
 | `updatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
 | `explanation` | string | 否 | 最长 `10000`；仅 includeExplanation=true 时返回。读取已发布的卷内解析，未填写返回空字符串，评分说明仍在 question.rubric 中。 |
+| `readOnly` | boolean | 否 | 见引用模型及业务规则 |
+| `publishedByName` | string | 否 | 最短 `0`；最长 `80` |
 
 未知字段：拒绝。
 
@@ -1551,6 +1579,8 @@ A43 单题读取响应。其他答卷和阅卷接口继续使用 TeacherAnswer�
 | `gradingStatus` | string | 是 | 取值 `["pending","graded"]` |
 | `totalScore` | [TotalScore](api-models.md#totalscore) 或 null | 是 | 见引用模型及业务规则 |
 | `answers` | 数组＜[TeacherAnswer](api-models.md#teacheranswer)＞ | 是 | 最少项 `1` |
+| `readOnly` | boolean | 否 | 见引用模型及业务规则 |
+| `publishedByName` | string | 否 | 最短 `0`；最长 `80` |
 
 未知字段：拒绝。
 
@@ -1687,6 +1717,8 @@ A43 单题读取响应。其他答卷和阅卷接口继续使用 TeacherAnswer�
 | `nextCursor` | string 或 null | 是 | 见引用模型及业务规则 |
 | `totalItems` | integer | 是 | 最小 `0`；符合当前模式及reviewStatus的条目数 |
 | `items` | 数组＜[StudentQueueItem](api-models.md#studentqueueitem)＞ | 是 | 最少项 `0` |
+| `readOnly` | boolean | 否 | 见引用模型及业务规则 |
+| `publishedByName` | string | 否 | 最短 `0`；最长 `80` |
 
 未知字段：拒绝。
 
@@ -1700,6 +1732,8 @@ A43 单题读取响应。其他答卷和阅卷接口继续使用 TeacherAnswer�
 | `nextCursor` | string 或 null | 是 | 见引用模型及业务规则 |
 | `totalItems` | integer | 是 | 最小 `0`；符合当前模式及reviewStatus的条目数 |
 | `items` | 数组＜[QuestionQueueItem](api-models.md#questionqueueitem)＞ | 是 | 最少项 `0` |
+| `readOnly` | boolean | 否 | 见引用模型及业务规则 |
+| `publishedByName` | string | 否 | 最短 `0`；最长 `80` |
 
 未知字段：拒绝。
 
@@ -1771,6 +1805,8 @@ asOf为计算时间而非跨请求快照令牌；同一次返回内统计使用�
 | `stats` | [AnalysisStats](api-models.md#analysisstats) | 是 | 见引用模型及业务规则 |
 | `questions` | 数组＜[QuestionAnalysis](api-models.md#questionanalysis)＞ | 是 | 最少项 `1` |
 | `distribution` | 数组＜[DistributionBand](api-models.md#distributionband)＞ | 是 | 最少项 `5`；最多项 `5` |
+| `readOnly` | boolean | 否 | 见引用模型及业务规则 |
+| `publishedByName` | string | 否 | 最短 `0`；最长 `80` |
 
 未知字段：拒绝。
 
@@ -1897,6 +1933,8 @@ asOf为计算时间而非跨请求快照令牌；同一次返回内统计使用�
 | `page` | integer | 是 | 最小 `1` |
 | `pageSize` | integer | 是 | 最小 `1`；最大 `100` |
 | `total` | integer | 是 | 最小 `0` |
+| `readOnly` | boolean | 否 | 见引用模型及业务规则 |
+| `publishedByName` | string | 否 | 最短 `0`；最长 `80` |
 
 未知字段：拒绝。
 
@@ -2971,6 +3009,7 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | `referenceAnswer` | string | 是 | 最短 `1`；最长 `16` |
 | `rubric` | string | 是 | 最短 `0`；最长 `10000` |
 | `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
+| `explanation` | string | 否 | 最短 `0`；最长 `10000`；可选解题解析。省略保留原值，空字符串清除。不参与必填校验和内容哈希，也不写入评分说明。 |
 
 未知字段：拒绝。
 
@@ -3024,6 +3063,7 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | `referenceAnswer` | 数组＜string＞ | 是 | 最少项 `1`；最多项 `20`；项目不可重复 |
 | `rubric` | string | 是 | 最短 `0`；最长 `10000` |
 | `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
+| `explanation` | string | 否 | 最短 `0`；最长 `10000`；可选解题解析。省略保留原值，空字符串清除。不参与必填校验和内容哈希，也不写入评分说明。 |
 
 未知字段：拒绝。
 
@@ -3077,6 +3117,7 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | `referenceAnswer` | string | 是 | 取值 `["true","false"]` |
 | `rubric` | string | 是 | 最短 `0`；最长 `10000` |
 | `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
+| `explanation` | string | 否 | 最短 `0`；最长 `10000`；可选解题解析。省略保留原值，空字符串清除。不参与必填校验和内容哈希，也不写入评分说明。 |
 
 未知字段：拒绝。
 
@@ -3130,6 +3171,7 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | `referenceAnswer` | 数组＜string＞ | 是 | 最少项 `1`；最多项 `999` |
 | `rubric` | string | 是 | 最短 `0`；最长 `10000` |
 | `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
+| `explanation` | string | 否 | 最短 `0`；最长 `10000`；可选解题解析。省略保留原值，空字符串清除。不参与必填校验和内容哈希，也不写入评分说明。 |
 
 未知字段：拒绝。
 
@@ -3183,6 +3225,7 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | `referenceAnswer` | string | 是 | 最短 `0`；最长 `20000` |
 | `rubric` | string | 是 | 最短 `0`；最长 `10000` |
 | `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `20`；项目不可重复；仅第四级知识点的稳定编号；必填，拒绝重复，整体替换所选集合。 |
+| `explanation` | string | 否 | 最短 `0`；最长 `10000`；可选解题解析。省略保留原值，空字符串清除。不参与必填校验和内容哈希，也不写入评分说明。 |
 
 未知字段：拒绝。
 
@@ -3297,6 +3340,7 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | `referenceAnswer` | string 或 数组＜string＞ 或 null | 否 | 见引用模型及业务规则 |
 | `rubric` | string | 否 | 最长 `10000` |
 | `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 否 | 最少项 `0`；最多项 `20`；项目不可重复 |
+| `explanation` | string | 否 | 最短 `0`；最长 `10000`；可选解题解析。省略保留原值，空字符串清除。不参与必填校验和内容哈希，也不写入评分说明。 |
 
 未知字段：拒绝。
 
@@ -3314,6 +3358,7 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `0`；最多项 `20`；项目不可重复 |
 | `knowledgeGroups` | [KnowledgeGroups](api-models.md#knowledgegroups) | 是 | 见引用模型及业务规则 |
 | `knowledgeTags` | 数组＜string＞ | 是 | 项目不可重复；仅返回；服务器按四层生成的独立名称列表；同名仅兼容显示去重，不用于保存、筛选或统计。无空白，不拼接路径，不设旧的20标签总数上限。 |
+| `explanation` | string | 否 | 最短 `1`；最长 `10000`；可选解题解析。仅在非空时返回，不参与题目必填校验和内容哈希。 |
 
 未知字段：拒绝。
 
@@ -3956,6 +4001,7 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | `blankCount` | integer | 是 | 固定 `0` |
 | `referenceAnswer` | string | 是 | 取值 `["true","false"]` |
 | `rubric` | string | 是 | 最短 `0`；最长 `10000` |
+| `explanation` | string | 否 | 最短 `0`；最长 `10000`；可选解题解析。省略保留原值，空字符串清除。不参与必填校验和内容哈希，也不写入评分说明。 |
 
 未知字段：拒绝。
 
@@ -3978,6 +4024,7 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | `blankCount` | integer | 是 | 固定 `0` |
 | `referenceAnswer` | string | 是 | 最短 `1`；最长 `16` |
 | `rubric` | string | 是 | 最短 `0`；最长 `10000` |
+| `explanation` | string | 否 | 最短 `0`；最长 `10000`；可选解题解析。省略保留原值，空字符串清除。不参与必填校验和内容哈希，也不写入评分说明。 |
 
 未知字段：拒绝。
 
@@ -4004,6 +4051,7 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | `blankCount` | integer | 是 | 固定 `0` |
 | `referenceAnswer` | string | 是 | 最短 `0`；最长 `20000` |
 | `rubric` | string | 是 | 最短 `0`；最长 `10000` |
+| `explanation` | string | 否 | 最短 `0`；最长 `10000`；可选解题解析。省略保留原值，空字符串清除。不参与必填校验和内容哈希，也不写入评分说明。 |
 
 未知字段：拒绝。
 
@@ -4020,6 +4068,7 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | `blankCount` | integer | 是 | 固定 `0` |
 | `referenceAnswer` | 数组＜string＞ | 是 | 最少项 `1`；最多项 `20`；项目不可重复 |
 | `rubric` | string | 是 | 最短 `0`；最长 `10000` |
+| `explanation` | string | 否 | 最短 `0`；最长 `10000`；可选解题解析。省略保留原值，空字符串清除。不参与必填校验和内容哈希，也不写入评分说明。 |
 
 未知字段：拒绝。
 
@@ -4036,6 +4085,7 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | `blankCount` | integer | 是 | 最小 `1`；最大 `999` |
 | `referenceAnswer` | 数组＜string＞ | 是 | 最少项 `1`；最多项 `999` |
 | `rubric` | string | 是 | 最短 `0`；最长 `10000` |
+| `explanation` | string | 否 | 最短 `0`；最长 `10000`；可选解题解析。省略保留原值，空字符串清除。不参与必填校验和内容哈希，也不写入评分说明。 |
 
 未知字段：拒绝。
 
@@ -4272,6 +4322,8 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | `page` | integer | 是 | 最小 `1` |
 | `pageSize` | integer | 是 | 最小 `1`；最大 `100` |
 | `total` | integer | 是 | 最小 `0` |
+| `readOnly` | boolean | 否 | 见引用模型及业务规则 |
+| `publishedByName` | string | 否 | 最短 `0`；最长 `80` |
 
 未知字段：拒绝。
 
@@ -4344,6 +4396,123 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | `scoreRate` | number 或 null | 是 | 见引用模型及业务规则 |
 | `gradedCount` | integer | 是 | 最小 `0`；最大 `3` |
 | `status` | string | 是 | 取值 `["graded","pending","unsubmitted","no_task"]` |
+
+未知字段：拒绝。
+
+## TeacherAccount
+
+教师账号。不含密码。停用前可据此列出任教班级和未收卷或未批改完的任务。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `id` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `name` | string | 是 | 最短 `1`；最长 `80` |
+| `loginName` | string | 是 | 最短 `3`；最长 `64`；格式规则 `"^[A-Za-z0-9][A-Za-z0-9_.-]{2,63}$"` |
+| `status` | string | 是 | 取值 `["active","disabled"]` |
+| `isAdmin` | boolean | 是 | 见引用模型及业务规则 |
+| `updatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `teachingClassCount` | integer | 是 | 最小 `0` |
+| `openTaskCount` | integer | 是 | 最小 `0` |
+| `ungradedAttemptCount` | integer | 是 | 最小 `0` |
+| `teachingClasses` | 数组＜object＞ | 是 | 最少项 `0` |
+| `attentionTasks` | 数组＜object＞ | 是 | 最少项 `0` |
+
+未知字段：拒绝。
+
+内嵌字段 `teachingClasses[]`（该对象存在时）：
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `id` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `name` | string | 是 | 最短 `1`；最长 `80` |
+
+内嵌字段 `attentionTasks[]`（该对象存在时）：
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `taskId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `title` | string | 是 | 最短 `1`；最长 `200` |
+| `uncollected` | boolean | 是 | 见引用模型及业务规则 |
+| `ungradedAttempts` | integer | 是 | 最小 `0` |
+
+## TeacherAccountPage
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `items` | 数组＜[TeacherAccount](api-models.md#teacheraccount)＞ | 是 | 最少项 `0` |
+| `page` | integer | 是 | 最小 `1` |
+| `pageSize` | integer | 是 | 最小 `1`；最大 `100` |
+| `total` | integer | 是 | 最小 `0` |
+
+未知字段：拒绝。
+
+## TeacherCreateRequest
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `name` | string | 是 | 最短 `1`；最长 `80` |
+| `loginName` | string | 是 | 最短 `3`；最长 `64`；格式规则 `"^[A-Za-z0-9][A-Za-z0-9_.-]{2,63}$"` |
+| `initialPassword` | string | 是 | 最短 `15`；最长 `128` |
+| `isAdmin` | boolean | 否 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## TeacherUpdateRequest
+
+至少再提供姓名、状态或管理员标记之一。不能停用自己或取消自己的管理员身份，也不能移除最后一位在职管理员。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `name` | string | 否 | 最短 `1`；最长 `80` |
+| `status` | string | 否 | 取值 `["active","disabled"]` |
+| `isAdmin` | boolean | 否 | 见引用模型及业务规则 |
+| `expectedUpdatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## TeacherPasswordResetRequest
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `newPassword` | string | 是 | 最短 `15`；最长 `128` |
+
+未知字段：拒绝。
+
+## TeacherPasswordResetResult
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `teacherId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `passwordChanged` | boolean | 是 | 固定 `true` |
+| `sessionsRevoked` | boolean | 是 | 固定 `true` |
+
+未知字段：拒绝。
+
+## AuditLogEntry
+
+管理操作记录。detail 不包含密码。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `id` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `actorId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `actorName` | string | 是 | 最短 `1`；最长 `80` |
+| `action` | string | 是 | 最短 `1`；最长 `64` |
+| `targetType` | string | 是 | 最短 `1`；最长 `32` |
+| `targetId` | [UUID](api-models.md#uuid) 或 null | 是 | 见引用模型及业务规则 |
+| `detail` | object | 是 | 见引用模型及业务规则 |
+| `createdAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## AuditLogPage
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `items` | 数组＜[AuditLogEntry](api-models.md#auditlogentry)＞ | 是 | 最少项 `0` |
+| `page` | integer | 是 | 最小 `1` |
+| `pageSize` | integer | 是 | 最小 `1`；最大 `100` |
+| `total` | integer | 是 | 最小 `0` |
 
 未知字段：拒绝。
 
