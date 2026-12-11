@@ -133,6 +133,7 @@ class PaperFilters(BaseModel):
     keyword: str = Field(default="", max_length=100)
     subject: str | None = Field(default=None, min_length=1, max_length=64)
     status: Literal["draft", "locked", "archived", "all"] = "all"
+    owner: Literal["all", "mine"] = "all"
 
     @field_validator("page", "pageSize", mode="before")
     @classmethod

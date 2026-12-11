@@ -1,5 +1,6 @@
 from decimal import ROUND_HALF_UP, Decimal
 
+from ...access import is_admin
 from ...errors import ApiError
 from ..auth.service import timestamp
 from ..questions.content import to_public
@@ -16,6 +17,12 @@ def ratio(value, denominator):
 
 def score_label(value):
     return format(value.normalize(), "f")
+
+
+def readonly_fields(packet, actor_id):
+    if packet.get("published_by") in (None, actor_id):
+        return {}
+    return {"readOnly": True, "publishedByName": packet.get("published_by_name") or ""}
 
 
 def require_scope(packet, filters):
@@ -51,10 +58,15 @@ class AnalyticsService:
 
     def analysis(self, raw, task_id, filters):
         with self.auth.authorized(raw, teacher=True) as (conn, actor, _):
-            packet = repository.analysis(conn, actor["id"], task_id, filters)
+            # JIT compilation of the 999-question aggregate exceeds the 5s statement cap.
+            conn.execute("SET LOCAL jit = off")
+            packet = repository.analysis(
+                conn, actor["id"], task_id, filters, include_others=is_admin(actor)
+            )
             require_scope(packet, filters)
             full = packet["full_score"]
             return {
+                **readonly_fields(packet, actor["id"]),
                 "scope": {
                     "taskId": str(task_id),
                     "classId": None if filters.classId is None else str(filters.classId),
@@ -86,7 +98,10 @@ class AnalyticsService:
 
     def results(self, raw, task_id, filters):
         with self.auth.authorized(raw, teacher=True) as (conn, actor, _):
-            packet = repository.results(conn, actor["id"], task_id, filters)
+            conn.execute("SET LOCAL jit = off")
+            packet = repository.results(
+                conn, actor["id"], task_id, filters, include_others=is_admin(actor)
+            )
             require_scope(packet, filters)
             questions, students = packet["questions"], packet["students"]
             for question in questions:
@@ -96,6 +111,7 @@ class AnalyticsService:
                 for cell in student["cells"]:
                     cell["score"] = number(cell["score"])
             return {
+                **readonly_fields(packet, actor["id"]),
                 "scope": {
                     "taskId": str(task_id),
                     "classId": None if filters.classId is None else str(filters.classId),
@@ -110,11 +126,20 @@ class AnalyticsService:
 
     def respondents(self, raw, task_id, paper_item_id, filters):
         with self.auth.authorized(raw, teacher=True) as (conn, actor, _):
-            packet = repository.respondents(conn, actor["id"], task_id, paper_item_id, filters)
+            conn.execute("SET LOCAL jit = off")
+            packet = repository.respondents(
+                conn,
+                actor["id"],
+                task_id,
+                paper_item_id,
+                filters,
+                include_others=is_admin(actor),
+            )
             require_scope(packet, filters)
             if not packet["item_exists"] or not packet["option_exists"]:
                 raise ApiError("SCOPE_CONFLICT")
             return {
+                **readonly_fields(packet, actor["id"]),
                 "scope": {
                     "taskId": str(task_id),
                     "classId": None if filters.classId is None else str(filters.classId),

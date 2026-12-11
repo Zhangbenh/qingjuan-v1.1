@@ -509,6 +509,9 @@ def test_inflight_revalidates_account_and_active_directory(client, app, database
         with database.connect() as conn:
             if disable == "account":
                 conn.execute(
+                    "UPDATE public.users SET is_admin=true WHERE id=%s", (records["teacher_b"],)
+                )
+                conn.execute(
                     "UPDATE public.users SET status='disabled' WHERE id=%s", (records["teacher_a"],)
                 )
             else:
@@ -629,8 +632,8 @@ def test_read_permissions_csrf_and_same_book_draft_boundary(client, app, databas
 
     with TestClient(create_app(app.state.settings), base_url=ORIGIN) as other:
         login(other, "fixture.teacher.b")
-        assert other.get(API + "/teacher/question-import-jobs/" + current["id"]).status_code == 404
-        assert other.get(API + "/teacher/question-import-jobs").json()["total"] == 0
+        assert other.get(API + "/teacher/question-import-jobs/" + current["id"]).status_code == 403
+        assert other.get(API + "/teacher/question-import-jobs").status_code == 403
         login_response = other.post(
             API + "/auth/logout", headers=headers(bootstrap(other)["csrfToken"])
         )

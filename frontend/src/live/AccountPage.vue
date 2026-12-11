@@ -37,7 +37,7 @@ async function changePassword() {
       <el-descriptions :column="2" border>
         <el-descriptions-item label="姓名">{{ session.user.name }}</el-descriptions-item>
         <el-descriptions-item label="账号">{{ session.user.loginName }}</el-descriptions-item>
-        <el-descriptions-item label="身份">{{ session.user.role === 'teacher' ? '教师' : '学生' }}</el-descriptions-item>
+        <el-descriptions-item label="身份">{{ session.user.role === 'teacher' ? (session.user.isAdmin ? '管理员' : '教师') : '学生' }}</el-descriptions-item>
         <el-descriptions-item label="学号 / 编号">{{ session.user.identityNumber || '—' }}</el-descriptions-item>
         <el-descriptions-item v-if="session.user.role === 'student'" label="当前班级">{{ session.user.currentClass ? `${session.user.currentClass.schoolYear} · ${session.user.currentClass.name}` : '暂未分班' }}</el-descriptions-item>
       </el-descriptions>

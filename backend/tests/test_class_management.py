@@ -36,13 +36,20 @@ def test_class_detail_hides_unrelated_classes(client, records):
     login(client)
     own = read_ok(client, f"/teacher/classes/{records['class_a']}", "ClassDetail")
     teaching = read_ok(client, f"/teacher/classes/{records['class_b']}", "ClassDetail")
+    private = read_ok(client, f"/teacher/classes/{records['class_private']}", "ClassDetail")
     assert "manageRoster" in own["allowedActions"]
-    assert "manageRoster" not in teaching["allowedActions"]
+    assert "manageRoster" in teaching["allowedActions"]
+    assert "manageRoster" in private["allowedActions"]
+    client.cookies.clear()
+    login(client, "fixture.teacher.b")
     hidden = client.get(API + f"/teacher/classes/{records['class_private']}")
     missing = client.get(API + f"/teacher/classes/{uuid4()}")
     assert_error(hidden, 404, "RESOURCE_NOT_FOUND")
     assert_error(missing, 404, "RESOURCE_NOT_FOUND")
     assert hidden.json()["error"] == missing.json()["error"]
+    visible = read_ok(client, f"/teacher/classes/{records['class_b']}", "ClassDetail")
+    assert "manageRoster" not in visible["allowedActions"]
+    assert "resetStudentPassword" in visible["allowedActions"]
 
 
 def test_create_class_does_not_automatically_create_teaching_membership(client, database, records):
@@ -396,6 +403,16 @@ def test_teaching_candidates_and_invalid_assignment_never_change_configuration(c
     )
     assert_error(duplicate, 422, "VALIDATION_ERROR")
     assert read_ok(client, path, "ClassTeachersResult") == before
+    managed = read_ok(
+        client,
+        f"/teacher/classes/{records['class_b']}/teacher-candidates",
+        "TeacherCandidatePage",
+    )
+    assert {row["id"] for row in managed["items"]} == {
+        str(records[key]) for key in ["teacher_a", "teacher_b", "teacher_empty"]
+    }
+    client.cookies.clear()
+    login(client, "fixture.teacher.b")
     assert_error(
         client.get(API + f"/teacher/classes/{records['class_b']}/teacher-candidates"),
         403,
@@ -409,7 +426,8 @@ def test_roster_filter_pagination_and_readonly_teacher_projection(client, record
     all_rows = read_ok(client, path, "StudentPage")
     assert all_rows["total"] == 2
     assert all(
-        set(row) == {"id", "name", "identityNumber", "status", "classId", "canManage"}
+        set(row)
+        == {"id", "name", "identityNumber", "status", "classId", "canManage", "canResetPassword"}
         for row in all_rows["items"]
     )
     assert read_ok(client, path, "StudentPage", status="active")["total"] == 1
@@ -423,13 +441,17 @@ def test_roster_filter_pagination_and_readonly_teacher_projection(client, record
         "pageSize": 1,
         "total": 2,
     }
+    client.cookies.clear()
+    login(client, "fixture.teacher.b")
     readonly = read_ok(
         client,
         f"/teacher/classes/{records['class_b']}/students/{records['student_b']}",
         "StudentReadOnly",
     )
     assert readonly["canManage"] is False
-    assert not {"loginName", "membershipId", "joinedAt", "updatedAt"}.intersection(readonly)
+    assert readonly["canResetPassword"] is True
+    assert readonly["loginName"] == "fixture.student.b"
+    assert "membershipId" not in readonly
     forbidden = request_write(
         client,
         "PATCH",
@@ -453,7 +475,7 @@ def test_create_student_is_atomic_hashes_password_and_touches_parent(client, dat
     created = response.json()
     assert created["identityNumber"] == "00001234"
     assert created["classId"] == str(records["class_a"])
-    assert "Password" not in response.text
+    assert student_payload()["initialPassword"] not in response.text
     with database.connect() as connection:
         user = connection.execute(
             "SELECT * FROM public.users WHERE id=%s", (created["id"],)
@@ -616,20 +638,15 @@ def test_scope_and_stale_membership_changes_are_rejected(client, database, recor
         {"sourceMembershipId": source["membershipId"], "targetClassId": future["id"]},
     )
     assert_error(wrong_year, 409, "SCOPE_CONFLICT")
-    wrong_owner = request_write(
+    client.cookies.clear()
+    login(client, "fixture.teacher.b")
+    denied = request_write(
         client,
         "POST",
         f"/teacher/classes/{records['class_a']}/students/{records['student']}/transfer",
         {"sourceMembershipId": source["membershipId"], "targetClassId": str(records["class_b"])},
     )
-    assert_error(wrong_owner, 403, "FORBIDDEN")
-    stale = request_write(
-        client,
-        "POST",
-        f"/teacher/classes/{records['class_a']}/students/{records['student']}/leave",
-        {"sourceMembershipId": str(uuid4())},
-    )
-    assert_error(stale, 409, "MEMBERSHIP_CONFLICT")
+    assert_error(denied, 403, "FORBIDDEN")
     other_source = current_membership(database, records["student_b"])
     claim = request_write(
         client,
@@ -638,6 +655,15 @@ def test_scope_and_stale_membership_changes_are_rejected(client, database, recor
         {"studentId": str(records["student_b"]), "sourceMembershipId": str(other_source["id"])},
     )
     assert_error(claim, 403, "FORBIDDEN")
+    client.cookies.clear()
+    login(client)
+    stale = request_write(
+        client,
+        "POST",
+        f"/teacher/classes/{records['class_a']}/students/{records['student']}/leave",
+        {"sourceMembershipId": str(uuid4())},
+    )
+    assert_error(stale, 409, "MEMBERSHIP_CONFLICT")
     assert str(current_membership(database, records["student"])["id"]) == source["membershipId"]
 
 

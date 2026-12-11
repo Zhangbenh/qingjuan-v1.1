@@ -3,6 +3,7 @@
 from psycopg.errors import UniqueViolation
 from pydantic import TypeAdapter, ValidationError
 
+from ...access import is_admin, sees_others
 from ...errors import ApiError
 from ..auth.service import timestamp, utcnow
 from ..media import repository as media_repository
@@ -22,8 +23,8 @@ def require_task(record):
     return record
 
 
-def summary(record, now):
-    return {
+def summary(record, now, *, viewer_id=None):
+    result = {
         "taskId": str(record["id"]),
         "paperId": str(record["paper_id"]),
         "title": record["title"],
@@ -39,10 +40,14 @@ def summary(record, now):
         "classes": record["classes"],
         "progress": record["progress"],
     }
+    if viewer_id is not None and record["published_by"] != viewer_id:
+        result["readOnly"] = True
+        result["publishedByName"] = record.get("published_by_name") or ""
+    return result
 
 
-def detail(record, now):
-    result = summary(record, now)
+def detail(record, now, *, viewer_id=None):
+    result = summary(record, now, viewer_id=viewer_id)
     result.update(
         serverNow=timestamp(now),
         instructions=record["instructions"],
@@ -132,7 +137,7 @@ def recipient_scope(conn, actor_id, subject, class_ids):
             if member["class_id"] == class_id and member["joined_at"] <= now
         ]
         own_teaching = [member for member in members if member["user_id"] == actor_id]
-        if classroom["managed_by"] != actor_id and not own_teaching:
+        if not own_teaching:
             raise ApiError("RESOURCE_NOT_FOUND")
         if classroom["status"] != "active":
             raise ApiError("STATE_CONFLICT")
@@ -183,10 +188,12 @@ class TaskService:
 
     def list(self, raw, filters):
         with self.auth.authorized(raw, teacher=True) as (conn, actor, _):
-            total, records = repository.list_tasks(conn, actor["id"], filters)
+            total, records = repository.list_tasks(
+                conn, actor["id"], filters, include_others=sees_others(actor, filters)
+            )
             now = utcnow()
             return {
-                "items": [summary(record, now) for record in records],
+                "items": [summary(record, now, viewer_id=actor["id"]) for record in records],
                 "page": filters.page,
                 "pageSize": filters.pageSize,
                 "total": total,
@@ -195,8 +202,12 @@ class TaskService:
 
     def read(self, raw, task_id):
         with self.auth.authorized(raw, teacher=True) as (conn, actor, _):
-            record = require_task(repository.read_task(conn, actor["id"], task_id))
-            return detail(record, utcnow())
+            record = require_task(
+                repository.read_task(
+                    conn, actor["id"], task_id, include_others=is_admin(actor)
+                )
+            )
+            return detail(record, utcnow(), viewer_id=actor["id"])
 
     @staticmethod
     def _replayed(conn, actor_id, task, model):
@@ -304,7 +315,9 @@ class TaskService:
 
     def collection(self, raw, task_id, filters):
         with self.auth.authorized(raw, teacher=True) as (conn, actor, _):
-            packet, records = repository.collection(conn, actor["id"], task_id, filters)
+            packet, records = repository.collection(
+                conn, actor["id"], task_id, filters, include_others=is_admin(actor)
+            )
             if packet["visible_task_id"] is None:
                 raise ApiError("RESOURCE_NOT_FOUND")
             if filters.classId is not None and not packet["scope_exists"]:

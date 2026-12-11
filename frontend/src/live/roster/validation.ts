@@ -19,8 +19,8 @@ export function validatePassword(password: string, confirmation: string) {
   if (password !== confirmation) return "两次输入的密码不一致。";
   return "";
 }
-export function validateMoveTarget(source: Pick<ClassSummary, "id" | "schoolYear">, target: ClassSummary | undefined, year: string, mode: string, teacherId: string | undefined) {
+export function validateMoveTarget(source: Pick<ClassSummary, "id" | "schoolYear">, target: ClassSummary | undefined, year: string, mode: string) {
   if (!validSchoolYear(year) || (mode === "transfer" && year !== source.schoolYear) || (mode === "join" && year <= source.schoolYear)) return "转班须同学年，续班的目标学年须更晚。";
-  if (!target || target.id === source.id || target.schoolYear !== year || target.managedBy !== teacherId || target.status !== "active") return "请查询并选择符合目标学年的班级。";
+  if (!target || target.id === source.id || target.schoolYear !== year || target.status !== "active") return "请查询并选择符合目标学年的班级。";
   return "";
 }

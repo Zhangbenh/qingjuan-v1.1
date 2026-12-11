@@ -10,7 +10,7 @@ describe("真实学情任务选择位置只保留本标签页当前教师", () =
     learningIdentity(teacher);
     rememberLearningQuery(teacher, taskFilters({ page: "3", pageSize: "50", classId: uuid(30), subject: "科学", keyword: "单元测验", answerId: uuid(55), returnTo: "https://example.com" }), learningGeneration());
     const target = learningListTarget(teacher);
-    expect(target).toEqual({ path: "/live/teacher/learning/tasks", query: { page: "3", pageSize: "50", classId: uuid(30), subject: "科学", keyword: "单元测验" } });
+    expect(target).toEqual({ path: "/live/teacher/learning/tasks", query: { page: "3", pageSize: "50", classId: uuid(30), subject: "科学", keyword: "单元测验", owner: "all" } });
     target.query.keyword = "改了副本";
     expect(learningListTarget(teacher).query.keyword).toBe("单元测验");
   });

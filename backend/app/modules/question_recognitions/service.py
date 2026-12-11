@@ -223,7 +223,7 @@ class RecognitionService:
 
     def list(self, raw, filters):
         self.require_available()
-        with self.auth.authorized(raw, teacher=True, touch=False) as (conn, user, _):
+        with self.auth.authorized(raw, teacher=True, admin=True, touch=False) as (conn, user, _):
             conditions, values = ["teacher_id=%s"], [user["id"]]
             if filters.status is not None:
                 conditions.append("status=%s")
@@ -250,7 +250,7 @@ class RecognitionService:
 
     def read(self, raw, job_id):
         self.require_available()
-        with self.auth.authorized(raw, teacher=True, touch=False) as (conn, user, _):
+        with self.auth.authorized(raw, teacher=True, admin=True, touch=False) as (conn, user, _):
             job = repo.find_job(conn, job_id, user["id"])
             if job is None:
                 raise ApiError("RESOURCE_NOT_FOUND")
@@ -280,7 +280,7 @@ class RecognitionService:
         )
         finished = False
         try:
-            with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (conn, user, _):
+            with self.auth.authorized(raw, csrf, check_write=True, teacher=True, admin=True) as (conn, user, _):
                 existing = repo.request_job(conn, user["id"], model.requestId)
                 if existing is not None:
                     if existing["input_hash"] != input_hash:
@@ -368,7 +368,7 @@ class RecognitionService:
 
     def file(self, raw, job_id, file_id):
         self.require_available()
-        with self.auth.authorized(raw, teacher=True, touch=False) as (conn, user, _):
+        with self.auth.authorized(raw, teacher=True, admin=True, touch=False) as (conn, user, _):
             job = repo.find_job(conn, job_id, user["id"])
             if job is None:
                 raise ApiError("RESOURCE_NOT_FOUND")
@@ -387,7 +387,7 @@ class RecognitionService:
         self.require_available()
         if not self.configured:
             raise ApiError("RECOGNITION_NOT_CONFIGURED")
-        with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (conn, user, _):
+        with self.auth.authorized(raw, csrf, check_write=True, teacher=True, admin=True) as (conn, user, _):
             job = repo.lock_job(conn, job_id, user["id"])
             fingerprint = _hash(
                 {"mode": model.mode, "itemKeys": sorted(model.itemKeys) if model.itemKeys else None}
@@ -1058,6 +1058,16 @@ class RecognitionService:
                         score,
                         recognition_job_id=job["id"],
                         source_item_key=item["itemKey"],
+                    )
+                    from ..admin_accounts.audit import write_audit
+
+                    write_audit(
+                        conn,
+                        job["teacher_id"],
+                        "question.recognize",
+                        "question",
+                        previous["id"],
+                        {"jobId": str(job["id"])},
                     )
                 if based_on is None:
                     based_on = timestamp(previous["updated_at"])

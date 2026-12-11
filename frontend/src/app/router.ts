@@ -19,7 +19,7 @@ const router = createRouter({
         { path: "student/tasks/:taskId", component: () => import("../live/student/StudentIntroPage.vue"), meta: { title: "试卷说明", liveStudent: true } },
         { path: "student/tasks/:taskId/answer", component: () => import("../live/student/StudentAnswerPage.vue"), meta: { title: "正在答题", liveStudent: true } },
         { path: "student/tasks/:taskId/receipt", component: () => import("../live/student/StudentReceiptPage.vue"), meta: { title: "提交回执", liveStudent: true } },
-        { path: "teacher/classes", component: () => import("../live/ClassesPage.vue"), meta: { title: "我的班级", liveTeacher: true } },
+        { path: "teacher/classes", component: () => import("../live/ClassesPage.vue"), meta: { title: "班级", liveTeacher: true } },
         { path: "teacher/classes/:classId", component: () => import("../live/roster/ClassDetailPage.vue"), meta: { title: "班级与学生", liveTeacher: true } },
         { path: "teacher/learning", redirect: "/live/teacher/learning/tasks", meta: { liveTeacher: true, liveNavigation: "learning" } },
         { path: "teacher/learning/tasks", component: () => import("../live/learning/LearningTaskListPage.vue"), meta: { title: "试卷分析", liveTeacher: true, liveNavigation: "learning" } },
@@ -39,13 +39,15 @@ const router = createRouter({
         { path: "teacher/papers", component: () => import("../live/papers/PaperListPage.vue"), meta: { title: "我的试卷", liveTeacher: true } },
         { path: "teacher/papers/new", component: () => import("../live/papers/PaperEditorPage.vue"), meta: { title: "新建试卷", liveTeacher: true, liveWorkspace: "paper-editor" } },
         { path: "teacher/papers/:paperId/edit", component: () => import("../live/papers/PaperEditorPage.vue"), meta: { title: "编排试卷", liveTeacher: true, liveWorkspace: "paper-editor" } },
-        { path: "teacher/questions", component: () => import("../live/questions/QuestionListPage.vue"), meta: { title: "我的题库", liveTeacher: true } },
+        { path: "teacher/questions", component: () => import("../live/questions/QuestionListPage.vue"), meta: { title: "题库", liveTeacher: true } },
         { path: "teacher/knowledge", component: () => import("../live/knowledge/KnowledgeManagementPage.vue"), meta: { title: "知识点管理", liveTeacher: true, liveWorkspace: "knowledge-management" } },
         { path: "teacher/questions/recognitions/:archivedPath(.*)*", redirect: { path: "/live/teacher/questions", query: { status: "draft" } }, meta: { liveTeacher: true } },
-        { path: "teacher/questions/imports", component: () => import("../live/question-imports/ImportJobListPage.vue"), meta: { title: "导入与知识点匹配", liveTeacher: true } },
-        { path: "teacher/questions/imports/:jobId", component: () => import("../live/question-imports/ImportJobPage.vue"), meta: { title: "导入批次校对", liveTeacher: true } },
-        { path: "teacher/questions/new", component: () => import("../live/questions/QuestionEditorPage.vue"), meta: { title: "新增题目", liveTeacher: true, liveWorkspace: "question-editor" } },
-        { path: "teacher/questions/:questionId/edit", component: () => import("../live/questions/QuestionEditorPage.vue"), meta: { title: "编辑题目", liveTeacher: true, liveWorkspace: "question-editor" } },
+        { path: "teacher/questions/imports", component: () => import("../live/question-imports/ImportJobListPage.vue"), meta: { title: "导入与知识点匹配", liveTeacher: true, liveAdmin: true } },
+        { path: "teacher/questions/imports/:jobId", component: () => import("../live/question-imports/ImportJobPage.vue"), meta: { title: "导入批次校对", liveTeacher: true, liveAdmin: true } },
+        { path: "teacher/questions/new", component: () => import("../live/questions/QuestionEditorPage.vue"), meta: { title: "新增题目", liveTeacher: true, liveAdmin: true, liveWorkspace: "question-editor" } },
+        { path: "teacher/questions/:questionId/edit", component: () => import("../live/questions/QuestionEditorPage.vue"), meta: { title: "编辑题目", liveTeacher: true, liveAdmin: true, liveWorkspace: "question-editor" } },
+        { path: "teacher/admin/teachers", component: () => import("../live/admin/TeacherAccountsPage.vue"), meta: { title: "教师账号", liveTeacher: true, liveAdmin: true, liveNavigation: "teachers" } },
+        { path: "teacher/admin/audit", component: () => import("../live/admin/AuditLogPage.vue"), meta: { title: "操作记录", liveTeacher: true, liveAdmin: true, liveNavigation: "audit" } },
       ],
     },
     {
@@ -202,6 +204,7 @@ router.beforeEach(async (to, from) => {
     }
     if (to.meta.livePublic) return liveLoginDestination(state.user.role, to.query.returnTo, live.loginRecoveryPath());
     if (to.meta.liveTeacher && state.user.role !== "teacher") return liveHome(state.user.role);
+    if (to.meta.liveAdmin && !state.user.isAdmin) return liveHome(state.user.role);
     if (to.meta.liveStudent && state.user.role !== "student") return liveHome(state.user.role);
     return;
   }

@@ -4,8 +4,10 @@ import hashlib
 
 VISIBLE = """SELECT t.*,p.title AS paper_title,p.subject AS paper_subject,
     p.description AS paper_description,p.status AS paper_status,
-    p.created_at AS paper_created_at,p.updated_at AS paper_updated_at
-    FROM public.tasks t JOIN public.papers p ON p.id=t.paper_id WHERE """
+    p.created_at AS paper_created_at,p.updated_at AS paper_updated_at,
+    publisher.name AS published_by_name
+    FROM public.tasks t JOIN public.papers p ON p.id=t.paper_id
+    JOIN public.users publisher ON publisher.id=t.published_by WHERE """
 
 METRICS = """
 paper_metrics AS (
@@ -54,8 +56,10 @@ def page_offset(filters):
     return min((filters.page - 1) * filters.pageSize, 2**63 - 1)
 
 
-def list_tasks(conn, actor_id, filters):
-    conditions, parameters = ["t.published_by=%s"], [actor_id]
+def list_tasks(conn, actor_id, filters, *, include_others=False):
+    conditions, parameters = ([], []) if include_others else (["t.published_by=%s"], [actor_id])
+    if not conditions:
+        conditions.append("true")
     if filters.keyword:
         conditions.append("strpos(lower(t.title),lower(%s))>0")
         parameters.append(filters.keyword)
@@ -102,11 +106,14 @@ def list_tasks(conn, actor_id, filters):
     return rows[0]["total"], [row for row in rows if row["id"] is not None]
 
 
-def read_task(conn, actor_id, task_id):
+def read_task(conn, actor_id, task_id, *, include_others=False):
+    clause = "t.id=%s" if include_others else "t.id=%s AND t.published_by=%s"
+    params = (task_id,) if include_others else (task_id, actor_id)
     return conn.execute(
         "WITH visible AS ("
         + VISIBLE
-        + "t.id=%s AND t.published_by=%s),"
+        + clause
+        + "),"
         + METRICS
         + """ SELECT v.*,pm.question_count,pm.full_score,tp.progress,tc.classes,
         (SELECT jsonb_agg(jsonb_build_object('paperItemId',i.id,'order',i.sort_order,
@@ -114,13 +121,14 @@ def read_task(conn, actor_id, task_id):
           FROM public.paper_items i WHERE i.paper_id=v.paper_id) AS questions
         FROM visible v JOIN paper_metrics pm ON pm.task_id=v.id
         JOIN task_progress tp ON tp.task_id=v.id JOIN task_classes tc ON tc.task_id=v.id""",
-        (task_id, actor_id),
+        params,
     ).fetchone()
 
 
-def collection(conn, actor_id, task_id, filters):
+def collection(conn, actor_id, task_id, filters, *, include_others=False):
     scope_where = "true" if filters.classId is None else "r.class_id=%s"
-    parameters = [task_id, actor_id]
+    clause = "t.id=%s" if include_others else "t.id=%s AND t.published_by=%s"
+    parameters = [task_id] if include_others else [task_id, actor_id]
     if filters.classId is not None:
         parameters.append(filters.classId)
     conditions = []
@@ -139,7 +147,8 @@ def collection(conn, actor_id, task_id, filters):
     rows = conn.execute(
         "WITH visible AS ("
         + VISIBLE
-        + "t.id=%s AND t.published_by=%s),"
+        + clause
+        + "),"
         + METRICS
         + ",scoped AS (SELECT r.* FROM recipients r WHERE "
         + scope_where

@@ -38,13 +38,16 @@ def test_catalog_returns_only_own_assigned_points_across_question_states(client)
 
     client.cookies.clear()
     login(client, "fixture.teacher.b")
-    assert client.get(path).json() == {"pointIds": []}
-    make_question(client, MATH_POINT, subject="数学")
-    make_question(client, POINT_C)
+    assert client.get(path).json() == {"pointIds": sorted(map(str, [POINT_A, POINT_B]))}
+    assert client.get(path, params={"status": "draft"}).json() == {"pointIds": []}
     assert_error(
         client.get(path, headers={"X-CSRF-Token": teacher["csrfToken"]}), 403, "CSRF_INVALID"
     )
-    assert client.get(path).json() == {"pointIds": sorted(map(str, [MATH_POINT, POINT_C]))}
+    assert_error(
+        request_write(client, "POST", "/teacher/questions", question_payload()),
+        403,
+        "FORBIDDEN",
+    )
 
     client.cookies.clear()
     login(client)

@@ -8,7 +8,9 @@ from ..tasks.repository import page_offset
 
 SCOPE = """
 WITH visible AS (
- SELECT id,paper_id FROM public.tasks WHERE id=%s AND published_by=%s
+ SELECT t.id,t.paper_id,t.published_by,u.name AS published_by_name
+ FROM public.tasks t JOIN public.users u ON u.id=t.published_by
+ WHERE t.id=%s AND (%s::boolean OR t.published_by=%s)
 ), items AS (
  SELECT i.* FROM public.paper_items i JOIN visible v ON v.paper_id=i.paper_id
 ), scoped AS (
@@ -55,11 +57,11 @@ QUESTION_OPTIONS = """CASE i.question_snapshot->>'question_type'
  ELSE '[]'::jsonb END"""
 
 
-def parameters(actor_id, task_id, filters):
-    return [task_id, actor_id, filters.classId, filters.classId]
+def parameters(actor_id, task_id, filters, *, include_others=False):
+    return [task_id, include_others, actor_id, filters.classId, filters.classId]
 
 
-def analysis(conn, actor_id, task_id, filters):
+def analysis(conn, actor_id, task_id, filters, *, include_others=False):
     return conn.execute(
         SCOPE
         + score_ctes("scoped")
@@ -83,6 +85,8 @@ def analysis(conn, actor_id, task_id, filters):
           GROUP BY i.id
         ) """
         + """SELECT (SELECT id FROM visible) AS visible_task_id,
+        (SELECT published_by FROM visible) AS published_by,
+        (SELECT published_by_name FROM visible) AS published_by_name,
         EXISTS(SELECT 1 FROM scoped) AS scope_exists,statement_timestamp() AS as_of,
         (SELECT sum(score) FROM items) AS full_score,
         (SELECT count(*) FROM scoped) AS expected,
@@ -102,11 +106,11 @@ def analysis(conn, actor_id, task_id, filters):
           WHERE c.total_score*5>=(SELECT sum(score) FROM items)*band
             AND (band=4 OR c.total_score*5<(SELECT sum(score) FROM items)*(band+1)))
           FROM generate_series(0,4) band ORDER BY band) AS distribution""",
-        parameters(actor_id, task_id, filters),
+        parameters(actor_id, task_id, filters, include_others=include_others),
     ).fetchone()
 
 
-def results(conn, actor_id, task_id, filters):
+def results(conn, actor_id, task_id, filters, *, include_others=False):
     order = 's.student_number_snapshot COLLATE "C",s.id'
     if filters.sort == "number":
         ctes = (
@@ -132,6 +136,8 @@ def results(conn, actor_id, task_id, filters):
         SCOPE
         + ctes
         + """ SELECT (SELECT id FROM visible) AS visible_task_id,
+        (SELECT published_by FROM visible) AS published_by,
+        (SELECT published_by_name FROM visible) AS published_by_name,
         EXISTS(SELECT 1 FROM scoped) AS scope_exists,statement_timestamp() AS as_of,
         (SELECT count(*) FROM scoped) AS total,
         coalesce((SELECT jsonb_agg(jsonb_build_object(
@@ -156,11 +162,15 @@ def results(conn, actor_id, task_id, filters):
             FROM items i LEFT JOIN {page_answers} a ON a.paper_item_id=i.id AND a.task_student_id=s.id)
         ) ORDER BY {order}) FROM page s LEFT JOIN complete c ON c.id=s.id),
         '[]'::jsonb) AS students""",
-        [*parameters(actor_id, task_id, filters), filters.pageSize, page_offset(filters)],
+        [
+            *parameters(actor_id, task_id, filters, include_others=include_others),
+            filters.pageSize,
+            page_offset(filters),
+        ],
     ).fetchone()
 
 
-def respondents(conn, actor_id, task_id, paper_item_id, filters):
+def respondents(conn, actor_id, task_id, paper_item_id, filters, *, include_others=False):
     return conn.execute(
         SCOPE
         + f""", selected_item AS (
@@ -183,6 +193,8 @@ def respondents(conn, actor_id, task_id, paper_item_id, filters):
           LIMIT %s OFFSET %s
         )
         SELECT (SELECT id FROM visible) AS visible_task_id,
+        (SELECT published_by FROM visible) AS published_by,
+        (SELECT published_by_name FROM visible) AS published_by_name,
           EXISTS(SELECT 1 FROM scoped) AS scope_exists,
           EXISTS(SELECT 1 FROM selected_item) AS item_exists,
           (SELECT c.option_id IS NULL OR EXISTS(
@@ -198,7 +210,7 @@ def respondents(conn, actor_id, task_id, paper_item_id, filters):
             ORDER BY class_name_snapshot COLLATE "C",student_number_snapshot COLLATE "C",id
           ) FROM page),'[]'::jsonb) AS students""",
         [
-            *parameters(actor_id, task_id, filters),
+            *parameters(actor_id, task_id, filters, include_others=include_others),
             paper_item_id,
             filters.group,
             filters.optionId,

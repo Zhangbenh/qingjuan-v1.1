@@ -192,8 +192,8 @@ def test_request_conflict_and_teacher_student_isolation(client, app, records):
     assert conflict.status_code == 409
     with TestClient(app, base_url=ORIGIN, raise_server_exceptions=False) as other:
         login(other, "fixture.teacher.b")
-        assert other.get(API + "/teacher/question-recognitions/" + first["id"]).status_code == 404
-        assert other.get(first["items"][0]["sourceUrl"]).status_code == 404
+        assert other.get(API + "/teacher/question-recognitions/" + first["id"]).status_code == 403
+        assert other.get(first["items"][0]["sourceUrl"]).status_code == 403
         student = TestClient(app, base_url=ORIGIN, raise_server_exceptions=False)
         try:
             login(student, "fixture.student")

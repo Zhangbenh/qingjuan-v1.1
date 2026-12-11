@@ -160,15 +160,15 @@ def test_paper_detail_holds_parent_snapshot_while_loading_items(
     read_locked, release_read, writer_started, writer_done = Event(), Event(), Event(), Event()
     original = repository.find_paper
 
-    def controlled_find(conn, paper_id, actor_id, *, lock=False):
+    def controlled_find(conn, paper_id, actor_id, *, lock=False, **kwargs):
         if lock == "share":
-            result = original(conn, paper_id, actor_id, lock=lock)
+            result = original(conn, paper_id, actor_id, lock=lock, **kwargs)
             read_locked.set()
             assert release_read.wait(timeout=5)
             return result
         if lock is True:
             writer_started.set()
-        return original(conn, paper_id, actor_id, lock=lock)
+        return original(conn, paper_id, actor_id, lock=lock, **kwargs)
 
     monkeypatch.setattr(repository, "find_paper", controlled_find)
 

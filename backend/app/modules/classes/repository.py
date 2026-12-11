@@ -1,15 +1,19 @@
-def list_visible(conn, user_id, filters):
+def list_visible(conn, user, filters):
     teaching = """EXISTS(SELECT 1 FROM public.class_members tm
         WHERE tm.class_id=c.id AND tm.user_id=%s AND tm.joined_at<=clock_timestamp()
           AND tm.left_at IS NULL)"""
-    predicates = [f"(c.managed_by=%s OR {teaching})"]
-    params = [user_id, user_id]
+    admin = bool(user.get("is_admin"))
+    predicates, params = [], []
+    if not admin:
+        predicates.append(teaching)
+        params.append(user["id"])
     if filters.scope == "managed":
-        predicates.append("c.managed_by=%s")
-        params.append(user_id)
+        # Administrators already see every class. Ordinary teachers have no managed scope.
+        if not admin:
+            predicates.append("false")
     elif filters.scope == "teaching":
         predicates.append(teaching)
-        params.append(user_id)
+        params.append(user["id"])
     if filters.status != "all":
         predicates.append("c.status=%s")
         params.append(filters.status)
@@ -23,7 +27,7 @@ def list_visible(conn, user_id, filters):
         # Literal substring, not a client-supplied SQL wildcard expression.
         predicates.append("strpos(lower(c.name),lower(%s))>0")
         params.append(filters.keyword)
-    where = " AND ".join(predicates)
+    where = " AND ".join(predicates) if predicates else "true"
     # Count and page share one MVCC snapshot, including an empty/out-of-range page.
     rows = conn.execute(
         """
@@ -47,7 +51,12 @@ def list_visible(conn, user_id, filters):
         ) page ON true
         ORDER BY page.school_year,page.grade_level,page.class_number,page.id
     """,
-        [*params, user_id, filters.pageSize, min((filters.page - 1) * filters.pageSize, 2**63 - 1)],
+        [
+            *params,
+            user["id"],
+            filters.pageSize,
+            min((filters.page - 1) * filters.pageSize, 2**63 - 1),
+        ],
     ).fetchall()
     return rows[0]["total"], [row for row in rows if row["id"] is not None]
 

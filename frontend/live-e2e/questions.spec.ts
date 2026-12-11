@@ -102,7 +102,7 @@ test("题库和图片按教师归属隔离，学生无题库或未分配图片�
       const response = await context.request.get(`/api/v1/teacher/questions/${id}`); expect([403, 404]).toContain(response.status());
       const image = await context.request.get(`/api/v1/media/${mediaId}/content`); expect([403, 404]).toContain(image.status()); expect(image.headers()["content-type"]).toContain("application/json");
       await other.goto(`/live/teacher/questions/${id}/edit`);
-      if (credentials === student) { await expect(other).toHaveURL(/\/live\/student\/tasks$/); await expect(other.getByRole("link", { name: "我的题库", exact: true })).toHaveCount(0); }
+      if (credentials === student) { await expect(other).toHaveURL(/\/live\/student\/tasks$/); await expect(other.getByRole("link", { name: "题库", exact: true })).toHaveCount(0); }
       else { await expect(other.getByRole("button", { name: "保存题目", exact: true })).toHaveCount(0); await expect(other.getByText(stem, { exact: true })).toHaveCount(0); }
     } finally { await context.close(); }
   }
@@ -170,7 +170,7 @@ test("503写结果不明不自动重发，分值原文及图片校验在上传�
   });
   await page.getByRole("button", { name: "保存题目", exact: true }).click(); await expect(page.getByText(/保存结果尚未确认/)).toBeVisible();
   await expect(page.getByRole("button", { name: "保存题目", exact: true })).toBeDisabled(); expect(posts).toBe(1);
-  await page.getByRole("navigation", { name: "真实服务导航", exact: true }).getByRole("link", { name: "我的题库", exact: true }).click(); await page.getByRole("button", { name: "放弃修改", exact: true }).click();
+  await page.getByRole("navigation", { name: "真实服务导航", exact: true }).getByRole("link", { name: "题库", exact: true }).click(); await page.getByRole("button", { name: "放弃修改", exact: true }).click();
   await expect(page.getByText(`结果不明-${suffix}`, { exact: true })).toBeVisible(); expect(posts).toBe(1);
   const confirmed = await page.request.get(`/api/v1/teacher/questions?keyword=${encodeURIComponent(`结果不明-${suffix}`)}`); expect((await confirmed.json()).items[0].defaultScore).toBe(0.29);
   await start(page, `上传不明-${suffix}`); await uploadSelection(page, "题干", await pngFile(page));

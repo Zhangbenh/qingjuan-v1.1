@@ -5,9 +5,9 @@ import WorkbenchTaskCard from "./WorkbenchTaskCard.vue";
 import { useWorkbench } from "./flow";
 const f = useWorkbench();
 const shortcuts = [
-  { title: "我的题库", note: "维护题目和题干配图", path: "/live/teacher/questions" },
+  { title: "题库", note: "查看全校题目，管理员维护题干与配图", path: "/live/teacher/questions" },
   { title: "我的试卷", note: "选题组卷与试卷编排", path: "/live/teacher/papers" },
-  { title: "我的班级", note: "维护班级和学生名单", path: "/live/teacher/classes" },
+  { title: "班级", note: "查看任教班级，管理员维护名单", path: "/live/teacher/classes" },
   { title: "学情分析", note: "查看试卷分析与成绩矩阵", path: "/live/teacher/learning/tasks" },
 ];
 </script>

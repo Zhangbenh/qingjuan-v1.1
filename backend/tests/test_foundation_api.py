@@ -221,10 +221,7 @@ def test_protected_reads_bind_a_supplied_token_to_the_current_browser_session(
     current = client.get(path, headers={"X-CSRF-Token": second["csrfToken"]})
     assert current.status_code == legacy.status_code == 200
     assert current.json() == legacy.json()
-    assert {row["id"] for row in current.json()["items"]} == {
-        str(records["class_b"]),
-        str(records["class_private"]),
-    }
+    assert {row["id"] for row in current.json()["items"]} == {str(records["class_b"])}
 
 
 def test_expired_anonymous_login_is_csrf_failure_before_password_validation(client, database):
@@ -447,23 +444,30 @@ def test_teacher_class_scope_counts_pagination_and_no_duplicate_subjects(client,
     assert response.status_code == 200
     assert_contract(response, "ClassPage")
     body = response.json()
-    assert body["total"] == 2
+    assert body["total"] == 3
     assert [row["id"] for row in body["items"]] == [
         str(records["class_a"]),
         str(records["class_b"]),
+        str(records["class_private"]),
     ]
-    class_a, class_b = body["items"]
+    class_a, class_b, _private = body["items"]
     assert (class_a["studentCount"], class_a["eligibleStudentCount"]) == (2, 1)
     assert (class_b["studentCount"], class_b["eligibleStudentCount"]) == (1, 1)
     assert "manageRoster" in class_a["allowedActions"]
-    assert "manageRoster" not in class_b["allowedActions"]
+    assert "manageRoster" in class_b["allowedActions"]
+    assert "resetStudentPassword" in class_a["allowedActions"]
     page = client.get(API + "/teacher/classes", params={"page": 2, "pageSize": 1}).json()
-    assert (page["page"], page["pageSize"], page["total"]) == (2, 1, 2)
+    assert (page["page"], page["pageSize"], page["total"]) == (2, 1, 3)
     assert [row["id"] for row in page["items"]] == [str(records["class_b"])]
     managed = client.get(API + "/teacher/classes", params={"scope": "managed"}).json()
-    assert [row["id"] for row in managed["items"]] == [str(records["class_a"])]
+    assert [row["id"] for row in managed["items"]] == [
+        str(records["class_a"]),
+        str(records["class_b"]),
+        str(records["class_private"]),
+    ]
     assert client.get(API + "/teacher/classes", params={"scope": "teaching"}).json()["total"] == 2
-    for query in [{"keyword": "独立"}, {"gradeLevel": 6}, {"schoolYear": "2025-2026"}]:
+    assert client.get(API + "/teacher/classes", params={"keyword": "独立"}).json()["total"] == 1
+    for query in [{"gradeLevel": 6}, {"schoolYear": "2025-2026"}]:
         assert client.get(API + "/teacher/classes", params=query).json()["total"] == 0
     assert_error(
         client.get(API + "/teacher/classes", params={"teacherId": str(records["teacher_b"])}),
@@ -480,12 +484,11 @@ def test_teacher_class_scope_counts_pagination_and_no_duplicate_subjects(client,
 def test_second_teacher_and_empty_teacher_have_independent_ranges(client, records):
     login(client, "fixture.teacher.b")
     visible = client.get(API + "/teacher/classes").json()
-    assert {row["id"] for row in visible["items"]} == {
-        str(records["class_b"]),
-        str(records["class_private"]),
-    }
+    assert {row["id"] for row in visible["items"]} == {str(records["class_b"])}
+    assert "resetStudentPassword" in visible["items"][0]["allowedActions"]
+    assert "manageRoster" not in visible["items"][0]["allowedActions"]
     archived = client.get(API + "/teacher/classes", params={"status": "archived"}).json()
-    assert [row["id"] for row in archived["items"]] == [str(records["class_archived"])]
+    assert archived["items"] == []
     client.cookies.clear()
     login(client, "fixture.teacher.empty")
     assert client.get(API + "/teacher/classes").json() == {
@@ -501,7 +504,7 @@ def test_class_page_past_the_end_keeps_authorized_total(client):
     response = client.get(API + "/teacher/classes", params={"page": 99, "pageSize": 1})
     assert response.status_code == 200
     assert_contract(response, "ClassPage")
-    assert response.json() == {"items": [], "page": 99, "pageSize": 1, "total": 2}
+    assert response.json() == {"items": [], "page": 99, "pageSize": 1, "total": 3}
 
 
 def test_anonymous_and_student_cannot_read_teacher_classes(client, records):

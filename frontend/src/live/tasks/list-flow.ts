@@ -10,11 +10,11 @@ import type { TaskPage } from "./types";
 export function useTaskList() {
   const route = useRoute(), router = useRouter(), session = useLiveSession(), api = useTaskApi();
   const filters = computed(() => taskFilters(route.query));
-  const form = reactive({ keyword: "", status: "", subject: "", schoolYear: "", gradeLevel: undefined as number | undefined, classId: "", from: "", to: "" });
+  const form = reactive({ keyword: "", status: "", subject: "", schoolYear: "", gradeLevel: undefined as number | undefined, classId: "", from: "", to: "", owner: "all" as "all" | "mine" });
   const data = shallowRef<TaskPage | null>(null), loading = ref(false), error = ref("");
   let sequence = 0, controller: AbortController | undefined, workspaceKey = "";
   const clock = useTaskClock(() => data.value?.items.flatMap(task => [task.opensAt, task.closesAt].filter((value): value is string => value !== null)) ?? [], load);
-  watch(filters, (f) => Object.assign(form, { keyword: f.keyword, status: f.status ?? "", subject: f.subject ?? "", schoolYear: f.schoolYear ?? "", gradeLevel: f.gradeLevel, classId: f.classId ?? "", from: f.from ?? "", to: f.to ?? "" }), { immediate: true });
+  watch(filters, (f) => Object.assign(form, { keyword: f.keyword, status: f.status ?? "", subject: f.subject ?? "", schoolYear: f.schoolYear ?? "", gradeLevel: f.gradeLevel, classId: f.classId ?? "", from: f.from ?? "", to: f.to ?? "", owner: f.owner ?? "all" }), { immediate: true });
   const classes = computed(() => [...new Map(data.value?.items.flatMap((t) => t.classes).map((c) => [c.classId, c]) ?? []).values()]);
   async function load() {
     if (!session.user || session.checking || session.error) return;

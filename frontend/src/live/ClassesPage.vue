@@ -57,14 +57,14 @@ function sizeChange(pageSize: number) { void router.replace({ query: classFilter
 
 <template>
   <section class="classes-page">
-    <PageHeading class="classes-heading" title="我的班级" description="维护自己负责的班级，查看任教班级的学生与教师信息。"><template #actions><el-button type="primary" @click="creating = true">新建班级</el-button></template></PageHeading>
+    <PageHeading class="classes-heading" title="班级" description="管理员维护全部班级。普通教师查看任教班级。"><template #actions><el-button v-if="session.user?.isAdmin" type="primary" @click="creating = true">新建班级</el-button></template></PageHeading>
     <el-card shadow="never" class="classes-panel">
       <form @submit.prevent="search" class="class-filters" aria-label="筛选班级">
         <el-input v-model="form.keyword" aria-label="班级关键词" placeholder="班级关键词" :maxlength="100" clearable />
         <el-input v-model="form.schoolYear" aria-label="学年" placeholder="学年，如2026-2027" :maxlength="9" clearable />
         <el-select v-model="form.gradeLevel" aria-label="年级" placeholder="全部年级" clearable><el-option v-for="n in 12" :key="n" :value="n" :label="`${n}年级`" /></el-select>
         <el-select v-model="form.status" aria-label="班级状态"><el-option value="active" label="在用班级" /><el-option value="archived" label="已归档" /><el-option value="all" label="全部状态" /></el-select>
-        <el-select v-model="form.scope" aria-label="班级范围"><el-option value="visible" label="全部可见" /><el-option value="managed" label="我负责的" /><el-option value="teaching" label="我任教的" /></el-select>
+        <el-select v-model="form.scope" aria-label="班级范围"><el-option value="visible" label="可见班级" /><el-option v-if="session.user?.isAdmin" value="managed" label="全部班级" /><el-option value="teaching" label="我任教的" /></el-select>
         <el-button native-type="submit" type="primary" :loading="loading">查询</el-button>
       </form>
       <el-alert v-if="filterError" :title="filterError" type="warning" :closable="false" class="class-alert" />
@@ -73,7 +73,7 @@ function sizeChange(pageSize: number) { void router.replace({ query: classFilter
         <el-table-column prop="name" label="班级" min-width="170" />
         <el-table-column prop="schoolYear" label="学年" width="130" />
         <el-table-column label="年级" width="80"><template #default="{ row }">{{ row.gradeLevel }}年级</template></el-table-column>
-        <el-table-column label="我的关系" width="110"><template #default="{ row }">{{ row.managedBy === session.user?.id ? '负责人' : '任课教师' }}</template></el-table-column>
+        <el-table-column label="我的关系" width="110"><template #default="{ row }">{{ row.allowedActions.includes('manageRoster') ? '管理员' : '任课教师' }}</template></el-table-column>
         <el-table-column prop="studentCount" label="在籍人数" width="100" />
         <el-table-column prop="eligibleStudentCount" label="可发布人数" width="110" />
         <el-table-column label="状态" width="100"><template #default="{ row }"><el-tag :type="row.status === 'active' ? 'success' : 'info'">{{ row.status === 'active' ? '在用' : '已归档' }}</el-tag></template></el-table-column>

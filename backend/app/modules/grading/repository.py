@@ -10,28 +10,32 @@ ANSWER_FIELDS = """a.id AS answer_id,a.answer_content,a.version,a.score,a.commen
  i.id AS paper_item_id,i.sort_order,i.score AS full_score,i.question_snapshot"""
 
 
-def read_answer(conn, actor_id, task_id, answer_id):
+def read_answer(conn, actor_id, task_id, answer_id, *, include_others=False):
     return conn.execute(
-        "SELECT " + SNAPSHOT_FIELDS + "," + ANSWER_FIELDS + " FROM public.tasks t "
+        "SELECT " + SNAPSHOT_FIELDS + "," + ANSWER_FIELDS + ",t.published_by,"
+        "publisher.name AS published_by_name FROM public.tasks t "
+        "JOIN public.users publisher ON publisher.id=t.published_by "
         "JOIN public.task_students s ON s.task_id=t.id "
         "JOIN public.answer_records a ON a.task_student_id=s.id AND a.id=%s "
         "JOIN public.paper_items i ON i.id=a.paper_item_id AND i.paper_id=t.paper_id "
-        "WHERE t.id=%s AND t.published_by=%s",
-        (answer_id, task_id, actor_id),
+        "WHERE t.id=%s AND (%s::boolean OR t.published_by=%s)",
+        (answer_id, task_id, include_others, actor_id),
     ).fetchone()
 
 
-def read_submission(conn, actor_id, task_id, attempt_id):
+def read_submission(conn, actor_id, task_id, attempt_id, *, include_others=False):
     return conn.execute(
-        "SELECT t.id AS visible_task_id,"
+        "SELECT t.id AS visible_task_id,t.published_by,publisher.name AS published_by_name,"
         + SNAPSHOT_FIELDS
         + ","
         + ANSWER_FIELDS
-        + " FROM public.tasks t LEFT JOIN public.task_students s ON s.task_id=t.id AND s.id=%s "
+        + " FROM public.tasks t JOIN public.users publisher ON publisher.id=t.published_by "
+        "LEFT JOIN public.task_students s ON s.task_id=t.id AND s.id=%s "
         "JOIN public.paper_items i ON i.paper_id=t.paper_id "
         "LEFT JOIN public.answer_records a ON a.task_student_id=s.id AND a.paper_item_id=i.id "
-        "AND s.status='submitted' WHERE t.id=%s AND t.published_by=%s ORDER BY i.sort_order,i.id",
-        (attempt_id, task_id, actor_id),
+        "AND s.status='submitted' WHERE t.id=%s AND (%s::boolean OR t.published_by=%s) "
+        "ORDER BY i.sort_order,i.id",
+        (attempt_id, task_id, include_others, actor_id),
     ).fetchall()
 
 
@@ -83,7 +87,7 @@ def confirm_grade(conn, answer_id, version, score, comment, actor_id, now):
     ).fetchone()
 
 
-def queue(conn, actor_id, task_id, filters, boundary):
+def queue(conn, actor_id, task_id, filters, boundary, *, include_others=False):
     review = {"all": "true", "pending": "e.pending_count>0", "graded": "e.pending_count=0"}[
         filters.reviewStatus
     ]
@@ -119,7 +123,7 @@ def queue(conn, actor_id, task_id, filters, boundary):
     # All metadata, anchor verification, counters and page rows share this one snapshot.
     query = (
         """WITH visible AS (
-      SELECT * FROM public.tasks WHERE id=%s AND published_by=%s
+      SELECT * FROM public.tasks WHERE id=%s AND (%s::boolean OR published_by=%s)
     ), question_metrics AS (
       SELECT count(*)::int AS question_count FROM public.paper_items i JOIN visible t ON t.paper_id=i.paper_id
     ), scoped AS (
@@ -156,15 +160,17 @@ def queue(conn, actor_id, task_id, filters, boundary):
         + (
             "(SELECT coalesce(sum(pending_count),0) FROM scoped) AS pending_answers,(SELECT coalesce(sum(graded_count),0) FROM scoped) AS graded_answers,"
             if filters.mode == "student"
-            else "(SELECT count(*) FROM entries WHERE score IS NULL) AS pending_answers,(SELECT count(*) FROM entries WHERE score IS NOT NULL) AS graded_answers,"
+            else "(SELECT count(*) FROM entries WHERE score IS NULL) AS pending_answers,      (SELECT count(*) FROM entries WHERE score IS NOT NULL) AS graded_answers,"
         )
         + """
+      (SELECT published_by FROM visible) AS published_by,
+      (SELECT u.name FROM public.users u JOIN visible v ON v.published_by=u.id) AS published_by_name,
       coalesce((SELECT jsonb_agg("""
         + projection
         + """ ORDER BY p.sort_number COLLATE "C",p.entry_id) FROM page p),'[]') AS items"""
     )
     number, entry_id = (None, None) if boundary is None else boundary
-    params = [task_id, actor_id, filters.classId, filters.classId]
+    params = [task_id, include_others, actor_id, filters.classId, filters.classId]
     if filters.mode == "question":
         params.append(filters.paperItemId)
     params.extend(

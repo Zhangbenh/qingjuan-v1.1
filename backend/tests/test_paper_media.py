@@ -58,21 +58,29 @@ def test_media_pool_is_this_paper_own_uploads_and_its_actual_source_not_other_re
     ]
     assert client.get(old["contentUrl"]).content == image_bytes(color=(11, 12, 13))
     before = paper_snapshot(database, paper["id"])
-    # Reading through paper A does not grant an ambient upload capability to paper B.
-    for source_id, image in [(None, old), (source["id"], unrelated)]:
-        item = new_item(source=source_id)
-        item["content"]["stem"] = [image_block(image)]
-        response = request_write(
+    # An image already used by an active bank question can be placed in a new paper.
+    bank_item = new_item()
+    bank_item["content"]["stem"] = [image_block(old)]
+    reused = request_write(
+        client,
+        "POST",
+        "/teacher/papers",
+        {"title": "选用题库配图", "subject": "科学", "items": [bank_item]},
+    )
+    assert reused.status_code == 201, reused.text
+    # An upload that no bank question uses stays private to its uploader.
+    hidden = new_item(source=source["id"])
+    hidden["content"]["stem"] = [image_block(unrelated)]
+    assert_error(
+        request_write(
             client,
             "POST",
             "/teacher/papers",
-            {
-                "title": "不得借阅图扩权",
-                "subject": "科学",
-                "items": [item],
-            },
-        )
-        assert_error(response, 404, "RESOURCE_NOT_FOUND")
+            {"title": "不得借阅未引用图片", "subject": "科学", "items": [hidden]},
+        ),
+        404,
+        "RESOURCE_NOT_FOUND",
+    )
     assert paper_snapshot(database, paper["id"]) == before
     # An uploader can use their own upload without a source question.
     manual = new_item()
@@ -161,17 +169,26 @@ def test_media_pool_is_this_paper_own_uploads_and_its_actual_source_not_other_re
     assert media_rows(database) == metadata
 
 
-def test_existing_foreign_source_keeps_old_snapshot_but_cannot_borrow_its_current_new_image(
+def test_existing_foreign_source_keeps_old_snapshot_and_bank_images_can_be_reused(
     client, database, settings
 ):
     login(client)
     old = uploaded_image(client)
+    with database.connect() as connection:
+        connection.execute(
+            "UPDATE public.users SET is_admin=true WHERE login_name=%s", ("fixture.teacher.b",)
+        )
     with TestClient(create_app(settings), base_url=ORIGIN) as other:
         login(other, "fixture.teacher.b")
         private = uploaded_image(other, image_bytes(color=(31, 32, 33)))
+        loose = uploaded_image(other, image_bytes(color=(41, 42, 43)))
         payload = question_payload("essay")
         payload["content"]["stem"] = [image_block(private)]
         foreign_source = create_question(other, payload)
+    with database.connect() as connection:
+        connection.execute(
+            "UPDATE public.users SET is_admin=false WHERE login_name=%s", ("fixture.teacher.b",)
+        )
     item = new_item()
     item["content"]["stem"] = [image_block(old)]
     paper = create_paper(client, [item])["paper"]
@@ -191,13 +208,23 @@ def test_existing_foreign_source_keeps_old_snapshot_but_cannot_borrow_its_curren
     assert valid.status_code == 200
     paper = valid.json()["paper"]
     before = paper_snapshot(database, paper["id"])
-    forged = deepcopy(paper["items"])
-    forged[0]["content"]["stem"].append(image_block(private))
+    blocked = deepcopy(paper["items"])
+    blocked[0]["content"]["stem"].append(image_block(loose))
     assert_error(
         request_write(
-            client, "PUT", f"/teacher/papers/{paper['id']}", save_body(paper, items=forged)
+            client, "PUT", f"/teacher/papers/{paper['id']}", save_body(paper, items=blocked)
         ),
         404,
         "RESOURCE_NOT_FOUND",
     )
     assert paper_snapshot(database, paper["id"]) == before
+    reused = deepcopy(paper["items"])
+    reused[0]["content"]["stem"].append(image_block(private))
+    saved = request_write(
+        client, "PUT", f"/teacher/papers/{paper['id']}", save_body(paper, items=reused)
+    )
+    assert saved.status_code == 200, saved.text
+    assert any(
+        block.get("mediaId") == private["mediaId"]
+        for block in saved.json()["paper"]["items"][0]["content"]["stem"]
+    )

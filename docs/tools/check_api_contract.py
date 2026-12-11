@@ -40,12 +40,12 @@ def main():
                 body = operation["requestBody"]
                 assert body.get("required") is True, operation["operationId"]
                 assert body["content"], operation["operationId"]
-    assert sorted(code for code, *_ in operations) == [f"A{n:02}" for n in range(1, 77)]
+    assert sorted(code for code, *_ in operations) == [f"A{n:02}" for n in range(1, 82)]
     assert [item["operationId"] for item in spec["x-reserved-endpoints"]] == ["R02", "R03"]
     inventory = (ROOT / "docs/api-contract.md").read_text()
     expected = set(re.findall(r"^\| (A\d\d) \| (GET|POST|PUT|PATCH|DELETE) \| `([^`]+)`", inventory, re.M))
     assert expected == {(code, method.upper(), path) for code, path, method, _ in operations}
-    assert sum(code.startswith("A") for code, *_ in operations) == 76
+    assert sum(code.startswith("A") for code, *_ in operations) == 81
     archived = {code for code, _, _, operation in operations if operation.get("x-runtime-status") == "archived"}
     assert archived == {f"A{n}" for n in range(62, 67)}
     for code, _, _, operation in operations:
@@ -53,7 +53,7 @@ def main():
             assert operation.get("deprecated") is True
             assert not any(status.startswith("2") for status in operation["responses"])
             assert "RECOGNITION_ARCHIVED" in operation["x-error-codes"]
-    assert spec["x-runtime-inventory"]["available"] == len(operations) - len(archived) == 71
+    assert spec["x-runtime-inventory"]["available"] == len(operations) - len(archived) == 76
 
     # V3 is the only format for new imports. The old endpoint can only return a V1 receipt.
     v3 = json.loads((ROOT / "docs/question-import-v3.schema.json").read_text())
@@ -118,7 +118,7 @@ def main():
             json.loads(block)
             json_blocks += 1
     print("PASS OpenAPI 3.1 structure and local references")
-    print("PASS 76 retained operation IDs match inventory; 71 available, 5 recognition operations archived; 2 reserved")
+    print("PASS 81 retained operation IDs match inventory; 76 available, 5 recognition operations archived; 2 reserved")
     print("PASS parameter placement, CSRF declarations, status/error-code mappings")
     print(f"PASS {successes} positive/negative model examples")
     print("PASS student field whitelist, submitted receipt branch, publication replay flags")

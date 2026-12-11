@@ -100,6 +100,7 @@ class AuthService:
         check_write=False,
         teacher=False,
         student=False,
+        admin=False,
         touch=True,
         management_write=False,
     ):
@@ -118,6 +119,10 @@ class AuthService:
                     raise ApiError("FORBIDDEN")
                 if student and user["role"] != "student":
                     raise ApiError("FORBIDDEN")
+                # Read the row locked for this request, so a revoked administrator
+                # loses the extra authority before the next request returns.
+                if admin and not user.get("is_admin"):
+                    raise ApiError("FORBIDDEN")
                 if touch:
                     now = utcnow()
                     session = self._renew(conn, session, now)
@@ -126,9 +131,17 @@ class AuthService:
         if pending:
             raise pending
 
-    def precheck(self, raw, csrf=None, *, check_write=False, teacher=False, student=False):
+    def precheck(
+        self, raw, csrf=None, *, check_write=False, teacher=False, student=False, admin=False
+    ):
         with self.authorized(
-            raw, csrf, check_write=check_write, teacher=teacher, student=student, touch=False
+            raw,
+            csrf,
+            check_write=check_write,
+            teacher=teacher,
+            student=student,
+            admin=admin,
+            touch=False,
         ):
             pass
 
@@ -140,6 +153,7 @@ class AuthService:
             "name": user["name"],
             "loginName": user["login_name"],
             "role": user["role"],
+            "isAdmin": bool(user.get("is_admin")),
             "identityNumber": user["identity_number"],
             "status": "active",
             "updatedAt": timestamp(user["updated_at"]),

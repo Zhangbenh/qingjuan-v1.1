@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from uuid import UUID, uuid4
 
+from ...access import is_admin, sees_others
 from ...errors import ApiError
 from ..auth.service import timestamp, utcnow
 from ..knowledge import repository as knowledge
@@ -12,7 +13,9 @@ from ..questions.content import media_ids, to_database, to_public, validate_cont
 from . import repository
 
 
-def actions(status, task_refs):
+def actions(status, task_refs, *, read_only=False):
+    if read_only:
+        return ["read"]
     if status == "draft":
         result = ["read", "edit", "copy", "archive"]
         if not task_refs:
@@ -21,8 +24,9 @@ def actions(status, task_refs):
     return ["read", "copy", "archive"] if status == "locked" else ["read", "copy"]
 
 
-def summary(record, *, count=None, total=None, task_refs=None):
-    return {
+def summary(record, *, count=None, total=None, task_refs=None, viewer_id=None):
+    read_only = viewer_id is not None and record.get("created_by") not in (None, viewer_id)
+    result = {
         "id": str(record["id"]),
         "title": record["title"],
         "subject": record["subject"],
@@ -33,21 +37,28 @@ def summary(record, *, count=None, total=None, task_refs=None):
         "createdAt": timestamp(record["created_at"]),
         "updatedAt": timestamp(record["updated_at"]),
         "allowedActions": actions(
-            record["status"], record["has_tasks"] if task_refs is None else task_refs
+            record["status"],
+            record["has_tasks"] if task_refs is None else task_refs,
+            read_only=read_only,
         ),
     }
+    if read_only:
+        result["readOnly"] = True
+        result["createdByName"] = record.get("created_by_name") or ""
+    return result
 
 
 def dumped_content(item):
     return item.content.model_dump(mode="json", exclude={"explanation"})
 
 
-def detail(record, items, *, task_refs, explanations=None):
+def detail(record, items, *, task_refs, explanations=None, viewer_id=None):
     result = summary(
         record,
         count=len(items),
         total=sum((item["score"] for item in items), Decimal(0)),
         task_refs=task_refs,
+        viewer_id=viewer_id,
     )
     result["createdBy"] = str(record["created_by"])
     result["items"] = []
@@ -114,7 +125,7 @@ def authorize_inputs(conn, actor_id, subject, items, old_items):
         if item.paperItemId is None and item.sourceQuestionId is not None
     }
     source_ids = {item.sourceQuestionId for item in items if item.sourceQuestionId is not None}
-    sources = repository.lock_source_questions(conn, actor_id, source_ids)
+    sources = repository.lock_source_questions(conn, source_ids)
     if not new_source_ids <= set(sources):
         raise ApiError("RESOURCE_NOT_FOUND")
     for source_id in new_source_ids:
@@ -167,9 +178,10 @@ def authorize_inputs(conn, actor_id, subject, items, old_items):
     files = media_repository.lock_references(conn, requested)
     if requested != set(files):
         raise ApiError("RESOURCE_NOT_FOUND")
+    bank = media_repository.referenced_by_questions(conn, requested, include_drafts=False)
     for item in items:
         source = sources.get(item.sourceQuestionId)
-        allowed = old_pool | (media_ids(to_public(source)) if source is not None else set())
+        allowed = old_pool | bank | (media_ids(to_public(source)) if source is not None else set())
         for media_id in media_ids(dumped_content(item)):
             if files[media_id]["uploaded_by"] != actor_id and media_id not in allowed:
                 raise ApiError("RESOURCE_NOT_FOUND")
@@ -210,12 +222,13 @@ def same_item(item, old, snapshot):
     )
 
 
-def render(conn, record, items, *, task_refs):
+def render(conn, record, items, *, task_refs, viewer_id=None):
     return detail(
         record,
         items,
         task_refs=task_refs,
         explanations=repository.source_explanations(conn, items),
+        viewer_id=viewer_id,
     )
 
 
@@ -225,9 +238,11 @@ class PaperService:
 
     def list(self, raw, filters):
         with self.auth.authorized(raw, teacher=True) as (conn, user, _):
-            total, records = repository.list_papers(conn, user["id"], filters)
+            total, records = repository.list_papers(
+                conn, user["id"], filters, include_others=sees_others(user, filters)
+            )
             return {
-                "items": [summary(record) for record in records],
+                "items": [summary(record, viewer_id=user["id"]) for record in records],
                 "page": filters.page,
                 "pageSize": filters.pageSize,
                 "total": total,
@@ -235,12 +250,21 @@ class PaperService:
 
     def read(self, raw, paper_id):
         with self.auth.authorized(raw, teacher=True) as (conn, user, _):
-            record = require_paper(repository.find_paper(conn, paper_id, user["id"], lock="share"))
+            record = require_paper(
+                repository.find_paper(
+                    conn,
+                    paper_id,
+                    user["id"],
+                    lock="share",
+                    include_others=is_admin(user),
+                )
+            )
             return render(
                 conn,
                 record,
                 repository.list_items(conn, paper_id),
                 task_refs=repository.has_tasks(conn, paper_id),
+                viewer_id=user["id"],
             )
 
     def create(self, raw, csrf, model):

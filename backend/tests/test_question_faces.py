@@ -36,12 +36,13 @@ def test_face_opt_in_preserves_four_choice_question_and_empty_draft(client):
     assert "face" not in baseline["items"][0]
     assert read_ok(client, QUESTIONS, "QuestionPage", includeFace="false") == baseline
     rich = read_ok(client, QUESTIONS, "QuestionPage", includeFace="true")
-    assert rich["items"][0].pop("face") == {
+    expected_face = {
         "stem": payload["content"]["stem"],
         "options": payload["content"]["options"],
         "blankCount": 0,
         "truncated": False,
     }
+    assert rich["items"][0].pop("face") == expected_face
     assert rich == baseline
     assert {"referenceAnswer", "rubric"} <= created["content"].keys()
     assert_error(
@@ -59,8 +60,9 @@ def test_face_opt_in_preserves_four_choice_question_and_empty_draft(client):
 
     client.cookies.clear()
     login(client, "fixture.teacher.b")
-    private = read_ok(client, QUESTIONS, "QuestionPage", status="all", includeFace="true")
-    assert private["items"] == []
+    shared = read_ok(client, QUESTIONS, "QuestionPage", status="all", includeFace="true")
+    assert [row["face"] for row in shared["items"]] == [expected_face]
+    assert read_ok(client, QUESTIONS, "QuestionPage", status="draft")["items"] == []
 
 
 def test_long_face_bounds_text_options_and_images_and_keeps_detail_complete(client):

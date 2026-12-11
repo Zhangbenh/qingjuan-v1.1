@@ -24,7 +24,7 @@ test("题库只开放导入与手工录题，旧识题地址返回草稿列表�
   for (const path of ["/live/teacher/questions/recognitions", "/live/teacher/questions/recognitions/00000000-0000-4000-8000-000000000001"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/live\/teacher\/questions\?status=draft$/);
-    await expect(page.getByRole("heading", { name: "我的题库", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "题库", exact: true })).toBeVisible();
   }
   expect(recognitionRequests).toEqual([]);
 });

@@ -33,6 +33,10 @@ class OperationPolicy:
     def student(self):
         return self.path.startswith("/api/v1/student/")
 
+    @property
+    def admin(self):
+        return self.path.startswith("/api/v1/admin/")
+
 
 def policy(operation_id, method, path, *, body=False, query=""):
     path = "/api/v1" + path
@@ -150,7 +154,9 @@ POLICIES = (
     policy("A66", "GET", "/teacher/question-recognitions/{jobId}/files/{fileId}"),
     policy("A11", "POST", "/teacher/media", body="multipart"),
     policy("A12", "GET", "/media/{mediaId}/content"),
-    policy("A13", "GET", "/teacher/papers", query="page pageSize keyword subject status"),
+    policy(
+        "A13", "GET", "/teacher/papers", query="page pageSize keyword subject status owner"
+    ),
     policy("A14", "GET", "/teacher/papers/{paperId}"),
     policy("A15", "POST", "/teacher/papers", body=True),
     policy("A16", "PUT", "/teacher/papers/{paperId}", body=True),
@@ -188,8 +194,18 @@ POLICIES = (
         "A36",
         "GET",
         "/teacher/tasks",
-        query="page pageSize keyword status subject schoolYear gradeLevel classId from to",
+        query="page pageSize keyword status subject schoolYear gradeLevel classId from to owner",
     ),
+    policy(
+        "A77",
+        "GET",
+        "/admin/teachers",
+        query="page pageSize keyword status",
+    ),
+    policy("A78", "POST", "/admin/teachers", body=True),
+    policy("A79", "PATCH", "/admin/teachers/{teacherId}", body=True),
+    policy("A80", "POST", "/admin/teachers/{teacherId}/reset-password", body=True),
+    policy("A81", "GET", "/admin/audit-log", query="page pageSize"),
     policy("A37", "GET", "/teacher/tasks/{taskId}"),
     policy("A38", "POST", "/teacher/tasks", body=True),
     policy("A39", "POST", "/teacher/tasks/{taskId}/close"),

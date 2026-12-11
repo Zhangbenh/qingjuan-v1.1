@@ -8,8 +8,8 @@ import type { PaperDetail, PaperDraft, PaperPage } from "./types";
 export function usePaperList() {
   const api = usePaperApi(), session = useLiveSession(), route = useRoute(), router = useRouter();
   const filters = computed(() => paperFilters(route.query));
-  const form = reactive({ keyword: "", subject: "", status: "all" });
-  watch(filters, (f) => Object.assign(form, { keyword: f.keyword, subject: f.subject ?? "", status: f.status }), { immediate: true });
+  const form = reactive({ keyword: "", subject: "", status: "all", owner: "all" as "all" | "mine" });
+  watch(filters, (f) => Object.assign(form, { keyword: f.keyword, subject: f.subject ?? "", status: f.status, owner: f.owner ?? "all" }), { immediate: true });
   const data = shallowRef<PaperPage | null>(null), preview = shallowRef<PaperDetail | null>(null);
   const previewDraft = computed(() => preview.value ? draftFromPaper(preview.value) : null);
   const loading = ref(false), previewLoading = ref(false), error = ref(""), previewError = ref("");

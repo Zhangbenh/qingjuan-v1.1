@@ -36,6 +36,10 @@ def race(first, second):
 def test_mutual_teacher_configuration_completes_without_lock_order_deadlock(
     client, settings, database, records
 ):
+    with database.connect() as connection:
+        connection.execute(
+            "UPDATE public.users SET is_admin=true WHERE id=%s", (records["teacher_b"],)
+        )
     login(client)
     first_path = f"/teacher/classes/{records['class_a']}/teachers"
     first_before = read_ok(client, first_path, "ClassTeachersResult")

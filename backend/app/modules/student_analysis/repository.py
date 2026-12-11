@@ -6,10 +6,10 @@ from ..tasks.repository import page_offset
 # Actor is already authenticated. Current visibility grants identity selection,
 # whereas only actor-owned tasks grant access to historical performance.
 CANDIDATES = """
-WITH actor AS (SELECT %s::uuid AS id,statement_timestamp() AS now),
+WITH actor AS (SELECT %s::uuid AS id,%s::boolean AS is_admin,statement_timestamp() AS now),
 visible_classes AS (
  SELECT c.* FROM public.classes c CROSS JOIN actor a
- WHERE c.status='active' AND (c.managed_by=a.id OR EXISTS(
+ WHERE c.status='active' AND (a.is_admin OR EXISTS(
    SELECT 1 FROM public.class_members m WHERE m.class_id=c.id AND m.user_id=a.id
    AND m.subject IS NOT NULL AND m.joined_at<=a.now AND m.left_at IS NULL))
 ), current_members AS (
@@ -24,7 +24,7 @@ visible_classes AS (
 ), history AS (
  SELECT s.*,t.id AS published_task_id,t.paper_id,t.published_at,p.subject
  FROM public.task_students s JOIN public.tasks t ON t.id=s.task_id
- JOIN public.papers p ON p.id=t.paper_id CROSS JOIN actor a WHERE t.published_by=a.id
+ JOIN public.papers p ON p.id=t.paper_id CROSS JOIN actor a WHERE a.is_admin OR t.published_by=a.id
 ), latest_history AS (
  SELECT DISTINCT ON(student_id) * FROM history
  ORDER BY student_id,published_at DESC,published_task_id
@@ -75,7 +75,7 @@ ARRAY(SELECT DISTINCT subject COLLATE "C" FROM history ORDER BY subject COLLATE 
 """
 
 
-def students(conn, actor_id, filters):
+def students(conn, actor_id, filters, *, is_admin=False):
     return conn.execute(
         CANDIDATES
         + CLASS_CHOICES
@@ -94,6 +94,7 @@ def students(conn, actor_id, filters):
         """,
         (
             actor_id,
+            is_admin,
             filters.keyword,
             filters.keyword,
             filters.keyword,
@@ -106,7 +107,7 @@ def students(conn, actor_id, filters):
     ).fetchone()
 
 
-def class_cards(conn, actor_id, filters):
+def class_cards(conn, actor_id, filters, *, is_admin=False):
     keyword = filters.keyword or ""
     return conn.execute(
         CANDIDATES
@@ -186,6 +187,7 @@ def class_cards(conn, actor_id, filters):
         """,
         (
             actor_id,
+            is_admin,
             filters.subject,
             keyword,
             keyword,
@@ -205,7 +207,7 @@ ANALYSIS_SCOPE = """, target AS (SELECT * FROM candidates WHERE student_id=%s), 
           s.status,s.submitted_at
           FROM public.tasks t JOIN public.task_students s ON s.task_id=t.id
           JOIN public.papers p ON p.id=t.paper_id CROSS JOIN actor a
-          WHERE t.published_by=a.id AND s.student_id=(SELECT student_id FROM target)
+          WHERE (a.is_admin OR t.published_by=a.id) AND s.student_id=(SELECT student_id FROM target)
             AND p.subject=%s
             AND t.published_at>=coalesce(%s::timestamptz,'-infinity')
             AND t.published_at<coalesce(%s::timestamptz,'infinity')
@@ -229,11 +231,11 @@ RECENT_LOSS_ANSWERS = """, recent_scored_submissions AS (
 """
 
 
-def analysis_args(actor_id, student_id, filters):
-    return (actor_id, student_id, filters.subject, filters.from_, filters.to)
+def analysis_args(actor_id, student_id, filters, *, is_admin=False):
+    return (actor_id, is_admin, student_id, filters.subject, filters.from_, filters.to)
 
 
-def performance(conn, actor_id, student_id, filters):
+def performance(conn, actor_id, student_id, filters, *, is_admin=False):
     return conn.execute(
         CANDIDATES
         + ANALYSIS_SCOPE
@@ -312,7 +314,7 @@ def performance(conn, actor_id, student_id, filters):
             FROM knowledge_items),'[]'::jsonb) AS knowledge_items
         """,
         (
-            *analysis_args(actor_id, student_id, filters),
+            *analysis_args(actor_id, student_id, filters, is_admin=is_admin),
             filters.includeRecentLossPoints,
             filters.includeRecent,
             filters.pageSize,
@@ -321,10 +323,10 @@ def performance(conn, actor_id, student_id, filters):
     ).fetchone()
 
 
-def knowledge_answers(conn, actor_id, student_id, point_id, filters):
+def knowledge_answers(conn, actor_id, student_id, point_id, filters, *, is_admin=False):
     recent = filters.mode == "recent-losses"
     scope = CANDIDATES + ANALYSIS_SCOPE
-    params = analysis_args(actor_id, student_id, filters)
+    params = analysis_args(actor_id, student_id, filters, is_admin=is_admin)
     if recent:
         scope += RECENT_LOSS_ANSWERS
         params += (True,)

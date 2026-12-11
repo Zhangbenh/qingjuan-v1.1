@@ -21,6 +21,7 @@ from starlette.requests import Request as StarletteRequest
 from .config import Settings
 from .db import Database
 from .errors import ApiError
+from .modules.admin_accounts.router import build_router as admin_router
 from .modules.analytics.router import build_router as analytics_router
 from .modules.analytics.service import AnalyticsService
 from .modules.auth.credentials import resolve_credential
@@ -170,6 +171,7 @@ class RequestBoundary:
                         check_write=is_write or (method == "GET" and csrf is not None),
                         teacher=operation.teacher,
                         student=operation.student,
+                        admin=operation.admin,
                     )
                 if self.settings.recognition_archived and operation.operation_id in {
                     "A62",
@@ -373,6 +375,7 @@ def create_app(settings: Settings | None = None):
     app.include_router(auth_router(auth, settings))
     app.include_router(pi_auth_router(auth, settings))
     app.include_router(classes_router(ClassService(auth), settings))
+    app.include_router(admin_router(auth, settings))
     app.include_router(question_imports_router(question_imports, settings))
     app.include_router(import_jobs_router(app.state.question_import_jobs, settings))
     app.include_router(recognitions_router(app.state.recognitions, settings))

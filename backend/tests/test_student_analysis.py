@@ -20,6 +20,18 @@ from .test_foundation_api import API, assert_contract, assert_error, login
 from .test_student_tasks import save, start, student_client, submit, versions
 
 
+@pytest.fixture(autouse=True)
+def teacher_a_reads_as_an_ordinary_teacher(database, records):
+    """These cases describe a teaching teacher. Administrators see every class."""
+    with database.connect() as connection:
+        connection.execute(
+            "UPDATE public.users SET is_admin=true WHERE id=%s", (records["teacher_empty"],)
+        )
+        connection.execute(
+            "UPDATE public.users SET is_admin=false WHERE id=%s", (records["teacher_a"],)
+        )
+
+
 def class_selection(client, **params):
     response = client.get(API + BASE, params={"view": "classes", **params})
     assert response.status_code == 200, response.text

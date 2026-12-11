@@ -98,8 +98,8 @@ test("教师恢复原侧栏、位置与真实身份，三个桌面尺寸的普�
   await expect(nav.locator('[aria-disabled="true"]')).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "学情分析", exact: true })).toHaveAttribute("href", "/live/teacher/learning/tasks");
   for (const [path, title, menu] of [
-    ["/live/teacher/classes", "我的班级", "我的班级"],
-    ["/live/teacher/questions", "我的题库", "我的题库"],
+    ["/live/teacher/classes", "班级", "班级"],
+    ["/live/teacher/questions", "题库", "题库"],
     ["/live/teacher/papers", "我的试卷", "我的试卷"],
   ]) {
     await nav.getByRole("link", { name: menu!, exact: true }).click();
@@ -107,14 +107,14 @@ test("教师恢复原侧栏、位置与真实身份，三个桌面尺寸的普�
     await expect(page.getByRole("navigation", { name: "当前位置", exact: true })).toContainText(title!);
     await expect(nav.getByRole("link", { name: menu!, exact: true })).toHaveAttribute("aria-current", "page");
   }
-  await nav.getByRole("link", { name: "我的班级", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "我的班级", exact: true })).toBeVisible();
+  await nav.getByRole("link", { name: "班级", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "班级", exact: true })).toBeVisible();
   for (const [width, height] of dimensions) {
     await page.setViewportSize({ width, height });
     for (const collapsed of [false, true]) {
       await setCollapsed(page, collapsed);
       await checkWorkspace(page);
-      await expect(nav.getByRole("link", { name: "我的班级", exact: true })).toHaveAttribute("aria-current", "page");
+      await expect(nav.getByRole("link", { name: "班级", exact: true })).toHaveAttribute("aria-current", "page");
       await page.screenshot({ path: `test-results/live-shell-classes-${width}-${collapsed ? "compact" : "expanded"}.png`, fullPage: true, animations: "disabled" });
     }
   }
@@ -148,7 +148,7 @@ test("题库与非空试卷编辑三尺寸展开折叠，保存栏属于工作�
   await field.fill(questionDraft);
   await field.evaluate((element) => element.setAttribute("data-shell-instance", "kept"));
   await expect(location).toContainText("编辑题目");
-  await expect(navigation.getByRole("link", { name: "我的题库", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(navigation.getByRole("link", { name: "题库", exact: true })).toHaveAttribute("aria-current", "page");
   await checkBreakpoints("question", page.locator(".question-save-bar"), async () => {
     await expect(field).toHaveValue(questionDraft);
     await expect(field).toHaveAttribute("data-shell-instance", "kept");
@@ -353,7 +353,7 @@ test("共享Cookie换为学生后清理教师外壳和草稿，学生空间无�
   await expect(page.getByTestId("live-sidebar")).toHaveCount(0);
   await expect(page.getByTestId("live-teacher-shell")).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: "题干文字 1", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "我的班级", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "班级", exact: true })).toHaveCount(0);
   await page.goto("/live/teacher/papers");
   await expect(page).toHaveURL((url) => url.pathname === "/live/student/tasks");
   await expect(page.getByTestId("live-sidebar")).toHaveCount(0);

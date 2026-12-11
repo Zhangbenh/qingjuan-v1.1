@@ -1,6 +1,6 @@
 # 青卷 API 请求与返回字段参考 V1
 
-日期：2026-11-17。保留**76个操作编号**，其中**71项当前可用**，**图片识题A62—A66共5项已归档**；另有班级与年级2个学情接口预留。归档接口当前只返回统一不可用错误，原请求模型用于追溯，见[归档说明](question-recognition-archive.md)。
+日期：2026-11-17。保留**81个操作编号**，其中**76项当前可用**，**图片识题A62—A66共5项已归档**；另有班级与年级2个学情接口预留。归档接口当前只返回统一不可用错误，原请求模型用于追溯，见[归档说明](question-recognition-archive.md)。
 
 - [接口清单与业务规则](api-contract.md)
 - [全部字段模型](api-models.md)
@@ -66,7 +66,7 @@
 | [A32](#a32) | PATCH | `/teacher/classes/{classId}/students/{studentId}` | 修改学生资料或账号状态 |
 | [A33](#a33) | POST | `/teacher/classes/{classId}/students/{studentId}/transfer` | 同学年转班 |
 | [A34](#a34) | POST | `/teacher/classes/{classId}/students/{studentId}/leave` | 结束当前在班关系 |
-| [A35](#a35) | POST | `/teacher/classes/{classId}/students/{studentId}/reset-password` | 负责人重置学生密码 |
+| [A35](#a35) | POST | `/teacher/classes/{classId}/students/{studentId}/reset-password` | 重置学生密码 |
 | [A36](#a36) | GET | `/teacher/tasks` | 任务列表 |
 | [A37](#a37) | GET | `/teacher/tasks/{taskId}` | 任务概览 |
 | [A38](#a38) | POST | `/teacher/tasks` | 发布试卷 |
@@ -104,10 +104,15 @@
 | [A70](#a70) | GET | `/teacher/question-import-jobs` | 查询本人ZIP知识点匹配批次 |
 | [A71](#a71) | GET | `/teacher/question-import-jobs/{jobId}` | 读取匹配批次、逐题建议及疑点 |
 | [A72](#a72) | POST | `/teacher/question-import-jobs/{jobId}/runs` | 主动重试失败项或重新匹配 |
-| [A73](#a73) | GET | `/teacher/questions/catalog` | 读取本人题库已关联的知识点 |
+| [A73](#a73) | GET | `/teacher/questions/catalog` | 读取题库已关联的知识点 |
 | [A74](#a74) | GET | `/teacher/tasks/{taskId}/analysis/questions/{paperItemId}/respondents` | 读取逐题作答分组名单 |
 | [A75](#a75) | GET | `/student/tasks/{taskId}/submission-status` | 核对本人收卷状态 |
 | [A76](#a76) | GET | `/teacher/learning/students/{studentId}/knowledge/{pointId}/answers` | 读取学生在指定考点的跨试卷作答 |
+| [A77](#a77) | GET | `/admin/teachers` | 分页查询教师账号 |
+| [A78](#a78) | POST | `/admin/teachers` | 创建教师账号 |
+| [A79](#a79) | PATCH | `/admin/teachers/{teacherId}` | 修改教师姓名、状态或管理员身份 |
+| [A80](#a80) | POST | `/admin/teachers/{teacherId}/reset-password` | 重置教师密码 |
+| [A81](#a81) | GET | `/admin/audit-log` | 分页查询管理操作记录 |
 
 ## A01
 
@@ -240,7 +245,7 @@
 
 **分页查询题库**　`GET /api/v1/teacher/questions`
 
-仅当前教师题库；knowledgeNodeIds使用节点编号、含后代点，knowledgeMatch任一/全部按题目去重，名称不再作为分类过滤依据。keyword字面包含匹配题面或目录名称。默认active、每页20、最多100，默认按更新时间和编号稳定排序。order=created 按录入或导入时间从新到旧，整批题目保持包内顺序。 includeFace=true 为每题附上有长度限制的题干、选项和填空数。
+全校教师可读非草稿题，草稿仅管理员可见；knowledgeNodeIds使用节点编号、含后代点，knowledgeMatch任一/全部按题目去重，名称不再作为分类过滤依据。keyword字面包含匹配题面或目录名称。默认active、每页20、最多100，默认按更新时间和编号稳定排序。order=created 按录入或导入时间从新到旧，整批题目保持包内顺序。 includeFace=true 为每题附上有长度限制的题干、选项和填空数。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -327,7 +332,7 @@
 
 **完整保存题目**　`PUT /api/v1/teacher/questions/{questionId}`
 
-仅创建教师；锁题后检查原样expectedUpdatedAt，再检查归档状态。归档题只读，须先恢复；返回409 STATE_CONFLICT。整体保存内容与默认分值，新引用仅本人上传；可保留锁定后的服务器旧题面已有合法图片编号，不能信客户端旧编号或用一般读取权限推导引用权。同内容不推进更新时间，旧令牌仍409；JSON分值按十进制检查，不舍入。已加入试卷的副本不联动修改。 知识归属只接受knowledgePointIds；先锁对象并检查编辑令牌，再锁点及祖先校验。返回knowledgeGroups和独立knowledgeTags仅为只读展示。题库关联按差异更新；卷内只写冻结快照，不改题库。
+仅管理员；锁题后检查原样expectedUpdatedAt，再检查归档状态。归档题只读，须先恢复；返回409 STATE_CONFLICT。整体保存内容与默认分值，新引用仅本人上传；可保留锁定后的服务器旧题面已有合法图片编号，不能信客户端旧编号或用一般读取权限推导引用权。同内容不推进更新时间，旧令牌仍409；JSON分值按十进制检查，不舍入。已加入试卷的副本不联动修改。 知识归属只接受knowledgePointIds；先锁对象并检查编辑令牌，再锁点及祖先校验。返回knowledgeGroups和独立knowledgeTags仅为只读展示。题库关联按差异更新；卷内只写冻结快照，不改题库。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -355,7 +360,7 @@
 
 **修改题目可用状态**　`PATCH /api/v1/teacher/questions/{questionId}/status`
 
-仅创建教师；锁题后校验原样expectedUpdatedAt。归档后只允许read、restore，恢复active后允许read、edit、archive。同状态有效请求不推进更新时间，旧令牌仍返回409。归档、恢复均保留题目编号、历史副本及图片，不物理删除。
+仅管理员；锁题后校验原样expectedUpdatedAt。归档后只允许read、restore，恢复active后允许read、edit、archive。同状态有效请求不推进更新时间，旧令牌仍返回409。归档、恢复均保留题目编号、历史副本及图片，不物理删除。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -442,7 +447,7 @@
 
 **分页查询试卷**　`GET /api/v1/teacher/papers`
 
-仅当前教师创建的试卷。名称关键词按字面包含匹配，学科去首尾空格后精确匹配；status默认all，包含归档。按updatedAt倒序、id稳定排序；列表不返回完整题目内容。
+普通教师只看到自己创建的试卷。管理员默认看到全部试卷，owner=mine 时只看自己的；他人试卷只读，名称关键词按字面包含匹配，学科去首尾空格后精确匹配；status默认all，包含归档。按updatedAt倒序、id稳定排序；列表不返回完整题目内容。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -455,6 +460,7 @@
 | `keyword` | query | string | 否 | 默认 `""`；最短 `0`；最长 `100`；按该资源说明搜索；空串等同不筛选。 |
 | `subject` | query | string | 否 | 最短 `1`；最长 `64`；规范化的学科名称；去首尾空格，不接受仅空白。 |
 | `status` | query | string | 否 | 取值 `["draft","locked","archived","all"]`；默认 `"all"` |
+| `owner` | query | string | 否 | 取值 `["all","mine"]`；默认 `"all"`；管理员可按全部或只看自己筛选；普通教师忽略该参数，只看到自己的记录。 |
 
 请求体：无。
 
@@ -498,7 +504,7 @@
 
 **创建试卷草稿**　`POST /api/v1/teacher/papers`
 
-创建教师由当前身份确定，允许空草稿。整卷最多999题及2 MiB JSON，同一事务保存父卷和全部卷内项，成功返回完整paper和所有新项itemIdMap。新sourceQuestionId可为空；非空须为本人、同学科且active的真实题库记录。图片引用由服务器核对本人上传及该来源题实际图片，不能借一般读取权授权。来源归档返回409 STATE_CONFLICT，来源不可访问404，跨学科或非法引用422 INVALID_QUESTION。 知识归属只接受knowledgePointIds；先锁对象并检查编辑令牌，再锁点及祖先校验。返回knowledgeGroups和独立knowledgeTags仅为只读展示。题库关联按差异更新；卷内只写冻结快照，不改题库。新增项可填写卷内解题解析 explanation，省略时视为空。
+创建教师由当前身份确定，允许空草稿。整卷最多999题及2 MiB JSON，同一事务保存父卷和全部卷内项，成功返回完整paper和所有新项itemIdMap。新sourceQuestionId可为空；非空须为同学科且active的题库题，不限创建人。图片引用由服务器核对本人上传、该来源题，以及非草稿题库题已用图片，不能借一般读取权授权。来源归档返回409 STATE_CONFLICT，来源不可访问404，跨学科或非法引用422 INVALID_QUESTION。 知识归属只接受knowledgePointIds；先锁对象并检查编辑令牌，再锁点及祖先校验。返回knowledgeGroups和独立knowledgeTags仅为只读展示。题库关联按差异更新；卷内只写冻结快照，不改题库。新增项可填写卷内解题解析 explanation，省略时视为空。来源题目含非空白解析时采用题目解析并返回 explanationFromQuestion，卷上另写的解析不进入快照；未改写快照的保存保留已冻结解析。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -529,7 +535,7 @@
 
 **完整保存试卷草稿**　`PUT /api/v1/teacher/papers/{paperId}`
 
-仅创建教师。先锁父卷，校验原样expectedUpdatedAt，再检查draft状态；旧令牌UPDATE_CONFLICT，非草稿PAPER_LOCKED。整卷替换、遗漏旧项即删除；最多999题及2 MiB，不能分批替代整卷保存。现有项须属于本卷，sourceQuestionId不可重绑；新增项null正式编号并附唯一clientItemKey。新来源须本人同科active；旧来源后续修改或归档不阻止保存，不回源覆盖卷内快照。图片授权取自本人上传、服务器核验该项真实来源及本卷锁定旧快照，不能信客户端旧图片集合。父卷和所有增删内容顺序分值一起提交，失败全回滚；仅子项变化亦推进父时间，整卷无变化不推进。正常重排延迟题序唯一约束；更换学科时先删除旧项、修改父卷、重建请求项，保留现有项编号和创建时间、变化项更新时间严格递增。成功必须同时采用paper、itemIdMap与updatedAt。 知识归属只接受knowledgePointIds；先锁对象并检查编辑令牌，再锁点及祖先校验。返回knowledgeGroups和独立knowledgeTags仅为只读展示。题库关联按差异更新；卷内只写冻结快照，不改题库。已有项省略 explanation 时保留原解析，传空字符串清除。新增项省略时视为空。
+仅创建教师。先锁父卷，校验原样expectedUpdatedAt，再检查draft状态；旧令牌UPDATE_CONFLICT，非草稿PAPER_LOCKED。整卷替换、遗漏旧项即删除；最多999题及2 MiB，不能分批替代整卷保存。现有项须属于本卷，sourceQuestionId不可重绑；新增项null正式编号并附唯一clientItemKey。新来源须同科且为active的题库题，不限创建人；旧来源后续修改或归档不阻止保存，不回源覆盖卷内快照。图片授权取自本人上传、该项真实来源、本卷已有图片，以及非草稿题库题已用图片，不能信客户端旧图片集合。父卷和所有增删内容顺序分值一起提交，失败全回滚；仅子项变化亦推进父时间，整卷无变化不推进。正常重排延迟题序唯一约束；更换学科时先删除旧项、修改父卷、重建请求项，保留现有项编号和创建时间、变化项更新时间严格递增。成功必须同时采用paper、itemIdMap与updatedAt。 知识归属只接受knowledgePointIds；先锁对象并检查编辑令牌，再锁点及祖先校验。返回knowledgeGroups和独立knowledgeTags仅为只读展示。题库关联按差异更新；卷内只写冻结快照，不改题库。已有项省略 explanation 时保留原解析，传空字符串清除。新增项省略时视为空。来源题目含非空白解析时采用题目解析并返回 explanationFromQuestion，卷上另写的解析不进入快照；未改写快照的保存保留已冻结解析。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -660,7 +666,7 @@
 
 **查询可查看班级**　`GET /api/v1/teacher/classes`
 
-班级负责人或当前有效任课教师可读取；历史任务不自动授予现行名单读取权限。 默认按学年、年级、班号和编号稳定排序。
+管理员或当前任课教师可读取；历史任务不自动授予现行名单读取权限。 默认按学年、年级、班号和编号稳定排序。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -692,7 +698,7 @@
 
 **读取班级资料与可操作范围**　`GET /api/v1/teacher/classes/{classId}`
 
-班级负责人或当前有效任课教师可读取；历史任务不自动授予现行名单读取权限。 allowedActions仅用于界面展示，后端仍逐次验权。
+管理员或当前任课教师可读取；历史任务不自动授予现行名单读取权限。 allowedActions仅用于界面展示，后端仍逐次验权。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -718,7 +724,7 @@
 
 **创建班级**　`POST /api/v1/teacher/classes`
 
-当前教师自动作为managedBy，初始active。schoolYear须连续两年，学年/年级/班号组合唯一，建立后固定。创建不会自动取得任教学科资格，负责人随后通过A27配置。
+当前教师记为建班人managedBy，不因此获得管理权；初始active。schoolYear须连续两年，学年/年级/班号组合唯一，建立后固定。创建不会自动取得任教学科资格，管理员随后通过A27配置。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -749,7 +755,7 @@
 
 **修改班级名称**　`PATCH /api/v1/teacher/classes/{classId}`
 
-仅负责人；锁内比较更新时间并修改名称。不接受managedBy、schoolYear、gradeLevel或classNumber的任意改写。 已归档班级只读，返回STATE_CONFLICT。
+仅管理员；锁内比较更新时间并修改名称。不接受managedBy、schoolYear、gradeLevel或classNumber的任意改写。 已归档班级只读，返回STATE_CONFLICT。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -782,7 +788,7 @@
 
 **归档班级**　`PATCH /api/v1/teacher/classes/{classId}/status`
 
-仅负责人；比较更新时间，存在尚未结束的学生关系时拒绝。归档不删除任务与历史关系，不自动转班，不赋予历史账号管理权。
+仅管理员；比较更新时间，存在尚未结束的学生关系时拒绝。归档不删除任务与历史关系，不自动转班，不赋予历史账号管理权。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -815,7 +821,7 @@
 
 **读取当前任教配置**　`GET /api/v1/teacher/classes/{classId}/teachers`
 
-班级负责人或当前有效任课教师可读取；历史任务不自动授予现行名单读取权限。 返回classUpdatedAt供完整保存时比对；历史已结束任教关系不计入teachers。
+管理员或当前任课教师可读取；历史任务不自动授予现行名单读取权限。 返回classUpdatedAt供完整保存时比对；历史已结束任教关系不计入teachers。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -841,7 +847,7 @@
 
 **查询可添加教师**　`GET /api/v1/teacher/classes/{classId}/teacher-candidates`
 
-仅该班负责人；只查询账号正常的教师，返回编号和姓名，不返回密码摘要或其他账号信息。候选角色由后端限定，客户端不能指定其他角色。
+仅管理员；只查询账号正常的教师，返回编号和姓名，不返回密码摘要或其他账号信息。候选角色由后端限定，客户端不能指定其他角色。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -870,7 +876,7 @@
 
 **整体保存任教配置**　`PUT /api/v1/teacher/classes/{classId}/teachers`
 
-仅负责人及使用中班级；锁定班级、比较expectedUpdatedAt后，结束移除关系并创建新增关系，更新classUpdatedAt。保留历史，不覆盖关系身份和科目。所有教师必须是正常教师账号，任意失败整体回滚。
+仅管理员及使用中班级；锁定班级、比较expectedUpdatedAt后，结束移除关系并创建新增关系，更新classUpdatedAt。保留历史，不覆盖关系身份和科目。所有教师必须是正常教师账号，任意失败整体回滚。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -903,7 +909,7 @@
 
 **分页查询当前班级学生**　`GET /api/v1/teacher/classes/{classId}/students`
 
-班级负责人或当前有效任课教师可读取；历史任务不自动授予现行名单读取权限。 仅返回未结束的当前学生关系，包含停用账号。账号维护权限另看canManage；不返回密码或登录名。
+管理员或当前任课教师可读取；历史任务不自动授予现行名单读取权限。 仅返回未结束的当前学生关系，包含停用账号。账号维护权限另看canManage；不返回密码或登录名。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -933,7 +939,7 @@
 
 **读取学生资料及可维护范围**　`GET /api/v1/teacher/classes/{classId}/students/{studentId}`
 
-先验证当前有效班级读取权。负责人返回StudentDetail（含登录名、关系编号和账号更新时间），普通任课教师仅返回StudentReadOnly必要资料且canManage=false。历史任务或已结束关系不授账号管理权，目标学生停用不解除当前负责人维护权。
+先验证当前有效班级读取权。管理员返回StudentDetail（含登录名、关系编号和账号更新时间）。当前任课教师返回只读资料，canManage=false，并带登录名和canResetPassword。历史任务或已结束关系不授账号管理权。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -960,7 +966,7 @@
 
 **新建学生并入班**　`POST /api/v1/teacher/classes/{classId}/students`
 
-仅使用中班级负责人。一个事务内新建role=student账号、摘要密码并建立学生关系，更新班级时间；同学号或登录名冲突不能接管既有账号，响应不返回初始密码或摘要。
+仅管理员，且班级在使用中。一个事务内新建role=student账号、摘要密码并建立学生关系，更新班级时间；同学号或登录名冲突不能接管既有账号，响应不返回初始密码或摘要。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -995,7 +1001,7 @@
 
 **办理已有学生跨学年续班**　`POST /api/v1/teacher/classes/{classId}/students/join`
 
-在学生和相关班级锁内，先验证操作前唯一当前有效来源关系与sourceMembershipId，来源和目标班均由当前教师负责，目标学年须更晚；再原子结束旧关系、建立新关系并更新两班时间。已在目标班且管理权已验证时返回当前关系replayed=true；无可验证当前归属、归属冲突或跨负责人拒绝，交受控维护流程，不能自行认领。 同班重放先在锁内验证当前目标关系和管理权，再识别既有结果；原sourceMembershipId可已结束，但必须属于同一学生，不据此历史关系授予权限。重放没有结束本次关系，previousMembershipId/endedAt返回null；首次续班才要求来源仍当前有效。
+在学生和相关班级锁内，先验证操作前唯一当前有效来源关系与sourceMembershipId，来源和目标班均须由管理员维护，目标学年须更晚；再原子结束旧关系、建立新关系并更新两班时间。已在目标班且管理权已验证时返回当前关系replayed=true；无可验证当前归属或归属冲突时拒绝，交受控维护流程，不能自行认领。 同班重放先在锁内验证当前目标关系和管理权，再识别既有结果；原sourceMembershipId可已结束，但必须属于同一学生，不据此历史关系授予权限。重放没有结束本次关系，previousMembershipId/endedAt返回null；首次续班才要求来源仍当前有效。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -1028,7 +1034,7 @@
 
 **修改学生资料或账号状态**　`PATCH /api/v1/teacher/classes/{classId}/students/{studentId}`
 
-仅当前有效在籍班级负责人；锁定学生及关系后重新验权，比较expectedUpdatedAt。账号停用原子撤销该学生全部旧登录；不会删除在班关系、历史任务或答案。响应不包含密码字段。
+仅管理员；锁定学生及关系后重新验权，比较expectedUpdatedAt。账号停用原子撤销该学生全部旧登录；不会删除在班关系、历史任务或答案。响应不包含密码字段。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -1099,7 +1105,7 @@
 
 **结束当前在班关系**　`POST /api/v1/teacher/classes/{classId}/students/{studentId}/leave`
 
-仅当前有效归属的班级负责人；锁内验证sourceMembershipId后结束关系并更新班级时间。账号保留，currentClassId/currentMembershipId=null；离班不等于停用。离班后再次入班须受控维护流程，历史关系不能自证账号控制权。
+仅管理员；锁内验证sourceMembershipId后结束关系并更新班级时间。账号保留，currentClassId/currentMembershipId=null；离班不等于停用。离班后再次入班须受控维护流程，历史关系不能自证账号控制权。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -1130,9 +1136,9 @@
 
 ## A35
 
-**负责人重置学生密码**　`POST /api/v1/teacher/classes/{classId}/students/{studentId}/reset-password`
+**重置学生密码**　`POST /api/v1/teacher/classes/{classId}/students/{studentId}/reset-password`
 
-仅当前有效在籍班级负责人，包括目标学生已停用的情况。与转班共用锁内管理权复核；存储密码摘要并撤销该学生全部旧会话，提交成功才返回，不回显新密码。
+管理员可重置任一使用中班级里当前在籍学生的密码；当前任课教师只能重置自己任教班级中的当前在籍学生。账号已停用但仍在籍时，管理员仍可重置。存储密码摘要并撤销该学生全部旧会话，不回显新密码。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -1165,7 +1171,7 @@
 
 **任务列表**　`GET /api/v1/teacher/tasks`
 
-只查当前发布教师的任务；按publishedAt倒序、taskId稳定排序。列表只含摘要与进度，不包含整卷学生答案。 classId在此仅筛选包含该班级的任务，单项progress仍为整项任务；按班级进度通过收卷/分析接口读取。 三项时间配置与availability随任务返回；同次响应共用serverNow。availability按closed→expired→scheduled→active计算，到期不写status/closedAt，也不改变统计。status=open筛选仍含待开始/开放中/已截止，from/to仍按实际发布时间。
+普通教师只看到自己发布的任务。管理员默认看到全部任务，owner=mine 时只看自己的；他人任务只读。名称关键词按字面包含匹配。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -1183,6 +1189,7 @@
 | `classId` | query | [UUID](api-models.md#uuid) | 否 | 见引用类型 |
 | `from` | query | [Timestamp](api-models.md#timestamp) | 否 | 发布时间下界，包含；与to组成[from,to)。 |
 | `to` | query | [Timestamp](api-models.md#timestamp) | 否 | 发布时间上界，不包含；必须晚于from。 |
+| `owner` | query | string | 否 | 取值 `["all","mine"]`；默认 `"all"`；管理员可按全部或只看自己筛选；普通教师忽略该参数，只看到自己的记录。 |
 
 请求体：无。
 
@@ -1226,7 +1233,7 @@
 
 **发布试卷**　`POST /api/v1/teacher/tasks`
 
-来源与CSRF及真实身份预检通过后，发布事务先取得现有名单管理互斥锁，再锁内重验身份、按requestId取得事务锁并读取既有任务，READ COMMITTED。已有任务先比较发布者、规范化paperId/title/instructions/classIds、三项时间、recipient_mode及指定学生集合，匹配返回200/replayed=true，不再校验expectedPaperUpdatedAt、现任教、名单或试卷状态。同编号不同参数或发布者409 PUBLISH_REQUEST_CONFLICT。首发先锁本人试卷并在锁内检查原截止；未过截止再比较expectedPaperUpdatedAt，不一致409 UPDATE_CONFLICT及currentUpdatedAt，只允许非空draft/locked卷。目标班须active、同学年，当前教师有效任教对应学科，各班至少一名正常在籍学生，跨班重复学生409 SCOPE_CONFLICT。可选studentIds省略或null表示整班。提供非空数组时可覆盖多个同学年班级，重复学生编号在核对前去重。每个编号都必须属于这些班里当前在籍且启用的学生，并且每个提交的班至少有一名被选中的学生。指定学生还必须提交 studentClasses，标明每人确认时所在的已选班级；当前在籍班与之不一致、任一人不合格或某个班没有选中学生则409 SCOPE_CONFLICT，不写入其余合格学生，也不改各班人数。成功重放不重新核对 studentClasses。首次令tasks.id=requestId，并写入tasks.recipient_mode（class或students）。锁卷、建任务、选中学生的完整快照同事务提交，无答案记录。失败含锁卷全回滚。重放同时核对发布方式和学生集合；方式或名单不同为409 PUBLISH_REQUEST_CONFLICT，不改已有行。成功重放不重新核对资格。 任务时限第一阶段：可选opensAt/closesAt/timeLimitMinutes规范缺省为NULL，按同一时刻纳入原参数核对；成功重放先于截止与试卷令牌检查。首发等待锁后重新取serverNow，确认本人试卷且查无原任务后，如closesAt<=该时刻则409 PUBLISH_WINDOW_EXPIRED，无任务/锁卷残留；格式与相对先后422。发布后配置冻结。本轮只保存配置和教师侧派生状态，无真实学生计时/自动交卷。
+来源与CSRF及真实身份预检通过后，发布事务先取得现有名单管理互斥锁，再锁内重验身份、按requestId取得事务锁并读取既有任务，READ COMMITTED。已有任务先比较发布者及规范化paperId/title/instructions/classIds，匹配返回200/replayed=true，不再校验expectedPaperUpdatedAt、现任教、名单或试卷状态。同编号不同参数或发布者409 PUBLISH_REQUEST_CONFLICT。首发先锁本人试卷并在锁内检查原截止；未过截止再比较expectedPaperUpdatedAt，不一致409 UPDATE_CONFLICT及currentUpdatedAt，只允许非空draft/locked卷。目标班须active、同学年，当前教师有效任教对应学科，各班至少一名正常在籍学生，跨班重复学生409 SCOPE_CONFLICT。首次令tasks.id=requestId；锁卷、建任务、完整快照分配同事务提交，无答案记录。失败含锁卷全回滚。 任务时限第一阶段：可选opensAt/closesAt/timeLimitMinutes规范缺省为NULL，按同一时刻纳入原参数核对；成功重放先于截止与试卷令牌检查。首发等待锁后重新取serverNow，确认本人试卷且查无原任务后，如closesAt<=该时刻则409 PUBLISH_WINDOW_EXPIRED，无任务/锁卷残留；格式与相对先后422。发布后配置冻结。本轮只保存配置和教师侧派生状态，无真实学生计时/自动交卷。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -1247,8 +1254,8 @@
 | `opensAt` | [Timestamp](api-models.md#timestamp) 或 null | 否 | 默认 `null`；计划开放时间；省略或NULL表示从publishedAt立即开放。允许过去时间，不能因此在发布前作答。 |
 | `closesAt` | [Timestamp](api-models.md#timestamp) 或 null | 否 | 默认 `null`；任务统一硬截止；省略或NULL表示无自动截止。两项均非空时必须晚于opensAt，首发时还须晚于锁内实际发布时间。与closedAt不同。 |
 | `timeLimitMinutes` | [TaskTimeLimitMinutes](api-models.md#tasktimelimitminutes) | 否 | 默认 `null` |
-| `studentIds` | 数组＜[UUID](api-models.md#uuid)＞ 或 null | 否 | 默认 `null`；最少项 `1`；最多项 `500`；省略或 null 表示整班。非空时可对应多个同学年班级，重复学生编号在核对前去重。非空时必须同时给出 studentClasses。每个提交的班至少要有一名被选中的学生，否则整次拒绝。 |
-| `studentClasses` | 数组＜[StudentClassSelection](api-models.md#studentclassselection)＞ 或 null | 否 | 默认 `null`；最少项 `1`；最多项 `500`；指定学生时必填。学生集合须与 studentIds 一致，班级必须属于 classIds。首发时每人当前在籍班必须与此一致，否则整次拒绝且不改各班人数。成功重放不重新核对。 |
+| `studentIds` | 数组＜[UUID](api-models.md#uuid)＞ 或 null | 否 | 默认 `null`；指定接收学生。省略或 null 表示整班。非空时可对应多个同学年班级，重复学生编号在核对前去重。非空时必须同时给出 studentClasses。每个提交的班至少要有一名被选中的学生，否则整次拒绝。任一人不合格则整次拒绝。 |
+| `studentClasses` | 数组＜[StudentClassSelection](api-models.md#studentclassselection)＞ 或 null | 否 | 默认 `null`；指定学生时必填，列出每人在教师确认时所在的已选班级。省略或 null 仅用于整班。学生集合须与 studentIds 一致，班级必须属于 classIds。首发时每人当前在籍班必须与此一致，否则整次拒绝且不改各班人数。成功重放不重新核对这份班级对照。 |
 
 成功返回：
 
@@ -2292,9 +2299,9 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 
 ## A73
 
-**读取本人题库已关联的知识点**　`GET /api/v1/teacher/questions/catalog`
+**读取题库已关联的知识点**　`GET /api/v1/teacher/questions/catalog`
 
-返回当前教师题目已关联的具体知识点编号，去重并按编号排序。可按学科及题目状态筛选，默认包含草稿、可用和归档三个状态。符合条件的题目没有关联时返回空数组。
+返回全校题库已关联的具体知识点编号，去重并按编号排序。可按学科及题目状态筛选。普通教师看不到草稿。符合条件的题目没有关联时返回空数组。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -2409,6 +2416,160 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 本接口业务错误：`FORBIDDEN`、`RESOURCE_NOT_FOUND`、`VALIDATION_ERROR`。
 
 声明的错误HTTP状态：401、403、404、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A77
+
+**分页查询教师账号**　`GET /api/v1/admin/teachers`
+
+仅管理员。返回任教班级、未收卷任务和未批改完的已交卷次数，供停用前提示。不返回密码。
+
+会话：须有效登录，并按对象范围检查权限。
+
+参数：
+
+| 名称 | 位置 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- | --- |
+| `page` | query | integer | 否 | 默认 `1`；最小 `1` |
+| `pageSize` | query | integer | 否 | 默认 `20`；最小 `1`；最大 `100` |
+| `keyword` | query | string | 否 | 默认 `""`；最短 `0`；最长 `100` |
+| `status` | query | string | 否 | 取值 `["active","disabled","all"]`；默认 `"active"` |
+
+请求体：无。
+
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 200 | [TeacherAccountPage](api-models.md#teacheraccountpage) | 成功，直接返回所述对象。 |
+
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`。
+
+声明的错误HTTP状态：400、401、403、404、409、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A78
+
+**创建教师账号**　`POST /api/v1/admin/teachers`
+
+仅管理员。可同时授予管理员。不强制首次改密。登录名重复返回 DUPLICATE_LOGIN_NAME。
+
+会话：须有效登录，并按对象范围检查权限。
+
+路径及查询参数：无。
+
+请求头：`X-CSRF-Token` 必填；`Origin` 按会话规则；`Referer` 按会话规则。
+
+请求体（application/json）：[TeacherCreateRequest](api-models.md#teachercreaterequest)。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `name` | string | 是 | 最短 `1`；最长 `80` |
+| `loginName` | string | 是 | 最短 `3`；最长 `64`；格式规则 `"^[A-Za-z0-9][A-Za-z0-9_.-]{2,63}$"` |
+| `initialPassword` | string | 是 | 最短 `15`；最长 `128` |
+| `isAdmin` | boolean | 否 | 见引用模型及业务规则 |
+
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 201 | [TeacherAccount](api-models.md#teacheraccount) | 成功，直接返回所述对象。 |
+
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`RESOURCE_NOT_FOUND`、`STATE_CONFLICT`、`UPDATE_CONFLICT`、`DUPLICATE_LOGIN_NAME`。
+
+声明的错误HTTP状态：400、401、403、404、409、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A79
+
+**修改教师姓名、状态或管理员身份**　`PATCH /api/v1/admin/teachers/{teacherId}`
+
+仅管理员。停用会撤销该教师的会话。不能停用自己、取消自己的管理员身份，也不能移除最后一位在职管理员，这些情况返回 STATE_CONFLICT。
+
+会话：须有效登录，并按对象范围检查权限。
+
+参数：
+
+| 名称 | 位置 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- | --- |
+| `teacherId` | path | [UUID](api-models.md#uuid) | 是 | 教师账号编号。 |
+
+请求头：`X-CSRF-Token` 必填；`Origin` 按会话规则；`Referer` 按会话规则。
+
+请求体（application/json）：[TeacherUpdateRequest](api-models.md#teacherupdaterequest)。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `name` | string | 否 | 最短 `1`；最长 `80` |
+| `status` | string | 否 | 取值 `["active","disabled"]` |
+| `isAdmin` | boolean | 否 | 见引用模型及业务规则 |
+| `expectedUpdatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 200 | [TeacherAccount](api-models.md#teacheraccount) | 成功，直接返回所述对象。 |
+
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`RESOURCE_NOT_FOUND`、`STATE_CONFLICT`、`UPDATE_CONFLICT`、`DUPLICATE_LOGIN_NAME`。
+
+声明的错误HTTP状态：400、401、403、404、409、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A80
+
+**重置教师密码**　`POST /api/v1/admin/teachers/{teacherId}/reset-password`
+
+仅管理员。新密码不能与当前密码相同。重置后撤销该教师的全部会话。响应和审计都不含密码。
+
+会话：须有效登录，并按对象范围检查权限。
+
+参数：
+
+| 名称 | 位置 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- | --- |
+| `teacherId` | path | [UUID](api-models.md#uuid) | 是 | 教师账号编号。 |
+
+请求头：`X-CSRF-Token` 必填；`Origin` 按会话规则；`Referer` 按会话规则。
+
+请求体（application/json）：[TeacherPasswordResetRequest](api-models.md#teacherpasswordresetrequest)。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `newPassword` | string | 是 | 最短 `15`；最长 `128` |
+
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 200 | [TeacherPasswordResetResult](api-models.md#teacherpasswordresetresult) | 成功，直接返回所述对象。 |
+
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`RESOURCE_NOT_FOUND`、`STATE_CONFLICT`、`UPDATE_CONFLICT`、`DUPLICATE_LOGIN_NAME`。
+
+声明的错误HTTP状态：400、401、403、404、409、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A81
+
+**分页查询管理操作记录**　`GET /api/v1/admin/audit-log`
+
+仅管理员。按时间倒序。记录谁、何时、做了什么、对象是谁，不含密码。
+
+会话：须有效登录，并按对象范围检查权限。
+
+参数：
+
+| 名称 | 位置 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- | --- |
+| `page` | query | integer | 否 | 默认 `1`；最小 `1` |
+| `pageSize` | query | integer | 否 | 默认 `20`；最小 `1`；最大 `100` |
+
+请求体：无。
+
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 200 | [AuditLogPage](api-models.md#auditlogpage) | 成功，直接返回所述对象。 |
+
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`。
+
+声明的错误HTTP状态：400、401、403、404、409、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
 
 ## 后续预留接口
 

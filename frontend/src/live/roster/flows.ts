@@ -15,7 +15,7 @@ export function useClassWorkspace() {
   const api = useRosterApi(), session = useLiveSession(), route = useRoute(), router = useRouter();
   const classId = computed(() => String(route.params.classId));
   const classroom = shallowRef<ClassDetail | null>(null), students = shallowRef<Page<StudentBasic> | null>(null), teachers = shallowRef<TeachersResult | null>(null);
-  const student = shallowRef<StudentRead | null>(null), editingStudent = shallowRef<StudentDetail | null>(null);
+  const student = shallowRef<StudentRead | null>(null), editingStudent = shallowRef<StudentRead | null>(null);
   const loading = ref(false), saving = ref(false), studentLoading = ref(false), error = ref(""), editorError = ref(""), editorErrorCode = ref(""), notice = ref("");
   const refreshAfterSaveFailed = ref(false);
   const detailRefreshNeededId = ref("");
@@ -34,6 +34,7 @@ export function useClassWorkspace() {
   watch(rosterFilters, (value) => Object.assign(search, value), { immediate: true });
   const can = (action: ClassSummary["allowedActions"][number]) => classroom.value?.allowedActions.includes(action) ?? false;
   const canManageStudent = computed(() => can("manageRoster") && student.value?.canManage === true && !studentLoading.value && detailRefreshNeededId.value !== student.value?.id);
+  const canResetStudent = computed(() => can("resetStudentPassword") && student.value?.canResetPassword === true && !studentLoading.value && detailRefreshNeededId.value !== student.value?.id);
   const serialized = () => editor.value === "teachers" ? JSON.stringify({ rows: teacherDraft.value, candidateId: candidateId.value, subject: candidateSubject.value }) : JSON.stringify(form);
   const dirty = computed(() => !!editor.value && serialized() !== baseline.value);
   function discard() { editor.value = null; form.password = ""; form.confirmation = ""; editorError.value = ""; editorErrorCode.value = ""; editingStudent.value = null; candidateId.value = ""; candidateSubject.value = ""; }
@@ -54,7 +55,7 @@ export function useClassWorkspace() {
       const record = await api.getClass(classId.value, signal);
       if (ticket !== loadSequence) return;
       classroom.value = record;
-      if (editor.value && ((editor.value === "teachers" && !record.allowedActions.includes("manageTeachers")) || (editor.value === "rename" && !record.allowedActions.includes("edit")) || (["newStudent", "editStudent", "password", "move"].includes(editor.value) && !record.allowedActions.includes("manageRoster")))) discard();
+      if (editor.value && ((editor.value === "teachers" && !record.allowedActions.includes("manageTeachers")) || (editor.value === "rename" && !record.allowedActions.includes("edit")) || (editor.value === "password" && !record.allowedActions.includes("resetStudentPassword")) || (["newStudent", "editStudent", "move"].includes(editor.value) && !record.allowedActions.includes("manageRoster")))) discard();
       const results = await Promise.allSettled([api.listStudents(classId.value, rosterFilters.value, signal), api.getTeachers(classId.value, signal)]);
       if (ticket !== loadSequence) return;
       if (results[0].status === "fulfilled") students.value = results[0].value; else throw results[0].reason;
@@ -89,7 +90,13 @@ export function useClassWorkspace() {
     if (detailRefreshNeededId.value && detailRefreshNeededId.value !== id) detailRefreshNeededId.value = "";
     const ticket = ++studentSequence;
     studentLoading.value = true;
-    try { const result = await api.getStudent(classId.value, id); if (ticket === studentSequence) { student.value = result; if (!result.canManage && editingStudent.value) discard(); } }
+    try {
+      const result = await api.getStudent(classId.value, id);
+      if (ticket === studentSequence) {
+        student.value = result;
+        if (editor.value === "password" ? !result.canResetPassword : !result.canManage && editingStudent.value) discard();
+      }
+    }
     catch (failure) { if (ticket === studentSequence) { student.value = null; showFailure(failure); } }
     finally { if (ticket === studentSequence) studentLoading.value = false; }
   }
@@ -110,7 +117,12 @@ export function useClassWorkspace() {
     Object.assign(form, { name: "", loginName: "", identityNumber: "", status: "active", password: "", confirmation: "", mode: "transfer", targetYear: classroom.value?.schoolYear ?? "", targetClassId: "" });
     classToken.value = classroom.value?.updatedAt ?? "";
     if (value === "rename") form.name = classroom.value?.name ?? "";
-    if (["editStudent", "password", "move"].includes(value)) {
+    if (value === "password") {
+      if (!student.value?.canResetPassword) { discard(); return; }
+      editingStudent.value = student.value;
+      Object.assign(form, { name: student.value.name, loginName: student.value.loginName ?? "", identityNumber: student.value.identityNumber, status: student.value.status });
+    }
+    if (["editStudent", "move"].includes(value)) {
       if (!student.value?.canManage) { discard(); return; }
       editingStudent.value = { ...student.value };
       Object.assign(form, { name: student.value.name, loginName: student.value.loginName, identityNumber: student.value.identityNumber, status: student.value.status });
@@ -138,7 +150,7 @@ export function useClassWorkspace() {
     if (mode === "newStudent" || mode === "password") editorError.value ||= validatePassword(form.password, form.confirmation);
     if (mode === "move") {
       const target = targets.value?.items.find((item) => item.id === form.targetClassId);
-      if (classroom.value) editorError.value = validateMoveTarget(classroom.value, target, form.targetYear, form.mode, session.user?.id);
+      if (classroom.value) editorError.value = validateMoveTarget(classroom.value, target, form.targetYear, form.mode);
     }
     if (mode === "teachers") {
       if (candidateId.value || candidateSubject.value) editorError.value = "请先把所选教师和学科添加到列表，或清空输入。";
@@ -155,9 +167,9 @@ export function useClassWorkspace() {
     try {
       if (mode === "rename") classroom.value = await api.renameClass(classId.value, form.name.trim(), classToken.value);
       if (mode === "newStudent") student.value = await api.createStudent(classId.value, { name: form.name.trim(), loginName: form.loginName, identityNumber: form.identityNumber.trim(), initialPassword: form.password });
-      if (mode === "editStudent" && editingStudent.value) student.value = await api.updateStudent(classId.value, editingStudent.value.id, { name: form.name.trim(), loginName: form.loginName, identityNumber: form.identityNumber.trim(), status: form.status, expectedUpdatedAt: editingStudent.value.updatedAt });
+      if (mode === "editStudent" && editingStudent.value && "updatedAt" in editingStudent.value) student.value = await api.updateStudent(classId.value, editingStudent.value.id, { name: form.name.trim(), loginName: form.loginName, identityNumber: form.identityNumber.trim(), status: form.status, expectedUpdatedAt: editingStudent.value.updatedAt });
       if (mode === "password" && editingStudent.value) { await api.resetPassword(classId.value, editingStudent.value.id, form.password); detailRefreshNeededId.value = editingStudent.value.id; }
-      if (mode === "move" && editingStudent.value) {
+      if (mode === "move" && editingStudent.value && "membershipId" in editingStudent.value) {
         if (form.mode === "transfer") await api.transfer(classId.value, editingStudent.value.id, editingStudent.value.membershipId, form.targetClassId);
         else await api.continueStudent(form.targetClassId, editingStudent.value.id, editingStudent.value.membershipId);
         student.value = null;
@@ -235,5 +247,5 @@ export function useClassWorkspace() {
     void loadTargets();
   }
   const title = computed(() => ({ rename: "修改班级名称", newStudent: "新增学生", editStudent: "编辑学生资料", password: "重置学生密码", move: "调整学生班级", teachers: "编辑任教配置" })[editor.value ?? "rename"]);
-    return { router, loading, error, notice, classroom, session, can, saving, begin, archive, tab, changeTab, search, searchStudents, students, openStudent, rosterFilters, updateQuery, teachers, editor, editorError, editorErrorCode, reloadEditor, teacherDraft, candidateError, candidateKeyword, loadCandidates, candidateId, candidates, candidateSubject, addTeacher, candidatePage, guard, save, student, studentLoading, closeStudent, canManageStudent, toggleStudent, leaveStudent, title, form, moveModeChanged, targetKeyword, loadTargets, targetError, targets, classId, targetPage, load, detailRefreshNeededId };
+    return { router, loading, error, notice, classroom, session, can, saving, begin, archive, tab, changeTab, search, searchStudents, students, openStudent, rosterFilters, updateQuery, teachers, editor, editorError, editorErrorCode, reloadEditor, teacherDraft, candidateError, candidateKeyword, loadCandidates, candidateId, candidates, candidateSubject, addTeacher, candidatePage, guard, save, student, studentLoading, closeStudent, canManageStudent, canResetStudent, toggleStudent, leaveStudent, title, form, moveModeChanged, targetKeyword, loadTargets, targetError, targets, classId, targetPage, load, detailRefreshNeededId };
 }

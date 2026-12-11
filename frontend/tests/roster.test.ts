@@ -69,10 +69,10 @@ describe("名单表单约束", () => {
   it("续班选中旧学年目标后改查询学年不能提交；转班与续班各有学年边界", () => {
     const source = { id: "source", schoolYear: "2026-2027" };
     const target = { id: "target", name: "目标", schoolYear: "2027-2028", gradeLevel: 6, classNumber: 1, managedBy: "teacher", status: "active" as const, studentCount: 0, eligibleStudentCount: 0, updatedAt: timestamp, allowedActions: [] };
-    expect(validateMoveTarget(source, target, "2027-2028", "join", "teacher")).toBe("");
-    expect(validateMoveTarget(source, target, "2028-2029", "join", "teacher")).toContain("符合目标学年");
-    expect(validateMoveTarget(source, target, "2027-2028", "transfer", "teacher")).not.toBe("");
-    expect(validateMoveTarget(source, { ...target, managedBy: "other" }, "2027-2028", "join", "teacher")).not.toBe("");
-    expect(validateMoveTarget(source, { ...target, schoolYear: "2026-2027" }, "2026-2027", "transfer", "teacher")).toBe("");
+    expect(validateMoveTarget(source, target, "2027-2028", "join")).toBe("");
+    expect(validateMoveTarget(source, target, "2028-2029", "join")).toContain("符合目标学年");
+    expect(validateMoveTarget(source, target, "2027-2028", "transfer")).not.toBe("");
+    expect(validateMoveTarget(source, { ...target, managedBy: "other" }, "2027-2028", "join")).toBe("");
+    expect(validateMoveTarget(source, { ...target, schoolYear: "2026-2027" }, "2026-2027", "transfer")).toBe("");
   });
 });
