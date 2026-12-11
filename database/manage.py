@@ -173,6 +173,11 @@ BEGIN
   IF to_regclass('public.question_import_jobs') IS NOT NULL THEN
     REVOKE DELETE,TRUNCATE ON public.question_import_jobs,public.question_import_items FROM {APP};
   END IF;
+  IF to_regclass('public.admin_audit_log') IS NOT NULL THEN
+    REVOKE ALL ON public.admin_audit_log FROM PUBLIC;
+    REVOKE UPDATE, DELETE, TRUNCATE ON public.admin_audit_log FROM {APP};
+    GRANT SELECT, INSERT ON public.admin_audit_log TO {APP};
+  END IF;
 END $permissions$;
 REVOKE ALL ON SCHEMA auth FROM PUBLIC;
 GRANT USAGE ON SCHEMA auth TO {APP};
@@ -242,12 +247,18 @@ def verify_app_login(database: str) -> None:
         AND has_table_privilege(current_user,'public.question_import_items','UPDATE')
         AND NOT has_table_privilege(current_user,'public.question_import_items','DELETE')
         AND NOT has_table_privilege(current_user,'public.question_import_items','TRUNCATE') END;
+      SELECT CASE WHEN to_regclass('public.admin_audit_log') IS NULL THEN true ELSE
+        has_table_privilege(current_user,'public.admin_audit_log','SELECT')
+        AND has_table_privilege(current_user,'public.admin_audit_log','INSERT')
+        AND NOT has_table_privilege(current_user,'public.admin_audit_log','UPDATE')
+        AND NOT has_table_privilege(current_user,'public.admin_audit_log','DELETE')
+        AND NOT has_table_privilege(current_user,'public.admin_audit_log','TRUNCATE') END;
 """
     output = run(COMPOSE + ["exec", "-T", "postgres", "sh", "-c", 'PGPASSWORD="$QINGJUAN_APP_PASSWORD" exec psql -X -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -U qingjuan_app -d "$1"', "sh", database], data=query, capture=True)
     lines = output.strip().splitlines()
     parts = lines[0].split("|") if lines else []
     expected = ["f", "f", "f", "t", "f", "t", "t", "t", "t", "f", "t", "t", "f", "f", "f"]
-    if len(lines) != 6 or len(parts) != 17 or parts[0] != APP or parts[2:] != expected or not all(line.isdigit() for line in lines[1:3]) or lines[3:] != ['t','t','t']:
+    if len(lines) != 7 or len(parts) != 17 or parts[0] != APP or parts[2:] != expected or not all(line.isdigit() for line in lines[1:3]) or lines[3:] != ['t','t','t','t']:
         raise RuntimeError("Application login or privilege verification failed")
     negative = subprocess.run(COMPOSE + ["exec", "-T", "postgres", "sh", "-c", 'PGPASSWORD="intentional-invalid-test-password" exec psql -X -qAt -h 127.0.0.1 -U qingjuan_app -d "$1" -c "SELECT 1"', "sh", database], capture_output=True, text=True)
     if negative.returncode == 0 or "password authentication failed" not in negative.stderr:
@@ -527,6 +538,21 @@ def test() -> None:
         item_columns = relation_columns("paper_items")
         before_questions = relation_snapshot("questions", question_columns)
         before_items = relation_snapshot("paper_items", item_columns)
+        user_columns = sql(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_schema='public' AND table_name='users' ORDER BY ordinal_position;",
+            name,
+            capture=True,
+        ).splitlines()
+        if not user_columns or any(not re.fullmatch(r"[a-z_]+", column) for column in user_columns):
+            raise RuntimeError("Unexpected columns for users")
+        listed_users = ", ".join(user_columns)
+        before_users = sql(
+            "SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id::text),'[]') "
+            f"FROM (SELECT {listed_users} FROM public.users) t;",
+            name,
+            capture=True,
+        )
         migrate(name)
         if relation_snapshot("questions", question_columns) != before_questions:
             raise RuntimeError("Question explanation upgrade rewrote historic question rows")
@@ -540,6 +566,19 @@ def test() -> None:
         if blank != "0":
             raise RuntimeError("Question explanation upgrade backfilled historic questions")
         print("PASS 013 adds an empty explanation without rewriting historic questions or snapshots", flush=True)
+        after_users = sql(
+            "SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id::text),'[]') "
+            f"FROM (SELECT {listed_users} FROM public.users) t;",
+            name,
+            capture=True,
+        )
+        if after_users != before_users:
+            raise RuntimeError("Administrator upgrade rewrote historic user rows")
+        if sql("SELECT count(*) FROM public.users WHERE is_admin;", name, capture=True).strip() != "0":
+            raise RuntimeError("Administrator upgrade granted is_admin to an existing user")
+        if sql("SELECT count(*) FROM public.admin_audit_log;", name, capture=True).strip() != "0":
+            raise RuntimeError("Administrator upgrade inserted audit rows")
+        print("PASS 014 adds is_admin=false and an empty audit log without rewriting users", flush=True)
         for path in test_files:
             if path.stem < "013_question_explanation":
                 continue
