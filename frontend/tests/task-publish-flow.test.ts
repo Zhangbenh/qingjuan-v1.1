@@ -75,7 +75,7 @@ describe("发布确认、原请求与跨刷新恢复",()=>{
     const f=await ready(); const pupil={ id:uuid(51),name:"甲",identityNumber:"001",status:"active" as const,classId:uuid(30),canManage:false }; const other={ ...pupil,id:uuid(52),name:"乙",identityNumber:"002" };
     ctx.roster.listStudents=vi.fn().mockResolvedValueOnce({ items:[pupil,other],total:2,page:1,pageSize:20 }).mockResolvedValueOnce({ items:[other],total:1,page:1,pageSize:20 });
     f.setAudience("students"); await flush(); expect(f.studentRows.value.map(row=>row.id)).toEqual([uuid(51),uuid(52)]);
-    f.toggleStudent(pupil,true); f.studentFilters.keyword="乙"; await f.loadStudents(); await flush();
+    f.toggleStudent(pupil,true); f.studentFilters.keyword="乙"; await f.searchStudents(); await flush();
     expect(f.studentRows.value.map(row=>row.id)).toEqual([uuid(52)]); expect(f.selectedStudentList.value.map(row=>row.id)).toEqual([uuid(51)]);
     ctx.api.publish.mockImplementation(async(value:any)=>{ const published=task(value); published.classes=[{ ...published.classes[0], expected:1 }]; published.progress={ ...published.progress, expected:1 }; return { task:published, replayed:false }; });
     await f.publish(); expect(ctx.api.publish.mock.calls[0][0].studentIds).toEqual([uuid(51)]); expect(ctx.api.publish.mock.calls[0][0].studentClasses).toEqual([{ studentId: uuid(51), classId: uuid(30) }]); expect(ctx.api.publish.mock.calls[0][0].classIds).toEqual([uuid(30)]);
@@ -88,7 +88,7 @@ describe("发布确认、原请求与跨刷新恢复",()=>{
     f.toggleClass(second,true); f.setAudience("students"); await flush();
     expect(f.audience.value).toBe("students"); expect(f.activeClassId.value).toBe(uuid(30));
     f.toggleStudent(pupilA,true); f.showClassRoster(uuid(31)); await flush(); f.toggleStudent(pupilB,true);
-    f.studentFilters.keyword="乙"; await f.loadStudents(); await flush();
+    f.studentFilters.keyword="乙"; await f.searchStudents(); await flush();
     expect(f.selectedStudentList.value.map(row=>row.id).sort()).toEqual([uuid(51),uuid(52)]); expect(f.studentRows.value).toEqual([]);
     ctx.api.publish.mockImplementation(async(value:any)=>{ const published=task(value); published.classes=published.classes.map((item:any)=>({ ...item, expected:1 })); published.progress={ ...published.progress, expected:2 }; return { task:published, replayed:false }; });
     await f.publish(); const sent=ctx.api.publish.mock.calls[0][0];
@@ -174,5 +174,102 @@ describe("发布确认、原请求与跨刷新恢复",()=>{
     expect(f.selectedClasses.value[0]?.name).toBe("第二页班");
     expect(f.selectedStudentList.value.map(row=>`${row.id}:${row.classId}`)).toEqual([`${uuid(51)}:${uuid(33)}`]);
     expect(ctx.roster.getClass).toHaveBeenCalledWith(uuid(33));
+  });
+});
+describe("指定学生名单翻页、每班总数与选择保留",()=>{
+  const cls=(n:number)=>uuid(n);
+  const pupils=(classId:string,count:number,base:number)=>Array.from({length:count},(_,i)=>({ id:uuid(base+i),name:`学生${i+1}`,identityNumber:String(20220400+i),status:"active" as const,classId,canManage:false }));
+  const pageOf=(list:any[],query:any)=>{ const rows=query?.keyword?list.filter((p)=>p.name.includes(query.keyword)):list; const page=query?.page??1; return { items:rows.slice((page-1)*20,page*20),total:rows.length,page,pageSize:20 }; };
+  function gate(){ let release!:()=>void; const wait=new Promise<void>((resolve)=>{ release=resolve; }); return { wait,release }; }
+  async function twoClasses(){
+    const f=await ready(); const second={ ...classroom(),id:uuid(31),name:"验证2班" };
+    const a=pupils(uuid(30),27,100), b=pupils(uuid(31),5,200);
+    f.toggleClass(second,true);
+    return { f,a,b };
+  }
+  it("加载第2页期间总数保持27，页码不被拉回第1页，请求顺序为1、2",async()=>{
+    const { f,a }=await twoClasses(); const g=gate(); const pages:number[]=[];
+    ctx.roster.listStudents=vi.fn(async(_c:string,query:any)=>{ pages.push(query.page); if(query.page===2) await g.wait; return pageOf(a,query); });
+    f.setAudience("students"); await flush();
+    expect(f.studentTotal.value).toBe(27); expect(f.studentRows.value).toHaveLength(20);
+    f.studentFilters.page=2; const loading=f.loadStudents(); await flush();
+    expect(f.studentLoading.value).toBe(true); expect(f.studentTotal.value).toBe(27); expect(f.studentFilters.page).toBe(2);
+    expect(f.studentRows.value).toHaveLength(20); // previous rows stay visible: no empty flash
+    g.release(); await loading; await flush();
+    expect(pages).toEqual([1,2]); expect(f.studentFilters.page).toBe(2); expect(f.studentTotal.value).toBe(27);
+    expect(f.studentRows.value.map(row=>row.name)).toEqual(Array.from({length:7},(_,i)=>`学生${21+i}`));
+  });
+  it("第2页读取失败时仍停在第2页，总数不清零，错误保持可见",async()=>{
+    const { f,a }=await twoClasses();
+    ctx.roster.listStudents=vi.fn(async(_c:string,query:any)=>{ if(query.page===2) throw new LiveApiError(503,"DEPENDENCY_UNAVAILABLE","roster"); return pageOf(a,query); });
+    f.setAudience("students"); await flush(); f.studentFilters.page=2; await f.loadStudents(); await flush();
+    expect(f.studentFilters.page).toBe(2); expect(f.studentTotal.value).toBe(27); expect(f.studentError.value).toBeTruthy();
+    expect(f.studentRows.value).toEqual([]); expect(f.studentLoading.value).toBe(false);
+  });
+  it("每个班单独记住自己的总数和页码，切班立即显示该班自己的总数",async()=>{
+    const { f,a,b }=await twoClasses();
+    ctx.roster.listStudents=vi.fn(async(classId:string,query:any)=>pageOf(classId===uuid(31)?b:a,query));
+    f.setAudience("students"); await flush(); f.studentFilters.page=2; await f.loadStudents(); await flush();
+    expect(f.studentTotal.value).toBe(27);
+    f.showClassRoster(uuid(31)); await flush();
+    expect(f.studentFilters.page).toBe(1); expect(f.studentTotal.value).toBe(5); expect(f.studentRows.value).toHaveLength(5);
+    const slow=gate(); ctx.roster.listStudents=vi.fn(async(classId:string,query:any)=>{ await slow.wait; return pageOf(classId===uuid(31)?b:a,query); });
+    f.showClassRoster(uuid(30)); // back to class A while its request is pending
+    expect(f.studentFilters.page).toBe(2); expect(f.studentTotal.value).toBe(27); expect(f.activeClassId.value).toBe(uuid(30));
+    slow.release(); await flush();
+    expect(f.studentRows.value.map(row=>row.classId)).toEqual(Array(7).fill(uuid(30)));
+  });
+  it("切班失败后不显示上一个班的学生，只留空名单和错误；加载中也不显示",async()=>{
+    const { f,a }=await twoClasses(); const g=gate();
+    ctx.roster.listStudents=vi.fn(async(classId:string,query:any)=>{ if(classId===uuid(31)){ await g.wait; throw new LiveApiError(503,"DEPENDENCY_UNAVAILABLE","roster"); } return pageOf(a,query); });
+    f.setAudience("students"); await flush(); expect(f.studentRows.value).toHaveLength(20);
+    f.showClassRoster(uuid(31)); await flush();
+    expect(f.studentLoading.value).toBe(true); expect(f.studentRows.value).toEqual([]);
+    g.release(); await flush();
+    expect(f.activeClassId.value).toBe(uuid(31)); expect(f.studentRows.value).toEqual([]); expect(f.studentError.value).toBeTruthy();
+    expect(f.studentRows.value.some(row=>row.classId===uuid(30))).toBe(false);
+  });
+  it("翻页只用上次提交的搜索词，输入了但没点搜索的词不生效",async()=>{
+    const { f,a }=await twoClasses(); const list=[...a,...pupils(uuid(30),30,300).map((p,i)=>({ ...p,name:`乙同学${i+1}` }))];
+    const keywords:string[]=[]; ctx.roster.listStudents=vi.fn(async(_c:string,query:any)=>{ keywords.push(query.keyword); return pageOf(list,query); });
+    f.setAudience("students"); await flush();
+    f.studentFilters.keyword="乙"; f.studentFilters.page=2; await f.loadStudents(); await flush();
+    expect(keywords.at(-1)).toBe("");
+    await f.searchStudents(); await flush(); expect(keywords.at(-1)).toBe("乙"); expect(f.studentFilters.page).toBe(1);
+    f.studentFilters.keyword="丙"; f.studentFilters.page=2; await f.loadStudents(); await flush();
+    expect(keywords.at(-1)).toBe("乙"); expect(f.studentFilters.page).toBe(2);
+    f.studentFilters.keyword=""; f.studentFilters.page=1; await f.loadStudents(); await flush();
+    expect(keywords.at(-1)).toBe("乙");
+    await f.searchStudents(); await flush(); expect(keywords.at(-1)).toBe("");
+  });
+  it("每个班的搜索词分开保存，切班后输入框显示该班已提交的词",async()=>{
+    const { f,a,b }=await twoClasses();
+    ctx.roster.listStudents=vi.fn(async(classId:string,query:any)=>pageOf(classId===uuid(31)?b:a,query));
+    f.setAudience("students"); await flush(); f.studentFilters.keyword="学生2"; await f.searchStudents(); await flush();
+    f.studentFilters.keyword="未提交"; f.showClassRoster(uuid(31)); await flush(); expect(f.studentFilters.keyword).toBe("");
+    f.showClassRoster(uuid(30)); await flush(); expect(f.studentFilters.keyword).toBe("学生2"); expect(f.studentTotal.value).toBe(9);
+  });
+  it("选择超过500人时发布按钮不可用并写明原因，500人以内没有提示",async()=>{
+    const f=await ready(); const many=pupils(uuid(30),501,1000);
+    ctx.roster.listStudents=vi.fn(async(_c:string,query:any)=>pageOf(many,query)); f.setAudience("students"); await flush();
+    many.slice(0,500).forEach(p=>f.toggleStudent(p,true));
+    expect(f.studentLimitMessage.value).toBe(""); expect(f.canPublish.value).toBe(true);
+    f.toggleStudent(many[500]!,true);
+    expect(f.canPublish.value).toBe(false); expect(f.studentLimitMessage.value).toContain("最多 500 人，已选 501 人");
+    f.toggleStudent(many[500]!,false); expect(f.studentLimitMessage.value).toBe(""); expect(f.canPublish.value).toBe(true);
+  });
+  it("翻页、搜索、切班之后，各班已勾选的学生都还在，发布提交的就是这些人",async()=>{
+    const { f,a,b }=await twoClasses();
+    ctx.roster.listStudents=vi.fn(async(classId:string,query:any)=>pageOf(classId===uuid(31)?b:a,query));
+    f.setAudience("students"); await flush(); f.toggleStudent(a[0]!,true);
+    f.studentFilters.page=2; await f.loadStudents(); await flush(); f.toggleStudent(a[25]!,true);
+    f.studentFilters.keyword="学生3"; await f.searchStudents(); await flush();
+    f.showClassRoster(uuid(31)); await flush(); f.toggleStudent(b[1]!,true);
+    f.showClassRoster(uuid(30)); await flush();
+    expect(f.selectedStudentList.value.map(row=>row.id).sort()).toEqual([a[0]!.id,a[25]!.id,b[1]!.id].sort());
+    expect(f.selectedStudentList.value).toHaveLength(3);
+    ctx.api.publish.mockImplementation(async(value:any)=>{ const published=task(value); published.classes=published.classes.map((item:any)=>({ ...item,expected:item.classId===uuid(30)?2:1 })); published.progress={ ...published.progress,expected:3 }; return { task:published,replayed:false }; });
+    await f.publish(); const sent=ctx.api.publish.mock.calls[0][0];
+    expect(sent.studentIds).toEqual([a[0]!.id,a[25]!.id,b[1]!.id].sort()); expect(new Set(sent.studentIds).size).toBe(3);
   });
 });

@@ -19,6 +19,7 @@ import type { PendingPublish, PublishBody, TaskDetail } from "./types";
 export interface PublishClass extends ClassSummary { subjectEligible: boolean; qualificationError?: string }
 export interface SelectedStudent { id: string; name: string; identityNumber: string; classId: string }
 export type AudienceMode = "class" | "students";
+const MAX_STUDENTS = 500;
 
 export function usePublishTask() {
   const route = useRoute(), router = useRouter(), session = useLiveSession(), api = useTaskApi(), papers = usePaperApi(), roster = useRosterApi();
@@ -33,7 +34,8 @@ export function usePublishTask() {
   const selectedClasses = computed(() => Object.values(selected));
   const audience = ref<AudienceMode>("class");
   const selectedStudents = reactive<Record<string, SelectedStudent>>({});
-  const rosterViews = reactive<Record<string, { page: number; keyword: string }>>({});
+  // Per class: page, last SUBMITTED keyword and last known total. The total is kept so the pager never sees 0 while a page loads.
+  const rosterViews = reactive<Record<string, { page: number; keyword: string; total: number }>>({});
   const activeClassId = ref("");
   const selectedStudentList = computed(() => Object.values(selectedStudents).sort((a, b) => a.identityNumber.localeCompare(b.identityNumber, "zh") || a.id.localeCompare(b.id)));
   const recipientGroups = computed(() => {
@@ -54,13 +56,14 @@ export function usePublishTask() {
   const dirty = computed(() => JSON.stringify(form) !== initial || selectedClasses.value.length > 0 || audience.value === "students" || selectedStudentList.value.length > 0);
   const frozen = computed(() => !!pending.value || sending.value || checkingResult.value || !!confirmed.value || storageError.value);
   const previewDraft = computed(() => paper.value ? draftFromPaper(paper.value) : null);
-  const canPublish = computed(() => !frozen.value && !loadingPaper.value && !conflict.value && !!paper.value && paper.value.questionCount > 0 && paper.value.status !== "archived" && !!form.title.trim() && selectedClasses.value.length > 0 && (audience.value === "class" || selectedStudentList.value.length > 0 && selectedStudentList.value.length <= 500 && !emptyClassMessage.value));
+  const studentLimitMessage = computed(() => audience.value === "students" && selectedStudentList.value.length > MAX_STUDENTS ? `最多 ${MAX_STUDENTS} 人，已选 ${selectedStudentList.value.length} 人。请取消部分学生后再发布。` : "");
+  const canPublish = computed(() => !frozen.value && !loadingPaper.value && !conflict.value && !!paper.value && paper.value.questionCount > 0 && paper.value.status !== "archived" && !!form.title.trim() && selectedClasses.value.length > 0 && (audience.value === "class" || selectedStudentList.value.length > 0 && selectedStudentList.value.length <= MAX_STUDENTS && !emptyClassMessage.value));
   let alive = true, paperSequence = 0, classSequence = 0, optionSequence = 0, studentSequence = 0, initializing = true, skipLeave = false, choosingPaper = false, publishConfirmPending = false;
   let paperController: AbortController | undefined, classController: AbortController | undefined, studentController: AbortController | undefined;
   async function confirm(message: string, title: string, confirmButtonText = "确认") {
     try { await ElMessageBox.confirm(message, title, { confirmButtonText, cancelButtonText: "取消", type: "warning", closeOnClickModal: false }); return true; } catch { return false; }
   }
-  function viewFor(classId: string) { rosterViews[classId] ??= { page: 1, keyword: "" }; return rosterViews[classId]!; }
+  function viewFor(classId: string) { rosterViews[classId] ??= { page: 1, keyword: "", total: 0 }; return rosterViews[classId]!; }
   function clearStudents() {
     Object.keys(selectedStudents).forEach((id) => delete selectedStudents[id]);
     Object.keys(rosterViews).forEach((id) => delete rosterViews[id]);
@@ -191,27 +194,34 @@ export function usePublishTask() {
   }
   function showClassRoster(classId: string) {
     if (frozen.value || audience.value !== "students" || !selected[classId]) return;
-    if (activeClassId.value && activeClassId.value !== classId) {
-      const current = viewFor(activeClassId.value);
-      current.page = studentFilters.page; current.keyword = studentFilters.keyword;
-    }
+    const switching = activeClassId.value !== classId;
+    if (switching && activeClassId.value) viewFor(activeClassId.value).page = studentFilters.page;
     activeClassId.value = classId;
     const next = viewFor(classId);
-    studentFilters.page = next.page; studentFilters.keyword = next.keyword;
+    // Page and total are set together so the pager never clamps a remembered page 2 against a total of 0.
+    studentFilters.page = next.page; studentFilters.keyword = next.keyword; studentTotal.value = next.total;
+    // Rows belong to one class: never show the previous class's students under another class.
+    if (switching) studentRows.value = [];
     void loadStudents(classId);
+  }
+  // Commits the typed keyword (search button / Enter) and returns to page 1. Page turns never commit it.
+  function searchStudents() {
+    if (frozen.value || audience.value !== "students" || !activeClassId.value) return Promise.resolve();
+    viewFor(activeClassId.value).keyword = studentFilters.keyword; studentFilters.page = 1;
+    return loadStudents();
   }
   async function loadStudents(classId = activeClassId.value) {
     if (audience.value !== "students" || !classId || !selected[classId] || !sameOwner() || frozen.value) return;
     const view = viewFor(classId);
-    view.page = studentFilters.page; view.keyword = studentFilters.keyword;
+    view.page = studentFilters.page;
     studentController?.abort(); const controller = new AbortController(); studentController = controller; const ticket = ++studentSequence;
+    // Keep the current rows and total while loading: clearing the total makes the pager jump back to page 1.
     studentLoading.value = true; studentError.value = "";
-    studentRows.value = []; studentTotal.value = 0;
     try {
       const result = await roster.listStudents(classId, { page: view.page, pageSize: 20, keyword: view.keyword, status: "active" }, controller.signal);
       if (!sameOwner() || ticket !== studentSequence || audience.value !== "students" || activeClassId.value !== classId) return;
-      studentRows.value = result.items; studentTotal.value = result.total;
-    } catch (failure) { if (ticket === studentSequence && !controller.signal.aborted && !(failure instanceof StaleSessionError)) { studentRows.value = []; studentTotal.value = 0; studentError.value = liveErrorMessage(failure); } }
+      studentRows.value = result.items; studentTotal.value = result.total; view.total = result.total;
+    } catch (failure) { if (ticket === studentSequence && !controller.signal.aborted && !(failure instanceof StaleSessionError)) { studentRows.value = []; studentError.value = liveErrorMessage(failure); } }
     finally { if (ticket === studentSequence) studentLoading.value = false; }
   }
   function toggleStudent(row: StudentBasic, checked: boolean) {
@@ -254,7 +264,7 @@ export function usePublishTask() {
     if (!selectedClasses.value.length || selectedClasses.value.length > 100 || new Set(selectedClasses.value.map((c) => c.schoolYear)).size !== 1 || selectedClasses.value.some((c) => c.status !== "active" || !c.subjectEligible || !!c.qualificationError || c.eligibleStudentCount < 1)) return "请核对同学年、同学科且有正常在籍学生的班级。";
     if (audience.value === "students" && emptyClassMessage.value) return emptyClassMessage.value;
     if (audience.value === "students" && selectedStudentList.value.some((student) => !student.classId || !selected[student.classId])) return "还有学生没有对上已选班级，请重新核对后再发布。";
-    if (audience.value === "students" && (!selectedStudentList.value.length || selectedStudentList.value.length > 500)) return "请至少选择一名学生，且一次不超过500人。";
+    if (audience.value === "students" && (!selectedStudentList.value.length || selectedStudentList.value.length > MAX_STUDENTS)) return "请至少选择一名学生，且一次不超过500人。";
     return "";
   }
   async function openTask(task: Pick<TaskDetail, "taskId"> | null = confirmed.value ?? (pending.value?.phase === "confirmed" ? { taskId: pending.value.body.requestId } : null)) {
@@ -386,5 +396,5 @@ export function usePublishTask() {
   }
   watch(() => JSON.stringify([session.user?.id, session.scopeEpoch]), () => { if (initializing) void initialize(); else if (sameOwner() && paper.value && !frozen.value) void loadClasses(); }, { immediate: true });
   onUnmounted(() => { alive = false; paperSequence++; classSequence++; optionSequence++; studentSequence++; paperController?.abort(); classController?.abort(); studentController?.abort(); unregister?.(); if (typeof window !== "undefined") window.removeEventListener("beforeunload", unload); });
-  return { route, form, paper, pending, confirmed, error, errorCode, notice, loadingPaper, sending, checkingResult, conflict, storageError, preview, previewPage, paperOptions, paperKeyword, paperPage, paperTotal, paperLoading, classes, classTotal, classLoading, classError, classFilters, selectedClasses, audience, activeClassId, recipientGroups, emptyClassMessage, selectedStudentList, studentRows, studentTotal, studentLoading, studentError, studentFilters, expected, timingText, dirty, frozen, previewDraft, canPublish, loadPaperOptions, choosePaper, rereadPaper, loadClasses, loadStudents, classReason, classTag, classNeedsStudents, toggleClass, setAudience, showClassRoster, toggleStudent, publish, checkResult, retry, recheckPendingVersion, openTask };
+  return { route, form, paper, pending, confirmed, error, errorCode, notice, loadingPaper, sending, checkingResult, conflict, storageError, preview, previewPage, paperOptions, paperKeyword, paperPage, paperTotal, paperLoading, classes, classTotal, classLoading, classError, classFilters, selectedClasses, audience, activeClassId, recipientGroups, emptyClassMessage, selectedStudentList, studentRows, studentTotal, studentLoading, studentError, studentFilters, expected, timingText, dirty, frozen, previewDraft, canPublish, loadPaperOptions, choosePaper, rereadPaper, loadClasses, loadStudents, searchStudents, studentLimitMessage, classReason, classTag, classNeedsStudents, toggleClass, setAudience, showClassRoster, toggleStudent, publish, checkResult, retry, recheckPendingVersion, openTask };
 }
