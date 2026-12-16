@@ -55,10 +55,12 @@ from .modules.student_analysis.service import StudentAnalysisService
 from .modules.student_tasks.router import build_router as student_tasks_router
 from .modules.student_tasks.service import StudentTaskService
 from .modules.student_tasks.worker import AutoSubmitWorker
+from .modules.subjects.router import build_router as subjects_router
 from .modules.tasks.router import build_router as tasks_router
 from .modules.tasks.service import TaskService
 from .request_policy import find_policy
 from .security import check_origin
+from .subjects import public_field_message
 
 LOGGER = logging.getLogger("qingjuan.requests")
 DEPENDENCY_ERRORS = (
@@ -95,7 +97,7 @@ def validation_error(errors):
             {
                 "field": ".".join(str(part) for part in item["loc"])[:200] or "body",
                 "code": item["type"][:80],
-                "message": "缺少必填字段" if item["type"] == "missing" else "字段格式或取值不正确",
+                "message": public_field_message(item),
             }
             for item in errors[:100]
         ],
@@ -371,6 +373,7 @@ def create_app(settings: Settings | None = None):
     app.include_router(analytics_router(app.state.analytics, settings))
     app.include_router(student_analysis_router(app.state.student_analysis, settings))
     app.include_router(dashboard_router(app.state.dashboard, settings))
+    app.include_router(subjects_router())
     app.include_router(knowledge_router(app.state.knowledge, settings))
     app.include_router(auth_router(auth, settings))
     app.include_router(pi_auth_router(auth, settings))

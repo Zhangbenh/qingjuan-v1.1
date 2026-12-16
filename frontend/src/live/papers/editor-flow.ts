@@ -11,12 +11,15 @@ import type { DraftBlock, ImageChoice, MediaAsset, MediaUpload, QuestionDetail, 
 import { usePaperApi } from "./api";
 import { assertPaperDetail, assertPaperSave, draftFromPaper, itemFromQuestion, newPaper, paperFilters, paperQuery, paperTotal, serializePaper, validId, validatePaper, validatePaperItemExplanation } from "./model";
 import type { DraftPaperItem, PaperDetail } from "./types";
+import { subjectWriteError } from "../subjects";
 
 export interface PaperInfo { title: string; subject: string; description: string }
 
 function paperInfoErrorMessage(info: unknown) {
   if (!info || typeof info !== "object" || !("title" in info) || typeof info.title !== "string" || !info.title.trim() || Array.from(info.title.trim()).length > 200) return "试卷名称须为1–200个字符。";
-  if (!("subject" in info) || typeof info.subject !== "string" || !info.subject.trim() || Array.from(info.subject.trim()).length > 64) return "试卷学科须为1–64个字符。";
+  const subject = "subject" in info && typeof info.subject === "string" ? info.subject : "";
+  const subjectError = subjectWriteError(subject);
+  if (subjectError) return subjectError;
   if (!("description" in info) || typeof info.description !== "string" || Array.from(info.description).length > 10000) return "试卷说明不能超过10000个字符。";
   return "";
 }

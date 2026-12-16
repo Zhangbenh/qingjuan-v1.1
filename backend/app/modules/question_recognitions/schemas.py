@@ -8,6 +8,7 @@ from uuid import UUID
 
 from pydantic import Field, field_validator, model_validator
 
+from ...subjects import require_subject
 from ..questions.schemas import StrictModel, TimeToken
 
 Identifier = Annotated[UUID, Field(strict=False)]
@@ -25,7 +26,7 @@ class CreateRequest(StrictModel):
         value = value.strip()
         if not value:
             raise ValueError("subject cannot be empty")
-        return value
+        return require_subject(value)
 
 
 class JobFilters(StrictModel):

@@ -8,6 +8,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator
 
+from ...subjects import require_subject
+
 QuestionType = Literal["single", "multiple", "judge", "blank", "essay"]
 OptionId = Annotated[str, Field(min_length=1, max_length=16, pattern=r"^[A-Za-z0-9_-]+$")]
 Zero = Annotated[int, Field(ge=0, le=0)]
@@ -51,6 +53,11 @@ class CommonContent(StrictModel):
     @classmethod
     def normalized_subject(cls, value):
         return value.strip() if isinstance(value, str) else value
+
+    @field_validator("subject")
+    @classmethod
+    def allowed_subject(cls, value):
+        return require_subject(value)
 
     @field_validator("knowledgePointIds")
     @classmethod

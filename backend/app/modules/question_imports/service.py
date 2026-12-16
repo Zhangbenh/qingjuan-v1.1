@@ -11,6 +11,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 from pydantic import ValidationError
 
 from ...errors import ApiError
+from ...subjects import SUBJECT_MESSAGE, SUBJECT_NOT_ALLOWED
 from ..auth.service import timestamp
 from ..media import repository as media_repository
 from ..media import storage
@@ -92,7 +93,9 @@ def validate_package(package: ParsedPackage, teacher_id):
                     "field": f"questions.{index}.request."
                     + ".".join(str(part) for part in item["loc"])[:160],
                     "code": item["type"][:80],
-                    "message": "缺少必填字段"
+                    "message": SUBJECT_MESSAGE
+                    if item["type"] == SUBJECT_NOT_ALLOWED
+                    else "缺少必填字段"
                     if item["type"] == "missing"
                     else "字段格式或取值不正确",
                     "importKey": question.import_key,
@@ -203,7 +206,9 @@ class QuestionImportService:
     def import_file(self, raw, csrf, fileobj):
         with (
             parse_package(fileobj) as package,
-            self.auth.authorized(raw, csrf, check_write=True, teacher=True, admin=True, touch=False) as (
+            self.auth.authorized(
+                raw, csrf, check_write=True, teacher=True, admin=True, touch=False
+            ) as (
                 conn,
                 user,
                 _,

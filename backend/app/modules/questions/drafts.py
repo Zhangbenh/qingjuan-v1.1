@@ -8,6 +8,7 @@ from uuid import UUID
 from pydantic import Field, field_validator
 
 from ...errors import ApiError
+from ...subjects import require_subject
 from .schemas import Block, OptionId, QuestionCreateRequest, QuestionType, StrictModel, TimeToken
 
 
@@ -33,6 +34,11 @@ class DraftContent(StrictModel):
     @classmethod
     def normalized_subject(cls, value):
         return value.strip() if isinstance(value, str) else value
+
+    @field_validator("subject")
+    @classmethod
+    def allowed_subject(cls, value):
+        return require_subject(value)
 
     @field_validator("referenceAnswer")
     @classmethod

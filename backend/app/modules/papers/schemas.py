@@ -8,6 +8,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from ...subjects import require_subject
 from ..questions.schemas import (
     BlankContent,
     EssayContent,
@@ -63,6 +64,11 @@ class Metadata(StrictModel):
     @classmethod
     def normalized_names(cls, value):
         return value.strip() if isinstance(value, str) else value
+
+    @field_validator("subject")
+    @classmethod
+    def allowed_subject(cls, value):
+        return require_subject(value)
 
 
 class ItemFields(StrictModel):

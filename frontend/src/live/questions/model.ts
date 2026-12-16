@@ -1,9 +1,10 @@
 import { emptyKnowledgeGroups, validKnowledgeId } from "../knowledge/types";
+import { DEFAULT_SUBJECT, subjectWriteError } from "../subjects";
 import type { LocationQuery } from "vue-router";
 export { mayHaveWritten } from "../http";
 import { questionLabels, type DraftQuestion, type QuestionBody, type DraftBlock, type QuestionFilters, type QuestionType, type MediaAsset, type IncompleteQuestion, type DraftQuestionBody } from "./types";
 export const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
-export function newQuestion(subject = ""): DraftQuestion {
+export function newQuestion(subject = DEFAULT_SUBJECT): DraftQuestion {
   return { content: { questionType: "single", subject, stem: [{ type: "text", text: "" }], options: ["A", "B", "C", "D"].map((id) => ({ id, content: [{ type: "text" as const, text: "" }] })), blankCount: 0, referenceAnswer: "", rubric: "", explanation: "", knowledgePointIds: [], knowledgeGroups: emptyKnowledgeGroups(), knowledgeTags: [] }, defaultScore: 5 };
 }
 function positive(value: unknown, fallback: number, max = Number.MAX_SAFE_INTEGER) { return typeof value === "string" && /^[1-9][0-9]*$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) <= max ? Number(value) : fallback; }
@@ -29,7 +30,7 @@ export function validateScoreText(value: string): string {
 export function validateQuestion(draft: IncompleteQuestion, assets: Record<string, MediaAsset> = {}, allowPending = false, allowLegacyKnowledge = false): string {
   const c = draft.content;
   if (!c.questionType || !(c.questionType in questionLabels)) return "请选择有效题型。";
-  if (!c.subject.trim() || length(c.subject.trim()) > 64) return "学科须为1–64个字符。";
+  const subjectError = subjectWriteError(c.subject); if (subjectError) return subjectError;
   if (draft.defaultScore === null || !Number.isFinite(draft.defaultScore) || draft.defaultScore <= 0 || draft.defaultScore > 999999.99 || Math.abs(draft.defaultScore * 100 - Math.round(draft.defaultScore * 100)) > 0.000001) return "默认分值须大于0、最多两位小数且不超过999999.99。";
   if (!Array.isArray(c.knowledgePointIds) || (!allowLegacyKnowledge && c.knowledgePointIds.length < 1) || c.knowledgePointIds.length > 20 || c.knowledgePointIds.some((id) => !validKnowledgeId(id)) || new Set(c.knowledgePointIds).size !== c.knowledgePointIds.length) return "请选择1—20个不重复的具体知识点。";
   if (length(c.rubric) > 10000) return "评分说明不能超过10000个字符。";
@@ -72,7 +73,7 @@ export function serializeDraft(draft: IncompleteQuestion): DraftQuestionBody {
 }
 export function validateDraftQuestion(draft: IncompleteQuestion, assets: Record<string, MediaAsset> = {}, allowPending = false): string {
   const c = draft.content;
-  if (!c.subject.trim() || length(c.subject.trim()) > 64) return "学科须为1–64个字符。";
+  const subjectError = subjectWriteError(c.subject); if (subjectError) return subjectError;
   if (c.questionType !== null && !(c.questionType in questionLabels)) return "请选择有效题型或保留待确定。";
   if (draft.defaultScore !== null && (!Number.isFinite(draft.defaultScore) || draft.defaultScore <= 0 || draft.defaultScore > 999999.99 || Math.abs(draft.defaultScore * 100 - Math.round(draft.defaultScore * 100)) > 0.000001)) return "分值须大于0且最多两位小数；未知时留空。";
   if (c.blankCount !== null && (!Number.isInteger(c.blankCount) || c.blankCount < 0 || c.blankCount > 999)) return "空位数量须为0–999或留空。";

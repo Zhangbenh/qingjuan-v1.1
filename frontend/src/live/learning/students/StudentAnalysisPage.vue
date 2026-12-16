@@ -11,6 +11,7 @@ import StudentAnswerInspector from "./StudentAnswerInspector.vue";
 import StudentClassSwitcher from "./StudentClassSwitcher.vue";
 import StudentPointAnswerDrawer from "./StudentPointAnswerDrawer.vue";
 import { ancestorNames } from "./knowledge-performance";
+import SubjectSelect from "../../SubjectSelect.vue";
 import { sourceTaskId } from "../../analytics/student-link";
 import type { LearningClass, StudentLearningTask, StudentPointAnswerMode, StudentPointAnswerTarget } from "./types";
 const f = useStudentAnalysis();
@@ -102,7 +103,7 @@ watch(
       <div class="analysis-pane">
         <el-card v-if="filtersOpen" id="student-analysis-filters" shadow="never" class="scope-card">
           <form class="analysis-filters" @submit.prevent="applyFilters">
-            <el-form-item label="分析学科"><el-input v-model="f.form.subject" aria-label="分析学科" :maxlength="64" placeholder="填写学科，如科学" clearable /></el-form-item>
+            <el-form-item label="分析学科" required><SubjectSelect v-model="f.form.subject" mode="entry" aria-label="分析学科" placeholder="选择学科" /></el-form-item>
             <el-form-item label="开始日期（北京）"><el-date-picker v-model="f.form.fromDay" aria-label="分析开始日期" type="date" value-format="YYYY-MM-DD" format="YYYY-MM-DD" placeholder="开始日期" /></el-form-item>
             <el-form-item label="结束日期（含当天，北京）"><el-date-picker v-model="f.form.toDay" aria-label="分析结束日期" type="date" value-format="YYYY-MM-DD" format="YYYY-MM-DD" placeholder="结束日期" /></el-form-item>
             <el-button type="primary" native-type="submit" :loading="f.loading.value">查询学情</el-button>

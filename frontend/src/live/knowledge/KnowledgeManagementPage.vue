@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import PageHeading from "../../shared/components/PageHeading.vue";
+import SubjectSelect from "../SubjectSelect.vue";
 import DraftDecision from "../roster/DraftDecision.vue";
 import QuestionPreview from "../questions/QuestionPreview.vue";
 import { questionLabels } from "../questions/types";
@@ -212,7 +213,7 @@ const selectableDescription = computed(() => selected.value?.status === "inactiv
 </el-form-item>
         <template v-if="draft.nodeType === 'book'">
 <el-form-item label="学科" required>
-<el-input v-model.trim="draft.subject" aria-label="册书学科" :maxlength="50" :disabled="disabled || editor === 'edit'" />
+<SubjectSelect v-model="draft.subject" mode="entry" aria-label="册书学科" :disabled="disabled || editor === 'edit'" />
 </el-form-item>
 <el-form-item label="出版社" required>
 <el-input v-model.trim="draft.publisher" aria-label="出版社" :maxlength="100" :disabled="disabled || editor === 'edit'" />

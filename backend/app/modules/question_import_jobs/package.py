@@ -5,6 +5,7 @@ import copy
 from pydantic import ValidationError
 
 from ...errors import ApiError
+from ...subjects import SUBJECT_MESSAGE, SUBJECT_NOT_ALLOWED
 from ..media.images import inspect_image
 from ..question_imports.package import invalid, parse_package
 from ..question_imports.service import (
@@ -46,7 +47,9 @@ def validate_v3(package, teacher_id, subject):
                 {
                     "field": f"questions.{index}.request." + ".".join(map(str, e["loc"]))[:160],
                     "code": e["type"][:80],
-                    "message": "完整题目字段缺失或取值不正确",
+                    "message": SUBJECT_MESSAGE
+                    if e["type"] == SUBJECT_NOT_ALLOWED
+                    else "完整题目字段缺失或取值不正确",
                     "importKey": question.import_key,
                 }
                 for e in failure.errors(include_input=False, include_context=False)[

@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import { Refresh, Search } from "@element-plus/icons-vue";
 import PageHeading from "../../shared/components/PageHeading.vue";
+import SubjectSelect from "../SubjectSelect.vue";
 import { availabilityLabels, formatBeijing } from "../tasks/timing";
 import type { TaskClass } from "../tasks/types";
 import LearningNavigation from "./LearningNavigation.vue";
@@ -42,7 +43,7 @@ const refreshTitle = computed(() => f.data.value ? `列表更新于 ${formatBeij
             <el-select v-model="f.form.status" aria-label="任务状态筛选" placeholder="全部任务状态" clearable>
               <el-option value="open" label="未结束（含待开始/已截止）" /><el-option value="closed" label="已结束" />
             </el-select>
-            <el-input v-model="f.form.subject" aria-label="任务学科筛选" placeholder="学科" :maxlength="64" clearable />
+            <SubjectSelect v-model="f.form.subject" mode="filter" aria-label="任务学科筛选" />
             <el-input v-model="f.form.schoolYear" aria-label="任务学年筛选" placeholder="学年，如2026-2027" clearable />
             <el-select v-model="f.form.gradeLevel" aria-label="任务年级筛选" placeholder="全部年级" clearable>
               <el-option v-for="n in 12" :key="n" :value="n" :label="`${n}年级`" />

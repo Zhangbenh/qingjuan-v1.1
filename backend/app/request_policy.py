@@ -115,7 +115,9 @@ POLICIES = (
     policy("A52", "PUT", "/student/tasks/{taskId}/answers/{paperItemId}", body=True),
     policy("A53", "POST", "/student/tasks/{taskId}/submit", body=True),
     policy(
-        "A54", "GET", "/student/tasks/{taskId}/receipt",
+        "A54",
+        "GET",
+        "/student/tasks/{taskId}/receipt",
         query="includeResult includeReview includeReviewPath",
     ),
     policy("A75", "GET", "/student/tasks/{taskId}/submission-status"),
@@ -131,6 +133,7 @@ POLICIES = (
     policy("A03", "GET", "/me"),
     policy("A04", "PUT", "/me/password", body=True),
     policy("A05", "GET", "/teacher/dashboard", query="recentLimit pendingLimit"),
+    policy("A82", "GET", "/teacher/subjects"),
     policy(
         "A06",
         "GET",
@@ -154,9 +157,7 @@ POLICIES = (
     policy("A66", "GET", "/teacher/question-recognitions/{jobId}/files/{fileId}"),
     policy("A11", "POST", "/teacher/media", body="multipart"),
     policy("A12", "GET", "/media/{mediaId}/content"),
-    policy(
-        "A13", "GET", "/teacher/papers", query="page pageSize keyword subject status owner"
-    ),
+    policy("A13", "GET", "/teacher/papers", query="page pageSize keyword subject status owner"),
     policy("A14", "GET", "/teacher/papers/{paperId}"),
     policy("A15", "POST", "/teacher/papers", body=True),
     policy("A16", "PUT", "/teacher/papers/{paperId}", body=True),
