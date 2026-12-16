@@ -11,6 +11,10 @@ import { DEFAULT_SUBJECT, subjectWriteError } from "../subjects";
 import type { ClassSummary } from "../types";
 import type { ClassDetail, Page, StudentBasic, StudentRead, StudentDetail, TeachersResult, TeacherCandidate, TeacherInput } from "./types";
 
+export const CANDIDATE_PAGE_SIZE = 20;
+// The select's own debounce stays 0; this wait is the one the remote search uses.
+export const CANDIDATE_SEARCH_DELAY = 300;
+
 type Editor = "rename" | "newStudent" | "editStudent" | "password" | "move" | "teachers" | null;
 export function useClassWorkspace() {
   const api = useRosterApi(), session = useLiveSession(), route = useRoute(), router = useRouter();
@@ -23,7 +27,21 @@ export function useClassWorkspace() {
   const editor = ref<Editor>(null), baseline = ref(""), classToken = ref("");
   const form = reactive({ name: "", loginName: "", identityNumber: "", status: "active" as "active" | "disabled", password: "", confirmation: "", mode: "transfer", targetYear: "", targetClassId: "" });
   const teacherDraft = ref<(TeacherInput & { name: string })[]>([]);
-  const candidateId = ref(""), candidateSubject = ref(""), candidateKeyword = ref(""), candidatePage = ref(1), candidates = shallowRef<Page<TeacherCandidate> | null>(null), candidateError = ref("");
+  const candidateId = ref(""), candidateSubject = ref(""), candidatePage = ref(1), candidates = shallowRef<Page<TeacherCandidate> | null>(null), candidateError = ref(""), candidateLoading = ref(false), candidateLoadingMore = ref(false);
+  let candidateTimer: ReturnType<typeof setTimeout> | undefined, loadedKeyword: string | null = null, pendingKeyword: string | null = null;
+  const assignedPairs = computed(() => new Set(teacherDraft.value.map((row) => `${row.teacherId}:${row.subject.trim()}`)));
+  const candidateOptions = computed(() => (candidates.value?.items ?? []).map((person) => {
+    const listed = assignedPairs.value.has(`${person.id}:${candidateSubject.value.trim()}`);
+    return { id: person.id, name: person.name, disabled: listed, label: listed ? `${person.name}（已在列表）` : person.name };
+  }));
+  function clearInvalidCandidate() {
+    const id = candidateId.value;
+    if (!id) return;
+    const present = (candidates.value?.items ?? []).some((item) => item.id === id);
+    if (!present || assignedPairs.value.has(`${id}:${candidateSubject.value.trim()}`)) candidateId.value = "";
+  }
+  watch(candidateSubject, clearInvalidCandidate);
+  watch(teacherDraft, clearInvalidCandidate, { deep: true });
   const targetKeyword = ref(""), targetPage = ref(1), targets = shallowRef<Page<ClassSummary> | null>(null), targetError = ref("");
   let loadSequence = 0, studentSequence = 0, candidateSequence = 0, targetSequence = 0;
   let controller: AbortController | undefined;
@@ -38,7 +56,7 @@ export function useClassWorkspace() {
   const canResetStudent = computed(() => can("resetStudentPassword") && student.value?.canResetPassword === true && !studentLoading.value && detailRefreshNeededId.value !== student.value?.id);
   const serialized = () => editor.value === "teachers" ? JSON.stringify({ rows: teacherDraft.value, candidateId: candidateId.value, subject: candidateSubject.value }) : JSON.stringify(form);
   const dirty = computed(() => !!editor.value && serialized() !== baseline.value);
-  function discard() { editor.value = null; form.password = ""; form.confirmation = ""; editorError.value = ""; editorErrorCode.value = ""; editingStudent.value = null; candidateId.value = ""; candidateSubject.value = ""; }
+  function discard() { editor.value = null; form.password = ""; form.confirmation = ""; editorError.value = ""; editorErrorCode.value = ""; editingStudent.value = null; candidateId.value = ""; candidateSubject.value = ""; if (candidateTimer) { clearTimeout(candidateTimer); candidateTimer = undefined; } candidateSequence++; candidateLoading.value = false; candidateLoadingMore.value = false; }
   const guard = useDraftGuard(dirty, computed(() => saving.value && session.busy), save, discard);
   onBeforeRouteUpdate(async () => guard.allow());
 
@@ -106,7 +124,7 @@ export function useClassWorkspace() {
     if (!session.user || session.checking || session.error) return;
     if (typeof route.query.studentId === "string") void readStudent(route.query.studentId); else student.value = null;
   }, { immediate: true });
-  onUnmounted(() => { loadSequence++; studentSequence++; candidateSequence++; targetSequence++; controller?.abort(); form.password = ""; form.confirmation = ""; });
+  onUnmounted(() => { loadSequence++; studentSequence++; candidateSequence++; targetSequence++; controller?.abort(); if (candidateTimer) clearTimeout(candidateTimer); form.password = ""; form.confirmation = ""; });
   function updateQuery(patch: Record<string, string | undefined>) { return router.replace({ query: { ...route.query, ...patch } }); }
   async function openStudent(id: string) { if (await guard.allow()) { if (route.query.studentId === id) await readStudent(id); else await updateQuery({ studentId: id }); } }
   async function closeStudent() { if (await guard.allow()) { studentSequence++; studentLoading.value = false; student.value = null; detailRefreshNeededId.value = ""; await updateQuery({ studentId: undefined }); } }
@@ -129,9 +147,10 @@ export function useClassWorkspace() {
       Object.assign(form, { name: student.value.name, loginName: student.value.loginName, identityNumber: student.value.identityNumber, status: student.value.status });
     }
     if (value === "teachers") {
+      loadedKeyword = null; pendingKeyword = null; candidates.value = null; candidatePage.value = 1; candidateId.value = ""; candidateSubject.value = DEFAULT_SUBJECT;
       teacherDraft.value = (teachers.value?.teachers ?? []).map(({ teacherId, name, subject }) => ({ teacherId, name, subject }));
       classToken.value = teachers.value?.classUpdatedAt ?? "";
-      candidateKeyword.value = ""; candidatePage.value = 1; candidateId.value = ""; candidateSubject.value = DEFAULT_SUBJECT; void loadCandidates();
+      void loadCandidatesNow();
     }
     baseline.value = serialized();
     if (value === "move") { targetKeyword.value = ""; targetPage.value = 1; void loadTargets(); }
@@ -226,15 +245,58 @@ export function useClassWorkspace() {
     catch (failure) { showFailure(failure); }
     finally { saving.value = false; }
   }
-  async function loadCandidates(page = 1) {
-    candidatePage.value = page; candidateError.value = ""; const ticket = ++candidateSequence;
-    try { const result = await api.candidates(classId.value, { page, pageSize: 20, keyword: candidateKeyword.value }); if (ticket === candidateSequence) candidates.value = result; }
-    catch (failure) { if (ticket === candidateSequence) candidateError.value = liveErrorMessage(failure); }
+  function searchCandidates(raw: string) {
+    const keyword = raw.trim().slice(0, 100);
+    if (candidateTimer) clearTimeout(candidateTimer);
+    candidateTimer = undefined;
+    if (!keyword) { void replaceCandidates(""); return; }
+    candidateTimer = setTimeout(() => { candidateTimer = undefined; void replaceCandidates(keyword); }, CANDIDATE_SEARCH_DELAY);
   }
+  function loadCandidatesNow(raw = "") {
+    if (candidateTimer) { clearTimeout(candidateTimer); candidateTimer = undefined; }
+    return replaceCandidates(raw.trim().slice(0, 100));
+  }
+  async function replaceCandidates(keyword: string) {
+    if (keyword === loadedKeyword && candidates.value && candidateError.value === "") return;
+    if (keyword === pendingKeyword && candidateLoading.value) return;
+    const ticket = ++candidateSequence, sourceClassId = classId.value;
+    pendingKeyword = keyword; candidateLoadingMore.value = false; candidateLoading.value = true; candidateError.value = "";
+    try {
+      const result = await api.candidates(sourceClassId, { page: 1, pageSize: CANDIDATE_PAGE_SIZE, keyword });
+      if (ticket !== candidateSequence || sourceClassId !== classId.value) return;
+      candidates.value = result; candidatePage.value = 1; loadedKeyword = keyword; clearInvalidCandidate();
+    } catch (failure) {
+      if (ticket === candidateSequence && sourceClassId === classId.value) candidateError.value = liveErrorMessage(failure);
+    } finally {
+      if (ticket === candidateSequence) { candidateLoading.value = false; if (pendingKeyword === keyword) pendingKeyword = null; }
+    }
+  }
+  async function loadMoreCandidates() {
+    const current = candidates.value;
+    if (loadedKeyword === null || !current || candidateLoading.value || candidateLoadingMore.value || current.items.length >= current.total) return;
+    const ticket = candidateSequence, keyword = loadedKeyword, next = candidatePage.value + 1, sourceClassId = classId.value;
+    candidateLoadingMore.value = true;
+    try {
+      const result = await api.candidates(sourceClassId, { page: next, pageSize: CANDIDATE_PAGE_SIZE, keyword });
+      if (ticket !== candidateSequence || sourceClassId !== classId.value || loadedKeyword !== keyword) return;
+      const base = candidates.value;
+      if (!base || result.items.length === 0) return;
+      const seen = new Set(base.items.map((item) => item.id));
+      const items = [...base.items];
+      for (const item of result.items) if (!seen.has(item.id)) items.push(item);
+      candidates.value = { ...result, items, page: next }; candidatePage.value = next;
+    } catch (failure) {
+      if (ticket === candidateSequence && sourceClassId === classId.value) candidateError.value = liveErrorMessage(failure);
+    } finally {
+      if (ticket === candidateSequence) candidateLoadingMore.value = false;
+    }
+  }
+  function onCandidateEnd(direction: string) { if (direction === "bottom") void loadMoreCandidates(); }
   function addTeacher() {
     const selected = candidates.value?.items.find((x) => x.id === candidateId.value);
     const subjectError = subjectWriteError(candidateSubject.value);
-    if (!selected || subjectError) { editorError.value = subjectError || "请选择教师并选择任教学科。"; return; }
+    const listed = !!selected && assignedPairs.value.has(`${selected.id}:${candidateSubject.value.trim()}`);
+    if (!selected || subjectError || listed) { editorError.value = subjectError || "请选择教师并选择任教学科。"; if (listed) candidateId.value = ""; return; }
     teacherDraft.value.push({ teacherId: selected.id, name: selected.name, subject: candidateSubject.value.trim() }); candidateId.value = ""; candidateSubject.value = DEFAULT_SUBJECT; editorError.value = "";
   }
   async function loadTargets(page = 1) {
@@ -250,5 +312,5 @@ export function useClassWorkspace() {
     void loadTargets();
   }
   const title = computed(() => ({ rename: "修改班级名称", newStudent: "新增学生", editStudent: "编辑学生资料", password: "重置学生密码", move: "调整学生班级", teachers: "编辑任教配置" })[editor.value ?? "rename"]);
-    return { router, loading, error, notice, classroom, session, can, saving, begin, archive, tab, changeTab, search, searchStudents, students, openStudent, rosterFilters, updateQuery, teachers, editor, editorError, editorErrorCode, reloadEditor, teacherDraft, candidateError, candidateKeyword, loadCandidates, candidateId, candidates, candidateSubject, addTeacher, candidatePage, guard, save, student, studentLoading, closeStudent, canManageStudent, canResetStudent, toggleStudent, leaveStudent, title, form, moveModeChanged, targetKeyword, loadTargets, targetError, targets, classId, targetPage, load, detailRefreshNeededId };
+    return { router, loading, error, notice, classroom, session, can, saving, begin, archive, tab, changeTab, search, searchStudents, students, openStudent, rosterFilters, updateQuery, teachers, editor, editorError, editorErrorCode, reloadEditor, teacherDraft, candidateError, candidateId, candidateOptions, candidateSubject, candidateLoading, searchCandidates, onCandidateEnd, loadMoreCandidates, addTeacher, guard, save, student, studentLoading, closeStudent, canManageStudent, canResetStudent, toggleStudent, leaveStudent, title, form, moveModeChanged, targetKeyword, loadTargets, targetError, targets, classId, targetPage, load, detailRefreshNeededId };
 }
