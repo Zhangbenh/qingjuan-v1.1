@@ -1,4 +1,5 @@
 import { pointFor, inputContent } from "./knowledge-support";
+import { chooseSubject, subjectField } from "./subject-select";
 import { randomBytes, randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 const baseURL = process.env.QINGJUAN_E2E_BASE_URL || "http://127.0.0.1:5180";
@@ -93,7 +94,7 @@ test("未保存试卷经guard保存后进入真实发布页，定时归正不会
   await page.goto("/live/teacher/papers/new");
   const newPaper=page.getByRole("dialog",{name:"新建试卷",exact:true});
   await newPaper.getByRole("textbox",{name:"试卷名称",exact:true}).fill(`未存试卷发布-${suffix}`);
-  await newPaper.getByRole("textbox",{name:"试卷学科",exact:true}).fill("科学");
+  await chooseSubject(subjectField(newPaper,"试卷学科"),"科学");
   await newPaper.getByRole("button",{name:"开始组卷",exact:true}).click();
   await expect(newPaper).toBeHidden();
   const picker=page.getByTestId("paper-picker");

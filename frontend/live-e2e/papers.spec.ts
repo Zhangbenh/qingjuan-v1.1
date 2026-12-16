@@ -1,4 +1,5 @@
 import { requestSessionCheck } from "./session-sync";
+import { chooseSubject, subjectField } from "./subject-select";
 import { pointFor, inputContent } from "./knowledge-support";
 import { randomBytes } from "node:crypto";
 import { test, expect, type Locator, type Page, type Request, type Route } from "@playwright/test";
@@ -71,14 +72,16 @@ async function start(page: Page, title: string, subject: string) {
   await page.goto("/live/teacher/papers/new?subject=不应预填");
   const dialog = page.getByRole("dialog", { name: "新建试卷", exact: true });
   await expect(paperField(dialog, "试卷名称")).toHaveValue("");
-  await expect(paperField(dialog, "试卷学科")).toHaveValue("");
+  const subjectField = paperField(dialog, "试卷学科");
+  await expect(subjectField).toContainText("科学");
+  await expect(subjectField).not.toContainText("不应预填");
   await expect(paperField(dialog, "试卷说明")).toHaveValue("");
   await paperField(dialog, "试卷名称").fill(title);
-  await paperField(dialog, "试卷学科").fill(subject);
+  await chooseSubject(subjectField, subject);
   await beginPaper(page, dialog);
 }
 function paperField(dialog: Locator, label: "试卷名称" | "试卷学科" | "试卷说明") {
-  return dialog.getByRole("textbox", { name: label, exact: true });
+  return label === "试卷学科" ? subjectField(dialog, label) : dialog.getByRole("textbox", { name: label, exact: true });
 }
 async function beginPaper(page: Page, dialog: Locator) {
   await dialog.getByRole("button", { name: "开始组卷", exact: true }).click();
@@ -144,7 +147,7 @@ async function pngFile(page: Page, index = 1) {
 }
 
 test("五型整卷与五张图、重复来源独立副本、保存两次和三个桌面尺寸", async ({ page }) => {
-  await login(page); const subject = `五型-${suffix}`; const bank = await sources(page, subject); await start(page, `组卷闭环-${suffix}`, subject); await addAll(page, 5);
+  await login(page); const subject = "语文"; const bank = await sources(page, subject); await start(page, `组卷闭环-${suffix}`, subject); await addAll(page, 5);
   const queue = page.getByRole("complementary", { name: "试卷缩略" });
   const firstCard = queue.locator(".paper-queue-row").first();
   await expect(queue.getByText("选项D", { exact: true })).toHaveCount(2);
@@ -214,7 +217,7 @@ test("五型整卷与五张图、重复来源独立副本、保存两次和三�
 
 test("已有试卷加题后保存，提交和重读保持工作区、保存按钮和新题卡稳定", async ({ page }) => {
   await login(page);
-  const subject = `保存定位-${suffix}`;
+  const subject = "英语";
   const [first, second] = await sources(page, subject, ["essay", "judge"]);
   await start(page, `保存保持位置-${suffix}`, subject);
   const picker = page.getByTestId("paper-picker");
@@ -317,7 +320,7 @@ test("已有试卷加题后保存，提交和重读保持工作区、保存按�
 test("整卷预览等图和往返编排时保持版面与滚动位置", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
-  const subject = `预览位置-${suffix}`;
+  const subject = "生物";
   await sources(page, subject, ["essay", "judge"]);
   await start(page, `预览位置-${suffix}`, subject);
   await addAll(page, 2);
@@ -416,7 +419,7 @@ test("整卷预览等图和往返编排时保持版面与滚动位置", async ({
 
 test("跨知识目录保留待加入清单，单题与批量按卷末入卷并可确认重复", async ({ page }) => {
   await login(page);
-  const subject = `组卷目录-${suffix}`;
+  const subject = "地理";
   const fixture = await pickerSources(page, subject);
   await start(page, `目录选题-${suffix}`, subject);
   const picker = page.getByTestId("paper-picker");
@@ -521,17 +524,19 @@ test("试卷列表先填基本信息再组卷，暂存修改可以取消或应�
   const create = page.getByRole("button", { name: "新建试卷", exact: true });
   const newPaper = page.getByRole("dialog", { name: "新建试卷", exact: true });
   await create.click();
-  await expect(paperField(newPaper, "试卷学科")).toHaveValue("");
+  const subjectField = paperField(newPaper, "试卷学科");
+  await expect(subjectField).toContainText("科学");
+  await expect(subjectField).not.toContainText("不应预填");
   await paperField(newPaper, "试卷名称").fill("取消的试卷");
   await cancelEdit(newPaper);
   await expect(page).toHaveURL((url) => url.pathname === "/live/teacher/papers");
   expect(creates).toBe(0);
 
   await create.click();
-  const title = `列表创建-${suffix}`, subject = `列表科目-${suffix}`, description = "初始试卷说明";
+  const title = `列表创建-${suffix}`, subject = "物理", description = "初始试卷说明";
   await expect(paperField(newPaper, "试卷名称")).toHaveValue("");
   await paperField(newPaper, "试卷名称").fill(title);
-  await paperField(newPaper, "试卷学科").fill(subject);
+  await chooseSubject(paperField(newPaper, "试卷学科"), subject);
   await paperField(newPaper, "试卷说明").fill(description);
   await beginPaper(page, newPaper);
   await expect(page).toHaveURL((url) => url.pathname === "/live/teacher/papers/new");
@@ -657,7 +662,7 @@ test("组卷分隔线可拖动、键盘调整和恢复默认宽度，收起或�
 });
 
 test("空草稿、整卷预览URL、复制新编号、归档不可恢复和删除不先保存", async ({ page }) => {
-  await login(page); await start(page, `生命周期-${suffix}`, `周期-${suffix}`); const id = await save(page); expect((await read(page, id)).items).toHaveLength(0);
+  await login(page); await start(page, `生命周期-${suffix}`, "化学"); const id = await save(page); expect((await read(page, id)).items).toHaveLength(0);
   await paperAction(page, "复制为新草稿"); await confirm(page, "复制试卷"); await expect(page).not.toHaveURL(new RegExp(`/papers/${id}/edit`)); const copyId = new URL(page.url()).pathname.split("/").at(-2)!; expect(copyId).not.toBe(id); expect((await read(page, copyId)).status).toBe("draft");
   await paperAction(page, "归档试卷"); await confirm(page, "归档试卷"); await expect(page.getByText("试卷已归档，不能恢复。如需修改，请复制为新草稿。", { exact: true })).toBeVisible(); await expect(page.getByRole("button", { name: "保存整卷", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "更多", exact: true }).click();
@@ -669,7 +674,7 @@ test("空草稿、整卷预览URL、复制新编号、归档不可恢复和删�
 });
 
 test("批量读取失败不部分加入、换科取消保稿、确认清本地与离开三选", async ({ page }) => {
-  await login(page); const subject = `批量-${suffix}`; const bank = await sources(page, subject, ["essay", "judge"]); await start(page, `批量保护-${suffix}`, subject);
+  await login(page); const subject = "信息科技"; const bank = await sources(page, subject, ["essay", "judge"]); await start(page, `批量保护-${suffix}`, subject);
   const picker = page.getByTestId("paper-picker");
   const checks = picker.getByRole("checkbox", { name: /^选择题目/ });
   await expect(checks).toHaveCount(2);
@@ -683,7 +688,7 @@ test("批量读取失败不部分加入、换科取消保稿、确认清本地�
   await expect(paperQuestionCount(picker, 2)).toBeVisible();
   const id = await save(page);
   let info = await openPaperInfo(page);
-  await paperField(info, "试卷学科").fill("数学");
+  await chooseSubject(paperField(info, "试卷学科"), "数学");
   await info.getByRole("button", { name: "应用修改", exact: true }).click();
   const change = page.getByRole("dialog", { name: "更换试卷学科", exact: true });
   await cancelEdit(change);
@@ -691,8 +696,8 @@ test("批量读取失败不部分加入、换科取消保稿、确认清本地�
   await cancelEdit(info);
   await expect(page.locator(".paper-queue-row")).toHaveCount(2);
   info = await openPaperInfo(page);
-  await expect(paperField(info, "试卷学科")).toHaveValue(subject);
-  await paperField(info, "试卷学科").fill("数学");
+  await expect(paperField(info, "试卷学科")).toContainText(subject);
+  await chooseSubject(paperField(info, "试卷学科"), "数学");
   await info.getByRole("button", { name: "应用修改", exact: true }).click();
   await confirm(page, "更换试卷学科");
   await expect(info).toBeHidden();
@@ -701,13 +706,13 @@ test("批量读取失败不部分加入、换科取消保稿、确认清本地�
   await page.getByRole("navigation", { name: "真实服务导航", exact: true }).getByRole("link", { name: "我的试卷", exact: true }).click();
   await page.getByRole("button", { name: "取消切换", exact: true }).click();
   info = await openPaperInfo(page);
-  await expect(paperField(info, "试卷学科")).toHaveValue("数学");
+  await expect(paperField(info, "试卷学科")).toContainText("数学");
   await cancelEdit(info);
   await page.getByRole("navigation", { name: "真实服务导航", exact: true }).getByRole("link", { name: "我的试卷", exact: true }).click(); await page.getByRole("button", { name: "保存后切换", exact: true }).click(); await expect(page).toHaveURL((url) => url.pathname === "/live/teacher/papers"); const updated = await read(page, id); expect(updated.subject).toBe("数学"); expect(updated.items).toHaveLength(0);
 });
 
 test("会话核验保稿与409旧基线，写成功读失败只重读，503整卷不重复写", async ({ page, context }) => {
-  await login(page); await start(page, `恢复-${suffix}`, `恢复科-${suffix}`); const id = await save(page), original = await read(page, id); await editPaperInfo(page, "试卷名称", "本页草稿");
+  await login(page); await start(page, `恢复-${suffix}`, "科学"); const id = await save(page), original = await read(page, id); await editPaperInfo(page, "试卷名称", "本页草稿");
   const other = await context.newPage(); await other.goto(`/live/teacher/papers/${id}/edit`); await editPaperInfo(other, "试卷名称", "他窗新名称"); await save(other);
   const me = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/v1/me"); await requestSessionCheck(page); await me; await expect(page.getByRole("heading", { name: "本页草稿", exact: true })).toBeVisible();
   const update = page.waitForRequest((r) => r.method() === "PUT" && isDetail(new URL(r.url()))); await page.getByRole("button", { name: "保存整卷", exact: true }).click(); expect((await update).postDataJSON().expectedUpdatedAt).toBe(original.updatedAt); await expect(page.getByText(/当前输入已保留/)).toBeVisible();
@@ -722,16 +727,16 @@ test("会话核验保稿与409旧基线，写成功读失败只重读，503整�
 });
 
 test("guard新建保存后注销失败保正式ID，坏映射不重复新建且重读可恢复", async ({ page }) => {
-  await login(page); await start(page, `退出与映射-${suffix}`, `退出科-${suffix}`); let posts = 0, puts = 0; page.on("request", (r) => { if (r.method() === "POST" && isList(new URL(r.url()))) posts++; if (r.method() === "PUT" && isDetail(new URL(r.url()))) puts++; });
+  await login(page); await start(page, `退出与映射-${suffix}`, "科学"); let posts = 0, puts = 0; page.on("request", (r) => { if (r.method() === "POST" && isList(new URL(r.url()))) posts++; if (r.method() === "PUT" && isDetail(new URL(r.url()))) puts++; });
   await page.route("**/api/v1/auth/logout", (route) => route.abort("failed")); await page.getByRole("button", { name: "退出登录", exact: true }).click(); await page.getByRole("button", { name: "保存后切换", exact: true }).click(); await expect(page.getByText(/无法连接服务/).first()).toBeVisible(); await expect(page).toHaveURL(/\/papers\/[0-9a-f-]+\/edit/);
   await editPaperInfo(page, "试卷说明", "退出失败后继续编辑"); await save(page); expect(posts).toBe(1); expect(puts).toBe(1);
-  const subject = `映射科-${suffix}`; await sources(page, subject, ["essay"]); await start(page, `映射损坏-${suffix}`, subject); await addAll(page, 1);
+  const subject = "化学"; await sources(page, subject, ["essay"]); await start(page, `映射损坏-${suffix}`, subject); await addAll(page, 1);
   await page.route((url) => isList(url), async (route) => { if (route.request().method() !== "POST") return route.continue(); const response = await route.fetch(); const body = await response.json(); await route.fulfill({ response, json: { ...body, itemIdMap: [] } }); });
   await page.getByRole("button", { name: "保存整卷", exact: true }).click(); await expect(page.getByText(/整卷保存结果尚未确认/)).toBeVisible(); await expect(page.getByRole("heading", { name: `映射损坏-${suffix}`, exact: true })).toBeVisible(); await expect(page.getByRole("button", { name: "修改试卷信息", exact: true })).toBeDisabled(); await expect(page.getByRole("button", { name: "保存整卷", exact: true })).toBeDisabled(); expect(posts).toBe(2); await page.getByRole("button", { name: "读取最新试卷", exact: true }).click(); await confirm(page, "读取最新试卷"); await expect(page).toHaveURL(/\/papers\/[0-9a-f-]+\/edit/); await expect(page.getByRole("button", { name: "保存整卷", exact: true })).toBeEnabled(); expect(posts).toBe(2);
 });
 
 test("真实试卷按创建者隔离，学生不显示教师试卷入口", async ({ page, browser }) => {
-  await login(page); await start(page, `隔离-${suffix}`, `隔离科-${suffix}`); const id = await save(page);
+  await login(page); await start(page, `隔离-${suffix}`, "科学"); const id = await save(page);
   for (const credentials of [teacherB, student]) {
     const context = await browser.newContext({ baseURL });
     try { const other = await context.newPage(); await login(other, credentials); const response = await context.request.get(`/api/v1/teacher/papers/${id}`); expect([403, 404]).toContain(response.status()); await other.goto(`/live/teacher/papers/${id}/edit`); if (credentials === student) { await expect(other).toHaveURL(/\/live\/student\/tasks$/); await expect(other.getByTestId("live-sidebar")).toHaveCount(0); } else { await expect(other.getByRole("button", { name: "修改试卷信息", exact: true })).toHaveCount(0); await expect(other.getByTestId("paper-picker")).toHaveCount(0); await expect(other.getByRole("button", { name: "保存整卷", exact: true })).toHaveCount(0); } }

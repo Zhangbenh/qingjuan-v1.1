@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { inputContent, pointFor } from "./knowledge-support";
+import { chooseSubject, subjectField } from "./subject-select";
 import type { KnowledgeNode } from "../src/live/knowledge/types";
 
 const teacher = { login: process.env.QINGJUAN_E2E_TEACHER_A_LOGIN, password: process.env.QINGJUAN_E2E_TEACHER_A_PASSWORD };
@@ -64,7 +65,7 @@ test("沿用教师外框，四层新增编辑、名称校验、编号复制与�
   await expect(page).toHaveURL(/\/live\/teacher\/knowledge/); await expect(page.getByTestId("live-sidebar")).toHaveCSS("background-color", "rgb(23, 50, 57)");
   await page.getByRole("button", { name: "新增册书", exact: true }).click();
   await page.getByRole("textbox", { name: "目录名称", exact: true }).fill(`目录册书${suffix}`);
-  await page.getByRole("textbox", { name: "册书学科", exact: true }).fill(`目录科学${suffix}`);
+  await chooseSubject(subjectField(page, "学科"), "科学");
   await page.getByRole("textbox", { name: "出版社", exact: true }).fill("管理浏览器验收");
   await page.getByRole("textbox", { name: "教材版本", exact: true }).fill(suffix);
   await page.getByRole("spinbutton", { name: "年级", exact: true }).fill("5");
@@ -99,7 +100,7 @@ test("沿用教师外框，四层新增编辑、名称校验、编号复制与�
 });
 
 test("启停祖先保留点字段，恢复不强启孩子，旧令牌拒绝且试卷快照不变", async ({ page }) => {
-  await login(page); const subject = `启停科学${suffix}`, point = await pointFor(page, subject, `启停点${suffix}`), sibling = await pointFor(page, subject, `停用孩子${suffix}`);
+  await login(page); const subject = "语文", point = await pointFor(page, subject, `启停点${suffix}`), sibling = await pointFor(page, subject, `停用孩子${suffix}`);
   const rich = await patch(page, point.id, { sortOrder: 7, description: "完整考查说明", contentScope: "textbook_extension", boundary: "完整边界", sourceRefs: [{ title: "验收教材", url: "https://example.edu/science", location: "第7页" }] });
   await patch(page, sibling.id, { status: "inactive" });
   const q = await question(page, subject, [point.id], `历史保护${suffix}`);
@@ -118,7 +119,7 @@ test("启停祖先保留点字段，恢复不强启孩子，旧令牌拒绝且�
 });
 
 test("普通教师仅浏览共享目录与本人关联题，维护权限不泄露他人题目", async ({ page, browser }) => {
-  await login(page); const subject = `权限科学${suffix}`, point = await pointFor(page, subject, `共享目录${suffix}`); const mine = await question(page, subject, [point.id], `维护者私题${suffix}`);
+  await login(page); const subject = "数学", point = await pointFor(page, subject, `共享目录${suffix}`); const mine = await question(page, subject, [point.id], `维护者私题${suffix}`);
   const otherContext = await browser.newContext({ baseURL: new URL(page.url()).origin }); const otherPage = await otherContext.newPage();
   try {
     await login(otherPage, other); const owned = await question(otherPage, subject, [point.id], `普通教师本人题${suffix}`); await open(otherPage, point.id, "&tab=questions");
@@ -132,7 +133,7 @@ test("普通教师仅浏览共享目录与本人关联题，维护权限不泄�
 });
 
 test("关联题去重、预览与题目编辑回跳保留目录筛选和第二页", async ({ page }) => {
-  await login(page); const subject = `回跳科学${suffix}`, first = await pointFor(page, subject, `回跳点${suffix}`), second = await pointFor(page, subject, `回跳同课点${suffix}`);
+  await login(page); const subject = "英语", first = await pointFor(page, subject, `回跳点${suffix}`), second = await pointFor(page, subject, `回跳同课点${suffix}`);
   for (let n = 1; n <= 21; n++) await question(page, subject, [first.id, second.id], `回跳题${suffix}-${String(n).padStart(2, "0")}`);
   const query = new URLSearchParams({ nodeId: first.parentId!, tab: "questions", keyword: first.name, availability: "active", questionKeyword: `回跳题${suffix}`, questionStatus: "active", questionPage: "2" });
   await page.goto(`/live/teacher/knowledge?${query}`); await expect(page.locator(".el-table__body-wrapper tbody tr")).toHaveCount(1);
@@ -145,7 +146,7 @@ test("关联题去重、预览与题目编辑回跳保留目录筛选和第二�
 });
 
 test("目录已提交但同账号会话核验使响应迟到时，保留草稿并先核对而不重复创建", async ({ page }) => {
-  await login(page); const subject = `迟到科学${suffix}`, point = await pointFor(page, subject, `迟到基点${suffix}`); await open(page, point.id);
+  await login(page); const subject = "生物", point = await pointFor(page, subject, `迟到基点${suffix}`); await open(page, point.id);
   await page.getByRole("button", { name: /新增同课知识点$/ }).click();
   const name = `迟到创建${suffix}`; await page.getByRole("textbox", { name: "目录名称", exact: true }).fill(name); await page.getByRole("textbox", { name: "考查说明", exact: true }).fill("后端已提交，前端收到响应前发生同账号核验。");
   let release!: () => void, committed!: () => void, writes = 0;

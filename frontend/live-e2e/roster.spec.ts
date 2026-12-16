@@ -1,4 +1,5 @@
 import { requestSessionCheck } from "./session-sync";
+import { chooseSubject } from "./subject-select";
 import { randomBytes } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 const baseURL = process.env.QINGJUAN_E2E_BASE_URL || "http://127.0.0.1:5180";
@@ -185,7 +186,7 @@ test("任教配置与普通任课教师最小只读资料", async ({ page, brows
   await page.getByLabel("教师姓名搜索").fill("验证教师乙");
   await page.getByRole("button", { name: "搜索教师", exact: true }).click();
   await page.getByRole("combobox", { name: "选择任教教师", exact: true }).press("Enter"); await page.getByRole("option", { name: "验证教师乙", exact: true }).click();
-  await page.getByLabel("新增任教学科").fill("科学"); await page.getByRole("button", { name: "添加任教", exact: true }).click();
+  await chooseSubject(page.locator(".teacher-editor .subject-field"), "科学"); await page.getByRole("button", { name: "添加任教", exact: true }).click();
   await page.getByRole("tab", { name: "学生名单", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "还有未保存的修改" })).toBeVisible();
   await page.getByRole("button", { name: "取消切换", exact: true }).click();

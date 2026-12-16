@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { chooseSubject } from "./subject-select";
 import { mkdirSync } from "node:fs";
 import type { TaskDetail } from "../src/live/tasks/types";
 
@@ -89,11 +90,11 @@ test("列表默认收起高级筛选，每次发布只有一个分析入口且�
   await expect(list.getByRole("combobox", { name: "任务班级筛选", exact: true })).toBeVisible();
   const more = list.getByRole("button", { name: /^(更多筛选|收起筛选)$/ });
   const advanced = ["任务状态筛选", "任务学科筛选", "任务学年筛选", "任务年级筛选", "任务发布时间起点", "任务发布时间终点"]
-    .map(name => list.getByLabel(name, { exact: true }));
+    .map(name => name === "任务学科筛选" ? list.locator(".subject-field") : list.getByLabel(name, { exact: true }));
   for (const field of advanced) await expect(field).toBeHidden();
   await more.click();
   for (const field of advanced) await expect(field).toBeVisible();
-  await list.getByRole("textbox", { name: "任务学科筛选", exact: true }).fill("科学");
+  await chooseSubject(list.locator(".subject-field"), "科学");
   await more.click();
   for (const field of advanced) await expect(field).toBeHidden();
   expect(new URL(page.url()).searchParams.has("subject")).toBe(false);
