@@ -420,6 +420,43 @@ def test_teaching_candidates_and_invalid_assignment_never_change_configuration(c
     )
 
 
+def test_teacher_candidates_match_trimmed_name_or_login_and_only_active_teachers(
+    client, database, records
+):
+    disabled_id = uuid4()
+    with database.connect() as connection:
+        connection.execute(
+            "INSERT INTO public.users(id,name,login_name,password_hash,role,status) "
+            "VALUES(%s,'停用教师丙','fixture.teacher.disabled','fixture-only-hash','teacher','disabled')",
+            (disabled_id,),
+        )
+    login(client)
+    path = f"/teacher/classes/{records['class_a']}/teacher-candidates"
+    by_name = read_ok(client, path, "TeacherCandidatePage", keyword="  教师乙  ")
+    assert [row["id"] for row in by_name["items"]] == [str(records["teacher_b"])]
+    assert by_name["items"][0]["name"] == "验证教师乙"
+    assert set(by_name["items"][0]) == {"id", "name"}
+    by_login = read_ok(client, path, "TeacherCandidatePage", keyword="  FIXTURE.TEACHER.EMPTY  ")
+    assert [row["id"] for row in by_login["items"]] == [str(records["teacher_empty"])]
+    assert set(by_login["items"][0]) == {"id", "name"}
+    partial = read_ok(client, path, "TeacherCandidatePage", keyword="teacher.b")
+    assert [row["id"] for row in partial["items"]] == [str(records["teacher_b"])]
+    blank = read_ok(client, path, "TeacherCandidatePage", keyword="   ")
+    assert blank["total"] == 3
+    assert {row["id"] for row in blank["items"]} == {
+        str(records[key]) for key in ["teacher_a", "teacher_b", "teacher_empty"]
+    }
+    assert all(set(row) == {"id", "name"} for row in blank["items"])
+    assert str(disabled_id) not in {row["id"] for row in blank["items"]}
+    assert read_ok(client, path, "TeacherCandidatePage", keyword="fixture.teacher.disabled") == {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+    }
+    assert read_ok(client, path, "TeacherCandidatePage", keyword="停用教师丙")["items"] == []
+
+
 def test_roster_filter_pagination_and_readonly_teacher_projection(client, records):
     login(client)
     path = f"/teacher/classes/{records['class_a']}/students"

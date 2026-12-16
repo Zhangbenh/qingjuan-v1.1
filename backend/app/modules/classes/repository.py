@@ -172,9 +172,10 @@ def create_teacher_membership(conn, class_id, teacher_id, subject, now):
 def teacher_candidates(conn, filters):
     where = "role='teacher' AND status='active'"
     params = []
-    if filters.keyword:
-        where += " AND strpos(lower(name),lower(%s))>0"
-        params.append(filters.keyword)
+    keyword = filters.keyword.strip()
+    if keyword:
+        where += " AND (strpos(lower(name),lower(%s))>0 OR strpos(lower(login_name),lower(%s))>0)"
+        params.extend((keyword, keyword))
     rows = conn.execute(
         "WITH candidates AS (SELECT id,name FROM public.users WHERE "
         + where
