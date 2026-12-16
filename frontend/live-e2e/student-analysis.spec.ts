@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { chooseSubject, subjectField } from "./subject-select";
 import { mkdirSync } from "node:fs";
 import type { LearningStudentClassPage } from "../src/live/learning/students/types";
 
@@ -372,7 +373,7 @@ test("学科与北京时间日期筛选按发布时间，90与50得分率等权�
   await login(page);
   await page.goto(profilePath());
   const toggle = page.getByRole("button", { name: "筛选", exact: true });
-  const subject = page.getByLabel("分析学科", { exact: true });
+  const subject = subjectField(page, "分析学科");
   await expect(subject).toBeHidden();
   await toggle.click();
   await expect(subject).toBeVisible();
@@ -386,7 +387,7 @@ test("学科与北京时间日期筛选按发布时间，90与50得分率等权�
   expect(Date.parse(query.get("from")!)).toBe(Date.parse(fixture.pairFrom));
   expect(Date.parse(query.get("to")!)).toBe(Date.parse(fixture.pairTo));
   await toggle.click();
-  await subject.fill("数学");
+  await chooseSubject(subject, "数学");
   await page.getByRole("button", { name: "查询学情", exact: true }).click();
   await expect(page.getByTestId("student-metric-assigned")).toHaveText("0");
   await expect(page.getByTestId("student-metric-average")).toHaveText("—");
@@ -394,7 +395,7 @@ test("学科与北京时间日期筛选按发布时间，90与50得分率等权�
   await page.reload();
   await expect(subject).toBeHidden();
   await toggle.click();
-  await expect(subject).toHaveValue("数学");
+  await expect(subject).toContainText("数学");
   await page.goto(profilePath({ subject: "" }));
   await expect(subject).toBeVisible();
 });

@@ -74,7 +74,7 @@ export function analysisLocation(query: LocationQuery, serverTime: string): Stud
   };
 }
 export function scopeError(value: StudentAnalysisLocation): string {
-  if (!value.subject || Array.from(value.subject).length > 64) return "请选择或填写1—64个字符的分析学科。";
+  if (!value.subject || Array.from(value.subject).length > 64) return "请选择分析学科。";
   if (!timeToken(value.from) || !timeToken(value.to) || compareInstants(value.from, value.to)! >= 0) return "请选择有效的任务发布时间范围，结束时间须晚于开始时间。";
   return "";
 }

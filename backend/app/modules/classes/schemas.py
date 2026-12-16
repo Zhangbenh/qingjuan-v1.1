@@ -7,6 +7,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from ...subjects import require_subject
+
 Identifier = Annotated[UUID, Field(strict=False)]
 TimeToken = Annotated[
     str,
@@ -56,6 +58,11 @@ class ClassStatusRequest(Body):
 class TeacherAssignmentInput(Body):
     teacherId: Identifier
     subject: str = Field(min_length=1, max_length=64)
+
+    @field_validator("subject")
+    @classmethod
+    def allowed_subject(cls, value):
+        return require_subject(value)
 
 
 class ClassTeachersSaveRequest(Body):

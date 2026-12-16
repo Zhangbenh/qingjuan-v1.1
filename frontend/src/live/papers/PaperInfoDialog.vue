@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { reactive, ref, useId, watch } from "vue";
+import SubjectSelect from "../SubjectSelect.vue";
+import { DEFAULT_SUBJECT } from "../subjects";
 import { validatePaper } from "./model";
 import type { PaperDraft } from "./types";
 
@@ -23,7 +25,8 @@ const validationError = ref("");
 watch(() => props.modelValue, (open) => {
   if (!open) return;
   form.title = props.initial?.title ?? "";
-  form.subject = props.initial?.subject ?? "";
+  const stored = props.initial?.subject?.trim() ?? "";
+  form.subject = stored || (props.mode === "create" ? DEFAULT_SUBJECT : "");
   form.description = props.initial?.description ?? "";
   validationError.value = "";
 }, { immediate: true });
@@ -57,7 +60,7 @@ function submit() {
         <el-input v-model="form.title" aria-label="试卷名称" :disabled="busy" />
       </el-form-item>
       <el-form-item label="试卷学科" required>
-        <el-input v-model="form.subject" aria-label="试卷学科" :disabled="busy" />
+        <SubjectSelect v-model="form.subject" mode="entry" aria-label="试卷学科" :disabled="busy" />
       </el-form-item>
       <el-form-item label="试卷说明">
         <el-input v-model="form.description" aria-label="试卷说明" type="textarea" :rows="3" :disabled="busy" />

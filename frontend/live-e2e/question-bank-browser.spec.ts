@@ -19,7 +19,7 @@ test.setTimeout(120_000);
 
 async function seedBank(page: Page) {
   const suffix = randomBytes(4).toString("hex");
-  const subject = `题库验收${suffix}`;
+  const subject = "科学";
   const keyword = `检索样题${suffix}`;
   const shortStem = `${keyword}跨册多知识点`;
   const choices = ["按相同的条件重复测量", "只记录一次观察结果", "同时改变两个实验条件"];

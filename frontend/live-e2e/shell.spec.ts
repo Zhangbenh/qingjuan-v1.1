@@ -30,7 +30,7 @@ async function requestHeaders(page: Page) {
 }
 
 async function seededEditors(page: Page) {
-  const subject = `外壳-${suffix}`, point = await pointFor(page, subject);
+  const subject = "科学", point = await pointFor(page, subject);
   const questionResponse = await page.request.post("/api/v1/teacher/questions", {
     headers: await requestHeaders(page),
     data: { defaultScore: 5, content: { questionType: "essay", subject, stem: [{ type: "text", text: `原始题面-${suffix}` }], options: [], blankCount: 0, referenceAnswer: "以实验记录为依据说明。", rubric: "说明依据与推理。", knowledgePointIds: [point.id] } },

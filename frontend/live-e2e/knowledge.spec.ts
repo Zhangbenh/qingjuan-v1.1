@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { pointFor, inputContent, knowledgeNodeRow, setKnowledgeNode } from "./knowledge-support";
+import { chooseSubject, subjectField } from "./subject-select";
 import type { KnowledgeNode } from "../src/live/knowledge/types";
 const teacher = { login: process.env.QINGJUAN_E2E_TEACHER_A_LOGIN, password: process.env.QINGJUAN_E2E_TEACHER_A_PASSWORD };
 test.skip(process.env.QINGJUAN_E2E_DISPOSABLE !== "1" || !teacher.login || !teacher.password, "目录浏览器验收仅使用独立临时数据库");
@@ -19,7 +20,8 @@ test("同课多点、跨课跨单元与同名点都显示独立无空白标签�
   const nextUnit = await create(page, { nodeType: "unit", parentId: unit.parentId, name: `跨单元${suffix}` });
   const nextLesson = await create(page, { nodeType: "lesson", parentId: nextUnit.id, name: `第2课跨课${suffix}` });
   const sameName = await create(page, { nodeType: "point", parentId: nextLesson.id, name: first.name, contentScope: "project_extension", description: "同名不同归属验收" });
-  await page.goto("/live/teacher/questions/new"); await page.getByRole("textbox", { name: "题目学科", exact: true }).fill("科学");
+  await page.goto("/live/teacher/questions/new");
+  await chooseSubject(subjectField(page, "学科"), "科学");
   await page.getByRole("combobox", { name: "编辑题型", exact: true }).press("Enter"); await page.getByRole("option", { name: "简答题", exact: true }).click(); await page.getByRole("dialog", { name: "切换题型", exact: true }).getByRole("button", { name: "确认", exact: true }).click();
   await page.getByRole("textbox", { name: "题干文字 1", exact: true }).fill(`多课目录${suffix}`);
   for (const node of [first, second, sameName]) await choose(page, node);

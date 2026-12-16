@@ -7,6 +7,7 @@ import { validSchoolYear } from "../class-filters";
 import { useRosterApi } from "./api";
 import { useDraftGuard } from "./draft-guard";
 import { charLength, validatePassword, validateStudent, validateMoveTarget } from "./validation";
+import { DEFAULT_SUBJECT, subjectWriteError } from "../subjects";
 import type { ClassSummary } from "../types";
 import type { ClassDetail, Page, StudentBasic, StudentRead, StudentDetail, TeachersResult, TeacherCandidate, TeacherInput } from "./types";
 
@@ -130,7 +131,7 @@ export function useClassWorkspace() {
     if (value === "teachers") {
       teacherDraft.value = (teachers.value?.teachers ?? []).map(({ teacherId, name, subject }) => ({ teacherId, name, subject }));
       classToken.value = teachers.value?.classUpdatedAt ?? "";
-      candidateKeyword.value = ""; candidatePage.value = 1; candidateId.value = ""; candidateSubject.value = ""; void loadCandidates();
+      candidateKeyword.value = ""; candidatePage.value = 1; candidateId.value = ""; candidateSubject.value = DEFAULT_SUBJECT; void loadCandidates();
     }
     baseline.value = serialized();
     if (value === "move") { targetKeyword.value = ""; targetPage.value = 1; void loadTargets(); }
@@ -153,9 +154,10 @@ export function useClassWorkspace() {
       if (classroom.value) editorError.value = validateMoveTarget(classroom.value, target, form.targetYear, form.mode);
     }
     if (mode === "teachers") {
-      if (candidateId.value || candidateSubject.value) editorError.value = "请先把所选教师和学科添加到列表，或清空输入。";
+      if (candidateId.value || candidateSubject.value !== DEFAULT_SUBJECT) editorError.value = "请先把所选教师和学科添加到列表，或恢复未选择的新增行。";
       const keys = teacherDraft.value.map((x) => `${x.teacherId}:${x.subject.trim()}`);
-      if (teacherDraft.value.some((x) => !x.subject.trim() || charLength(x.subject.trim()) > 64)) editorError.value = "每项任教学科须为1–64个字符。";
+      const subjectError = teacherDraft.value.map((x) => subjectWriteError(x.subject)).find(Boolean);
+      if (subjectError) editorError.value = subjectError;
       if (new Set(keys).size !== keys.length) editorError.value = "同一教师和学科不能重复。";
       if (teacherDraft.value.length > 100) editorError.value = "任教配置最多100项。";
     }
@@ -231,8 +233,9 @@ export function useClassWorkspace() {
   }
   function addTeacher() {
     const selected = candidates.value?.items.find((x) => x.id === candidateId.value);
-    if (!selected || !candidateSubject.value.trim()) { editorError.value = "请选择教师并填写任教学科。"; return; }
-    teacherDraft.value.push({ teacherId: selected.id, name: selected.name, subject: candidateSubject.value }); candidateId.value = ""; candidateSubject.value = ""; editorError.value = "";
+    const subjectError = subjectWriteError(candidateSubject.value);
+    if (!selected || subjectError) { editorError.value = subjectError || "请选择教师并选择任教学科。"; return; }
+    teacherDraft.value.push({ teacherId: selected.id, name: selected.name, subject: candidateSubject.value.trim() }); candidateId.value = ""; candidateSubject.value = DEFAULT_SUBJECT; editorError.value = "";
   }
   async function loadTargets(page = 1) {
     targetPage.value = page; targetError.value = ""; form.targetClassId = ""; targets.value = null; const ticket = ++targetSequence;

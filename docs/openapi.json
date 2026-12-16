@@ -3,7 +3,7 @@
   "info": {
     "title": "青卷 API 契约",
     "version": "1.0.0",
-    "description": "保留A01—A81共81个操作编号，其中76项可用。图片识题A62—A66共5项已归档并返回503 RECOGNITION_ARCHIVED。A77—A81为管理员账号与操作记录。题库对全校教师可读，写操作仅管理员。班级与年级学情2项另行预留。"
+    "description": "保留A01—A82共82个操作编号，其中77项可用。图片识题A62—A66共5项已归档并返回503 RECOGNITION_ARCHIVED。A77—A81为管理员账号与操作记录。A82返回固定学科列表。题库对全校教师可读，写操作仅管理员。班级与年级学情2项另行预留。"
   },
   "servers": [
     {
@@ -2925,6 +2925,47 @@
             }
           }
         }
+      }
+    },
+    "/teacher/subjects": {
+      "get": {
+        "operationId": "A82",
+        "summary": "读取固定学科列表",
+        "description": "教师录入和筛选使用的学科，顺序即界面顺序。列表写在服务代码中；需要新增学科时改代码后重新部署。筛选接口仍接受列表之外的历史字符串，写入接口不接受。",
+        "tags": ["题库"],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SubjectCatalog" }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string" },
+                "description": "no-store。"
+              },
+              "X-Trace-Id": {
+                "schema": { "$ref": "#/components/schemas/UUID" },
+                "description": "服务器请求追踪编号。"
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/CommonError401" },
+          "403": { "$ref": "#/components/responses/CommonError403" },
+          "500": { "$ref": "#/components/responses/CommonError500" },
+          "503": { "$ref": "#/components/responses/CommonError503" }
+        },
+        "x-error-codes": [
+          "SESSION_EXPIRED",
+          "SESSION_REQUIRED",
+          "SESSION_REVOKED",
+          "ACCOUNT_DISABLED",
+          "FORBIDDEN",
+          "INTERNAL_ERROR",
+          "DEPENDENCY_UNAVAILABLE"
+        ]
       }
     },
     "/teacher/dashboard": {
@@ -12557,6 +12598,24 @@
             }
           }
         ]
+      },
+      "SubjectCatalog": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["subjects"],
+        "properties": {
+          "subjects": {
+            "type": "array",
+            "minItems": 9,
+            "maxItems": 9,
+            "uniqueItems": true,
+            "description": "固定顺序：语文、数学、英语、科学、生物、地理、物理、化学、信息科技。",
+            "items": {
+              "type": "string",
+              "enum": ["语文", "数学", "英语", "科学", "生物", "地理", "物理", "化学", "信息科技"]
+            }
+          }
+        }
       },
       "TeacherDashboard": {
         "type": "object",
@@ -22470,10 +22529,10 @@
   "x-implementation-prerequisites": [
     "002已建立auth.sessions技术会话表并赋予应用最小会话权限，应用不读取infra迁移记录。",
     "002已保证updated_at严格递增，相关服务在同一事务维护子项变化对应的父记录更新时间及旧令牌比较。",
-    "当前76项业务操作执行适用的身份、对象权限、CSRF、状态和事务规则。A62—A66已归档并返回不可用错误。"
+    "当前77项业务操作执行适用的身份、对象权限、CSRF、状态和事务规则。A62—A66已归档并返回不可用错误。A82只读返回固定学科列表。"
   ],
   "x-runtime-inventory": {
-    "available": 76,
+    "available": 77,
     "archivedOperationIds": [
       "A62",
       "A63",

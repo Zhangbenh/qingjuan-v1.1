@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import Field, field_validator, model_validator
 
+from ...subjects import require_subject
 from ..questions.schemas import StrictModel, TimeToken
 
 NodeType = Literal["book", "unit", "lesson", "point"]
@@ -43,6 +44,16 @@ class NodeCreate(MutableNode):
     edition: str | None = Field(default=None, min_length=1, max_length=100)
     gradeLevel: int | None = Field(default=None, ge=1, le=12)
     volume: Literal["上册", "下册", "全一册"] | None = None
+
+    @field_validator("subject", mode="before")
+    @classmethod
+    def normalized_subject(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("subject")
+    @classmethod
+    def allowed_subject(cls, value):
+        return None if value is None else require_subject(value)
 
     @model_validator(mode="after")
     def typed_fields(self):

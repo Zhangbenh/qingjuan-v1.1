@@ -48,7 +48,10 @@ async function saveQuestion(page: Page, id: string) {
   await page.getByRole("button", { name: "保存题目", exact: true }).click(); await expect(page.getByText("已保存并重新读取。", { exact: true })).toBeVisible(); return (await write).postDataJSON();
 }
 async function fixture(page: Page, tag: string) {
-  const subject = `选择器${tag}${suffix}`, point = (parentId: string, name: string, sortOrder = 1) => createNode(page, { nodeType: "point", parentId, name, sortOrder, contentScope: "project_extension", description: "仅用于独立临时数据库的选择器验收。" });
+  const listed = { 排序: "语文", 查找: "数学", 筛选: "英语", 快照: "生物", 上限: "地理" } as Record<string, string>;
+  const subject = listed[tag];
+  if (!subject) throw new Error(`未知选择器验收标记：${tag}`);
+  const point = (parentId: string, name: string, sortOrder = 1) => createNode(page, { nodeType: "point", parentId, name, sortOrder, contentScope: "project_extension", description: "仅用于独立临时数据库的选择器验收。" });
   // Create in a different order from the curriculum. Repeated local orders at
   // each level expose the former global sortOrder-only interleaving.
   const laterBook = await createNode(page, { nodeType: "book", parentId: null, name: `六年级上册${tag}${suffix}`, sortOrder: 2, subject, publisher: "E2E", edition: `${tag}六上${suffix}`, gradeLevel: 6, volume: "上册" });

@@ -1,4 +1,5 @@
 import { requestSessionCheck } from "./session-sync";
+import { chooseSubject, subjectField } from "./subject-select";
 import { pointFor, selectPoint } from "./knowledge-support";
 import { randomBytes } from "node:crypto";
 import { test, expect, type Page, type Request } from "@playwright/test";
@@ -20,8 +21,10 @@ async function chooseType(page: Page, label: string) {
 }
 async function start(page: Page, stem: string, type = "简答题") {
   await page.goto("/live/teacher/questions/new?subject=不会自动填写");
-  await expect(page.getByRole("textbox", { name: "题目学科", exact: true })).toHaveValue("");
-  await page.getByRole("textbox", { name: "题目学科", exact: true }).fill("科学");
+  const subject = subjectField(page, "学科");
+  await expect(subject).toContainText("科学");
+  await expect(subject).not.toContainText("不会自动填写");
+  await chooseSubject(subject, "科学");
   if (type !== "单选题") await chooseType(page, type);
   await page.getByRole("textbox", { name: "题干文字 1", exact: true }).fill(stem);
   await selectPoint(page);
@@ -145,7 +148,10 @@ test("新建在guard保存后注销失败，正式ID保留；切到new不会携�
   await page.getByRole("textbox", { name: "题干文字 1", exact: true }).fill(`退出后修改-${suffix}`); await save(page); expect(posts).toBe(1); expect(puts).toBe(1); expect(new URL(page.url()).pathname).toContain(id);
   // Exercise the reused editor instance, rather than a full browser reload or a list-page remount.
   await page.evaluate(() => { history.pushState({ ...history.state, position: (history.state?.position ?? 0) + 1 }, "", "/live/teacher/questions/new?subject=不可预填"); window.dispatchEvent(new PopStateEvent("popstate", { state: history.state })); });
-  await expect(page.getByRole("textbox", { name: "题干文字 1", exact: true })).toHaveValue(""); await expect(page.getByRole("textbox", { name: "题目学科", exact: true })).toHaveValue("");
+  await expect(page.getByRole("textbox", { name: "题干文字 1", exact: true })).toHaveValue("");
+  const resetSubject = subjectField(page, "学科");
+  await expect(resetSubject).toContainText("科学");
+  await expect(resetSubject).not.toContainText("不可预填");
   await page.getByRole("textbox", { name: "题干文字 1", exact: true }).fill("新建核验草稿");
   const me = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/me"); await requestSessionCheck(page); await me;
   await expect(page.getByRole("textbox", { name: "题干文字 1", exact: true })).toHaveValue("新建核验草稿");

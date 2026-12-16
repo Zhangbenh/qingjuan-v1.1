@@ -2,6 +2,7 @@ import type { LocationQuery } from "vue-router";
 import { LiveApiError } from "../http";
 import { clone, serialize, validateQuestion, validateScoreText } from "../questions/model";
 import type { MediaAsset, QuestionDetail } from "../questions/types";
+import { subjectWriteError } from "../subjects";
 import { paperStatusLabels, type PaperBody, type PaperDetail, type PaperDraft, type DraftPaperItem, type PaperFilters, type PaperSaveResult } from "./types";
 export const validId = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 const positive = (value: unknown, fallback: number, max = Number.MAX_SAFE_INTEGER) => typeof value === "string" && /^[1-9][0-9]*$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) <= max ? Number(value) : fallback;
@@ -61,7 +62,7 @@ export function validatePaperItemExplanation(value: unknown): string {
 export function validatePaper(draft: PaperDraft, assets: Record<string, MediaAsset> = {}, allowPending = false, token?: string): string {
   const len = (value: string) => Array.from(value).length;
   if (!draft.title.trim() || len(draft.title.trim()) > 200) return "试卷名称须为1–200个字符。";
-  if (!draft.subject.trim() || len(draft.subject.trim()) > 64) return "试卷学科须为1–64个字符。";
+  const subjectError = subjectWriteError(draft.subject); if (subjectError) return subjectError;
   if (len(draft.description) > 10000) return "试卷说明不能超过10000个字符。";
   if (draft.items.length > 999) return "整卷最多999题。";
   if (new Set(draft.items.map((item) => item.key)).size !== draft.items.length || new Set(draft.items.filter((item) => item.paperItemId).map((item) => item.paperItemId)).size !== draft.items.filter((item) => item.paperItemId).length) return "卷内题目标识重复，请重新读取核对。";

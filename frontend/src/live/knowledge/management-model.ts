@@ -1,5 +1,6 @@
 import type { LocationQuery, LocationQueryRaw } from "vue-router";
 import { validKnowledgeId, type KnowledgeCreate, type KnowledgeNode, type KnowledgeNodeType, type KnowledgeScope, type KnowledgeWrite } from "./types";
+import { DEFAULT_SUBJECT, subjectWriteError } from "../subjects";
 
 export const nodeLabels: Record<KnowledgeNodeType, string> = { book: "册书", unit: "单元", lesson: "课时", point: "具体知识点" };
 export const scopeLabels: Record<KnowledgeScope, string> = { textbook: "教材内容", textbook_extension: "教材拓展", project_extension: "项目补充" };
@@ -54,7 +55,7 @@ export interface NodeDraft {
   contentScope: KnowledgeScope; description: string; boundary: string; sourceRefs: { title: string; url: string; location: string }[];
 }
 export function newNodeDraft(nodeType: KnowledgeNodeType = "book", parentId: string | null = null, sortOrder = 1): NodeDraft {
-  return { nodeType, parentId, name: "", sortOrder, status: "active", subject: "", publisher: "", edition: "", gradeLevel: 5, volume: "上册", contentScope: "textbook", description: "", boundary: "", sourceRefs: [] };
+  return { nodeType, parentId, name: "", sortOrder, status: "active", subject: nodeType === "book" ? DEFAULT_SUBJECT : "", publisher: "", edition: "", gradeLevel: 5, volume: "上册", contentScope: "textbook", description: "", boundary: "", sourceRefs: [] };
 }
 export function draftForNode(node: KnowledgeNode): NodeDraft {
   return { ...newNodeDraft(node.nodeType, node.parentId, node.sortOrder), ...mutableNode(node), subject: node.subject ?? "", publisher: node.publisher ?? "", edition: node.edition ?? "", gradeLevel: node.gradeLevel ?? 5, volume: node.volume === "下册" || node.volume === "全一册" ? node.volume : "上册" };
@@ -75,6 +76,7 @@ export function validateNodeDraft(draft: NodeDraft, nodes: KnowledgeNode[], edit
   if (!Number.isInteger(draft.sortOrder) || draft.sortOrder < 1 || draft.sortOrder > 2_147_483_647) return "显示顺序须为有效的正整数。";
   if (draft.nodeType !== "book" && nodes.some((node) => node.id !== editId && node.parentId === draft.parentId && node.name === draft.name)) return "同一上级下已存在该名称，停用节点也保留名称。";
   if (draft.nodeType === "book") {
+    if (!editId) { const subjectError = subjectWriteError(draft.subject); if (subjectError) return subjectError; }
     if (!draft.subject.trim() || length(draft.subject) > 50 || !draft.publisher.trim() || length(draft.publisher) > 100 || !draft.edition.trim() || length(draft.edition) > 100) return "请填写学科、出版社和教材版本，学科最多50字，其余最多100字。";
     if (!Number.isInteger(draft.gradeLevel) || draft.gradeLevel < 1 || draft.gradeLevel > 12) return "年级须为1—12的整数。";
     if (nodes.some((node) => node.id !== editId && node.nodeType === "book" && node.subject === draft.subject && node.publisher === draft.publisher && node.edition === draft.edition && node.gradeLevel === draft.gradeLevel && node.volume === draft.volume)) return "相同学科、出版社、版本、年级和册别的册书已存在。";
