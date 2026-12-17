@@ -97,4 +97,11 @@ function manageTask(action: string) {
   .grading-task-title h1 { white-space: normal; }
   .grading-task-management .el-button { min-height: 44px; }
 }
+@media (max-width: 767px) {
+  .task-is-grading .grading-task-heading { flex-wrap: nowrap; align-items: center; gap: 8px; }
+  .task-is-grading .grading-task-title { flex-wrap: nowrap; gap: 8px; }
+  .task-is-grading .grading-task-title h1 { white-space: nowrap; font-size: 16px; }
+  .task-is-grading .grading-task-management { gap: 6px; }
+  .task-is-grading .live-task-tabs { margin: 4px 0 6px; gap: 12px; }
+}
 </style>

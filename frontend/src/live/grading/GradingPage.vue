@@ -7,6 +7,7 @@ import { useViewportBand } from "../layout/use-viewport";
 import AnswerDisplay from "./AnswerDisplay.vue";
 import ScorePicker from "./ScorePicker.vue";
 import { useLiveGrading } from "./flow";
+import { queueProgress } from "./grading-progress";
 import { adjacentIndex, swipeDirection, swipeTargetIgnored, type SwipeSample } from "./grading-swipe";
 import type { Mode, QuestionQueueItem, ReviewStatus, StudentQueueItem } from "./types";
 
@@ -19,6 +20,13 @@ const navLocked = computed(() => f.writing.value || f.confirming.value || f.deta
 const summary = computed(() => f.current.value?.question.stem.filter(block => block.type === "text").map(block => block.text).join(" ").replace(/\s+/g, " ").trim() || "图片题干，请查看完整原题。");
 const imageCount = computed(() => f.current.value?.question.stem.filter(block => block.type === "image").length ?? 0);
 const stemImages = computed(() => f.current.value?.question.stem.filter(block => block.type === "image") ?? []);
+const progressLabel = computed(() => {
+  const total = f.queue.value?.totalItems ?? 0;
+  const index = f.location.value.mode === "student"
+    ? studentRows.value.findIndex(row => row.taskStudentId === f.current.value?.taskStudentId)
+    : answerRows.value.findIndex(row => row.answerId === f.current.value?.answerId);
+  return queueProgress(index, total);
+});
 
 // Viewing preferences never change the existing editing or save flow.
 const compactWindow = ref(typeof window !== "undefined" && window.matchMedia("(max-width: 1320px)").matches);
@@ -102,10 +110,12 @@ function openAnswerImage(event: MouseEvent) {
       <el-radio-group :model-value="f.location.value.mode" :disabled="navLocked" aria-label="阅卷模式" @update:model-value="(value: string | number | boolean) => f.changeContext({ mode: String(value) as Mode })">
         <el-radio-button value="student">按学生阅卷</el-radio-button><el-radio-button value="question">按题目阅卷</el-radio-button>
       </el-radio-group>
+      <div class="grading-toolbar-filters">
       <el-select :model-value="f.location.value.classId ?? ''" aria-label="阅卷班级" placeholder="全部固定班级" clearable :disabled="navLocked" @update:model-value="(value: string) => f.changeContext({ classId: value || undefined })"><el-option v-for="group in f.task.value?.classes ?? []" :key="group.classId" :value="group.classId" :label="group.name" /></el-select>
       <el-select v-if="f.location.value.mode === 'question'" :model-value="f.location.value.paperItemId" aria-label="批阅题目" :disabled="navLocked" @update:model-value="(value: string) => f.changeContext({ paperItemId: value })"><el-option v-for="item in f.task.value?.questions ?? []" :key="item.paperItemId" :value="item.paperItemId" :label="`第${item.order}题 · ${questionLabels[item.questionType]}`" /></el-select>
       <el-select :model-value="f.location.value.reviewStatus" aria-label="阅卷筛选" :disabled="navLocked" @update:model-value="(value: string) => f.changeContext({ reviewStatus: value as ReviewStatus })"><el-option value="pending" label="待阅" /><el-option value="graded" label="已阅" /><el-option value="all" label="全部" /></el-select>
       <el-button :loading="f.queueLoading.value || f.detailLoading.value" :disabled="f.writing.value || f.confirming.value" @click="f.refresh">刷新阅卷</el-button>
+      </div>
     </div>
     <div v-if="f.queue.value" class="grading-counts"><span>已交{{ f.queue.value.counts.submittedStudents }}人</span><span>待阅{{ f.queue.value.counts.pendingStudents }}人</span><span>已阅{{ f.queue.value.counts.gradedStudents }}人</span><span>当前范围待阅{{ f.queue.value.counts.pendingAnswers }}题</span></div>
     <el-alert v-if="f.error.value" :title="f.error.value" type="error" :closable="false" class="grading-alert"><el-button v-if="f.unknown.value" :disabled="f.writing.value" @click="f.checkUnknown">核对本题操作结果</el-button></el-alert>
@@ -124,6 +134,7 @@ function openAnswerImage(event: MouseEvent) {
       </aside>
 
       <section class="grading-answer" data-testid="live-grading-answer" @pointerdown="onSwipeStart" @pointerup="onSwipeEnd" @pointercancel="onSwipeCancel" @click="openAnswerImage">
+        <div class="grading-context">
         <div class="grading-switcher">
           <el-select v-if="f.location.value.mode === 'student'" :model-value="f.current.value?.taskStudentId" aria-label="切换学生" placeholder="选择学生" :disabled="navLocked" @update:model-value="(value: string) => { const row = studentRows.find((item) => item.taskStudentId === value); if (row) f.selectStudent(row); }">
             <el-option v-if="f.current.value && !studentRows.some((row) => row.taskStudentId === f.current.value?.taskStudentId)" :value="f.current.value.taskStudentId" :label="`${f.current.value.student.name} · ${f.current.value.student.number}`" />
@@ -136,10 +147,14 @@ function openAnswerImage(event: MouseEvent) {
         </div>
         <template v-if="f.current.value && preview">
           <header class="grading-answer-heading">
-            <div><h2>{{ f.current.value.student.name }}<small>{{ f.current.value.student.number }}</small></h2><span>{{ f.current.value.student.className }} · 第{{ f.current.value.order }}题 · {{ questionLabels[f.current.value.question.questionType] }} · 满分{{ f.current.value.fullScore }}分</span></div>
+            <div><h2>{{ f.current.value.student.name }}<small>{{ f.current.value.student.number }}</small></h2><span>{{ f.current.value.student.className }} · 第{{ f.current.value.order }}题 · {{ questionLabels[f.current.value.question.questionType] }} · 满分{{ f.current.value.fullScore }}分</span><span class="grading-progress">{{ progressLabel }}</span></div>
             <el-tag :type="f.current.value.score === null ? 'warning' : 'success'">{{ f.current.value.score === null ? '待阅' : `${f.current.value.score}分 · 已阅` }}</el-tag>
           </header>
           <div v-if="f.location.value.mode === 'student' && f.submission.value" class="grading-question-nav" aria-label="阅卷题号"><button v-for="answer in f.submission.value.answers" :key="answer.answerId" type="button" :aria-label="`批阅第${answer.order}题`" :class="{ selected: answer.answerId === f.current.value.answerId, graded: answer.score !== null }" :disabled="navLocked" @click="f.selectAnswer(answer)">{{ answer.order }}</button></div>
+          <div v-if="band === 'phone' && f.location.value.mode === 'question'" class="grading-question-nav" aria-label="切换题目"><button v-for="item in f.task.value?.questions ?? []" :key="item.paperItemId" type="button" :aria-label="`改批第${item.order}题`" :class="{ selected: item.paperItemId === f.current.value.paperItemId }" :disabled="navLocked" @click="f.changeContext({ paperItemId: item.paperItemId })">{{ item.order }}</button></div>
+        </template>
+        </div>
+        <template v-if="f.current.value && preview">
           <div class="grading-question-summary"><p>{{ summary }}</p><div><span v-if="imageCount" class="grading-image-hint">含{{ imageCount }}张题干配图</span><el-button link type="primary" @click="questionVisible = true">查看完整原题</el-button></div></div>
           <div v-if="band !== 'desktop' && stemImages.length" class="grading-stem-images"><QuestionImage v-for="block in stemImages" :key="block.mediaId" :media-id="block.mediaId" :alt="block.alt" /></div>
           <p v-if="currentOutside" class="grading-position-note">当前作答不在当前队列页，可继续核查此答案。</p>
@@ -147,6 +162,7 @@ function openAnswerImage(event: MouseEvent) {
             <article class="grading-answer-card" data-testid="grading-student-pane"><h3>学生作答</h3><div class="grading-answer-scroll"><div class="grading-student-response"><AnswerDisplay :question="f.current.value.question" :value="f.current.value.answerContent" /></div><p v-if="f.current.value.gradingSource === 'auto'" class="grading-auto-note">已有客观题自动评分，可复核调整。</p></div></article>
             <article class="grading-answer-card grading-reference" data-testid="grading-reference-pane"><h3>参考答案</h3><div class="grading-reference-scroll"><AnswerDisplay :question="f.current.value.question" :value="f.current.value.question.referenceAnswer" /><details class="grading-rubric"><summary>评分说明</summary><p>{{ f.current.value.question.rubric || '结合参考答案，依据实际作答给分。' }}</p></details></div></article>
           </div>
+          <div id="grading-phone-extra" class="grading-phone-extra"></div>
         </template>
         <el-empty v-else description="请从队列选择已提交作答，或调整筛选" />
       </section>
@@ -157,12 +173,16 @@ function openAnswerImage(event: MouseEvent) {
           <header><h2>本题评分</h2><span>选分与评语先保留为草稿</span></header>
           <div class="grading-score-scroll">
             <ScorePicker :key="f.current.value.answerId" :model-value="f.scoreInput.value" :full-score="f.current.value.fullScore" :disabled="!f.canEdit.value" @update:model-value="(value: string) => f.edit('score', value)" />
+            <Teleport to="#grading-phone-extra" :disabled="band !== 'phone'">
+            <div class="grading-extra">
             <label class="grading-field grading-comment">评语（选填）<el-input :model-value="f.comment.value" type="textarea" :rows="3" aria-label="教师评语" :disabled="!f.canEdit.value" placeholder="填写本题反馈" @update:model-value="(value: string) => f.edit('comment', value)" /></label>
             <div class="grading-save-status"><p role="status">{{ f.saveState.value }}</p><el-button link :disabled="navLocked" @click="f.discardDraft">放弃本题草稿</el-button></div>
             <details class="grading-formal"><summary>正式得分：{{ f.current.value.score === null ? '尚未确认' : `${f.current.value.score}分` }}</summary><p>正式评语：{{ f.current.value.comment || '无' }}</p></details>
             <p v-if="f.notice.value" class="grading-operation-note" role="status">{{ f.notice.value }}</p>
             <div v-if="f.conflict.value" class="grading-conflict" role="alert"><h3>另一个页面更新了评分</h3><p>本页：{{ f.scoreInput.value || '未填分' }}分 · {{ f.comment.value || '无评语' }}</p><p>服务器：{{ f.conflict.value.gradingDraft ? `${f.conflict.value.gradingDraft.score ?? '未填分'}分 · ${f.conflict.value.gradingDraft.comment}` : `${f.conflict.value.score ?? '未评分'}分 · ${f.conflict.value.comment}` }}</p><el-button @click="f.useServer">采用服务器评分</el-button><el-button @click="f.keepMine">将本页内容保存为草稿</el-button></div>
             <el-button v-if="f.unknown.value && !f.writing.value" type="primary" plain @click="f.checkUnknown">核对本题操作结果</el-button>
+            </div>
+            </Teleport>
           </div>
         </template>
         <el-empty v-else description="尚未选择作答" />
@@ -180,8 +200,9 @@ function openAnswerImage(event: MouseEvent) {
 .real-grading-page { min-width: 0; min-height: 0; flex: 1; display: flex; flex-direction: column; }
 .grading-toolbar, .grading-counts, .grading-alert { flex-shrink: 0; }
 .grading-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
-.grading-toolbar > .el-select { width: 136px; }
-.grading-toolbar > .el-select[aria-label='批阅题目'] { width: 170px; }
+.grading-toolbar-filters { display: contents; }
+.grading-toolbar-filters > .el-select { width: 136px; }
+.grading-toolbar-filters > .el-select[aria-label='批阅题目'] { width: 170px; }
 .grading-counts { display: flex; flex-wrap: wrap; gap: 16px; color: #71878f; font-size: 12px; margin-bottom: 10px; }
 .grading-alert { margin-bottom: 10px; }
 .grading-workspace { display: grid; grid-template-columns: 158px minmax(0, 1fr) 320px; flex: 1; min-height: 0; border: 1px solid #e0e7eb; border-radius: 8px; overflow: hidden; background: white; }
@@ -240,6 +261,9 @@ function openAnswerImage(event: MouseEvent) {
 .grading-conflict p { white-space: pre-wrap; line-height: 1.8; }
 .grading-conflict .el-button { margin: 4px 0; max-width: 100%; }
 .grading-dock { display: contents; }
+.grading-context { display: contents; }
+.grading-progress { display: none; }
+.grading-phone-extra:empty { display: none; }
 .grading-switcher { display: none; }
 .grading-next { display: none; }
 .grading-zoom-image { display: block; max-width: 100%; height: auto; margin: 0 auto; touch-action: pinch-zoom; }
@@ -264,26 +288,47 @@ function openAnswerImage(event: MouseEvent) {
   .grading-answer :deep(img) { max-width: 100%; height: auto; cursor: zoom-in; }
 }
 @media (max-width: 767px) {
-  .grading-toolbar { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
-  .grading-toolbar > .el-select, .grading-toolbar > .el-button, .grading-toolbar > .el-radio-group { flex: 0 0 auto; }
+  .grading-counts { margin-bottom: 4px; }
+  .grading-toolbar { flex-wrap: wrap; overflow: visible; margin-bottom: 4px; }
+  .grading-toolbar > .el-radio-group { display: flex; flex: 1 1 100%; }
+  .grading-toolbar > .el-radio-group :deep(.el-radio-button) { flex: 1; }
+  .grading-toolbar > .el-radio-group :deep(.el-radio-button__inner) { width: 100%; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+  .grading-toolbar-filters { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 8px; }
+  .grading-toolbar-filters > .el-select { flex: 1 1 30%; width: auto; min-width: 28%; }
+  .grading-toolbar-filters > .el-button { flex: 0 0 auto; min-width: 6rem; }
+  .grading-toolbar-filters > .el-select :deep(.el-select__wrapper),
+  .grading-toolbar-filters > .el-button,
+  .grading-toolbar > .el-button { min-height: 44px; }
   .grading-workspace, .grading-workspace.queue-is-hidden { display: flex; flex-direction: column; overflow: hidden; border: 0; background: transparent; }
-  .grading-answer { flex: 1 1 280px; min-height: 280px; border: 0; touch-action: pan-y; overflow: auto; }
-  .grading-comparison { display: flex; flex-direction: column; flex: none; order: -2; }
-  .grading-stem-images { order: -1; }
-  .grading-question-summary p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .grading-answer { flex: 1 1 auto; min-height: 0; border: 0; touch-action: pan-y; overflow: auto; }
+  .grading-context { display: flex; flex-direction: column; position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid #e0e7eb; }
+  .grading-progress { display: block; color: #0f766e; font-size: 14px; font-weight: 650; }
+  .grading-switcher { padding: 4px 12px 0; }
+  .grading-answer-heading { padding: 2px 12px; }
+  .grading-answer-heading > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+  .grading-answer-heading h2 { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 16px; }
+  .grading-answer-heading > div > span:not(.grading-progress) { display: none; }
+  .grading-comparison { display: flex; flex-direction: column; flex: none; }
+  .grading-question-summary { flex-direction: column; align-items: stretch; }
+  .grading-question-summary > p { display: block; -webkit-line-clamp: unset; overflow: visible; color: #243942; font-size: 15px; }
+  .grading-question-summary > div { flex-direction: row; align-items: center; justify-content: space-between; }
+  .grading-question-summary :deep(.el-button) { min-height: 44px; font-size: 14px; }
   .grading-answer-scroll, .grading-reference-scroll { overflow: visible; }
-  .grading-dock { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; max-height: 42vh; overflow: hidden; background: white; border-top: 1px solid #e0e7eb; z-index: 16; }
-  .grading-score { min-height: 0; }
+  .grading-phone-extra { padding: 4px 12px 12px; }
+  .grading-extra { padding: 12px; border: 1px solid #e0e7eb; border-radius: 8px; background: #fff; }
+  .grading-comment :deep(textarea) { min-height: 88px; font-size: 16px; }
+  .grading-save-status .el-button, .grading-formal summary { min-height: 44px; font-size: 14px; display: inline-flex; align-items: center; }
+  .grading-dock { display: flex; flex-direction: column; flex: 0 0 auto; max-height: 40dvh; overflow: hidden; background: white; border-top: 1px solid #e0e7eb; z-index: 16; }
+  .grading-score { min-height: 0; overflow: hidden; }
   .grading-score > header { display: none; }
-  .grading-score-scroll { padding-top: 8px; padding-bottom: 8px; }
-  .grading-actionbar { position: static; left: auto; right: auto; flex-shrink: 0; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
+  .grading-score-scroll { padding: 6px 12px 4px; }
+  .grading-actionbar { position: static; left: auto; right: auto; flex-shrink: 0; padding: 6px 12px calc(6px + env(safe-area-inset-bottom)); }
   .grading-actionbar > span { display: none; }
-  .grading-actionbar > div { flex-wrap: nowrap; overflow-x: auto; width: 100%; }
-  .grading-actionbar .el-button { flex: 1 1 0; min-width: 0; padding-left: 2px; padding-right: 2px; font-size: 13px; }
-  .grading-actionbar .el-button:last-child { flex: 1.45 1 0; }
+  .grading-actionbar > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
+  .grading-actionbar .el-button { min-height: 44px; height: auto; margin: 0; padding: 8px 4px; font-size: 14px; white-space: normal; line-height: 1.2; }
   .grading-next { display: inline-flex; }
-  .grading-question-nav { flex-wrap: nowrap; overflow-x: auto; max-height: none; }
-  .grading-question-nav button { width: 44px; height: 44px; }
-  .grading-stem-images { display: grid; gap: 8px; padding: 0 16px 8px; }
+  .grading-question-nav { flex-wrap: nowrap; overflow-x: auto; max-height: none; padding: 2px 12px 6px; }
+  .grading-question-nav button { width: 44px; height: 44px; font-size: 14px; }
+  .grading-stem-images { display: grid; gap: 8px; padding: 8px 16px; }
 }
 </style>
