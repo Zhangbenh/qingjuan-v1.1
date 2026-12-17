@@ -7,7 +7,7 @@ import { useViewportBand } from "../layout/use-viewport";
 import AnswerDisplay from "./AnswerDisplay.vue";
 import ScorePicker from "./ScorePicker.vue";
 import { useLiveGrading } from "./flow";
-import { queueProgress } from "./grading-progress";
+import { queueProgress, queueProgressCompact } from "./grading-progress";
 import { adjacentIndex, swipeDirection, swipeTargetIgnored, type SwipeSample } from "./grading-swipe";
 import type { Mode, QuestionQueueItem, ReviewStatus, StudentQueueItem } from "./types";
 
@@ -20,13 +20,12 @@ const navLocked = computed(() => f.writing.value || f.confirming.value || f.deta
 const summary = computed(() => f.current.value?.question.stem.filter(block => block.type === "text").map(block => block.text).join(" ").replace(/\s+/g, " ").trim() || "图片题干，请查看完整原题。");
 const imageCount = computed(() => f.current.value?.question.stem.filter(block => block.type === "image").length ?? 0);
 const stemImages = computed(() => f.current.value?.question.stem.filter(block => block.type === "image") ?? []);
-const progressLabel = computed(() => {
-  const total = f.queue.value?.totalItems ?? 0;
-  const index = f.location.value.mode === "student"
-    ? studentRows.value.findIndex(row => row.taskStudentId === f.current.value?.taskStudentId)
-    : answerRows.value.findIndex(row => row.answerId === f.current.value?.answerId);
-  return queueProgress(index, total);
-});
+const progressIndex = computed(() => f.location.value.mode === "student"
+  ? studentRows.value.findIndex(row => row.taskStudentId === f.current.value?.taskStudentId)
+  : answerRows.value.findIndex(row => row.answerId === f.current.value?.answerId));
+const progressLabel = computed(() => queueProgress(progressIndex.value, f.queue.value?.totalItems ?? 0));
+const progressCompact = computed(() => queueProgressCompact(progressIndex.value, f.queue.value?.totalItems ?? 0));
+const sheetOpen = ref(false);
 
 // Viewing preferences never change the existing editing or save flow.
 const compactWindow = ref(typeof window !== "undefined" && window.matchMedia("(max-width: 1320px)").matches);
@@ -147,7 +146,7 @@ function openAnswerImage(event: MouseEvent) {
         </div>
         <template v-if="f.current.value && preview">
           <header class="grading-answer-heading">
-            <div><h2>{{ f.current.value.student.name }}<small>{{ f.current.value.student.number }}</small></h2><span>{{ f.current.value.student.className }} · 第{{ f.current.value.order }}题 · {{ questionLabels[f.current.value.question.questionType] }} · 满分{{ f.current.value.fullScore }}分</span><span class="grading-progress">{{ progressLabel }}</span></div>
+            <div><h2>{{ f.current.value.student.name }}<small>{{ f.current.value.student.number }}</small></h2><span>{{ f.current.value.student.className }} · 第{{ f.current.value.order }}题 · {{ questionLabels[f.current.value.question.questionType] }} · 满分{{ f.current.value.fullScore }}分</span><span class="grading-progress">{{ progressLabel }}</span><span class="grading-progress-compact">{{ progressCompact }}</span></div>
             <el-tag :type="f.current.value.score === null ? 'warning' : 'success'">{{ f.current.value.score === null ? '待阅' : `${f.current.value.score}分 · 已阅` }}</el-tag>
           </header>
           <div v-if="f.location.value.mode === 'student' && f.submission.value" class="grading-question-nav" aria-label="阅卷题号"><button v-for="answer in f.submission.value.answers" :key="answer.answerId" type="button" :aria-label="`批阅第${answer.order}题`" :class="{ selected: answer.answerId === f.current.value.answerId, graded: answer.score !== null }" :disabled="navLocked" @click="f.selectAnswer(answer)">{{ answer.order }}</button></div>
@@ -167,9 +166,10 @@ function openAnswerImage(event: MouseEvent) {
         <el-empty v-else description="请从队列选择已提交作答，或调整筛选" />
       </section>
 
-      <div class="grading-dock">
+      <div class="grading-dock" :class="{ 'sheet-open': sheetOpen }">
       <aside class="grading-score">
         <template v-if="f.current.value">
+          <button type="button" class="grading-sheet-handle" :aria-expanded="sheetOpen" @click="sheetOpen = !sheetOpen">{{ sheetOpen ? '收起评分' : '更多评分' }}</button>
           <header><h2>本题评分</h2><span>选分与评语先保留为草稿</span></header>
           <div class="grading-score-scroll">
             <ScorePicker :key="f.current.value.answerId" :model-value="f.scoreInput.value" :full-score="f.current.value.fullScore" :disabled="!f.canEdit.value" @update:model-value="(value: string) => f.edit('score', value)" />
@@ -187,7 +187,7 @@ function openAnswerImage(event: MouseEvent) {
         </template>
         <el-empty v-else description="尚未选择作答" />
       </aside>
-      <footer class="grading-actionbar"><span role="status">{{ f.saveState.value }}</span><div><el-button :disabled="navLocked || !f.history.value.length" @click="f.previous">上一份</el-button><el-button class="grading-next" :disabled="navLocked || !f.current.value" @click="moveQueue('next')">下一份</el-button><el-button :disabled="!f.current.value || navLocked || !!f.unknown.value || !!f.conflict.value" @click="f.saveDraft">保存草稿</el-button><el-button :disabled="!f.current.value || f.scoreInput.value === '' || navLocked || !!f.unknown.value || !!f.conflict.value" :title="f.scoreInput.value === '' ? '请先选择得分，评语可以单独保存为草稿' : undefined" :loading="f.confirming.value" @click="f.confirmGrade(false)">确认评分</el-button><el-button type="primary" :disabled="!f.current.value || f.scoreInput.value === '' || navLocked || !!f.unknown.value || !!f.conflict.value" :title="f.scoreInput.value === '' ? '请先选择得分，评语可以单独保存为草稿' : undefined" :loading="f.confirming.value" @click="f.confirmGrade(true)">确认并继续</el-button></div></footer>
+      <footer class="grading-actionbar"><span role="status">{{ f.saveState.value }}</span><div><el-button class="grading-prev" :disabled="navLocked || !f.history.value.length" @click="f.previous">上一份</el-button><el-button class="grading-next" :disabled="navLocked || !f.current.value" @click="moveQueue('next')">下一份</el-button><el-button class="grading-save" :disabled="!f.current.value || navLocked || !!f.unknown.value || !!f.conflict.value" @click="f.saveDraft">保存草稿</el-button><el-button class="grading-confirm" :disabled="!f.current.value || f.scoreInput.value === '' || navLocked || !!f.unknown.value || !!f.conflict.value" :title="f.scoreInput.value === '' ? '请先选择得分，评语可以单独保存为草稿' : undefined" :loading="f.confirming.value" @click="f.confirmGrade(false)">确认评分</el-button><el-button class="grading-continue" type="primary" :disabled="!f.current.value || f.scoreInput.value === '' || navLocked || !!f.unknown.value || !!f.conflict.value" :title="f.scoreInput.value === '' ? '请先选择得分，评语可以单独保存为草稿' : undefined" :loading="f.confirming.value" @click="f.confirmGrade(true)">确认并继续</el-button></div></footer>
       </div>
     </div>
     <el-drawer v-model="questionVisible" title="完整原题" size="min(600px, calc(100% - 96px))" :modal="false" :modal-penetrable="true" :lock-scroll="false" modal-class="grading-original-layer" destroy-on-close class="grading-original-drawer"><p v-if="f.current.value" class="grading-original-label">第{{ f.current.value.order }}题 · 冻结卷内原题</p><QuestionPreview v-if="preview" :question="preview" :show-reference="false" /></el-drawer>
@@ -262,7 +262,8 @@ function openAnswerImage(event: MouseEvent) {
 .grading-conflict .el-button { margin: 4px 0; max-width: 100%; }
 .grading-dock { display: contents; }
 .grading-context { display: contents; }
-.grading-progress { display: none; }
+.grading-progress, .grading-progress-compact { display: none; }
+.grading-sheet-handle { display: none; }
 .grading-phone-extra:empty { display: none; }
 .grading-switcher { display: none; }
 .grading-next { display: none; }
@@ -299,15 +300,23 @@ function openAnswerImage(event: MouseEvent) {
   .grading-toolbar-filters > .el-select :deep(.el-select__wrapper),
   .grading-toolbar-filters > .el-button,
   .grading-toolbar > .el-button { min-height: 44px; }
-  .grading-workspace, .grading-workspace.queue-is-hidden { display: flex; flex-direction: column; overflow: hidden; border: 0; background: transparent; }
-  .grading-answer { flex: 1 1 auto; min-height: 0; border: 0; touch-action: pan-y; overflow: auto; }
-  .grading-context { display: flex; flex-direction: column; position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid #e0e7eb; }
-  .grading-progress { display: block; color: #0f766e; font-size: 14px; font-weight: 650; }
-  .grading-switcher { padding: 4px 12px 0; }
-  .grading-answer-heading { padding: 2px 12px; }
-  .grading-answer-heading > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
-  .grading-answer-heading h2 { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 16px; }
-  .grading-answer-heading > div > span:not(.grading-progress) { display: none; }
+  .real-grading-page { display: block; flex: none; min-height: auto; overflow: visible; padding-bottom: calc(30dvh + 8px); }
+  .grading-workspace, .grading-workspace.queue-is-hidden { display: block; overflow: visible; height: auto; flex: none; border: 0; background: transparent; }
+  .grading-answer { overflow: visible; height: auto; flex: none; min-height: auto; border: 0; touch-action: pan-y; }
+  .grading-context { display: flex; flex-flow: row nowrap; align-items: center; gap: 6px; position: sticky; top: 0; z-index: 14; height: 56px; max-height: 56px; padding: 0 8px; box-sizing: border-box; background: #fff; border-bottom: 1px solid #e0e7eb; }
+  .grading-answer-heading { order: 1; flex: 1 1 auto; min-width: 0; padding: 0; gap: 6px; }
+  .grading-question-nav { order: 2; flex: 0 1 132px; min-width: 44px; }
+  .grading-switcher { order: 3; flex: 0 0 auto; width: auto; padding: 0; }
+  .grading-switcher > .el-select { flex: none; width: 72px; min-width: 72px; }
+  .grading-switcher :deep(.el-select__wrapper) { min-height: 44px; height: 44px; padding: 0 6px; }
+  .grading-switcher :deep(.el-select__wrapper)::before { content: "切换"; font-size: 14px; font-weight: 650; color: #0f766e; }
+  .grading-switcher :deep(.el-select__selection) { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+  .grading-progress { display: none; }
+  .grading-progress-compact { display: block; flex: 0 0 auto; color: #0f766e; font-size: 14px; font-weight: 650; }
+  .grading-answer-heading > div { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; min-width: 0; flex: 1; }
+  .grading-answer-heading h2 { display: block; flex: 1 1 auto; min-width: 0; margin: 0; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .grading-answer-heading h2 small { display: none; }
+  .grading-answer-heading > div > span:not(.grading-progress-compact) { display: none; }
   .grading-comparison { display: flex; flex-direction: column; flex: none; }
   .grading-question-summary { flex-direction: column; align-items: stretch; }
   .grading-question-summary > p { display: block; -webkit-line-clamp: unset; overflow: visible; color: #243942; font-size: 15px; }
@@ -318,16 +327,24 @@ function openAnswerImage(event: MouseEvent) {
   .grading-extra { padding: 12px; border: 1px solid #e0e7eb; border-radius: 8px; background: #fff; }
   .grading-comment :deep(textarea) { min-height: 88px; font-size: 16px; }
   .grading-save-status .el-button, .grading-formal summary { min-height: 44px; font-size: 14px; display: inline-flex; align-items: center; }
-  .grading-dock { display: flex; flex-direction: column; flex: 0 0 auto; max-height: 40dvh; overflow: hidden; background: white; border-top: 1px solid #e0e7eb; z-index: 16; }
-  .grading-score { min-height: 0; overflow: hidden; }
+  .grading-sheet-handle { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; margin: 0; padding: 0 12px; border: 0; border-bottom: 1px solid #e0e7eb; background: #f8fafb; color: #0f766e; font-size: 14px; font-weight: 650; }
+  .grading-dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 16; display: flex; flex-direction: column; max-height: 30dvh; overflow: auto; background: #fff; border-top: 1px solid #e0e7eb; }
+  .grading-dock:not(.sheet-open) :deep(.score-tools) { display: none; }
+  .grading-score { min-height: 0; overflow: visible; flex: 0 0 auto; }
   .grading-score > header { display: none; }
-  .grading-score-scroll { padding: 6px 12px 4px; }
-  .grading-actionbar { position: static; left: auto; right: auto; flex-shrink: 0; padding: 6px 12px calc(6px + env(safe-area-inset-bottom)); }
+  .grading-score-scroll { overflow: visible; padding: 4px 8px 0; flex: none; }
+  .grading-actionbar { position: static; left: auto; right: auto; flex-shrink: 0; padding: 4px 8px calc(4px + env(safe-area-inset-bottom)); }
   .grading-actionbar > span { display: none; }
-  .grading-actionbar > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
-  .grading-actionbar .el-button { min-height: 44px; height: auto; margin: 0; padding: 8px 4px; font-size: 14px; white-space: normal; line-height: 1.2; }
+  .grading-actionbar > div { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+  .grading-actionbar .el-button { flex: 1 1 calc(33.33% - 8px); min-width: 0; min-height: 44px; height: auto; margin: 0; padding: 8px 4px; font-size: 14px; white-space: nowrap; line-height: 1.2; }
+  .grading-actionbar .grading-prev { order: 1; }
+  .grading-actionbar .grading-next { order: 2; }
+  .grading-actionbar .grading-continue { order: 3; }
+  .grading-actionbar .grading-save, .grading-actionbar .grading-confirm { display: none; order: 4; }
+  .grading-dock.sheet-open .grading-actionbar .grading-save,
+  .grading-dock.sheet-open .grading-actionbar .grading-confirm { display: inline-flex; flex-basis: calc(50% - 8px); }
   .grading-next { display: inline-flex; }
-  .grading-question-nav { flex-wrap: nowrap; overflow-x: auto; max-height: none; padding: 2px 12px 6px; }
+  .grading-question-nav { flex-wrap: nowrap; overflow-x: auto; max-height: none; padding: 0; }
   .grading-question-nav button { width: 44px; height: 44px; font-size: 14px; }
   .grading-stem-images { display: grid; gap: 8px; padding: 8px 16px; }
 }

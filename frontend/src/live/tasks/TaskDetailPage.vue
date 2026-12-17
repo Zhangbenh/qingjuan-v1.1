@@ -103,5 +103,6 @@ function manageTask(action: string) {
   .task-is-grading .grading-task-title h1 { white-space: nowrap; font-size: 16px; }
   .task-is-grading .grading-task-management { gap: 6px; }
   .task-is-grading .live-task-tabs { margin: 4px 0 6px; gap: 12px; }
+  .task-is-grading { display: block; flex: none; min-height: auto; overflow: visible; }
 }
 </style>

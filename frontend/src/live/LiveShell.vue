@@ -222,6 +222,7 @@ async function logout() {
   .live-is-teacher .live-identity { display: none; }
   .live-is-teacher .live-topbar-actions { gap: 8px; }
   .live-is-teacher .live-main { padding-top: 16px; padding-bottom: 20px; }
+  .live-is-teacher.live-is-grading .live-main { display: block; overflow: auto; padding-top: 0; padding-bottom: 12px; scroll-padding-top: 56px; scroll-padding-bottom: 30dvh; }
   .live-is-teacher .live-footer { flex-direction: column; gap: 6px; }
 }
 </style>
