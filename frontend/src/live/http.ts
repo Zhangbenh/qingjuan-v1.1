@@ -102,6 +102,8 @@ const messages: Record<string, string> = {
   CLASS_HAS_ACTIVE_STUDENTS: "班级仍有在籍学生（包括停用账号），请先处理学生归属。",
   SCOPE_CONFLICT: "当前对象或目标班级不符合本次操作范围，请重新核对。",
   STATE_CONFLICT: "当前状态不允许此操作，请重新读取资料。",
+  ROLLOVER_OUTSIDE_WINDOW: "升年级只能在每年 7 月 1 日至 9 月 30 日确认。",
+  ROLLOVER_YEAR_MISMATCH: "只能确认刚结束的学年。",
   TASK_CLOSED: "当前任务尚未开放、已截止或已结束，请核对任务状态。",
   NOT_SUBMITTED: "服务器尚未确认提交，请继续核对任务状态。",
   VERSION_CONFLICT: "答案在另一个页面发生了变化，当前输入已保留，请核对后选择。",

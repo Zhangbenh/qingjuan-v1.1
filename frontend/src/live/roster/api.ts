@@ -1,6 +1,7 @@
 import { useLiveSession } from "../session";
 import type { ClassFilters, ClassPage } from "../types";
 import type { ClassCreate, ClassDetail, Page, StudentBasic, StudentRead, StudentCreate, StudentUpdate, StudentDetail, TeachersResult, TeacherCandidate, TeacherInput, MembershipResult } from "./types";
+import type { RolloverOperationPage, RolloverPreview, RolloverResult, RolloverUndoResult } from "./rollover";
 function query(values: object) {
   const params = new URLSearchParams();
   Object.entries(values).forEach(([key, value]) => { if (value !== undefined && value !== "") params.set(key, String(value)); });
@@ -29,5 +30,9 @@ export function useRosterApi() {
     getTeachers: (id: string, signal?: AbortSignal) => read<TeachersResult>(`${base(id)}/teachers`, signal),
     candidates: (id: string, filters: { page: number; pageSize: number; keyword: string }, signal?: AbortSignal) => read<Page<TeacherCandidate>>(`${base(id)}/teacher-candidates?${query(filters)}`, signal),
     saveTeachers: (id: string, teachers: TeacherInput[], expectedUpdatedAt: string) => write<TeachersResult>(`${base(id)}/teachers`, "PUT", { teachers, expectedUpdatedAt }),
+    previewRollover: (signal?: AbortSignal) => read<RolloverPreview>("/teacher/classes/rollover/preview", signal),
+    confirmRollover: (previewToken: string) => write<RolloverResult>("/teacher/classes/rollover", "POST", { previewToken }),
+    listRolloverOperations: (filters: { page: number; pageSize: number }, signal?: AbortSignal) => read<RolloverOperationPage>(`/teacher/classes/rollover/operations?${query(filters)}`, signal),
+    undoRollover: (operationId: string) => session.authorizedRequest<RolloverUndoResult>(`/teacher/classes/rollover/operations/${encodeURIComponent(operationId)}/undo`, { method: "POST" }),
   };
 }

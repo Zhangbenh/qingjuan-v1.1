@@ -1,6 +1,6 @@
 # 青卷 API 请求与返回字段参考 V1
 
-日期：2026-11-17。保留**82个操作编号**，其中**77项当前可用**，**图片识题A62—A66共5项已归档**；另有班级与年级2个学情接口预留。A82返回固定学科列表。归档接口当前只返回统一不可用错误，原请求模型用于追溯，见[归档说明](question-recognition-archive.md)。
+日期：2026-11-17。保留**87个操作编号**，其中**82项当前可用**，**图片识题A62—A66共5项已归档**；另有班级与年级2个学情接口预留。A82返回固定学科列表。A83—A87为管理员升年级、毕业与撤回。归档接口当前只返回统一不可用错误，原请求模型用于追溯，见[归档说明](question-recognition-archive.md)。
 
 - [接口清单与业务规则](api-contract.md)
 - [全部字段模型](api-models.md)
@@ -114,6 +114,11 @@
 | [A80](#a80) | POST | `/admin/teachers/{teacherId}/reset-password` | 重置教师密码 |
 | [A81](#a81) | GET | `/admin/audit-log` | 分页查询管理操作记录 |
 | [A82](#a82) | GET | `/teacher/subjects` | 读取固定学科列表 |
+| [A83](#a83) | GET | `/teacher/classes/rollover/preview` | 预览全校升年级与毕业 |
+| [A84](#a84) | POST | `/teacher/classes/rollover/preview` | 以空请求体预览全校升年级与毕业 |
+| [A85](#a85) | POST | `/teacher/classes/rollover` | 确认执行升年级与毕业 |
+| [A86](#a86) | GET | `/teacher/classes/rollover/operations` | 分页查询升年级操作记录 |
+| [A87](#a87) | POST | `/teacher/classes/rollover/operations/{operationId}/undo` | 撤回一次升年级 |
 
 ## A01
 
@@ -2591,6 +2596,131 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 本接口业务错误：无额外业务错误。
 
 声明的错误HTTP状态：401、403、500、503；相应通用会话、来源及服务错误见 [错误码](api-errors.md)。
+
+## A83
+
+**预览全校升年级与毕业**　`GET /api/v1/teacher/classes/rollover/preview`
+
+仅管理员。不接收班级选择。服务端取仍有在籍学生的最晚学年；没有这样的学年时，取最晚的在用班级学年。一至五年级准备升入下一学年，六年级准备毕业。班名去掉首尾空白后接受「年级×100+班号」或同一数字加「班」，两种都不符合的班级列入跳过项，原因写明两种合法名称。`note` 写明来源学年，并说明尚未写入任何数据。`nothingChanged` 固定为 `true`。`confirmAllowed` 为 false 时，`confirmBlockReason` 写明当前不能确认：不在每年 7 月 1 日至 9 月 30 日（Asia/Shanghai），或来源学年不是刚结束的学年。预览本身全年可看，不写入。来源班若仍有未结束且有人未交的任务，`taskWarnings` 列出「还有 N 个未结束的任务」，不因此拒绝确认。一至五年级的说明写明原班归档后学生仍可完成；六年级的说明写明毕业停用后不能再完成。确认不会修改 `task_students` 或 `answer_records`。
+
+会话：须有效登录，并按对象范围检查权限。
+
+参数：无。请求体：无。
+
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 200 | 升年级预览 | `sourceYear`、`targetYear`、`previewToken`、`nothingChanged`、`ambiguous`、`note`、`promotions`、`graduations`、`exceptions`、`blocking`、`blockingReasons`、`taskWarnings`、`summary`、`confirmAllowed`、`confirmBlockReason`。 |
+
+`promotions` 每行含原班、在籍人数、将升入人数、目标班名称，以及 `targetAction`：`create` 新建、`reuse` 沿用、`blocked` 目标已归档。`graduations` 含在籍人数和将停用账号数。`summary` 含 `promotedClasses`、`graduatedClasses`、`createdClasses`、`reusedClasses`、`archivedClasses`、`movingStudents`、`membershipsEnded`、`accountsDisabled`、`skipped`。
+
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`。
+
+声明的错误HTTP状态：400、401、403、404、409、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A84
+
+**以空请求体预览全校升年级与毕业**　`POST /api/v1/teacher/classes/rollover/preview`
+
+与 A83 返回同一份预览，不写入。请求体必须是空对象。
+
+会话：须有效登录，并按对象范围检查权限。
+
+参数：无。
+
+请求头：`X-CSRF-Token` 必填；`Origin` 按会话规则；`Referer` 按会话规则。
+
+请求体（application/json）：空对象，不接受额外字段。
+
+成功返回与 A83 相同。
+
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`UPDATE_CONFLICT`、`STATE_CONFLICT`、`DUPLICATE_CLASS`、`MEMBERSHIP_CONFLICT`。
+
+声明的错误HTTP状态：400、401、403、404、409、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A85
+
+**确认执行升年级与毕业**　`POST /api/v1/teacher/classes/rollover`
+
+仅管理员。请求体只含 A83 返回的 `previewToken`。服务器按 Asia/Shanghai 判断：不在 7 月 1 日至 9 月 30 日返回 `ROLLOVER_OUTSIDE_WINDOW`；来源学年 `YYYY-(YYYY+1)` 只有在当前公历年等于 `YYYY+1` 时才能确认，否则返回 `ROLLOVER_YEAR_MISMATCH`。两种情况都不写入。服务端重新计算计划，令牌不一致时返回 `UPDATE_CONFLICT`，字段说明为「预览之后数据已变化，请重新预览。」来源学年已有未撤回的升年级，或存在不能安全处理的学生和目标班时，返回 `STATE_CONFLICT` 且不写入。成功时在一个事务内结束原在班关系、建立新关系或停用毕业账号、归档原班，并写一条 `class.rollover`。新建班级沿用原班有无「班」字。升入的学生账号、登录名和密码不变。新班不复制任教。历史任务仍挂在原班。撤回不受这个日期窗口限制。
+
+会话：须有效登录，并按对象范围检查权限。
+
+参数：无。
+
+请求头：`X-CSRF-Token` 必填；`Origin` 按会话规则；`Referer` 按会话规则。
+
+请求体（application/json）：
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `previewToken` | string | 是 | 64 位小写十六进制，必须等于刚才的预览令牌 |
+
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 200 | 升年级结果 | `operationId`、`sourceYear`、`targetYear`、`summary`，`nothingChanged` 为 `false`。 |
+
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`UPDATE_CONFLICT`、`STATE_CONFLICT`、`ROLLOVER_OUTSIDE_WINDOW`、`ROLLOVER_YEAR_MISMATCH`、`DUPLICATE_CLASS`、`MEMBERSHIP_CONFLICT`。
+
+声明的错误HTTP状态：400、401、403、404、409、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A86
+
+**分页查询升年级操作记录**　`GET /api/v1/teacher/classes/rollover/operations`
+
+仅管理员。只列出 `class.rollover`，按时间倒序。每条含时间、操作者、学年和数量摘要、`applied` 或 `undone`，以及 `undo.allowed` 和不能撤回时的中文 `undo.reason`。完整变更明细不在此接口返回。
+
+会话：须有效登录，并按对象范围检查权限。
+
+参数：
+
+| 名称 | 位置 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- | --- |
+| `page` | query | integer | 否 | 默认 `1`；最小 `1` |
+| `pageSize` | query | integer | 否 | 默认 `20`；最小 `1`；最大 `100` |
+
+请求体：无。
+
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 200 | 升年级记录页 | `items`、`page`、`pageSize`、`total`。 |
+
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`。
+
+声明的错误HTTP状态：400、401、403、404、409、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A87
+
+**撤回一次升年级**　`POST /api/v1/teacher/classes/rollover/operations/{operationId}/undo`
+
+仅管理员，无请求体。操作超过 30 天、已经撤回、新班此后有任务或作答、或者相关班级和学生又被改过时，返回 `STATE_CONFLICT`，`fieldErrors` 给出中文原因。9 月 30 日之后仍可撤回，不另受确认窗口限制。允许时在一个事务中删除本次新建的在班关系、恢复原在班关系、恢复被本次停用的毕业账号、取消原班归档，并删除本次新建且已经清空的班级。另写一条 `class.rollover.undo`。
+
+会话：须有效登录，并按对象范围检查权限。
+
+参数：
+
+| 名称 | 位置 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- | --- |
+| `operationId` | path | [UUID](api-models.md#uuid) | 是 | `class.rollover` 记录编号。 |
+
+请求头：`X-CSRF-Token` 必填；`Origin` 按会话规则；`Referer` 按会话规则。
+
+请求体：无。
+
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 200 | 撤回结果 | `operationId`、`undoOperationId`、`sourceYear`、`targetYear`、`summary`。 |
+
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`RESOURCE_NOT_FOUND`、`UPDATE_CONFLICT`、`STATE_CONFLICT`、`DUPLICATE_CLASS`、`MEMBERSHIP_CONFLICT`。
+
+声明的错误HTTP状态：400、401、403、404、409、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
 
 ## 后续预留接口
 

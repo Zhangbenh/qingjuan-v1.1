@@ -23,8 +23,9 @@ def _safe(detail):
 
 
 def write_audit(conn, actor_id, action, target_type, target_id=None, detail=None):
-    conn.execute(
+    row = conn.execute(
         """INSERT INTO public.admin_audit_log(actor_id,action,target_type,target_id,detail)
-           VALUES (%s,%s,%s,%s,%s)""",
+           VALUES (%s,%s,%s,%s,%s) RETURNING id""",
         (actor_id, action, target_type, target_id, Jsonb(_safe(detail))),
-    )
+    ).fetchone()
+    return row["id"]

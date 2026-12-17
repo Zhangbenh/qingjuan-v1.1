@@ -32,8 +32,14 @@ async function load() {
 watch(() => [page.value, session.user?.id], load, { immediate: true });
 onUnmounted(() => { sequence++; controller?.abort(); });
 
-function detailText(detail: Record<string, unknown>) {
-  return Object.entries(detail).map(([key, value]) => `${key}: ${typeof value === "string" ? value : JSON.stringify(value)}`).join("；");
+function detailText(row: { action: string; detail: Record<string, unknown> }) {
+  if (row.action === "class.rollover" || row.action === "class.rollover.undo") {
+    const summary = row.detail.summary;
+    const counts = summary && typeof summary === "object" ? summary as Record<string, unknown> : {};
+    return `${row.detail.sourceYear ?? ""} → ${row.detail.targetYear ?? ""}，升年级 ${counts.promotedClasses ?? 0} 个班，毕业 ${counts.graduatedClasses ?? 0} 个班`;
+  }
+  const text = Object.entries(row.detail).map(([key, value]) => `${key}: ${typeof value === "string" ? value : JSON.stringify(value)}`).join("；");
+  return text.length > 180 ? `${text.slice(0, 180)}…` : text;
 }
 </script>
 
@@ -47,7 +53,7 @@ function detailText(detail: Record<string, unknown>) {
         <el-table-column prop="actorName" label="操作者" width="140" />
         <el-table-column prop="action" label="动作" min-width="180" />
         <el-table-column prop="targetType" label="对象" width="120" />
-        <el-table-column label="说明" min-width="240"><template #default="{ row }">{{ detailText(row.detail) }}</template></el-table-column>
+        <el-table-column label="说明" min-width="240"><template #default="{ row }">{{ detailText(row) }}</template></el-table-column>
       </el-table>
       <el-pagination v-if="data" class="admin-pagination" :current-page="page" :page-size="20" :total="data.total" layout="total, prev, pager, next" @current-change="(value: number) => { page = value; }" />
     </el-card>
