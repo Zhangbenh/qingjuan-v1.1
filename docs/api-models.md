@@ -1,6 +1,6 @@
 # API 字段模型 V1
 
-日期：2026-11-17。由 [OpenAPI](openapi.json) 的字段定义整理；接口使用位置见 [接口参考](api-reference.md)。保留82个操作编号，当前77项可用，图片识题A62—A66共5项已归档。历史识题模型只供追溯，见[归档说明](question-recognition-archive.md)。
+日期：2026-11-17。由 [OpenAPI](openapi.json) 的字段定义整理；接口使用位置见 [接口参考](api-reference.md)。保留87个操作编号，当前82项可用，图片识题A62—A66共5项已归档。历史识题模型只供追溯，见[归档说明](question-recognition-archive.md)。
 
 固定对象均拒绝未知字段。必填与可空分别判断：字段可以“必填且可空”。数组和嵌套对象沿引用展开；额外跨字段、权限与状态规则仍须后端执行。
 

@@ -4,6 +4,7 @@ from fastapi import APIRouter, Request
 
 from ...errors import ApiError
 from ...schemas import ClassFilters
+from .rollover import RolloverService
 from .schemas import (
     ClassCreateRequest,
     ClassStatusRequest,
@@ -11,6 +12,8 @@ from .schemas import (
     ClassUpdateRequest,
     NoFilters,
     PageFilters,
+    RolloverConfirmRequest,
+    RolloverPreviewRequest,
     StudentCreateRequest,
     StudentFilters,
     StudentJoinRequest,
@@ -35,12 +38,36 @@ def query_filters(request, model):
 def build_router(service, settings):
     router = APIRouter(prefix="/api/v1/teacher")
     students = StudentService(service.auth)
+    rollover = RolloverService(service.auth)
 
     def raw(request):
         return request.cookies.get(settings.cookie_name)
 
     def csrf(request):
         return request.headers.get("x-csrf-token")
+
+    @router.get("/classes/rollover/preview", operation_id="A83")
+    def preview_rollover(request: Request):
+        query_filters(request, NoFilters)
+        return rollover.preview(raw(request))
+
+    @router.post("/classes/rollover/preview", operation_id="A84")
+    def preview_rollover_post(request: Request, model: RolloverPreviewRequest):
+        del model
+        return rollover.preview(raw(request), csrf(request), write=True)
+
+    @router.post("/classes/rollover", operation_id="A85")
+    def confirm_rollover(request: Request, model: RolloverConfirmRequest):
+        return rollover.confirm(raw(request), csrf(request), model)
+
+    @router.get("/classes/rollover/operations", operation_id="A86")
+    def list_rollovers(request: Request):
+        return rollover.operations(raw(request), query_filters(request, PageFilters))
+
+    @router.post("/classes/rollover/operations/{operationId}/undo", operation_id="A87")
+    def undo_rollover(request: Request, operationId: UUID):
+        query_filters(request, NoFilters)
+        return rollover.undo(raw(request), csrf(request), operationId)
 
     @router.get("/classes", operation_id="A20")
     def list_classes(request: Request):

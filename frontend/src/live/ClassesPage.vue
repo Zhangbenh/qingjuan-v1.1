@@ -7,11 +7,15 @@ import { classFiltersFromQuery, classFiltersQuery, validSchoolYear } from "./cla
 import type { ClassPage } from "./types";
 import { useRosterApi } from "./roster/api";
 import CreateClassDialog from "./roster/CreateClassDialog.vue";
+import RolloverDialog from "./roster/RolloverDialog.vue";
+import RolloverHistoryDialog from "./roster/RolloverHistoryDialog.vue";
 import PageHeading from "../shared/components/PageHeading.vue";
 
 const session = useLiveSession();
 const api = useRosterApi();
 const creating = ref(false);
+const rolling = ref(false);
+const history = ref(false);
 const route = useRoute();
 const router = useRouter();
 const filters = computed(() => classFiltersFromQuery(route.query));
@@ -57,7 +61,15 @@ function sizeChange(pageSize: number) { void router.replace({ query: classFilter
 
 <template>
   <section class="classes-page">
-    <PageHeading class="classes-heading" title="班级" description="管理员维护全部班级。普通教师查看任教班级。"><template #actions><el-button v-if="session.user?.isAdmin" type="primary" @click="creating = true">新建班级</el-button></template></PageHeading>
+    <PageHeading class="classes-heading" title="班级" description="管理员维护全部班级。普通教师查看任教班级。">
+      <template #actions>
+        <template v-if="session.user?.isAdmin">
+          <el-button @click="history = true">操作记录</el-button>
+          <el-button type="primary" @click="rolling = true">升年级</el-button>
+          <el-button type="primary" @click="creating = true">新建班级</el-button>
+        </template>
+      </template>
+    </PageHeading>
     <el-card shadow="never" class="classes-panel">
       <form @submit.prevent="search" class="class-filters" aria-label="筛选班级">
         <el-input v-model="form.keyword" aria-label="班级关键词" placeholder="班级关键词" :maxlength="100" clearable />
@@ -83,6 +95,8 @@ function sizeChange(pageSize: number) { void router.replace({ query: classFilter
     </el-card>
   </section>
   <CreateClassDialog v-model="creating" @saved="load" />
+  <RolloverDialog v-model="rolling" @done="load" />
+  <RolloverHistoryDialog v-model="history" @done="load" />
 </template>
 
 <style scoped>

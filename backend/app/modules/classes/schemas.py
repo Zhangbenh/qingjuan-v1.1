@@ -119,6 +119,14 @@ class StudentPasswordResetRequest(Body):
     newPassword: str = Field(min_length=15, max_length=128, repr=False)
 
 
+class RolloverPreviewRequest(Body):
+    """POST preview accepts an empty object and does not write."""
+
+
+class RolloverConfirmRequest(Body):
+    previewToken: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
 class NoFilters(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
