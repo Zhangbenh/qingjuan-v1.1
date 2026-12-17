@@ -10,6 +10,7 @@ import CreateClassDialog from "./roster/CreateClassDialog.vue";
 import RolloverDialog from "./roster/RolloverDialog.vue";
 import RolloverHistoryDialog from "./roster/RolloverHistoryDialog.vue";
 import PageHeading from "../shared/components/PageHeading.vue";
+import { rolloverQueryRequestsOpen } from "./roster/reminder";
 
 const session = useLiveSession();
 const api = useRosterApi();
@@ -45,6 +46,13 @@ async function load() {
   } finally { if (ticket === sequence) loading.value = false; }
 }
 watch(() => [route.fullPath, session.user?.id, session.scopeEpoch], load, { immediate: true });
+watch(() => [route.query.openRollover, session.user?.id, session.user?.isAdmin], () => {
+  if (!rolloverQueryRequestsOpen(route.query.openRollover) || session.user?.isAdmin !== true) return;
+  rolling.value = true;
+  const query = { ...route.query };
+  delete query.openRollover;
+  void router.replace({ path: route.path, query });
+}, { immediate: true });
 onUnmounted(() => { sequence++; controller?.abort(); });
 async function search() {
   filterError.value = "";

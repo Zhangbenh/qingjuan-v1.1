@@ -11,7 +11,7 @@ from psycopg.types.json import Jsonb
 
 from app.modules.classes import rollover as rollover_module
 
-from .roster_support import create_class, request_write, snapshot_rows, student_payload
+from .roster_support import create_class, read_ok, request_write, snapshot_rows, student_payload
 from .test_foundation_api import API, COOKIE, assert_error, bootstrap, headers, login, use_cookie
 
 YEAR = "2031-2032"
@@ -897,3 +897,160 @@ def test_undo_is_allowed_outside_the_confirm_window(client, database, monkeypatc
     assert class_row(database, classes["501"]["id"])["status"] == "active"
     assert user_row(database, students["a"]["id"])["status"] == "active"
     assert user_row(database, students["g1"]["id"])["status"] == "active"
+
+
+def reminder(client):
+    return read_ok(client, "/teacher/classes/rollover/reminder", "RolloverReminder")
+
+
+def audit_total(database):
+    return snapshot_rows(database, "SELECT count(*) AS total FROM public.admin_audit_log")[0][
+        "total"
+    ]
+
+
+def test_reminder_is_due_until_this_summers_rollover_and_returns_after_undo(client, database):
+    open_school(client)
+    before = audit_total(database)
+    due = reminder(client)
+    assert audit_total(database) == before
+    assert due == {
+        "reminderDue": True,
+        "reason": "not_done",
+        "text": "今年还没有升年级，建议尽快处理",
+        "sourceYear": YEAR,
+        "targetYear": NEXT,
+        "deadline": "9 月 30 日",
+    }
+    seen = preview(client)
+    assert seen["confirmAllowed"] is True
+    assert seen["sourceYear"] == due["sourceYear"]
+    assert seen["targetYear"] == due["targetYear"]
+    _, result = run_rollover(client)
+    done = reminder(client)
+    assert done["reminderDue"] is False
+    assert done["reason"] == "already_done"
+    assert done["text"] is None
+    assert done["sourceYear"] == YEAR and done["targetYear"] == NEXT
+    assert preview(client)["confirmAllowed"] is False
+    restored = undo(client, result["operationId"])
+    assert restored.status_code == 200, restored.text
+    again = reminder(client)
+    assert again["reminderDue"] is True
+    assert again["reason"] == "not_done"
+    assert again["text"] == "今年还没有升年级，建议尽快处理"
+    reopened = preview(client)
+    assert reopened["confirmAllowed"] is True
+    assert reopened["sourceYear"] == again["sourceYear"]
+    assert reopened["targetYear"] == again["targetYear"]
+
+
+def test_reminder_ignores_another_years_rollover(client, database):
+    state = login(client)
+    with database.connect() as connection:
+        connection.execute(
+            """INSERT INTO public.admin_audit_log(actor_id,action,target_type,detail)
+               VALUES (%s,'class.rollover','rollover',%s)""",
+            (
+                state["user"]["id"],
+                Jsonb({"sourceYear": "2030-2031", "targetYear": "2031-2032"}),
+            ),
+        )
+    assert reminder(client)["reminderDue"] is True
+    with database.connect() as connection:
+        connection.execute(
+            """INSERT INTO public.admin_audit_log(actor_id,action,target_type,detail)
+               VALUES (%s,'class.rollover','rollover',%s)""",
+            (
+                state["user"]["id"],
+                Jsonb({"sourceYear": YEAR, "targetYear": "2033-2034"}),
+            ),
+        )
+    assert reminder(client)["reminderDue"] is True
+    with database.connect() as connection:
+        matched = connection.execute(
+            """INSERT INTO public.admin_audit_log(actor_id,action,target_type,detail)
+               VALUES (%s,'class.rollover','rollover',%s) RETURNING id::text AS id""",
+            (
+                state["user"]["id"],
+                Jsonb({"sourceYear": YEAR, "targetYear": NEXT}),
+            ),
+        ).fetchone()
+    done = reminder(client)
+    assert done["reminderDue"] is False and done["reason"] == "already_done"
+    with database.connect() as connection:
+        connection.execute(
+            """INSERT INTO public.admin_audit_log(actor_id,action,target_type,detail)
+               VALUES (%s,'class.rollover.undo','rollover',%s)""",
+            (
+                state["user"]["id"],
+                Jsonb({"operationId": matched["id"], "sourceYear": YEAR, "targetYear": NEXT}),
+            ),
+        )
+    assert reminder(client)["reminderDue"] is True
+
+
+@pytest.mark.parametrize(
+    ("moment", "due", "reason", "source"),
+    [
+        (datetime(2032, 6, 30, 23, 59, tzinfo=SHANGHAI), False, "outside_window", YEAR),
+        (datetime(2032, 7, 1, 0, 0, tzinfo=SHANGHAI), True, "not_done", YEAR),
+        (datetime(2032, 9, 30, 23, 59, tzinfo=SHANGHAI), True, "not_done", YEAR),
+        (datetime(2032, 10, 1, 0, 0, tzinfo=SHANGHAI), False, "outside_window", YEAR),
+        (datetime(2032, 6, 30, 15, 59, tzinfo=ZoneInfo("UTC")), False, "outside_window", YEAR),
+        (datetime(2032, 6, 30, 16, 0, tzinfo=ZoneInfo("UTC")), True, "not_done", YEAR),
+        (datetime(2032, 9, 30, 16, 0, tzinfo=ZoneInfo("UTC")), False, "outside_window", YEAR),
+        (datetime(2026, 12, 17, 8, 0, tzinfo=SHANGHAI), False, "outside_window", "2025-2026"),
+        (datetime(2027, 7, 15, 9, 0, tzinfo=SHANGHAI), True, "not_done", "2026-2027"),
+    ],
+)
+def test_reminder_uses_the_confirm_window_and_calendar_year(
+    client, monkeypatch, moment, due, reason, source
+):
+    login(client)
+    freeze_rollover(monkeypatch, moment)
+    body = reminder(client)
+    assert body["reminderDue"] is due
+    assert body["reason"] == reason
+    assert body["sourceYear"] == source
+    target_start = int(source[:4]) + 1
+    assert body["targetYear"] == f"{target_start}-{target_start + 1}"
+    assert body["deadline"] == "9 月 30 日"
+    if due:
+        assert body["text"] == "今年还没有升年级，建议尽快处理"
+    else:
+        assert body["text"] is None
+
+
+def test_reminder_window_agrees_with_confirm(client, monkeypatch):
+    open_school(client)
+    for moment, allowed in (
+        (datetime(2032, 6, 30, 23, 59, tzinfo=SHANGHAI), False),
+        (datetime(2032, 7, 1, 0, 0, tzinfo=SHANGHAI), True),
+        (datetime(2032, 9, 30, 23, 59, tzinfo=SHANGHAI), True),
+        (datetime(2032, 10, 1, 0, 0, tzinfo=SHANGHAI), False),
+    ):
+        freeze_rollover(monkeypatch, moment)
+        body = reminder(client)
+        seen = preview(client)
+        assert body["reminderDue"] is allowed
+        assert seen["confirmAllowed"] is allowed
+        assert seen["sourceYear"] == body["sourceYear"] == YEAR
+        assert seen["targetYear"] == body["targetYear"] == NEXT
+
+
+def test_non_admin_cannot_read_the_rollover_reminder(client):
+    teacher = login(client, "fixture.teacher.b")
+    assert "reminderDue" not in teacher and "reminderDue" not in teacher["user"]
+    hidden = client.get(API + "/teacher/classes/rollover/reminder")
+    assert_error(hidden, 403, "FORBIDDEN")
+    assert "reminderDue" not in hidden.text
+    client.cookies.clear()
+    student = login(client, "fixture.student")
+    assert "reminderDue" not in student["user"]
+    forbidden = client.get(API + "/teacher/classes/rollover/reminder")
+    assert_error(forbidden, 403, "FORBIDDEN")
+    assert "reminderDue" not in forbidden.text
+    client.cookies.clear()
+    bootstrap(client)
+    assert_error(client.get(API + "/teacher/classes/rollover/reminder"), 401, "SESSION_REQUIRED")

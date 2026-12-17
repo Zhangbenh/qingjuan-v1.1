@@ -1,6 +1,6 @@
 # 青卷 API 请求与返回字段参考 V1
 
-日期：2026-11-17。保留**87个操作编号**，其中**82项当前可用**，**图片识题A62—A66共5项已归档**；另有班级与年级2个学情接口预留。A82返回固定学科列表。A83—A87为管理员升年级、毕业与撤回。归档接口当前只返回统一不可用错误，原请求模型用于追溯，见[归档说明](question-recognition-archive.md)。
+日期：2026-11-17。保留**88个操作编号**，其中**83项当前可用**，**图片识题A62—A66共5项已归档**；另有班级与年级2个学情接口预留。A82返回固定学科列表。A83—A87为管理员升年级、毕业与撤回。A88只读返回本夏季升年级提醒。归档接口当前只返回统一不可用错误，原请求模型用于追溯，见[归档说明](question-recognition-archive.md)。
 
 - [接口清单与业务规则](api-contract.md)
 - [全部字段模型](api-models.md)
@@ -119,6 +119,7 @@
 | [A85](#a85) | POST | `/teacher/classes/rollover` | 确认执行升年级与毕业 |
 | [A86](#a86) | GET | `/teacher/classes/rollover/operations` | 分页查询升年级操作记录 |
 | [A87](#a87) | POST | `/teacher/classes/rollover/operations/{operationId}/undo` | 撤回一次升年级 |
+| [A88](#a88) | GET | `/teacher/classes/rollover/reminder` | 查询本夏季是否提醒管理员升年级 |
 
 ## A01
 
@@ -2719,6 +2720,26 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 | 200 | 撤回结果 | `operationId`、`undoOperationId`、`sourceYear`、`targetYear`、`summary`。 |
 
 本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`RESOURCE_NOT_FOUND`、`UPDATE_CONFLICT`、`STATE_CONFLICT`、`DUPLICATE_CLASS`、`MEMBERSHIP_CONFLICT`。
+
+声明的错误HTTP状态：400、401、403、404、409、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A88
+
+**查询本夏季是否提醒管理员升年级**　`GET /api/v1/teacher/classes/rollover/reminder`
+
+仅管理员。只读，不写班级、名单或 `admin_audit_log`，不新增表。服务器按 Asia/Shanghai 的 `rollover_now` 判断，与确认使用同一套窗口和学年：当前公历年 Y 的来源学年是 (Y-1)-Y，目标学年是 Y-(Y+1)。日期在 7 月 1 日至 9 月 30 日，且没有一条 `class.rollover` 对应该学年对、又尚未被 `class.rollover.undo` 抵消时，`reminderDue` 为 true，`reason` 为 `not_done`，`text` 为「今年还没有升年级，建议尽快处理」。窗口外 `reason` 为 `outside_window`。已有未撤回记录时 `reason` 为 `already_done`。这两种情况下 `reminderDue` 为 false，`text` 为 null。`deadline` 固定为「9 月 30 日」。普通教师和学生返回 `FORBIDDEN`，响应里不给出提醒字段。
+
+会话：须有效登录，并按对象范围检查权限。
+
+参数：无。请求体：无。
+
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 200 | [RolloverReminder](openapi.json) | `reminderDue`、`reason`、`text`、`sourceYear`、`targetYear`、`deadline`。 |
+
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`。
 
 声明的错误HTTP状态：400、401、403、404、409、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
 
