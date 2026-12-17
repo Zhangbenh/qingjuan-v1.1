@@ -52,7 +52,7 @@ function detailText(row: { action: string; detail: Record<string, unknown> }) {
         <el-table-column label="时间" min-width="180"><template #default="{ row }">{{ row.createdAt }}</template></el-table-column>
         <el-table-column prop="actorName" label="操作者" width="140" />
         <el-table-column prop="action" label="动作" min-width="180" />
-        <el-table-column prop="targetType" label="对象" width="120" />
+        <el-table-column prop="targetType" label="对象" width="120" class-name="qj-col-extra" label-class-name="qj-col-extra" />
         <el-table-column label="说明" min-width="240"><template #default="{ row }">{{ detailText(row) }}</template></el-table-column>
       </el-table>
       <el-pagination v-if="data" class="admin-pagination" :current-page="page" :page-size="20" :total="data.total" layout="total, prev, pager, next" @current-change="(value: number) => { page = value; }" />

@@ -93,9 +93,9 @@ function sizeChange(pageSize: number) { void router.replace({ query: classFilter
         <el-table-column prop="name" label="班级" min-width="170" />
         <el-table-column prop="schoolYear" label="学年" width="130" />
         <el-table-column label="年级" width="80"><template #default="{ row }">{{ row.gradeLevel }}年级</template></el-table-column>
-        <el-table-column label="我的关系" width="110"><template #default="{ row }">{{ row.allowedActions.includes('manageRoster') ? '管理员' : '任课教师' }}</template></el-table-column>
+        <el-table-column label="我的关系" width="110" class-name="qj-col-extra" label-class-name="qj-col-extra"><template #default="{ row }">{{ row.allowedActions.includes('manageRoster') ? '管理员' : '任课教师' }}</template></el-table-column>
         <el-table-column prop="studentCount" label="在籍人数" width="100" />
-        <el-table-column prop="eligibleStudentCount" label="可发布人数" width="110" />
+        <el-table-column prop="eligibleStudentCount" label="可发布人数" width="110" class-name="qj-col-extra" label-class-name="qj-col-extra" />
         <el-table-column label="状态" width="100"><template #default="{ row }"><el-tag :type="row.status === 'active' ? 'success' : 'info'">{{ row.status === 'active' ? '在用' : '已归档' }}</el-tag></template></el-table-column>
         <el-table-column label="操作" width="100"><template #default="{ row }"><el-button link type="primary" @click="router.push(`/live/teacher/classes/${row.id}`)">进入班级</el-button></template></el-table-column>
       </el-table>
