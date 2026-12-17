@@ -43,4 +43,8 @@ const sections = [
 .learning-navigation a.selected { border-bottom-color: #0f766e; color: #0f766e; font-weight: 600; }
 .learning-navigation a:focus-visible { outline: 2px solid #0f766e; outline-offset: -2px; }
 .pending-label { color: #667876; font-size: 11px; font-weight: 400; }
+@media (max-width: 1023px) {
+  .learning-navigation { max-width: 100%; min-width: 0; overflow-x: auto; }
+  .learning-navigation a { min-height: 44px; align-items: center; }
+}
 </style>

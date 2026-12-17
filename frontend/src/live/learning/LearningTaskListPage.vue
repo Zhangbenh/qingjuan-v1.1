@@ -76,7 +76,7 @@ const refreshTitle = computed(() => f.data.value ? `列表更新于 ${formatBeij
             <span class="task-progress">已交 {{ row.progress.submitted }}/{{ row.progress.expected }} · 已阅 {{ row.progress.graded }}/{{ row.progress.submitted }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="发布时间（北京）" width="145">
+        <el-table-column label="发布时间（北京）" width="145" class-name="qj-col-extra" label-class-name="qj-col-extra">
           <template #default="{ row }">
             <time :datetime="row.publishedAt" :title="formatBeijing(row.publishedAt)">{{ formatBeijing(row.publishedAt).slice(0, 16) }}</time>
           </template>
