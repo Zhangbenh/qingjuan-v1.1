@@ -1,0 +1,137 @@
+/* Teacher/admin compact shell. Every rule is inside a max-width query so
+   desktop (>=1024px) is unchanged. body.qj-compact is set only for login and
+   teacher/admin routes, never for student pages. */
+
+@media (max-width: 1023px) {
+  body.qj-compact {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  body.qj-nav-open {
+    overflow: hidden;
+  }
+
+  body.qj-compact .el-overlay-dialog {
+    overflow: hidden;
+  }
+
+  body.qj-compact .el-dialog {
+    --el-dialog-margin-top: 0px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100%;
+    max-height: 100%;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  body.qj-compact .el-dialog__header,
+  body.qj-compact .el-dialog__footer {
+    flex-shrink: 0;
+  }
+
+  body.qj-compact .el-dialog__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    max-height: none !important;
+    overflow: auto !important;
+  }
+
+  body.qj-compact .el-dialog__footer {
+    position: sticky;
+    bottom: 0;
+    background: #fff;
+    z-index: 2;
+    flex-wrap: wrap;
+  }
+
+  body.qj-compact .el-drawer {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  body.qj-compact .el-drawer__body {
+    min-width: 0;
+    overflow: auto;
+  }
+
+  body.qj-compact .el-message-box {
+    width: calc(100vw - 16px) !important;
+    max-width: calc(100vw - 16px) !important;
+  }
+
+  body.qj-compact .el-dialog__footer .el-button,
+  body.qj-compact .el-message-box__btns .el-button,
+  body.qj-compact .el-drawer__footer .el-button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  body.qj-compact .el-drawer__close-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  body.qj-compact .el-dialog {
+    --el-dialog-margin-top: 24px !important;
+    width: min(var(--el-dialog-width, 50%), 92vw) !important;
+    max-width: 92vw !important;
+    max-height: calc(100dvh - 48px);
+    margin-bottom: 24px !important;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  body.qj-compact .el-dialog__header,
+  body.qj-compact .el-dialog__footer {
+    flex-shrink: 0;
+  }
+
+  body.qj-compact .el-dialog__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    overflow: auto;
+  }
+
+  body.qj-compact .el-dialog__footer {
+    flex-wrap: wrap;
+    background: #fff;
+  }
+
+  body.qj-compact .el-drawer {
+    max-width: 90vw !important;
+  }
+
+  body.qj-compact .el-drawer__body {
+    min-width: 0;
+    overflow: auto;
+  }
+
+  body.qj-compact .el-message-box {
+    max-width: min(420px, 92vw) !important;
+  }
+
+  body.qj-compact .el-dialog__footer .el-button,
+  body.qj-compact .el-message-box__btns .el-button,
+  body.qj-compact .el-drawer__footer .el-button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  body.qj-compact .el-drawer__close-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
