@@ -94,5 +94,7 @@ describe("紧凑样式全部锁在桌面以下", () => {
     expect(css).toContain("92vw");
     expect(css).toContain("90vw");
     expect(css).toContain("min-height: 44px");
+    expect(css).toContain("background: #fff !important");
+    expect(css).toContain("animation: none");
   });
 });
