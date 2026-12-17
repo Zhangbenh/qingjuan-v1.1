@@ -25,11 +25,32 @@ UNDO_LIMIT = timedelta(days=30)
 TASK_BLOCK = "新班已有任务，无法一键撤回，请联系管理员用备份恢复"
 SHANGHAI = ZoneInfo("Asia/Shanghai")
 WINDOW_MESSAGE = "升年级只能在每年 7 月 1 日至 9 月 30 日确认。"
+REMINDER_TEXT = "今年还没有升年级，建议尽快处理"
+REMINDER_DEADLINE = "9 月 30 日"
 
 
 def rollover_now():
     """Server clock in Asia/Shanghai. Tests replace this function."""
     return datetime.now(SHANGHAI)
+
+
+def shanghai_now(moment=None):
+    return (moment or rollover_now()).astimezone(SHANGHAI)
+
+
+def window_contains(now):
+    """1 July through 30 September inclusive, on an Asia/Shanghai clock."""
+    return (7, 1) <= (now.month, now.day) <= (9, 30)
+
+
+def calendar_years(now):
+    """Source and target years confirm would accept for this Shanghai calendar year.
+
+    Year Y can only confirm (Y-1)-Y into Y-(Y+1). The reminder uses the same pair.
+    """
+    source = f"{now.year - 1}-{now.year}"
+    target = f"{now.year}-{now.year + 1}"
+    return source, target
 
 
 def _canonical_name(grade, class_number):
@@ -58,9 +79,10 @@ def confirm_refusal(source_year, moment=None):
     The calendar window is 1 July through 30 September inclusive. The source
     year YYYY-(YYYY+1) is allowed only when the Shanghai calendar year is YYYY+1.
     """
-    now = (moment or rollover_now()).astimezone(SHANGHAI)
-    if (now.month, now.day) < (7, 1) or (now.month, now.day) > (9, 30):
+    now = shanghai_now(moment)
+    if not window_contains(now):
         return "ROLLOVER_OUTSIDE_WINDOW", WINDOW_MESSAGE
+    expected, target = calendar_years(now)
     start = None
     nxt = None
     if source_year and len(source_year) >= 9 and source_year[4] == "-":
@@ -71,8 +93,6 @@ def confirm_refusal(source_year, moment=None):
             start = None
             nxt = None
     if start is None or nxt is None or now.year != start + 1:
-        expected = f"{now.year - 1}-{now.year}"
-        target = f"{now.year}-{now.year + 1}"
         message = f"当前是{now.year}年，只能把刚结束的学年 {expected} 升到 {target}。"
         if source_year:
             message += f"来源学年 {source_year} 不符合。"
@@ -124,12 +144,18 @@ def _source_years(conn):
     ).fetchall()
 
 
-def _applied_operation(conn, source_year):
+def _effective_operation(conn, source_year, target_year=None):
+    """Latest class.rollover for this source year that has not been undone.
+
+    target_year narrows the match to one source→target pair. Confirm still
+    treats any effective rollover of the source year as already applied.
+    """
     row = conn.execute(
         """
         SELECT l.id::text AS id
         FROM public.admin_audit_log l
         WHERE l.action=%s AND l.detail->>'sourceYear'=%s
+          AND (%s::text IS NULL OR l.detail->>'targetYear'=%s)
           AND NOT EXISTS (
             SELECT 1 FROM public.admin_audit_log u
             WHERE u.action=%s AND u.detail->>'operationId'=l.id::text
@@ -137,9 +163,36 @@ def _applied_operation(conn, source_year):
         ORDER BY l.created_at DESC, l.id DESC
         LIMIT 1
         """,
-        (ACTION, source_year, UNDO_ACTION),
+        (ACTION, source_year, target_year, target_year, UNDO_ACTION),
     ).fetchone()
     return None if row is None else row["id"]
+
+
+def _applied_operation(conn, source_year):
+    return _effective_operation(conn, source_year)
+
+
+def reminder_payload(conn):
+    """Read-only. Due only inside the confirm window, and only if this summer's pair is not applied."""
+    now = shanghai_now()
+    source, target = calendar_years(now)
+    payload = {
+        "reminderDue": False,
+        "reason": "outside_window",
+        "text": None,
+        "sourceYear": source,
+        "targetYear": target,
+        "deadline": REMINDER_DEADLINE,
+    }
+    if not window_contains(now):
+        return payload
+    if _effective_operation(conn, source, target):
+        payload["reason"] = "already_done"
+        return payload
+    payload["reminderDue"] = True
+    payload["reason"] = "not_done"
+    payload["text"] = REMINDER_TEXT
+    return payload
 
 
 def _load_classes(conn, year):
@@ -1025,6 +1078,10 @@ def _operation_item(conn, row, undone_ids):
 class RolloverService:
     def __init__(self, auth):
         self.auth = auth
+
+    def reminder(self, raw):
+        with self.auth.authorized(raw, teacher=True, admin=True) as (conn, _, _):
+            return reminder_payload(conn)
 
     def preview(self, raw, csrf=None, *, write=False):
         kwargs = {"teacher": True, "admin": True}

@@ -3,7 +3,7 @@
   "info": {
     "title": "青卷 API 契约",
     "version": "1.0.0",
-    "description": "保留A01—A87共87个操作编号，其中82项可用。图片识题A62—A66共5项已归档并返回503 RECOGNITION_ARCHIVED。A77—A81为管理员账号与操作记录。A82返回固定学科列表。A83—A87为管理员升年级、毕业与撤回。题库对全校教师可读，写操作仅管理员。班级与年级学情2项另行预留。"
+    "description": "保留A01—A88共88个操作编号，其中83项可用。图片识题A62—A66共5项已归档并返回503 RECOGNITION_ARCHIVED。A77—A81为管理员账号与操作记录。A82返回固定学科列表。A83—A87为管理员升年级、毕业与撤回。A88只读返回本夏季升年级提醒。题库对全校教师可读，写操作仅管理员。班级与年级学情2项另行预留。"
   },
   "servers": [
     {
@@ -1513,6 +1513,39 @@
           "503": { "$ref": "#/components/responses/CommonError503" }
         },
         "x-error-codes": ["SESSION_EXPIRED", "SESSION_REQUIRED", "SESSION_REVOKED", "ACCOUNT_DISABLED", "CSRF_INVALID", "ORIGIN_NOT_ALLOWED", "FORBIDDEN", "VALIDATION_ERROR", "UPDATE_CONFLICT", "STATE_CONFLICT", "DUPLICATE_CLASS", "MEMBERSHIP_CONFLICT", "PAYLOAD_TOO_LARGE", "UNSUPPORTED_MEDIA_TYPE", "INTERNAL_ERROR", "DEPENDENCY_UNAVAILABLE"]
+      }
+    },
+    "/teacher/classes/rollover/reminder": {
+      "get": {
+        "operationId": "A88",
+        "summary": "查询本夏季是否提醒管理员升年级",
+        "description": "仅管理员，只读，不写班级、名单或审计。上海时区日期在 7 月 1 日至 9 月 30 日，且 admin_audit_log 中没有本季来源学年到目标学年、尚未被 class.rollover.undo 抵消的 class.rollover 时，reminderDue 为 true，text 为「今年还没有升年级，建议尽快处理」。来源学年与确认窗口使用同一套规则：当前公历年 Y 的来源学年是 (Y-1)-Y，目标学年是 Y-(Y+1)。窗口外 reason 为 outside_window；已有未撤回记录时 reason 为 already_done，text 为 null。普通教师和学生返回 FORBIDDEN。",
+        "tags": ["班级"],
+        "responses": {
+          "200": {
+            "description": "成功，直接返回所述对象。",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RolloverReminder" }
+              }
+            },
+            "headers": {
+              "Cache-Control": { "schema": { "type": "string" }, "description": "no-store。" },
+              "X-Trace-Id": { "schema": { "$ref": "#/components/schemas/UUID" }, "description": "服务器请求追踪编号。" }
+            }
+          },
+          "400": { "$ref": "#/components/responses/CommonError400" },
+          "401": { "$ref": "#/components/responses/CommonError401" },
+          "403": { "$ref": "#/components/responses/CommonError403" },
+          "404": { "$ref": "#/components/responses/CommonError404" },
+          "409": { "$ref": "#/components/responses/CommonError409" },
+          "413": { "$ref": "#/components/responses/CommonError413" },
+          "415": { "$ref": "#/components/responses/CommonError415" },
+          "422": { "$ref": "#/components/responses/CommonError422" },
+          "500": { "$ref": "#/components/responses/CommonError500" },
+          "503": { "$ref": "#/components/responses/CommonError503" }
+        },
+        "x-error-codes": ["SESSION_EXPIRED", "SESSION_REQUIRED", "SESSION_REVOKED", "ACCOUNT_DISABLED", "FORBIDDEN", "VALIDATION_ERROR", "INTERNAL_ERROR", "DEPENDENCY_UNAVAILABLE"]
       }
     },
     "/teacher/classes/rollover": {
@@ -22599,6 +22632,20 @@
           "summary": { "$ref": "#/components/schemas/RolloverSummary" }
         },
         "required": ["operationId", "undoOperationId", "sourceYear", "targetYear", "summary"]
+      },
+      "RolloverReminder": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "本夏季升年级提醒。reminderDue 为 true 时 reason 为 not_done 且 text 为固定中文提示；否则 text 为 null，reason 为 already_done 或 outside_window。",
+        "properties": {
+          "reminderDue": { "type": "boolean" },
+          "reason": { "type": "string", "enum": ["not_done", "already_done", "outside_window"] },
+          "text": { "type": ["string", "null"] },
+          "sourceYear": { "type": "string" },
+          "targetYear": { "type": "string" },
+          "deadline": { "type": "string", "const": "9 月 30 日" }
+        },
+        "required": ["reminderDue", "reason", "text", "sourceYear", "targetYear", "deadline"]
       }
     }
   },
@@ -22924,10 +22971,10 @@
   "x-implementation-prerequisites": [
     "002已建立auth.sessions技术会话表并赋予应用最小会话权限，应用不读取infra迁移记录。",
     "002已保证updated_at严格递增，相关服务在同一事务维护子项变化对应的父记录更新时间及旧令牌比较。",
-    "当前82项业务操作执行适用的身份、对象权限、CSRF、状态和事务规则。A62—A66已归档并返回不可用错误。A82只读返回固定学科列表。A83—A87为管理员升年级。"
+    "当前83项业务操作执行适用的身份、对象权限、CSRF、状态和事务规则。A62—A66已归档并返回不可用错误。A82只读返回固定学科列表。A83—A87为管理员升年级。A88只读返回本夏季升年级提醒。"
   ],
   "x-runtime-inventory": {
-    "available": 82,
+    "available": 83,
     "archivedOperationIds": [
       "A62",
       "A63",

@@ -46,6 +46,11 @@ def build_router(service, settings):
     def csrf(request):
         return request.headers.get("x-csrf-token")
 
+    @router.get("/classes/rollover/reminder", operation_id="A88")
+    def rollover_reminder(request: Request):
+        query_filters(request, NoFilters)
+        return rollover.reminder(raw(request))
+
     @router.get("/classes/rollover/preview", operation_id="A83")
     def preview_rollover(request: Request):
         query_filters(request, NoFilters)

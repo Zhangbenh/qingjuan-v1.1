@@ -23,7 +23,8 @@ const saving = ref(false);
 const error = ref("");
 let sequence = 0;
 
-watch(() => props.modelValue, (open) => { if (open) void load(); else sequence++; });
+// immediate: a dialog that mounts already open still loads the preview.
+watch(() => props.modelValue, (open) => { if (open) void load(); else sequence++; }, { immediate: true });
 
 async function load() {
   const ticket = ++sequence;

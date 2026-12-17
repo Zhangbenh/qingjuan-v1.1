@@ -15,6 +15,7 @@ import { activeTeacherNavigation } from "./layout/navigation";
 import { canRenderLiveWorkspace } from "./layout/workspace";
 import { liveHome } from "./home";
 import { businessLoginReturn, liveLoginDestination, liveLoginRedirect } from "./login-return";
+import RolloverReminderNotice from "./roster/RolloverReminderNotice.vue";
 
 const session = useLiveSession();
 const route = useRoute();
@@ -112,6 +113,7 @@ async function logout() {
         </div>
       </header>
       <main class="live-main">
+        <RolloverReminderNotice v-if="teacherSpace && session.user?.isAdmin === true" />
         <el-alert v-if="actionError" :title="actionError" type="error" :closable="false" class="live-alert" />
         <router-view v-slot="{ Component }"><component v-if="renderWorkspace" :is="Component" :key="`${route.meta.liveWorkspace || route.path}:${session.workspaceEpoch}`" v-show="route.meta.livePublic || (!session.checking && !session.error)" /></router-view>
         <div v-if="!route.meta.livePublic && (session.checking || session.error)" class="verification-cover" role="status">

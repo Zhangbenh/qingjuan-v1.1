@@ -172,6 +172,7 @@ POLICIES = (
     ),
     policy("A21", "GET", "/teacher/classes/{classId}"),
     policy("A22", "POST", "/teacher/classes", body=True),
+    policy("A88", "GET", "/teacher/classes/rollover/reminder"),
     policy("A83", "GET", "/teacher/classes/rollover/preview"),
     policy("A84", "POST", "/teacher/classes/rollover/preview", body=True),
     policy("A85", "POST", "/teacher/classes/rollover", body=True),
