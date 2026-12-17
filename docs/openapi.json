@@ -1446,7 +1446,7 @@
       "get": {
         "operationId": "A83",
         "summary": "预览全校升年级与毕业",
-        "description": "仅管理员。不选择班级，由服务端确定仍有在籍学生的最晚学年，预览一至五年级升入下一学年、六年级毕业。本接口不写入。预览说明会写明尚未写入任何数据。来源班仍有未结束且未交齐的任务时，taskWarnings 列出这些任务，不阻断确认；六年级会说明停用后不能再完成。",
+        "description": "仅管理员。不选择班级，由服务端确定仍有在籍学生的最晚学年，预览一至五年级升入下一学年、六年级毕业。班名去掉首尾空白后，接受「年级×100+班号」或同一数字加「班」。本接口全年可调用且不写入。confirmAllowed 为 false 时 confirmBlockReason 说明当前不能确认：上海时区不在 7 月 1 日至 9 月 30 日，或来源学年不是刚结束的学年。预览说明会写明尚未写入任何数据。来源班仍有未结束且未交齐的任务时，taskWarnings 列出这些任务，不阻断确认；六年级会说明停用后不能再完成。",
         "tags": ["班级"],
         "responses": {
           "200": {
@@ -1519,7 +1519,7 @@
       "post": {
         "operationId": "A85",
         "summary": "确认执行升年级与毕业",
-        "description": "仅管理员。在一个事务中按预览令牌执行。令牌与当前数据不一致、来源学年已有未撤回的升年级，或目标状态不安全时拒绝，不部分写入。一至五年级沿用续班规则进入目标班，不复制任教；六年级结束在班关系、停用学生账号并归档班级。历史任务、作答和分析仍留在原班。",
+        "description": "仅管理员。在一个事务中按预览令牌执行。服务器时钟按 Asia/Shanghai 计算：只允许 7 月 1 日至 9 月 30 日，且来源学年 YYYY-(YYYY+1) 的当前公历年必须等于 YYYY+1，否则分别返回 ROLLOVER_OUTSIDE_WINDOW 或 ROLLOVER_YEAR_MISMATCH，不写入。撤回不受该窗口限制。令牌与当前数据不一致、来源学年已有未撤回的升年级，或目标状态不安全时拒绝，不部分写入。新建目标班沿用原班有无「班」字；已有同年级同班号则沿用，两种班名都可。一至五年级沿用续班规则进入目标班，不复制任教；六年级结束在班关系、停用学生账号并归档班级。历史任务、作答和分析仍留在原班。",
         "tags": ["班级"],
         "parameters": [
           { "$ref": "#/components/parameters/CsrfHeader" },
@@ -1554,7 +1554,7 @@
           "500": { "$ref": "#/components/responses/CommonError500" },
           "503": { "$ref": "#/components/responses/CommonError503" }
         },
-        "x-error-codes": ["SESSION_EXPIRED", "SESSION_REQUIRED", "SESSION_REVOKED", "ACCOUNT_DISABLED", "CSRF_INVALID", "ORIGIN_NOT_ALLOWED", "FORBIDDEN", "VALIDATION_ERROR", "UPDATE_CONFLICT", "STATE_CONFLICT", "DUPLICATE_CLASS", "MEMBERSHIP_CONFLICT", "PAYLOAD_TOO_LARGE", "UNSUPPORTED_MEDIA_TYPE", "INTERNAL_ERROR", "DEPENDENCY_UNAVAILABLE"]
+        "x-error-codes": ["SESSION_EXPIRED", "SESSION_REQUIRED", "SESSION_REVOKED", "ACCOUNT_DISABLED", "CSRF_INVALID", "ORIGIN_NOT_ALLOWED", "FORBIDDEN", "VALIDATION_ERROR", "UPDATE_CONFLICT", "STATE_CONFLICT", "ROLLOVER_OUTSIDE_WINDOW", "ROLLOVER_YEAR_MISMATCH", "DUPLICATE_CLASS", "MEMBERSHIP_CONFLICT", "PAYLOAD_TOO_LARGE", "UNSUPPORTED_MEDIA_TYPE", "INTERNAL_ERROR", "DEPENDENCY_UNAVAILABLE"]
       }
     },
     "/teacher/classes/rollover/operations": {
@@ -10210,7 +10210,9 @@
                   "MATCHING_REVIEW_CONFLICT",
                   "MATCHING_RUN_CONFLICT",
                   "MATCHING_RUN_LIMIT",
-                  "MATCHING_NOT_CONFIGURED"
+                  "MATCHING_NOT_CONFIGURED",
+                  "ROLLOVER_OUTSIDE_WINDOW",
+                  "ROLLOVER_YEAR_MISMATCH"
                 ]
               },
               "message": {
@@ -22532,9 +22534,11 @@
           "blocking": { "type": "boolean" },
           "blockingReasons": { "type": "array", "items": { "type": "string" } },
           "taskWarnings": { "type": "array", "items": { "$ref": "#/components/schemas/RolloverTaskWarning" } },
-          "summary": { "$ref": "#/components/schemas/RolloverSummary" }
+          "summary": { "$ref": "#/components/schemas/RolloverSummary" },
+          "confirmAllowed": { "type": "boolean" },
+          "confirmBlockReason": { "type": ["string", "null"] }
         },
-        "required": ["sourceYear", "targetYear", "previewToken", "nothingChanged", "ambiguous", "note", "promotions", "graduations", "exceptions", "blocking", "blockingReasons", "taskWarnings", "summary"]
+        "required": ["sourceYear", "targetYear", "previewToken", "nothingChanged", "ambiguous", "note", "promotions", "graduations", "exceptions", "blocking", "blockingReasons", "taskWarnings", "summary", "confirmAllowed", "confirmBlockReason"]
       },
       "RolloverResult": {
         "type": "object",
@@ -22905,6 +22909,16 @@
       "httpStatus": 503,
       "message": "AI知识点匹配服务尚未配置",
       "clientAction": "仍可查看和手工完成草稿；由本机配置后主动重试。"
+    },
+    "ROLLOVER_OUTSIDE_WINDOW": {
+      "httpStatus": 409,
+      "message": "升年级只能在每年 7 月 1 日至 9 月 30 日确认。",
+      "clientAction": "预览可以全年查看。确认按钮保持禁用，等到每年 7 月 1 日至 9 月 30 日再确认。撤回不受这个窗口限制。"
+    },
+    "ROLLOVER_YEAR_MISMATCH": {
+      "httpStatus": 409,
+      "message": "只能确认刚结束的学年。",
+      "clientAction": "当前公历年只能确认上一个刚结束的学年。预览仍可查看，确认按钮保持禁用。撤回不受这个窗口限制。"
     }
   },
   "x-implementation-prerequisites": [

@@ -8,8 +8,9 @@ the change list lives in admin_audit_log.detail.
 """
 
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 from hashlib import sha256
+from zoneinfo import ZoneInfo
 
 from psycopg.errors import UniqueViolation
 
@@ -22,6 +23,63 @@ ACTION = "class.rollover"
 UNDO_ACTION = "class.rollover.undo"
 UNDO_LIMIT = timedelta(days=30)
 TASK_BLOCK = "新班已有任务，无法一键撤回，请联系管理员用备份恢复"
+SHANGHAI = ZoneInfo("Asia/Shanghai")
+WINDOW_MESSAGE = "升年级只能在每年 7 月 1 日至 9 月 30 日确认。"
+
+
+def rollover_now():
+    """Server clock in Asia/Shanghai. Tests replace this function."""
+    return datetime.now(SHANGHAI)
+
+
+def _canonical_name(grade, class_number):
+    return str(grade * 100 + class_number)
+
+
+def _name_style(name, grade, class_number):
+    """plain for 501, ban for 501班. Surrounding whitespace is ignored."""
+    stripped = name.strip()
+    base = _canonical_name(grade, class_number)
+    if stripped == base:
+        return "plain"
+    if stripped == f"{base}班":
+        return "ban"
+    return None
+
+
+def _styled_name(style, grade, class_number):
+    base = _canonical_name(grade, class_number)
+    return f"{base}班" if style == "ban" else base
+
+
+def confirm_refusal(source_year, moment=None):
+    """None when confirm is allowed. Undo does not use this gate.
+
+    The calendar window is 1 July through 30 September inclusive. The source
+    year YYYY-(YYYY+1) is allowed only when the Shanghai calendar year is YYYY+1.
+    """
+    now = (moment or rollover_now()).astimezone(SHANGHAI)
+    if (now.month, now.day) < (7, 1) or (now.month, now.day) > (9, 30):
+        return "ROLLOVER_OUTSIDE_WINDOW", WINDOW_MESSAGE
+    start = None
+    nxt = None
+    if source_year and len(source_year) >= 9 and source_year[4] == "-":
+        try:
+            start = int(source_year[:4])
+            nxt = _next_year(source_year)
+        except (TypeError, ValueError):
+            start = None
+            nxt = None
+    if start is None or nxt is None or now.year != start + 1:
+        expected = f"{now.year - 1}-{now.year}"
+        target = f"{now.year}-{now.year + 1}"
+        message = f"当前是{now.year}年，只能把刚结束的学年 {expected} 升到 {target}。"
+        if source_year:
+            message += f"来源学年 {source_year} 不符合。"
+        else:
+            message += "当前没有可确认的来源学年。"
+        return "ROLLOVER_YEAR_MISMATCH", message
+    return None
 
 
 def _conflict(code, message):
@@ -40,10 +98,6 @@ def _next_year(year):
     if int(year[5:]) != int(year[:4]) + 1:
         return None
     return f"{start}-{start + 1}"
-
-
-def _pattern_name(grade, class_number):
-    return str(grade * 100 + class_number)
 
 
 def _digest(payload):
@@ -200,13 +254,6 @@ def build_plan(conn, *, lock=False):
     by_class = {}
     for row in students:
         by_class.setdefault(row["class_id"], []).append(row)
-    promotions = []
-    for classroom in classes:
-        if classroom["grade_level"] > 5:
-            continue
-        if classroom["name"] != _pattern_name(classroom["grade_level"], classroom["class_number"]):
-            continue
-        promotions.append(classroom)
     target_rows = _load_year_classes(conn, target_year) if target_year else []
     targets = {(row["grade_level"], row["class_number"]): row for row in target_rows}
     active_user_ids = [
@@ -252,12 +299,13 @@ def build_plan(conn, *, lock=False):
     for classroom in classes:
         grade = classroom["grade_level"]
         number = classroom["class_number"]
-        expected = _pattern_name(grade, number)
+        style = _name_style(classroom["name"], grade, number)
         members = by_class.get(classroom["id"], [])
-        if classroom["name"] != expected or grade > 6:
+        if style is None or grade > 6:
+            expected = _canonical_name(grade, number)
             reason = (
                 f"「{classroom['name']}」不匹配{grade}年级{number}班的名称"
-                f"（应为{expected}），已跳过。"
+                f"（应为{expected}或{expected}班），已跳过。"
                 if grade <= 6
                 else f"{grade}年级不在一至六年级的升年级规则内，已跳过。"
             )
@@ -356,6 +404,7 @@ def build_plan(conn, *, lock=False):
                 "studentCount": len(current),
                 "movingCount": sum(1 for step in steps if step["op"] == "move"),
                 "disableCount": sum(1 for step in steps if step["op"] == "disable"),
+                "nameStyle": style,
             }
         )
 
@@ -445,12 +494,14 @@ def build_plan(conn, *, lock=False):
 
 
 def preview_payload(plan):
+    refusal = confirm_refusal(plan["sourceYear"])
+
     def promotion(item):
         classroom = item["classroom"]
         target = item["target"]
         grade = classroom["grade_level"] + 1
         number = classroom["class_number"]
-        planned = _pattern_name(grade, number)
+        planned = _styled_name(item["nameStyle"], grade, number)
         return {
             "sourceClassId": str(classroom["id"]),
             "sourceName": classroom["name"],
@@ -497,6 +548,8 @@ def preview_payload(plan):
         "blockingReasons": plan["blockingReasons"],
         "taskWarnings": plan["taskWarnings"],
         "summary": plan["summary"],
+        "confirmAllowed": refusal is None,
+        "confirmBlockReason": None if refusal is None else refusal[1],
     }
 
 
@@ -580,7 +633,7 @@ def apply_plan(conn, actor, plan):
         classroom = item["classroom"]
         grade = classroom["grade_level"] + 1
         number = classroom["class_number"]
-        name = _pattern_name(grade, number)
+        name = _styled_name(item["nameStyle"], grade, number)
         created_rows.append((name, plan["targetYear"], grade, number))
     created = []
     if created_rows:
@@ -987,6 +1040,9 @@ class RolloverService:
             ) as (conn, actor, _):
                 conn.execute("SET LOCAL statement_timeout = '30s'")
                 plan = build_plan(conn, lock=True)
+                refusal = confirm_refusal(plan["sourceYear"])
+                if refusal:
+                    _conflict(*refusal)
                 if _digest(plan["fingerprint"]) != model.previewToken:
                     _conflict("UPDATE_CONFLICT", "预览之后数据已变化，请重新预览。")
                 return apply_plan(conn, actor, plan)

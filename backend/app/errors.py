@@ -19,6 +19,8 @@ MESSAGES = {
     "DUPLICATE_CLASS": (409, "同学年、年级、班号已存在"),
     "UPDATE_CONFLICT": (409, "资料已发生变化"),
     "STATE_CONFLICT": (409, "当前状态不允许此操作"),
+    "ROLLOVER_OUTSIDE_WINDOW": (409, "升年级只能在每年 7 月 1 日至 9 月 30 日确认。"),
+    "ROLLOVER_YEAR_MISMATCH": (409, "只能确认刚结束的学年。"),
     "PAPER_LOCKED": (409, "当前试卷状态不允许修改或删除"),
     "PAPER_REFERENCED": (409, "试卷已被任务引用，不能删除"),
     "PUBLISH_REQUEST_CONFLICT": (409, "发布编号已被其他请求使用，请核对原发布结果"),

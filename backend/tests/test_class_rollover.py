@@ -2,15 +2,30 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
+import pytest
 from psycopg.types.json import Jsonb
+
+from app.modules.classes import rollover as rollover_module
 
 from .roster_support import create_class, request_write, snapshot_rows, student_payload
 from .test_foundation_api import API, COOKIE, assert_error, bootstrap, headers, login, use_cookie
 
 YEAR = "2031-2032"
 NEXT = "2032-2033"
+SHANGHAI = ZoneInfo("Asia/Shanghai")
+
+
+def freeze_rollover(monkeypatch, moment):
+    monkeypatch.setattr(rollover_module, "rollover_now", lambda: moment.astimezone(SHANGHAI))
+
+
+@pytest.fixture(autouse=True)
+def inside_rollover_window(monkeypatch):
+    freeze_rollover(monkeypatch, datetime(2032, 8, 1, 9, 0, tzinfo=SHANGHAI))
 
 
 def preview(client):
@@ -18,6 +33,7 @@ def preview(client):
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["nothingChanged"] is True
+    assert "confirmAllowed" in body
     return body
 
 
@@ -723,3 +739,161 @@ def test_open_tasks_warn_but_rollover_leaves_task_rows_unchanged(client, databas
     )[0]
     assert untouched["status"] == "draft"
     assert untouched["class_name_snapshot"] == "601"
+
+
+def test_class_name_style_accepts_optional_ban_and_surrounding_space():
+    assert rollover_module._name_style("501", 5, 1) == "plain"
+    assert rollover_module._name_style(" 501 ", 5, 1) == "plain"
+    assert rollover_module._name_style("501班", 5, 1) == "ban"
+    assert rollover_module._name_style(" 501班 ", 5, 1) == "ban"
+    assert rollover_module._name_style("测试班", 5, 9) is None
+    assert rollover_module._styled_name("ban", 6, 1) == "601班"
+    assert rollover_module._styled_name("plain", 3, 4) == "304"
+
+
+def _audit_count(database):
+    return snapshot_rows(
+        database, "SELECT id FROM public.admin_audit_log WHERE action='class.rollover'"
+    )
+
+
+def test_ban_suffix_keeps_style_on_promotion_and_graduation(client, database):
+    login(client)
+    classes = {
+        "501": create_class(client, name="501班", year=YEAR, grade=5, number=1),
+        "204": create_class(client, name="204班", year=YEAR, grade=2, number=4),
+        "601": create_class(client, name="601班", year=YEAR, grade=6, number=1),
+        "odd": create_class(client, name="测试班", year=YEAR, grade=5, number=9),
+    }
+    students = {
+        "a": add_student(client, classes["501"]["id"], "ban-a", "甲"),
+        "c": add_student(client, classes["204"]["id"], "ban-c", "丙"),
+        "g": add_student(client, classes["601"]["id"], "ban-g", "毕业甲"),
+    }
+    body = preview(client)
+    assert body["confirmAllowed"] is True
+    assert body["confirmBlockReason"] is None
+    by_source = {item["sourceName"]: item for item in body["promotions"]}
+    assert by_source["501班"]["targetName"] == "601班"
+    assert by_source["501班"]["targetAction"] == "create"
+    assert by_source["204班"]["targetName"] == "304班"
+    assert body["graduations"][0]["sourceName"] == "601班"
+    odd = next(item for item in body["exceptions"] if item["className"] == "测试班")
+    assert "应为509或509班" in odd["reason"]
+    response = confirm(client, body["previewToken"])
+    assert response.status_code == 200, response.text
+    assert current_class(database, students["a"]["id"])["name"] == "601班"
+    assert current_class(database, students["c"]["id"])["name"] == "304班"
+    assert class_row(database, classes["601"]["id"])["status"] == "archived"
+    assert user_row(database, students["g"]["id"])["status"] == "disabled"
+    assert class_row(database, classes["odd"]["id"])["status"] == "active"
+
+
+def test_reuse_matches_either_class_name_style(client, database):
+    login(client)
+    source_ban = create_class(client, name="501班", year=YEAR, grade=5, number=1)
+    source_plain = create_class(client, name="204", year=YEAR, grade=2, number=4)
+    graduating = create_class(client, name="602班", year=YEAR, grade=6, number=2)
+    target_plain = create_class(client, name="601", year=NEXT, grade=6, number=1)
+    target_ban = create_class(client, name="304班", year=NEXT, grade=3, number=4)
+    promoted = add_student(client, source_ban["id"], "mix-a", "升班")
+    plain = add_student(client, source_plain["id"], "mix-c", "裸名")
+    graduate = add_student(client, graduating["id"], "mix-g", "毕业")
+    body = preview(client)
+    by_source = {item["sourceName"]: item for item in body["promotions"]}
+    assert by_source["501班"]["targetAction"] == "reuse"
+    assert by_source["501班"]["targetName"] == "601"
+    assert by_source["501班"]["targetClassId"] == target_plain["id"]
+    assert by_source["204"]["targetAction"] == "reuse"
+    assert by_source["204"]["targetName"] == "304班"
+    assert by_source["204"]["targetClassId"] == target_ban["id"]
+    assert body["summary"]["createdClasses"] == 0
+    assert body["summary"]["reusedClasses"] == 2
+    assert body["graduations"][0]["sourceName"] == "602班"
+    response = confirm(client, body["previewToken"])
+    assert response.status_code == 200, response.text
+    assert str(current_class(database, promoted["id"])["id"]) == target_plain["id"]
+    assert str(current_class(database, plain["id"])["id"]) == target_ban["id"]
+    assert class_row(database, target_plain["id"])["name"] == "601"
+    assert class_row(database, target_ban["id"])["name"] == "304班"
+    created = snapshot_rows(
+        database,
+        "SELECT id FROM public.classes WHERE school_year=%s AND name IN ('601班','304')",
+        (NEXT,),
+    )
+    assert created == []
+    assert class_row(database, graduating["id"])["status"] == "archived"
+    assert user_row(database, graduate["id"])["status"] == "disabled"
+
+
+def test_confirm_window_boundaries_and_december(client, database, monkeypatch):
+    classes, students = open_school(client)
+    outside = [
+        datetime(2032, 6, 30, 23, 59, tzinfo=SHANGHAI),
+        datetime(2032, 10, 1, 0, 0, tzinfo=SHANGHAI),
+        datetime(2032, 12, 17, 8, 0, tzinfo=SHANGHAI),
+        datetime(2026, 12, 17, 8, 0, tzinfo=SHANGHAI),
+    ]
+    for moment in outside:
+        freeze_rollover(monkeypatch, moment)
+        body = preview(client)
+        assert body["confirmAllowed"] is False, moment
+        assert body["confirmBlockReason"] == "升年级只能在每年 7 月 1 日至 9 月 30 日确认。"
+        refused = confirm(client, body["previewToken"])
+        assert_error(refused, 409, "ROLLOVER_OUTSIDE_WINDOW")
+        assert "7 月 1 日" in refused.json()["error"]["fieldErrors"][0]["message"]
+    assert _audit_count(database) == []
+    assert class_row(database, classes["501"]["id"])["status"] == "active"
+    assert user_row(database, students["g1"]["id"])["status"] == "active"
+    freeze_rollover(monkeypatch, datetime(2032, 6, 30, 16, 0, tzinfo=ZoneInfo("UTC")))
+    opened = preview(client)
+    assert opened["confirmAllowed"] is True
+    assert opened["confirmBlockReason"] is None
+    freeze_rollover(monkeypatch, datetime(2032, 7, 1, 0, 0, tzinfo=SHANGHAI))
+    allowed = preview(client)
+    assert allowed["confirmAllowed"] is True
+    started = confirm(client, allowed["previewToken"])
+    assert started.status_code == 200, started.text
+
+
+def test_confirm_is_allowed_on_september_30(client, monkeypatch):
+    open_school(client)
+    freeze_rollover(monkeypatch, datetime(2032, 9, 30, 23, 59, tzinfo=SHANGHAI))
+    body = preview(client)
+    assert body["confirmAllowed"] is True
+    response = confirm(client, body["previewToken"])
+    assert response.status_code == 200, response.text
+
+
+def test_confirm_refuses_a_year_that_has_not_just_ended(client, database, monkeypatch):
+    classes, _students = open_school(client)
+    cases = [
+        (datetime(2031, 7, 15, 10, 0, tzinfo=SHANGHAI), "2030-2031"),
+        (datetime(2033, 7, 15, 10, 0, tzinfo=SHANGHAI), "2032-2033"),
+    ]
+    for moment, expected in cases:
+        freeze_rollover(monkeypatch, moment)
+        body = preview(client)
+        assert body["confirmAllowed"] is False
+        assert expected in body["confirmBlockReason"]
+        assert YEAR in body["confirmBlockReason"]
+        refused = confirm(client, body["previewToken"])
+        assert_error(refused, 409, "ROLLOVER_YEAR_MISMATCH")
+        assert expected in refused.json()["error"]["fieldErrors"][0]["message"]
+    assert _audit_count(database) == []
+    assert class_row(database, classes["501"]["id"])["status"] == "active"
+
+
+def test_undo_is_allowed_outside_the_confirm_window(client, database, monkeypatch):
+    classes, students = open_school(client)
+    _, result = run_rollover(client)
+    freeze_rollover(monkeypatch, datetime(2032, 12, 17, 15, 0, tzinfo=SHANGHAI))
+    body = preview(client)
+    assert body["confirmAllowed"] is False
+    refused = confirm(client, body["previewToken"])
+    assert_error(refused, 409, "ROLLOVER_OUTSIDE_WINDOW")
+    restored = undo(client, result["operationId"])
+    assert restored.status_code == 200, restored.text
+    assert class_row(database, classes["501"]["id"])["status"] == "active"
+    assert user_row(database, students["a"]["id"])["status"] == "active"
+    assert user_row(database, students["g1"]["id"])["status"] == "active"

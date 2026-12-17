@@ -2601,7 +2601,7 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 
 **预览全校升年级与毕业**　`GET /api/v1/teacher/classes/rollover/preview`
 
-仅管理员。不接收班级选择。服务端取仍有在籍学生的最晚学年；没有这样的学年时，取最晚的在用班级学年。一至五年级准备升入下一学年，六年级准备毕业。名称不是「年级×100+班号」的班级列入跳过项。`note` 写明来源学年，并说明尚未写入任何数据。`nothingChanged` 固定为 `true`。来源班若仍有未结束且有人未交的任务，`taskWarnings` 列出「还有 N 个未结束的任务」，不因此拒绝确认。一至五年级的说明写明原班归档后学生仍可完成；六年级的说明写明毕业停用后不能再完成。确认不会修改 `task_students` 或 `answer_records`。
+仅管理员。不接收班级选择。服务端取仍有在籍学生的最晚学年；没有这样的学年时，取最晚的在用班级学年。一至五年级准备升入下一学年，六年级准备毕业。班名去掉首尾空白后接受「年级×100+班号」或同一数字加「班」，两种都不符合的班级列入跳过项，原因写明两种合法名称。`note` 写明来源学年，并说明尚未写入任何数据。`nothingChanged` 固定为 `true`。`confirmAllowed` 为 false 时，`confirmBlockReason` 写明当前不能确认：不在每年 7 月 1 日至 9 月 30 日（Asia/Shanghai），或来源学年不是刚结束的学年。预览本身全年可看，不写入。来源班若仍有未结束且有人未交的任务，`taskWarnings` 列出「还有 N 个未结束的任务」，不因此拒绝确认。一至五年级的说明写明原班归档后学生仍可完成；六年级的说明写明毕业停用后不能再完成。确认不会修改 `task_students` 或 `answer_records`。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -2611,7 +2611,7 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 
 | HTTP | 模型或内容 | 说明 |
 | --- | --- | --- |
-| 200 | 升年级预览 | `sourceYear`、`targetYear`、`previewToken`、`nothingChanged`、`ambiguous`、`note`、`promotions`、`graduations`、`exceptions`、`blocking`、`blockingReasons`、`summary`。 |
+| 200 | 升年级预览 | `sourceYear`、`targetYear`、`previewToken`、`nothingChanged`、`ambiguous`、`note`、`promotions`、`graduations`、`exceptions`、`blocking`、`blockingReasons`、`taskWarnings`、`summary`、`confirmAllowed`、`confirmBlockReason`。 |
 
 `promotions` 每行含原班、在籍人数、将升入人数、目标班名称，以及 `targetAction`：`create` 新建、`reuse` 沿用、`blocked` 目标已归档。`graduations` 含在籍人数和将停用账号数。`summary` 含 `promotedClasses`、`graduatedClasses`、`createdClasses`、`reusedClasses`、`archivedClasses`、`movingStudents`、`membershipsEnded`、`accountsDisabled`、`skipped`。
 
@@ -2643,7 +2643,7 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 
 **确认执行升年级与毕业**　`POST /api/v1/teacher/classes/rollover`
 
-仅管理员。请求体只含 A83 返回的 `previewToken`。服务端重新计算计划，令牌不一致时返回 `UPDATE_CONFLICT`，字段说明为「预览之后数据已变化，请重新预览。」来源学年已有未撤回的升年级，或存在不能安全处理的学生和目标班时，返回 `STATE_CONFLICT` 且不写入。成功时在一个事务内结束原在班关系、建立新关系或停用毕业账号、归档原班，并写一条 `class.rollover`。升入的学生账号、登录名和密码不变。新班不复制任教。历史任务仍挂在原班。
+仅管理员。请求体只含 A83 返回的 `previewToken`。服务器按 Asia/Shanghai 判断：不在 7 月 1 日至 9 月 30 日返回 `ROLLOVER_OUTSIDE_WINDOW`；来源学年 `YYYY-(YYYY+1)` 只有在当前公历年等于 `YYYY+1` 时才能确认，否则返回 `ROLLOVER_YEAR_MISMATCH`。两种情况都不写入。服务端重新计算计划，令牌不一致时返回 `UPDATE_CONFLICT`，字段说明为「预览之后数据已变化，请重新预览。」来源学年已有未撤回的升年级，或存在不能安全处理的学生和目标班时，返回 `STATE_CONFLICT` 且不写入。成功时在一个事务内结束原在班关系、建立新关系或停用毕业账号、归档原班，并写一条 `class.rollover`。新建班级沿用原班有无「班」字。升入的学生账号、登录名和密码不变。新班不复制任教。历史任务仍挂在原班。撤回不受这个日期窗口限制。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -2663,7 +2663,7 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 | --- | --- | --- |
 | 200 | 升年级结果 | `operationId`、`sourceYear`、`targetYear`、`summary`，`nothingChanged` 为 `false`。 |
 
-本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`UPDATE_CONFLICT`、`STATE_CONFLICT`、`DUPLICATE_CLASS`、`MEMBERSHIP_CONFLICT`。
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`UPDATE_CONFLICT`、`STATE_CONFLICT`、`ROLLOVER_OUTSIDE_WINDOW`、`ROLLOVER_YEAR_MISMATCH`、`DUPLICATE_CLASS`、`MEMBERSHIP_CONFLICT`。
 
 声明的错误HTTP状态：400、401、403、404、409、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
 
@@ -2698,7 +2698,7 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 
 **撤回一次升年级**　`POST /api/v1/teacher/classes/rollover/operations/{operationId}/undo`
 
-仅管理员，无请求体。操作超过 30 天、已经撤回、新班此后有任务或作答、或者相关班级和学生又被改过时，返回 `STATE_CONFLICT`，`fieldErrors` 给出中文原因。允许时在一个事务中删除本次新建的在班关系、恢复原在班关系、恢复被本次停用的毕业账号、取消原班归档，并删除本次新建且已经清空的班级。另写一条 `class.rollover.undo`。
+仅管理员，无请求体。操作超过 30 天、已经撤回、新班此后有任务或作答、或者相关班级和学生又被改过时，返回 `STATE_CONFLICT`，`fieldErrors` 给出中文原因。9 月 30 日之后仍可撤回，不另受确认窗口限制。允许时在一个事务中删除本次新建的在班关系、恢复原在班关系、恢复被本次停用的毕业账号、取消原班归档，并删除本次新建且已经清空的班级。另写一条 `class.rollover.undo`。
 
 会话：须有效登录，并按对象范围检查权限。
 

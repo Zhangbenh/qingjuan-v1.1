@@ -70,6 +70,7 @@ function close() { if (!saving.value) emit("update:modelValue", false); }
     <div v-loading="loading">
       <template v-if="preview">
         <el-alert v-if="!result" :title="preview.note" type="info" :closable="false" class="rollover-alert" show-icon />
+        <el-alert v-if="preview.confirmBlockReason && !result" :title="preview.confirmBlockReason" type="warning" :closable="false" class="rollover-alert confirm-window" show-icon />
         <el-alert v-if="result" :title="rolloverResultText(result)" type="success" :closable="false" class="rollover-alert" role="status" />
         <el-alert v-for="warning in preview.taskWarnings" :key="warning.classId" :title="warning.message" type="warning" :closable="false" class="rollover-alert" />
         <el-alert v-if="preview.blocking" :title="preview.blockingReasons.join(' ')" type="error" :closable="false" class="rollover-alert" />
@@ -101,6 +102,7 @@ function close() { if (!saving.value) emit("update:modelValue", false); }
     </div>
     <template #footer>
       <el-button :disabled="saving" @click="close">关闭</el-button>
+      <span v-if="preview?.confirmBlockReason && !result" class="confirm-block-reason">{{ preview.confirmBlockReason }}</span>
       <el-button type="primary" :loading="saving" :disabled="!preview || !canConfirmRollover(preview) || !!result" @click="confirm">确认升年级</el-button>
     </template>
   </el-dialog>
@@ -109,4 +111,5 @@ function close() { if (!saving.value) emit("update:modelValue", false); }
 <style scoped>
 .rollover-alert { margin-bottom: 12px; }
 .rollover-section { margin: 16px 0 8px; font-weight: 600; }
+.confirm-block-reason { margin-right: 12px; color: var(--el-color-warning); }
 </style>

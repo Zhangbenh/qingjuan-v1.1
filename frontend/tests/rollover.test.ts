@@ -74,6 +74,8 @@ const preview: RolloverPreview = {
   blockingReasons: [],
   taskWarnings: [],
   summary,
+  confirmAllowed: true,
+  confirmBlockReason: null,
 };
 
 function operation(patch: Partial<RolloverOperation> = {}): RolloverOperation {
@@ -124,6 +126,22 @@ describe("升年级预览文案与确认条件", () => {
   it("有阻断原因或没有可处理班级时不能确认", () => {
     expect(canConfirmRollover({ ...preview, blocking: true, blockingReasons: ["目标班已归档"] })).toBe(false);
     expect(canConfirmRollover({ ...preview, summary: { ...summary, promotedClasses: 0, graduatedClasses: 0 } })).toBe(false);
+  });
+  it("窗口外或学年不符时不能确认，并带上原因", () => {
+    const outside: RolloverPreview = {
+      ...preview,
+      confirmAllowed: false,
+      confirmBlockReason: "升年级只能在每年 7 月 1 日至 9 月 30 日确认。",
+    };
+    const mismatch: RolloverPreview = {
+      ...preview,
+      confirmAllowed: false,
+      confirmBlockReason: "当前是2031年，只能把刚结束的学年 2030-2031 升到 2031-2032。来源学年 2031-2032 不符合。",
+    };
+    expect(canConfirmRollover(outside)).toBe(false);
+    expect(outside.confirmBlockReason).toContain("7 月 1 日");
+    expect(canConfirmRollover(mismatch)).toBe(false);
+    expect(mismatch.confirmBlockReason).toContain("2030-2031");
   });
   it("结果文案说明已经写入", () => {
     const result: RolloverResult = { operationId: "op-1", sourceYear: "2031-2032", targetYear: "2032-2033", summary, nothingChanged: false };

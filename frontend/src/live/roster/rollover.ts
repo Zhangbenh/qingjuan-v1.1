@@ -77,6 +77,8 @@ export interface RolloverPreview {
   blockingReasons: string[];
   taskWarnings: RolloverTaskWarning[];
   summary: RolloverSummary;
+  confirmAllowed: boolean;
+  confirmBlockReason: string | null;
 }
 
 export interface RolloverResult {
@@ -126,7 +128,7 @@ export function targetActionLabel(action: RolloverPromotion["targetAction"]): st
 }
 
 export function canConfirmRollover(preview: RolloverPreview): boolean {
-  return !preview.blocking && preview.summary.promotedClasses + preview.summary.graduatedClasses > 0;
+  return preview.confirmAllowed && !preview.blocking && preview.summary.promotedClasses + preview.summary.graduatedClasses > 0;
 }
 
 export function confirmRolloverText(preview: RolloverPreview): string {
