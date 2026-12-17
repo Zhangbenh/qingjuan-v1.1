@@ -12,6 +12,7 @@ import { clearLearningMemory, learningIdentity } from "./learning/memory";
 import { useGradingSidebar } from "./layout/grading-sidebar";
 import TeacherSidebar from "./layout/TeacherSidebar.vue";
 import { activeTeacherNavigation } from "./layout/navigation";
+import { watchCardTables } from "./layout/card-table";
 import { compactShellEnabled, teacherSidebarWidth } from "./layout/responsive";
 import { useViewportBand } from "./layout/use-viewport";
 import { canRenderLiveWorkspace } from "./layout/workspace";
@@ -78,7 +79,13 @@ watch(compactShell, (on) => document.body.classList.toggle("qj-compact", on), { 
 watch(navOpen, (open) => { document.body.classList.toggle("qj-nav-open", open); void focusNav(open); });
 watch(() => route.fullPath, closeNav);
 watch(band, (value) => { if (value !== "phone") navOpen.value = false; });
-onUnmounted(() => { document.body.classList.remove("qj-compact", "qj-nav-open"); });
+let stopCardTables: (() => void) | undefined;
+watch([band, compactShell], ([value, compact]) => {
+  stopCardTables?.();
+  stopCardTables = undefined;
+  if (value === "phone" && compact && typeof document !== "undefined") stopCardTables = watchCardTables(document.body);
+}, { immediate: true });
+onUnmounted(() => { stopCardTables?.(); document.body.classList.remove("qj-compact", "qj-nav-open"); });
 watch(() => [session.user?.id, session.checking, session.busy, session.error, route.path], () => {
   if (session.checking || session.busy || loggingOut.value) return;
   if (session.error && session.principalKey) return;

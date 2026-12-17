@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue";
+import QuestionImage from "../questions/QuestionImage.vue";
 import QuestionPreview from "../questions/QuestionPreview.vue";
 import { questionLabels } from "../questions/types";
+import { useViewportBand } from "../layout/use-viewport";
 import AnswerDisplay from "./AnswerDisplay.vue";
 import ScorePicker from "./ScorePicker.vue";
 import { useLiveGrading } from "./flow";
+import { adjacentIndex, swipeDirection, swipeTargetIgnored, type SwipeSample } from "./grading-swipe";
 import type { Mode, QuestionQueueItem, ReviewStatus, StudentQueueItem } from "./types";
 
 const f = useLiveGrading();
@@ -15,6 +18,7 @@ const currentOutside = computed(() => f.current.value && f.queue.value && !f.que
 const navLocked = computed(() => f.writing.value || f.confirming.value || f.detailLoading.value || f.switching.value);
 const summary = computed(() => f.current.value?.question.stem.filter(block => block.type === "text").map(block => block.text).join(" ").replace(/\s+/g, " ").trim() || "图片题干，请查看完整原题。");
 const imageCount = computed(() => f.current.value?.question.stem.filter(block => block.type === "image").length ?? 0);
+const stemImages = computed(() => f.current.value?.question.stem.filter(block => block.type === "image") ?? []);
 
 // Viewing preferences never change the existing editing or save flow.
 const compactWindow = ref(typeof window !== "undefined" && window.matchMedia("(max-width: 1320px)").matches);
@@ -29,6 +33,64 @@ let mediaQuery: MediaQueryList | undefined;
 const resize = (event: MediaQueryListEvent) => { compactWindow.value = event.matches; };
 onMounted(() => { mediaQuery = window.matchMedia("(max-width: 1320px)"); compactWindow.value = mediaQuery.matches; mediaQuery.addEventListener("change", resize); });
 onUnmounted(() => mediaQuery?.removeEventListener("change", resize));
+
+const band = useViewportBand();
+const zoomOpen = ref(false);
+const zoomSrc = ref("");
+const zoomAlt = ref("");
+let swipeStart: (SwipeSample & { id: number }) | null = null;
+let swipePointers = 0;
+let swipeConsumed = false;
+
+function moveQueue(direction: "next" | "previous") {
+  if (navLocked.value) return;
+  if (f.location.value.mode === "student") {
+    const items = studentRows.value;
+    const index = items.findIndex((row) => row.taskStudentId === f.current.value?.taskStudentId);
+    const next = adjacentIndex(items.length, index, direction);
+    if (next !== null) void f.selectStudent(items[next]);
+    return;
+  }
+  const items = answerRows.value;
+  const index = items.findIndex((row) => row.answerId === f.current.value?.answerId);
+  const next = adjacentIndex(items.length, index, direction);
+  if (next !== null) void f.selectAnswer(items[next]);
+}
+function onSwipeStart(event: PointerEvent) {
+  swipePointers += 1;
+  if (band.value !== "phone" || zoomOpen.value || swipePointers > 1 || swipeTargetIgnored(event.target)) {
+    swipeStart = null;
+    return;
+  }
+  swipeStart = { x: event.clientX, y: event.clientY, t: event.timeStamp, id: event.pointerId };
+}
+function onSwipeEnd(event: PointerEvent) {
+  const start = swipeStart;
+  swipePointers = Math.max(0, swipePointers - 1);
+  swipeStart = null;
+  if (!start || start.id !== event.pointerId || swipePointers > 0 || zoomOpen.value) return;
+  const direction = swipeDirection(start, { x: event.clientX, y: event.clientY, t: event.timeStamp });
+  if (!direction) return;
+  swipeConsumed = true;
+  moveQueue(direction);
+}
+function onSwipeCancel() {
+  swipeStart = null;
+  swipePointers = 0;
+}
+function openAnswerImage(event: MouseEvent) {
+  if (swipeConsumed) { swipeConsumed = false; return; }
+  if (band.value === "desktop") return;
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+  const image = target.closest("img");
+  if (!(image instanceof HTMLImageElement)) return;
+  const source = image.currentSrc || image.getAttribute("src") || "";
+  if (!source) return;
+  zoomSrc.value = source;
+  zoomAlt.value = image.getAttribute("alt") || "作答图片";
+  zoomOpen.value = true;
+}
 </script>
 
 <template>
@@ -61,7 +123,17 @@ onUnmounted(() => mediaQuery?.removeEventListener("change", resize));
         <p class="grading-queue-note">仅已提交作答；草稿不计已阅。</p>
       </aside>
 
-      <section class="grading-answer" data-testid="live-grading-answer">
+      <section class="grading-answer" data-testid="live-grading-answer" @pointerdown="onSwipeStart" @pointerup="onSwipeEnd" @pointercancel="onSwipeCancel" @click="openAnswerImage">
+        <div class="grading-switcher">
+          <el-select v-if="f.location.value.mode === 'student'" :model-value="f.current.value?.taskStudentId" aria-label="切换学生" placeholder="选择学生" :disabled="navLocked" @update:model-value="(value: string) => { const row = studentRows.find((item) => item.taskStudentId === value); if (row) f.selectStudent(row); }">
+            <el-option v-if="f.current.value && !studentRows.some((row) => row.taskStudentId === f.current.value?.taskStudentId)" :value="f.current.value.taskStudentId" :label="`${f.current.value.student.name} · ${f.current.value.student.number}`" />
+            <el-option v-for="row in studentRows" :key="row.taskStudentId" :value="row.taskStudentId" :label="`${row.student.name} · ${row.student.number}`" />
+          </el-select>
+          <el-select v-else :model-value="f.current.value?.answerId" aria-label="切换作答" placeholder="选择作答" :disabled="navLocked" @update:model-value="(value: string) => { const row = answerRows.find((item) => item.answerId === value); if (row) f.selectAnswer(row); }">
+            <el-option v-if="f.current.value && !answerRows.some((row) => row.answerId === f.current.value?.answerId)" :value="f.current.value.answerId" :label="f.current.value.student.name" />
+            <el-option v-for="row in answerRows" :key="row.answerId" :value="row.answerId" :label="`${row.student.name} · ${row.hasConfirmedGrade ? '已阅' : '待阅'}`" />
+          </el-select>
+        </div>
         <template v-if="f.current.value && preview">
           <header class="grading-answer-heading">
             <div><h2>{{ f.current.value.student.name }}<small>{{ f.current.value.student.number }}</small></h2><span>{{ f.current.value.student.className }} · 第{{ f.current.value.order }}题 · {{ questionLabels[f.current.value.question.questionType] }} · 满分{{ f.current.value.fullScore }}分</span></div>
@@ -69,6 +141,7 @@ onUnmounted(() => mediaQuery?.removeEventListener("change", resize));
           </header>
           <div v-if="f.location.value.mode === 'student' && f.submission.value" class="grading-question-nav" aria-label="阅卷题号"><button v-for="answer in f.submission.value.answers" :key="answer.answerId" type="button" :aria-label="`批阅第${answer.order}题`" :class="{ selected: answer.answerId === f.current.value.answerId, graded: answer.score !== null }" :disabled="navLocked" @click="f.selectAnswer(answer)">{{ answer.order }}</button></div>
           <div class="grading-question-summary"><p>{{ summary }}</p><div><span v-if="imageCount" class="grading-image-hint">含{{ imageCount }}张题干配图</span><el-button link type="primary" @click="questionVisible = true">查看完整原题</el-button></div></div>
+          <div v-if="band !== 'desktop' && stemImages.length" class="grading-stem-images"><QuestionImage v-for="block in stemImages" :key="block.mediaId" :media-id="block.mediaId" :alt="block.alt" /></div>
           <p v-if="currentOutside" class="grading-position-note">当前作答不在当前队列页，可继续核查此答案。</p>
           <div class="grading-comparison">
             <article class="grading-answer-card" data-testid="grading-student-pane"><h3>学生作答</h3><div class="grading-answer-scroll"><div class="grading-student-response"><AnswerDisplay :question="f.current.value.question" :value="f.current.value.answerContent" /></div><p v-if="f.current.value.gradingSource === 'auto'" class="grading-auto-note">已有客观题自动评分，可复核调整。</p></div></article>
@@ -78,6 +151,7 @@ onUnmounted(() => mediaQuery?.removeEventListener("change", resize));
         <el-empty v-else description="请从队列选择已提交作答，或调整筛选" />
       </section>
 
+      <div class="grading-dock">
       <aside class="grading-score">
         <template v-if="f.current.value">
           <header><h2>本题评分</h2><span>选分与评语先保留为草稿</span></header>
@@ -93,11 +167,12 @@ onUnmounted(() => mediaQuery?.removeEventListener("change", resize));
         </template>
         <el-empty v-else description="尚未选择作答" />
       </aside>
+      <footer class="grading-actionbar"><span role="status">{{ f.saveState.value }}</span><div><el-button :disabled="navLocked || !f.history.value.length" @click="f.previous">上一份</el-button><el-button class="grading-next" :disabled="navLocked || !f.current.value" @click="moveQueue('next')">下一份</el-button><el-button :disabled="!f.current.value || navLocked || !!f.unknown.value || !!f.conflict.value" @click="f.saveDraft">保存草稿</el-button><el-button :disabled="!f.current.value || f.scoreInput.value === '' || navLocked || !!f.unknown.value || !!f.conflict.value" :title="f.scoreInput.value === '' ? '请先选择得分，评语可以单独保存为草稿' : undefined" :loading="f.confirming.value" @click="f.confirmGrade(false)">确认评分</el-button><el-button type="primary" :disabled="!f.current.value || f.scoreInput.value === '' || navLocked || !!f.unknown.value || !!f.conflict.value" :title="f.scoreInput.value === '' ? '请先选择得分，评语可以单独保存为草稿' : undefined" :loading="f.confirming.value" @click="f.confirmGrade(true)">确认并继续</el-button></div></footer>
+      </div>
     </div>
-
-    <footer class="grading-actionbar"><span role="status">{{ f.saveState.value }}</span><div><el-button :disabled="navLocked || !f.history.value.length" @click="f.previous">上一份</el-button><el-button :disabled="!f.current.value || navLocked || !!f.unknown.value || !!f.conflict.value" @click="f.saveDraft">保存草稿</el-button><el-button :disabled="!f.current.value || f.scoreInput.value === '' || navLocked || !!f.unknown.value || !!f.conflict.value" :title="f.scoreInput.value === '' ? '请先选择得分，评语可以单独保存为草稿' : undefined" :loading="f.confirming.value" @click="f.confirmGrade(false)">确认评分</el-button><el-button type="primary" :disabled="!f.current.value || f.scoreInput.value === '' || navLocked || !!f.unknown.value || !!f.conflict.value" :title="f.scoreInput.value === '' ? '请先选择得分，评语可以单独保存为草稿' : undefined" :loading="f.confirming.value" @click="f.confirmGrade(true)">确认并继续</el-button></div></footer>
     <el-drawer v-model="questionVisible" title="完整原题" size="min(600px, calc(100% - 96px))" :modal="false" :modal-penetrable="true" :lock-scroll="false" modal-class="grading-original-layer" destroy-on-close class="grading-original-drawer"><p v-if="f.current.value" class="grading-original-label">第{{ f.current.value.order }}题 · 冻结卷内原题</p><QuestionPreview v-if="preview" :question="preview" :show-reference="false" /></el-drawer>
     <el-dialog :model-value="f.decision.visible.value" title="本题还有评分草稿" width="560px" :close-on-click-modal="false" :show-close="false" :close-on-press-escape="false"><p>保存草稿只保留当前得分与评语，不确认正式成绩。放弃会清除本题服务器草稿，原正式评分保留。</p><template #footer><el-button @click="f.decision.settle('cancel')">取消</el-button><el-button @click="f.decision.settle('discard')">放弃本题草稿</el-button><el-button type="primary" @click="f.decision.settle('save')">保存草稿后切换</el-button></template></el-dialog>
+    <el-dialog v-model="zoomOpen" title="查看图片" width="min(920px, calc(100% - 32px))" append-to-body><img v-if="zoomSrc" class="grading-zoom-image" :src="zoomSrc" :alt="zoomAlt" /></el-dialog>
   </section>
 </template>
 
@@ -164,7 +239,11 @@ onUnmounted(() => mediaQuery?.removeEventListener("change", resize));
 .grading-conflict h3 { font-size: 13px; margin: 0 0 8px; }
 .grading-conflict p { white-space: pre-wrap; line-height: 1.8; }
 .grading-conflict .el-button { margin: 4px 0; max-width: 100%; }
-.grading-actionbar { position: fixed; bottom: 0; left: var(--live-sidebar-width); right: 0; z-index: 16; padding: 14px var(--live-content-gutter); display: flex; align-items: center; justify-content: space-between; gap: 16px; background: white; border-top: 1px solid #e0e7eb; transition: left .15s; }
+.grading-dock { display: contents; }
+.grading-switcher { display: none; }
+.grading-next { display: none; }
+.grading-zoom-image { display: block; max-width: 100%; height: auto; margin: 0 auto; touch-action: pinch-zoom; }
+.grading-actionbar { position: fixed; bottom: 0; left: var(--live-sidebar-width); right: 0; z-index: 16; grid-row: 1; grid-column: 1; padding: 14px var(--live-content-gutter); display: flex; align-items: center; justify-content: space-between; gap: 16px; background: white; border-top: 1px solid #e0e7eb; transition: left .15s; }
 .grading-actionbar > span { font-size: 11px; color: #61777c; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .grading-actionbar > div { display: flex; gap: 8px; flex-shrink: 0; }
 .grading-original-label { font-size: 12px; color: #71878f; margin: 0 0 20px; }
@@ -172,4 +251,39 @@ onUnmounted(() => mediaQuery?.removeEventListener("change", resize));
 :global(.grading-original-layer .el-drawer) { pointer-events: auto; }
 @media (min-width: 1600px) { .grading-workspace { grid-template-columns: 180px minmax(0, 1fr) 340px; }.grading-workspace.queue-is-hidden { grid-template-columns: minmax(0, 1fr) 340px; } }
 @media (max-width: 1320px) { .grading-workspace { grid-template-columns: 144px minmax(0, 1fr) 306px; }.grading-workspace.queue-is-hidden { grid-template-columns: minmax(0, 1fr) 306px; }.grading-answer-heading { padding: 10px 12px 8px; }.grading-question-summary { padding: 7px 12px; }.grading-question-nav { padding-left: 12px; padding-right: 12px; }.grading-answer-card > h3 { padding: 12px 12px 8px; }.grading-answer-scroll, .grading-reference-scroll { padding-left: 12px; padding-right: 12px; } }
+@media (max-width: 1023px) {
+  .grading-toolbar > .el-button[aria-controls="grading-queue"] { display: none; }
+  .grading-queue { display: none; }
+  .grading-workspace, .grading-workspace.queue-is-hidden { grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); }
+  .grading-comparison { grid-template-columns: minmax(0, 1fr); }
+  .grading-switcher { display: flex; gap: 8px; padding: 8px 12px 0; }
+  .grading-switcher > .el-select { flex: 1; min-width: 0; }
+  .grading-switcher :deep(.el-select__wrapper) { min-height: 44px; }
+  .grading-stem-images { display: grid; gap: 8px; padding: 0 12px 8px; }
+  .grading-actionbar .el-button { min-height: 44px; }
+  .grading-answer :deep(img) { max-width: 100%; height: auto; cursor: zoom-in; }
+}
+@media (max-width: 767px) {
+  .grading-toolbar { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+  .grading-toolbar > .el-select, .grading-toolbar > .el-button, .grading-toolbar > .el-radio-group { flex: 0 0 auto; }
+  .grading-workspace, .grading-workspace.queue-is-hidden { display: flex; flex-direction: column; overflow: hidden; border: 0; background: transparent; }
+  .grading-answer { flex: 1 1 280px; min-height: 280px; border: 0; touch-action: pan-y; overflow: auto; }
+  .grading-comparison { display: flex; flex-direction: column; flex: none; order: -2; }
+  .grading-stem-images { order: -1; }
+  .grading-question-summary p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .grading-answer-scroll, .grading-reference-scroll { overflow: visible; }
+  .grading-dock { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; max-height: 42vh; overflow: hidden; background: white; border-top: 1px solid #e0e7eb; z-index: 16; }
+  .grading-score { min-height: 0; }
+  .grading-score > header { display: none; }
+  .grading-score-scroll { padding-top: 8px; padding-bottom: 8px; }
+  .grading-actionbar { position: static; left: auto; right: auto; flex-shrink: 0; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
+  .grading-actionbar > span { display: none; }
+  .grading-actionbar > div { flex-wrap: nowrap; overflow-x: auto; width: 100%; }
+  .grading-actionbar .el-button { flex: 1 1 0; min-width: 0; padding-left: 2px; padding-right: 2px; font-size: 13px; }
+  .grading-actionbar .el-button:last-child { flex: 1.45 1 0; }
+  .grading-next { display: inline-flex; }
+  .grading-question-nav { flex-wrap: nowrap; overflow-x: auto; max-height: none; }
+  .grading-question-nav button { width: 44px; height: 44px; }
+  .grading-stem-images { display: grid; gap: 8px; padding: 0 16px 8px; }
+}
 </style>
