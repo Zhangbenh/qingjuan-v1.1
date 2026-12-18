@@ -306,9 +306,30 @@ watch([() => session.workspaceEpoch, () => task.value?.taskId, () => f.location.
 h2 { font-size: 17px; margin: 0; color: #294b47; }
 .analysis-link { color: #0f766e; display: inline-flex; padding: 6px 0; }
 .analysis-inspector { min-width: 0; container-type: inline-size; }
-@media (max-width: 760px) {
-  .analysis-header-row { flex-wrap: wrap; }
-  .analysis-header-actions { max-width: 100%; flex-wrap: wrap; }
+@media (max-width: 1023px) {
+  .analysis-header,
+  .analysis-header-row,
+  .analysis-title,
+  .analysis-header-actions {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .analysis-header-row,
+  .analysis-title,
+  .analysis-header-actions { flex-wrap: wrap; align-items: flex-start; }
+  .analysis-title { flex: 1 1 12rem; }
+  .analysis-title h1 {
+    flex: 1 1 8rem;
+    min-width: 0;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .analysis-header-actions { flex-shrink: 1; }
+  .analysis-header-actions :deep(.el-select) { max-width: 100%; }
+}
+@media (max-width: 767px) {
   .analysis-title h1 { font-size: 17px; }
 }
 </style>
