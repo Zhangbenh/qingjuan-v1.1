@@ -1,0 +1,357 @@
+/* Teacher/admin compact shell. Every rule is inside a max-width query so
+   desktop (>=1024px) is unchanged. body.qj-compact is set only for login and
+   teacher/admin routes, never for student pages. */
+
+@media (max-width: 1023px) {
+  body.qj-compact {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  body.qj-nav-open {
+    overflow: hidden;
+  }
+
+  body.qj-compact .el-overlay-dialog {
+    overflow: hidden;
+  }
+
+  body.qj-compact .dialog-fade-enter-active,
+  body.qj-compact .dialog-fade-enter-active .el-overlay-dialog,
+  body.qj-compact .dialog-fade-leave-active,
+  body.qj-compact .dialog-fade-leave-active .el-overlay-dialog {
+    animation: none;
+  }
+
+  body.qj-compact .el-dialog {
+    --el-dialog-margin-top: 0px !important;
+    position: fixed;
+    inset: 0;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100%;
+    max-height: 100%;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    background: #fff !important;
+    opacity: 1;
+    transform: none;
+  }
+
+  body.qj-compact .el-dialog__header,
+  body.qj-compact .el-dialog__body,
+  body.qj-compact .el-dialog__footer {
+    background: #fff;
+  }
+
+  body.qj-compact .el-dialog__header,
+  body.qj-compact .el-dialog__footer {
+    flex-shrink: 0;
+  }
+
+  body.qj-compact .el-dialog__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    max-height: none !important;
+    overflow: auto !important;
+  }
+
+  body.qj-compact .el-dialog__footer {
+    position: sticky;
+    bottom: 0;
+    background: #fff;
+    z-index: 2;
+    flex-wrap: wrap;
+  }
+
+  body.qj-compact .el-drawer {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  body.qj-compact .el-drawer__body {
+    min-width: 0;
+    overflow: auto;
+  }
+
+  body.qj-compact .el-message-box {
+    width: calc(100vw - 16px) !important;
+    max-width: calc(100vw - 16px) !important;
+  }
+
+  body.qj-compact .el-dialog__footer .el-button,
+  body.qj-compact .el-message-box__btns .el-button,
+  body.qj-compact .el-drawer__footer .el-button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  body.qj-compact .el-drawer__close-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  body.qj-compact .el-table {
+    width: 100% !important;
+    max-width: 100%;
+  }
+
+  body.qj-compact .el-table__inner-wrapper,
+  body.qj-compact .el-table__header-wrapper,
+  body.qj-compact .el-table__body-wrapper,
+  body.qj-compact .el-scrollbar,
+  body.qj-compact .el-scrollbar__wrap,
+  body.qj-compact .el-scrollbar__view {
+    width: 100% !important;
+    max-width: 100%;
+    overflow: visible !important;
+    height: auto !important;
+  }
+
+  body.qj-compact .el-table__header-wrapper,
+  body.qj-compact .el-table__fixed,
+  body.qj-compact .el-table__fixed-right,
+  body.qj-compact .el-table__fixed-right-patch {
+    display: none !important;
+  }
+
+  body.qj-compact .el-table table,
+  body.qj-compact .el-table colgroup,
+  body.qj-compact .el-table tbody,
+  body.qj-compact .el-table tr,
+  body.qj-compact .el-table td.el-table__cell {
+    display: block;
+    width: 100% !important;
+    height: auto !important;
+  }
+
+  body.qj-compact .el-table tr {
+    margin: 0 0 12px;
+    padding: 8px 0;
+    border: 1px solid #e0e9e5;
+    border-radius: 8px;
+    background: #fff;
+  }
+
+  body.qj-compact .el-table td.el-table__cell {
+    border: 0 !important;
+    padding: 4px 12px;
+  }
+
+  body.qj-compact .el-table td .cell {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+    width: auto !important;
+    white-space: normal;
+    line-height: 1.6;
+  }
+
+  body.qj-compact .el-table td .cell::before {
+    content: attr(data-label);
+    color: #71878f;
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  body.qj-compact .el-table td .cell:not([data-label])::before,
+  body.qj-compact .el-table td .cell[data-label=""]::before {
+    content: none;
+  }
+
+  body.qj-compact .task-filters,
+  body.qj-compact .collection-filters,
+  body.qj-compact .class-filters,
+  body.qj-compact .class-search,
+  body.qj-compact .paper-search,
+  body.qj-compact .paper-filters,
+  body.qj-compact .question-filters,
+  body.qj-compact .student-filters,
+  body.qj-compact .advanced-filters,
+  body.qj-compact .admin-filters,
+  body.qj-compact .timing-fields,
+  body.qj-compact .publish-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  body.qj-compact .publish-summary {
+    position: static;
+  }
+
+  body.qj-compact .publish-layout {
+    padding-bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+
+  body.qj-compact .publish-button {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    z-index: 20;
+    width: auto;
+    margin-top: 0;
+    min-height: 44px;
+  }
+
+  body.qj-compact .analysis-title h1,
+  body.qj-compact .list-toolbar h2 {
+    white-space: normal;
+  }
+
+  body.qj-compact .filter-bar {
+    flex-wrap: wrap;
+  }
+
+  body.qj-compact .filter-bar .task-search,
+  body.qj-compact .filter-bar .task-class {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  body.qj-compact .student-tile {
+    min-height: 44px;
+  }
+
+  body.qj-compact .question-basic-grid,
+  body.qj-compact .two-fields {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  body.qj-compact .el-dialog {
+    --el-dialog-margin-top: 24px !important;
+    width: min(var(--el-dialog-width, 50%), 92vw) !important;
+    max-width: 92vw !important;
+    max-height: calc(100dvh - 48px);
+    margin-bottom: 24px !important;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  body.qj-compact .el-dialog__header,
+  body.qj-compact .el-dialog__footer {
+    flex-shrink: 0;
+  }
+
+  body.qj-compact .el-dialog__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    overflow: auto;
+  }
+
+  body.qj-compact .el-dialog__footer {
+    flex-wrap: wrap;
+    background: #fff;
+  }
+
+  body.qj-compact .el-drawer {
+    max-width: 90vw !important;
+  }
+
+  body.qj-compact .el-drawer__body {
+    min-width: 0;
+    overflow: auto;
+  }
+
+  body.qj-compact .el-message-box {
+    max-width: min(420px, 92vw) !important;
+  }
+
+  body.qj-compact .el-dialog__footer .el-button,
+  body.qj-compact .el-message-box__btns .el-button,
+  body.qj-compact .el-drawer__footer .el-button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  body.qj-compact .el-drawer__close-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  body.qj-compact .qj-col-extra {
+    display: none !important;
+  }
+
+  body.qj-compact .el-table {
+    width: 100% !important;
+    max-width: 100%;
+  }
+
+  body.qj-compact .el-table table {
+    width: 100% !important;
+    table-layout: auto !important;
+  }
+
+  body.qj-compact .task-filters,
+  body.qj-compact .collection-filters,
+  body.qj-compact .class-filters,
+  body.qj-compact .class-search,
+  body.qj-compact .admin-filters,
+  body.qj-compact .task-metrics,
+  body.qj-compact .workbench-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  body.qj-compact .publish-layout,
+  body.qj-compact .workbench-task-columns {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  body.qj-compact .publish-summary {
+    position: static;
+  }
+
+  body.qj-compact .publish-layout {
+    padding-bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+
+  body.qj-compact .publish-button {
+    position: fixed;
+    left: calc(var(--live-sidebar-width, 72px) + 16px);
+    right: 16px;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    z-index: 20;
+    width: auto;
+    margin-top: 0;
+    min-height: 44px;
+  }
+
+  body.qj-compact .question-editor-layout,
+  body.qj-compact .knowledge-workspace,
+  body.qj-compact .paper-workspace,
+  body.qj-compact .performance-panels,
+  body.qj-compact .question-basic-grid,
+  body.qj-compact .two-fields {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  body.qj-compact .question-preview-panel {
+    position: static !important;
+    max-height: none !important;
+  }
+
+  body.qj-compact .paper-filters,
+  body.qj-compact .question-filters,
+  body.qj-compact .advanced-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  body.qj-compact .question-save-bar .el-button,
+  body.qj-compact .student-tile,
+  body.qj-compact .learning-row-action {
+    min-height: 44px;
+  }
+}

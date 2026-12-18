@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, provide, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, provide, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ArrowRight } from "@element-plus/icons-vue";
 import { ElMessageBox } from "element-plus";
@@ -12,6 +12,9 @@ import { clearLearningMemory, learningIdentity } from "./learning/memory";
 import { useGradingSidebar } from "./layout/grading-sidebar";
 import TeacherSidebar from "./layout/TeacherSidebar.vue";
 import { activeTeacherNavigation } from "./layout/navigation";
+import { watchCardTables } from "./layout/card-table";
+import { compactShellEnabled, teacherSidebarWidth } from "./layout/responsive";
+import { useViewportBand } from "./layout/use-viewport";
 import { canRenderLiveWorkspace } from "./layout/workspace";
 import { liveHome } from "./home";
 import { businessLoginReturn, liveLoginDestination, liveLoginRedirect } from "./login-return";
@@ -22,12 +25,33 @@ const route = useRoute();
 const router = useRouter();
 const actionError = ref("");
 const { collapsed } = useGradingSidebar(computed(() => route.meta.liveGrading === true), computed(() => session.principalKey));
+const band = useViewportBand();
+const tabletExpanded = ref(false);
+const navOpen = ref(false);
 function clearPrivateMemory() { clearStudentMemory(); clearGradingMemory(); clearLearningMemory(); }
 // Identity checks temporarily clear state while preserving the confirmed principal.
 // Keep the same frame and child component during that check so drafts are not unmounted.
 const teacherSpace = computed(() => !route.meta.livePublic && !!session.principalKey?.endsWith(":teacher"));
 const renderWorkspace = computed(() => canRenderLiveWorkspace(!!route.meta.livePublic, !!route.meta.liveTeacher, session.principalKey, !!route.meta.liveStudent));
-const shellStyle = computed(() => ({ "--live-sidebar-width": teacherSpace.value ? (collapsed.value ? "72px" : "224px") : "0px" }));
+const visualCollapsed = computed(() => {
+  if (band.value === "phone") return false;
+  if (band.value === "tablet") return !tabletExpanded.value;
+  return collapsed.value;
+});
+const shellStyle = computed(() => ({ "--live-sidebar-width": teacherSpace.value ? teacherSidebarWidth(band.value, collapsed.value, tabletExpanded.value) : "0px" }));
+const phoneNav = computed(() => teacherSpace.value && band.value === "phone");
+function onSidebarToggle() {
+  if (band.value === "phone") { navOpen.value = false; return; }
+  if (band.value === "tablet") { tabletExpanded.value = !tabletExpanded.value; return; }
+  collapsed.value = !collapsed.value;
+}
+function closeNav() { navOpen.value = false; }
+async function focusNav(open: boolean) {
+  if (band.value !== "phone") return;
+  await nextTick();
+  if (open) document.getElementById("live-teacher-nav")?.focus();
+  else document.getElementById("live-nav-menu")?.focus();
+}
 const pageTitle = computed(() => typeof route.meta.title === "string" ? route.meta.title : "我的账户");
 const activeNavigation = computed(() => activeTeacherNavigation(route.path, route.meta.liveNavigation));
 const section = computed(() => {
@@ -50,6 +74,18 @@ onMounted(() => { stopSync = session.beginBrowserSync(clearPrivateMemory, (role)
 onUnmounted(() => stopSync?.());
 watch(() => (session.checking || !!session.error) && !!session.principalKey, (blocked) => document.body.classList.toggle("live-session-blocked", blocked), { immediate: true });
 onUnmounted(() => document.body.classList.remove("live-session-blocked"));
+const compactShell = computed(() => compactShellEnabled(session.principalKey, route.meta.liveStudent === true));
+watch(compactShell, (on) => document.body.classList.toggle("qj-compact", on), { immediate: true });
+watch(navOpen, (open) => { document.body.classList.toggle("qj-nav-open", open); void focusNav(open); });
+watch(() => route.fullPath, closeNav);
+watch(band, (value) => { if (value !== "phone") navOpen.value = false; });
+let stopCardTables: (() => void) | undefined;
+watch([band, compactShell], ([value, compact]) => {
+  stopCardTables?.();
+  stopCardTables = undefined;
+  if (value === "phone" && compact && typeof document !== "undefined") stopCardTables = watchCardTables(document.body);
+}, { immediate: true });
+onUnmounted(() => { stopCardTables?.(); document.body.classList.remove("qj-compact", "qj-nav-open"); });
 watch(() => [session.user?.id, session.checking, session.busy, session.error, route.path], () => {
   if (session.checking || session.busy || loggingOut.value) return;
   if (session.error && session.principalKey) return;
@@ -89,10 +125,12 @@ async function logout() {
 </script>
 
 <template>
-  <div class="live-shell" :class="{ 'live-is-teacher': teacherSpace, 'live-is-public': route.meta.livePublic, 'live-is-collapsed': teacherSpace && collapsed, 'live-is-grading': route.meta.liveGrading }" :style="shellStyle" :data-testid="teacherSpace ? 'live-teacher-shell' : 'live-simple-shell'">
-    <TeacherSidebar v-if="teacherSpace" :collapsed="collapsed" :active-navigation="activeNavigation?.id" @toggle="collapsed = !collapsed" />
+  <div class="live-shell" :class="{ 'live-is-teacher': teacherSpace, 'live-is-public': route.meta.livePublic, 'live-is-collapsed': teacherSpace && visualCollapsed, 'live-is-grading': route.meta.liveGrading }" :style="shellStyle" :data-testid="teacherSpace ? 'live-teacher-shell' : 'live-simple-shell'" :data-viewport="band">
+    <TeacherSidebar v-if="teacherSpace" :collapsed="visualCollapsed" :drawer="phoneNav" :open="navOpen" :active-navigation="activeNavigation?.id" @toggle="onSidebarToggle" @navigate="closeNav" />
+    <div v-if="phoneNav && navOpen" class="live-nav-overlay" data-testid="live-nav-overlay" @click="closeNav" />
     <div class="live-workspace">
       <header class="live-topbar">
+        <button v-if="phoneNav" id="live-nav-menu" type="button" class="live-menu-button" data-testid="live-nav-menu" aria-label="打开导航" aria-controls="live-teacher-nav" :aria-expanded="navOpen" @click="navOpen = !navOpen">☰</button>
         <nav v-if="teacherSpace" class="live-location" aria-label="当前位置">
           <span class="muted">教师空间</span><el-icon><ArrowRight /></el-icon>
           <template v-if="section && section.label !== pageTitle"><router-link :to="section.path">{{ section.label }}</router-link><el-icon><ArrowRight /></el-icon></template>
@@ -158,6 +196,34 @@ async function logout() {
 .live-is-public .live-footer { justify-content: center; }
 .live-is-public .live-footer > span:first-child { display: none; }
 .verification-cover { position: fixed; inset: 0; z-index: 4000; background: #f5f7fa; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #536b70; }
+.live-menu-button { display: none; }
+.live-nav-overlay { position: fixed; inset: 0; z-index: 30; background: #17323973; }
 @media (max-width: 1280px) { .live-shell { --live-content-gutter: 24px; } .live-date { display: none; } .live-topbar-actions { gap: 12px; } }
+@media (max-width: 1023px) {
+  .live-is-public .live-main { justify-content: center; padding: 16px; }
+  .live-is-teacher .live-topbar { gap: 8px; min-width: 0; }
+  .live-is-teacher .live-location { flex: 1; min-width: 0; overflow: hidden; }
+  .live-is-teacher .live-location b,
+  .live-is-teacher .live-location a { overflow: hidden; text-overflow: ellipsis; }
+  .live-is-teacher .live-service-badge { display: none; }
+  .live-is-teacher .live-account-link,
+  .live-is-teacher .live-topbar .el-button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+  .live-is-teacher .live-footer { flex-wrap: wrap; }
+  .live-is-teacher .live-footer span { min-width: 0; }
+}
+@media (max-width: 767px) {
+  .live-is-teacher { --live-content-gutter: 12px; }
+  .live-is-teacher .live-topbar { min-height: 56px; flex-wrap: nowrap; padding-top: 8px; padding-bottom: 8px; }
+  .live-is-teacher .live-menu-button { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex-shrink: 0; border: 1px solid #e0e7eb; border-radius: 6px; background: white; color: #173239; font-size: 20px; line-height: 1; padding: 0; }
+  .live-is-teacher .live-location .muted,
+  .live-is-teacher .live-location > .el-icon,
+  .live-is-teacher .live-location a,
+  .live-is-teacher .live-header-divider,
+  .live-is-teacher .live-identity { display: none; }
+  .live-is-teacher .live-topbar-actions { gap: 8px; }
+  .live-is-teacher .live-main { padding-top: 16px; padding-bottom: 20px; }
+  .live-is-teacher.live-is-grading .live-main { display: block; overflow: auto; padding-top: 0; padding-bottom: 12px; scroll-padding-top: 56px; scroll-padding-bottom: 30dvh; }
+  .live-is-teacher .live-footer { flex-direction: column; gap: 6px; }
+}
 </style>
 <style>body.live-session-blocked .el-overlay { visibility: hidden !important; }</style>

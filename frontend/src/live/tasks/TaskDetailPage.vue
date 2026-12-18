@@ -89,4 +89,20 @@ function manageTask(action: string) {
 .task-is-grading .live-task-tabs a { padding-bottom: 8px; font-size: 12px; }
 .task-is-grading .task-alert { margin: 8px 0; }
 @media(max-width:1280px) { .task-detail-heading { flex-wrap: wrap; }.task-detail-heading :deep(.heading-actions) { max-width: 100%; justify-content: flex-start; } }
+@media (max-width: 1023px) {
+  .live-task-tabs { gap: 16px; overflow-x: auto; }
+  .live-task-tabs a { flex: 0 0 auto; min-height: 44px; display: inline-flex; align-items: center; }
+  .grading-task-heading { flex-wrap: wrap; align-items: flex-start; }
+  .grading-task-title { flex-wrap: wrap; gap: 8px; }
+  .grading-task-title h1 { white-space: normal; }
+  .grading-task-management .el-button { min-height: 44px; }
+}
+@media (max-width: 767px) {
+  .task-is-grading .grading-task-heading { flex-wrap: nowrap; align-items: center; gap: 8px; }
+  .task-is-grading .grading-task-title { flex-wrap: nowrap; gap: 8px; }
+  .task-is-grading .grading-task-title h1 { white-space: nowrap; font-size: 16px; }
+  .task-is-grading .grading-task-management { gap: 6px; }
+  .task-is-grading .live-task-tabs { margin: 4px 0 6px; gap: 12px; }
+  .task-is-grading { display: block; flex: none; min-height: auto; overflow: visible; }
+}
 </style>

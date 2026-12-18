@@ -134,9 +134,9 @@ async function resetPassword() {
         <el-table-column prop="loginName" label="登录名" min-width="160" />
         <el-table-column label="身份" width="100"><template #default="{ row }">{{ row.isAdmin ? '管理员' : '教师' }}</template></el-table-column>
         <el-table-column label="状态" width="90"><template #default="{ row }"><el-tag :type="row.status === 'active' ? 'success' : 'info'">{{ row.status === 'active' ? '在职' : '已停用' }}</el-tag></template></el-table-column>
-        <el-table-column prop="teachingClassCount" label="任教班级" width="100" />
-        <el-table-column prop="openTaskCount" label="未收卷" width="90" />
-        <el-table-column prop="ungradedAttemptCount" label="未批改完" width="100" />
+        <el-table-column prop="teachingClassCount" label="任教班级" width="100" class-name="qj-col-extra" label-class-name="qj-col-extra" />
+        <el-table-column prop="openTaskCount" label="未收卷" width="90" class-name="qj-col-extra" label-class-name="qj-col-extra" />
+        <el-table-column prop="ungradedAttemptCount" label="未批改完" width="100" class-name="qj-col-extra" label-class-name="qj-col-extra" />
         <el-table-column label="操作" min-width="280"><template #default="{ row }">
           <el-button link type="primary" @click="openPassword(row)">重置密码</el-button>
           <el-button v-if="row.status === 'active' && row.id !== session.user?.id" link @click="setStatus(row, 'disabled')">停用</el-button>

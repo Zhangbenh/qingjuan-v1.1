@@ -27,7 +27,7 @@ async function submit() {
 </script>
 
 <template>
-  <section class="live-login">
+  <section class="live-login" data-testid="live-login">
     <div class="eyebrow">QINGJUAN</div>
     <h1>登录青卷</h1>
     <p class="live-description">使用已开通的账户，连接真实服务。</p>
@@ -52,4 +52,12 @@ h1 { margin-top: 14px; }
 .el-form { margin-top: 24px; }
 .el-form .el-button { width: 100%; }
 .live-hint { margin: 24px 0 0; font-size: 12px; color: #7d8e94; line-height: 1.8; }
+@media (max-width: 1023px) {
+  .live-login { width: min(440px, 100%); margin: 0 auto; padding: 28px 20px; }
+  .live-login :deep(.el-input__wrapper) { min-height: 44px; }
+  .el-form .el-button { min-height: 44px; }
+}
+@media (max-width: 767px) {
+  .live-login { padding: 24px 16px; }
+}
 </style>

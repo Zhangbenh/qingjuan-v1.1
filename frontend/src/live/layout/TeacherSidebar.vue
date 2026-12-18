@@ -4,21 +4,21 @@ import { ArrowRight, Expand, Fold } from "@element-plus/icons-vue";
 import { visibleTeacherNavigation } from "./navigation";
 import { teacherHome } from "../home";
 import { useLiveSession } from "../session";
-const props = defineProps<{ collapsed: boolean; activeNavigation?: string }>();
-const emit = defineEmits<{ toggle: [] }>();
+const props = defineProps<{ collapsed: boolean; activeNavigation?: string; drawer?: boolean; open?: boolean }>();
+const emit = defineEmits<{ toggle: []; navigate: [] }>();
 const session = useLiveSession();
 const items = computed(() => visibleTeacherNavigation(session.user?.isAdmin === true));
 const active = (id: string) => props.activeNavigation === id;
 </script>
 
 <template>
-  <aside class="live-sidebar" aria-label="教师工作空间" data-testid="live-sidebar" :data-collapsed="collapsed">
-    <router-link :to="teacherHome" class="live-sidebar-brand" aria-label="青卷教师空间">
+  <aside id="live-teacher-nav" class="live-sidebar" :class="{ 'is-drawer': drawer, 'is-open': drawer && open }" aria-label="教师工作空间" data-testid="live-sidebar" :data-collapsed="collapsed" tabindex="-1" :inert="drawer && !open ? true : undefined">
+    <router-link :to="teacherHome" class="live-sidebar-brand" aria-label="青卷教师空间" @click="emit('navigate')">
       <span class="brand-mark">青</span>
       <span v-if="!collapsed" class="live-brand-name">青卷<small>QINGJUAN</small></span>
     </router-link>
     <div v-if="!collapsed" class="live-workspace-label">教学工作空间</div>
-    <nav class="live-side-nav" aria-label="真实服务导航">
+    <nav class="live-side-nav" aria-label="真实服务导航" @click="emit('navigate')">
       <template v-for="item in items" :key="item.id">
         <router-link :to="item.path" :class="{ active: active(item.id) }" :title="item.label" :aria-label="item.label" :aria-current="active(item.id) ? 'page' : undefined">
           <el-icon :size="19"><component :is="item.icon" /></el-icon>
@@ -62,4 +62,12 @@ const active = (id: string) => props.activeNavigation === id;
 [data-collapsed="true"] .live-side-nav { padding: 0 10px; }
 [data-collapsed="true"] .live-side-nav a, [data-collapsed="true"] .live-pending-nav { padding: 13px 16px; }
 [data-collapsed="true"] .live-sidebar-bottom { padding: 20px 17px; }
+@media (max-width: 1023px) {
+  .live-collapse-button { min-height: 44px; }
+  .live-side-nav a { min-height: 44px; }
+}
+@media (max-width: 767px) {
+  .live-sidebar.is-drawer { width: min(288px, 86vw); z-index: 40; transform: translateX(-100%); transition: transform .2s ease; pointer-events: none; }
+  .live-sidebar.is-drawer.is-open { transform: translateX(0); pointer-events: auto; }
+}
 </style>

@@ -48,4 +48,10 @@ const { draft, detail, matchingStale, matchingBookId, matchingReview, applyMatch
 @media (max-width: 1360px) {
   .question-editor-layout { grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; }
 }
+@media (max-width: 1023px) {
+  .question-editor-layout, .question-basic-grid { grid-template-columns: minmax(0, 1fr); }
+  .question-preview-panel { position: static; max-height: none; }
+  .question-save-bar { left: 0; right: 0; border-radius: 0; flex-wrap: wrap; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .question-save-bar .el-button { min-height: 44px; }
+}
 </style>
