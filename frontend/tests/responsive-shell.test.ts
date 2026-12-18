@@ -99,4 +99,21 @@ describe("紧凑样式全部锁在桌面以下", () => {
     expect(css).toContain("data-label");
     expect(css).toContain(".qj-col-extra");
   });
+
+  it("手机解除表格最大高度，平板和桌面仍保留原有滚动高度", () => {
+    const phone = css.slice(css.indexOf("@media (max-width: 767px)"), css.indexOf("@media (min-width: 768px) and (max-width: 1023px)"));
+    const tablet = css.slice(css.indexOf("@media (min-width: 768px) and (max-width: 1023px)"));
+    expect(phone).toMatch(/body\.qj-compact \.el-table \{[^}]*max-height:\s*none !important;[^}]*height:\s*auto !important;[^}]*overflow:\s*visible !important;/);
+    expect(phone).toMatch(/\.el-scrollbar__wrap,[\s\S]*?\.el-scrollbar__view \{[^}]*max-height:\s*none !important;/);
+    expect(tablet).not.toMatch(/\.el-table \{[^}]*max-height:\s*none/);
+    expect(css).not.toContain("@media (min-width: 1024px)");
+  });
+
+  it("平板和手机让试卷分析标题换行，避免顶栏按钮被挤出视口", () => {
+    const shared = css.slice(css.indexOf("@media (max-width: 1023px)"), css.indexOf("@media (max-width: 767px)"));
+    expect(shared).toContain("flex-wrap: wrap");
+    expect(shared).toContain("min-width: 0");
+    expect(shared).toMatch(/\.analysis-title h1 \{[^}]*overflow-wrap:\s*anywhere;/);
+    expect(shared).toMatch(/\.analysis-header-actions \{[^}]*flex-shrink:\s*1;/);
+  });
 });

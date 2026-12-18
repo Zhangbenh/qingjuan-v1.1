@@ -6,6 +6,32 @@
   body.qj-compact {
     min-width: 0;
   }
+
+  body.qj-compact .analysis-header,
+  body.qj-compact .analysis-header-row,
+  body.qj-compact .analysis-title,
+  body.qj-compact .analysis-header-actions {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  body.qj-compact .analysis-header-row,
+  body.qj-compact .analysis-title,
+  body.qj-compact .analysis-header-actions {
+    flex-wrap: wrap;
+  }
+
+  body.qj-compact .analysis-header-actions {
+    flex-shrink: 1;
+  }
+
+  body.qj-compact .analysis-title h1 {
+    min-width: 0;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
 @media (max-width: 767px) {
@@ -100,6 +126,9 @@
   body.qj-compact .el-table {
     width: 100% !important;
     max-width: 100%;
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
   }
 
   body.qj-compact .el-table__inner-wrapper,
@@ -110,6 +139,7 @@
   body.qj-compact .el-scrollbar__view {
     width: 100% !important;
     max-width: 100%;
+    max-height: none !important;
     overflow: visible !important;
     height: auto !important;
   }
