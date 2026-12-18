@@ -111,4 +111,11 @@ function scoreLabel(item: StudentReviewItem) {
   .review-question-header { flex-wrap: wrap; gap: 8px; }
   .review-answers { grid-template-columns: minmax(0, 1fr); }
 }
+@media (max-width: 1023px) {
+  :global(body.qj-student .review-question-header){ flex-wrap: wrap; gap: 8px; min-width: 0; }
+  :global(body.qj-student .review-score){ margin-left: 0; white-space: normal; }
+  :global(body.qj-student .review-answers){ grid-template-columns: minmax(0, 1fr); }
+  :global(body.qj-student .review-item),
+  :global(body.qj-student .review-detail){ min-width: 0; max-width: 100%; }
+}
 </style>

@@ -1,7 +1,6 @@
-/** Teacher/admin layout bands.
+/** Shared layout bands.
  *  Phone <=767, tablet 768–1023, desktop >=1024 (unchanged).
- *  Later steps (grading, analysis, admin tables) should reuse these helpers
- *  so the same breakpoints stay consistent. Students never opt into the compact shell.
+ *  Teachers use body.qj-compact. Students use body.qj-student and never the compact shell.
  */
 
 export const PHONE_MAX = 767;
@@ -29,11 +28,17 @@ export function navDrawerVisible(band: ViewportBand, requested: boolean): boolea
   return band === "phone" && requested;
 }
 
-/** Compact shell is the teacher/admin/login layout. Student routes keep today's frame. */
+/** Compact shell is the teacher/admin/login layout. Students never opt into it. */
 export function compactShellEnabled(principalKey: string | null, liveStudent: boolean): boolean {
   if (liveStudent) return false;
   if (principalKey?.endsWith(":student")) return false;
   return true;
+}
+
+/** Student shell is the phone/tablet frame for student routes and a signed-in student. */
+export function studentShellEnabled(principalKey: string | null, liveStudent: boolean): boolean {
+  if (liveStudent) return true;
+  return principalKey?.endsWith(":student") === true;
 }
 
 export type DialogFrame = "fullscreen" | "capped" | "desktop";

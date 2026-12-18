@@ -177,4 +177,15 @@ const submissionLabels = {
   .receipt-bar { grid-template-columns: minmax(0, 1fr); padding: 12px; }
   .receipt-meta { grid-row: auto; }
 }
+@media (max-width: 1023px) {
+  :global(body.qj-student .receipt-bar > *){ min-width: 0; }
+  :global(body.qj-student .receipt-bar .el-button){ min-height: 44px; }
+  :global(body.qj-student .review-layout){ min-width: 0; }
+}
+@media (max-width: 767px) {
+  :global(body.qj-student .review-layout){ --review-scroll-top: 64px; }
+  :global(body.qj-student .receipt-bar){ grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  :global(body.qj-student .receipt-meta){ grid-row: auto; }
+  :global(body.qj-student .receipt-bar .el-button){ width: 100%; }
+}
 </style>

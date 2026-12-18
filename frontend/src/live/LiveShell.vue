@@ -13,7 +13,7 @@ import { useGradingSidebar } from "./layout/grading-sidebar";
 import TeacherSidebar from "./layout/TeacherSidebar.vue";
 import { activeTeacherNavigation } from "./layout/navigation";
 import { watchCardTables } from "./layout/card-table";
-import { compactShellEnabled, teacherSidebarWidth } from "./layout/responsive";
+import { compactShellEnabled, studentShellEnabled, teacherSidebarWidth } from "./layout/responsive";
 import { useViewportBand } from "./layout/use-viewport";
 import { canRenderLiveWorkspace } from "./layout/workspace";
 import { liveHome } from "./home";
@@ -74,8 +74,11 @@ onMounted(() => { stopSync = session.beginBrowserSync(clearPrivateMemory, (role)
 onUnmounted(() => stopSync?.());
 watch(() => (session.checking || !!session.error) && !!session.principalKey, (blocked) => document.body.classList.toggle("live-session-blocked", blocked), { immediate: true });
 onUnmounted(() => document.body.classList.remove("live-session-blocked"));
-const compactShell = computed(() => compactShellEnabled(session.principalKey, route.meta.liveStudent === true));
+const studentRoute = computed(() => route.meta.liveStudent === true);
+const compactShell = computed(() => compactShellEnabled(session.principalKey, studentRoute.value));
+const studentShell = computed(() => studentShellEnabled(session.principalKey, studentRoute.value));
 watch(compactShell, (on) => document.body.classList.toggle("qj-compact", on), { immediate: true });
+watch(studentShell, (on) => document.body.classList.toggle("qj-student", on), { immediate: true });
 watch(navOpen, (open) => { document.body.classList.toggle("qj-nav-open", open); void focusNav(open); });
 watch(() => route.fullPath, closeNav);
 watch(band, (value) => { if (value !== "phone") navOpen.value = false; });
@@ -85,7 +88,7 @@ watch([band, compactShell], ([value, compact]) => {
   stopCardTables = undefined;
   if (value === "phone" && compact && typeof document !== "undefined") stopCardTables = watchCardTables(document.body);
 }, { immediate: true });
-onUnmounted(() => { stopCardTables?.(); document.body.classList.remove("qj-compact", "qj-nav-open"); });
+onUnmounted(() => { stopCardTables?.(); document.body.classList.remove("qj-compact", "qj-student", "qj-nav-open"); });
 watch(() => [session.user?.id, session.checking, session.busy, session.error, route.path], () => {
   if (session.checking || session.busy || loggingOut.value) return;
   if (session.error && session.principalKey) return;
@@ -224,6 +227,67 @@ async function logout() {
   .live-is-teacher .live-main { padding-top: 16px; padding-bottom: 20px; }
   .live-is-teacher.live-is-grading .live-main { display: block; overflow: auto; padding-top: 0; padding-bottom: 12px; scroll-padding-top: 56px; scroll-padding-bottom: 30dvh; }
   .live-is-teacher .live-footer { flex-direction: column; gap: 6px; }
+}
+@media (max-width: 1023px) {
+  :global(body.qj-student .live-shell){ min-width: 0; }
+  :global(body.qj-student .live-topbar),
+  :global(body.qj-student .live-main),
+  :global(body.qj-student .live-footer){ min-width: 0; max-width: 100%; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  :global(body.qj-student .live-shell){ --live-content-gutter: 20px; }
+  :global(body.qj-student .live-topbar){ gap: 8px; }
+  :global(body.qj-student .live-topbar-actions){ gap: 8px; min-width: 0; }
+  :global(body.qj-student .live-identity){ min-width: 0; }
+  :global(body.qj-student .live-identity b){ max-width: 88px; }
+  :global(body.qj-student .live-account-link),
+  :global(body.qj-student .live-topbar .el-button){
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  :global(body.qj-student .live-footer){ flex-wrap: wrap; }
+}
+@media (max-width: 767px) {
+  :global(body.qj-student .live-shell){
+    --live-content-gutter: 12px;
+    --student-topbar-height: 56px;
+  }
+  :global(body.qj-student .live-topbar){
+    height: 56px;
+    min-height: 56px;
+    max-height: 56px;
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 0 12px;
+    overflow: hidden;
+  }
+  :global(body.qj-student .live-simple-brand){ gap: 6px; min-width: 0; flex: 0 0 auto; }
+  :global(body.qj-student .live-simple-brand b){ font-size: 16px; }
+  :global(body.qj-student .live-simple-brand > span:last-child:not(.brand-mark)){ display: none; }
+  :global(body.qj-student .live-service-badge),
+  :global(body.qj-student .live-header-divider),
+  :global(body.qj-student .live-avatar),
+  :global(body.qj-student .live-identity small){ display: none; }
+  :global(body.qj-student .live-topbar-actions){ gap: 6px; min-width: 0; flex: 1 1 auto; justify-content: flex-end; }
+  :global(body.qj-student .live-identity){ min-width: 0; flex: 0 1 auto; }
+  :global(body.qj-student .live-identity b){ max-width: 4.5em; font-size: 13px; }
+  :global(body.qj-student .live-account-link){
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    padding: 0 2px;
+    font-size: 13px;
+  }
+  :global(body.qj-student .live-topbar .el-button){
+    min-height: 44px;
+    margin: 0;
+    padding: 0 8px;
+    white-space: nowrap;
+  }
+  :global(body.qj-student .live-main){ padding-top: 12px; padding-bottom: 16px; }
+  :global(body.qj-student .live-footer){ flex-direction: column; align-items: flex-start; gap: 6px; }
 }
 </style>
 <style>body.live-session-blocked .el-overlay { visibility: hidden !important; }</style>

@@ -1,6 +1,7 @@
 /* Teacher/admin compact shell. Every rule is inside a max-width query so
    desktop (>=1024px) is unchanged. body.qj-compact is set only for login and
-   teacher/admin routes, never for student pages. */
+   teacher/admin routes. Student phone/tablet rules use body.qj-student below
+   and do not change body.qj-compact or .live-is-teacher. */
 
 @media (max-width: 1023px) {
   body.qj-compact {
@@ -383,5 +384,197 @@
   body.qj-compact .student-tile,
   body.qj-compact .learning-row-action {
     min-height: 44px;
+  }
+}
+
+/* Student shell. Desktop rules stay in the component styles; nothing here
+   applies at >=1024px, and nothing here selects body.qj-compact. */
+
+@media (max-width: 1023px) {
+  body.qj-student {
+    min-width: 0;
+  }
+
+  body.qj-student .page-heading,
+  body.qj-student .student-tasks,
+  body.qj-student .student-intro,
+  body.qj-student .real-student-answer,
+  body.qj-student .student-receipt,
+  body.qj-student .account-page,
+  body.qj-student .receipt-bar,
+  body.qj-student .review-layout,
+  body.qj-student .review-question-header,
+  body.qj-student .review-answers {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  body.qj-student .el-input__inner,
+  body.qj-student .el-textarea__inner,
+  body.qj-student .el-select__input,
+  body.qj-student input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]),
+  body.qj-student textarea,
+  body.qj-student select {
+    font-size: 16px;
+  }
+
+  body.qj-student .el-pagination {
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 100%;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  body.qj-student .el-dialog {
+    --el-dialog-margin-top: 24px !important;
+    width: min(var(--el-dialog-width, 50%), 92vw) !important;
+    max-width: 92vw !important;
+    max-height: calc(100dvh - 48px);
+    margin-bottom: 24px !important;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  body.qj-student .el-dialog__header,
+  body.qj-student .el-dialog__footer {
+    flex-shrink: 0;
+  }
+
+  body.qj-student .el-dialog__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    overflow: auto;
+  }
+
+  body.qj-student .el-dialog__footer {
+    flex-wrap: wrap;
+    background: #fff;
+  }
+
+  body.qj-student .el-message-box {
+    width: min(420px, 92vw) !important;
+    max-width: min(420px, 92vw) !important;
+    box-sizing: border-box;
+  }
+
+  body.qj-student .el-dialog__footer .el-button,
+  body.qj-student .el-message-box__btns .el-button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+@media (max-width: 767px) {
+  body.qj-student {
+    --student-topbar-height: 56px;
+  }
+
+  body.qj-student.qj-student-sheet-open {
+    overflow: hidden;
+  }
+
+  body.qj-student .el-overlay-dialog {
+    overflow: hidden;
+    padding: 0;
+  }
+
+  body.qj-student .dialog-fade-enter-active,
+  body.qj-student .dialog-fade-enter-active .el-overlay-dialog,
+  body.qj-student .dialog-fade-leave-active,
+  body.qj-student .dialog-fade-leave-active .el-overlay-dialog {
+    animation: none;
+  }
+
+  body.qj-student .el-dialog {
+    --el-dialog-margin-top: 0px !important;
+    position: fixed;
+    inset: 0;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100%;
+    max-height: 100%;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    background: #fff !important;
+    opacity: 1;
+    transform: none;
+  }
+
+  body.qj-student .el-dialog__header,
+  body.qj-student .el-dialog__body,
+  body.qj-student .el-dialog__footer {
+    background: #fff;
+    min-width: 0;
+  }
+
+  body.qj-student .el-dialog__header,
+  body.qj-student .el-dialog__footer {
+    flex-shrink: 0;
+  }
+
+  body.qj-student .el-dialog__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    max-height: none !important;
+    overflow: auto !important;
+  }
+
+  body.qj-student .el-dialog__footer {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    background: #fff;
+    z-index: 2;
+  }
+
+  body.qj-student .el-message-box {
+    width: calc(100vw - 16px) !important;
+    max-width: calc(100vw - 16px) !important;
+    box-sizing: border-box;
+  }
+
+  body.qj-student .el-message-box__btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  body.qj-student .el-dialog__footer .el-button,
+  body.qj-student .el-message-box__btns .el-button {
+    flex: 1 1 100%;
+    min-height: 44px;
+    min-width: 0;
+    margin: 0 !important;
+  }
+
+  body.qj-student .page-heading {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  body.qj-student .heading-actions {
+    width: 100%;
+    padding-top: 0;
+  }
+
+  body.qj-student .heading-actions:empty {
+    display: none;
+  }
+
+  body.qj-student .heading-actions .el-button {
+    min-height: 44px;
+    width: 100%;
   }
 }
