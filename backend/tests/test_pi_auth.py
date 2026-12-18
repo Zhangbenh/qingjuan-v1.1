@@ -208,7 +208,7 @@ def test_pi_operations_have_separate_exact_registry_and_keep_web_inventory(app):
         for method, operation in methods.items()
         if method.upper() in {"GET", "POST", "PUT", "PATCH", "DELETE"}
     }
-    assert len(all_registered) == 91
+    assert len(all_registered) == 93
     assert all_registered == {(p.operation_id, p.method, p.path) for p in POLICIES}
 
 

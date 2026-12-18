@@ -50,6 +50,8 @@ from .modules.question_recognitions.service import RecognitionService
 from .modules.question_recognitions.worker import RecognitionWorker
 from .modules.questions.router import build_router as questions_router
 from .modules.questions.service import QuestionService
+from .modules.cohort_analysis.router import build_router as cohort_analysis_router
+from .modules.cohort_analysis.service import CohortAnalysisService
 from .modules.student_analysis.router import build_router as student_analysis_router
 from .modules.student_analysis.service import StudentAnalysisService
 from .modules.student_tasks.router import build_router as student_tasks_router
@@ -362,6 +364,7 @@ def create_app(settings: Settings | None = None):
     app.state.grading = GradingService(auth)
     app.state.analytics = AnalyticsService(auth)
     app.state.student_analysis = StudentAnalysisService(auth)
+    app.state.cohort_analysis = CohortAnalysisService(auth)
     app.state.dashboard = DashboardService(auth)
     app.state.auto_submit = AutoSubmitWorker(
         db,
@@ -372,6 +375,7 @@ def create_app(settings: Settings | None = None):
     app.include_router(grading_router(app.state.grading, settings))
     app.include_router(analytics_router(app.state.analytics, settings))
     app.include_router(student_analysis_router(app.state.student_analysis, settings))
+    app.include_router(cohort_analysis_router(app.state.cohort_analysis, settings))
     app.include_router(dashboard_router(app.state.dashboard, settings))
     app.include_router(subjects_router())
     app.include_router(knowledge_router(app.state.knowledge, settings))
