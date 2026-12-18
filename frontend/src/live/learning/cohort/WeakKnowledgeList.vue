@@ -27,7 +27,7 @@ const rows = computed(() => weakRows(props.nodes, props.view));
           <span class="weak-meta">已评 {{ node.answerCount }} · {{ node.studentCount }} 人</span>
           <span v-if="node.weakness && node.weakness !== 'stable'" class="weak-flag">{{ weaknessLabels[node.weakness] }}</span>
           <span v-if="node.classRates?.length" class="class-rates">
-            <span v-for="item in node.classRates" :key="item.classId" class="class-rate">{{ item.className }} {{ item.rate === null ? "—" : `${item.rate}%` }}</span>
+            <span v-for="item in node.classRates" :key="item.classId" class="class-rate"><span>{{ item.className }} {{ item.rate === null ? "—" : `${item.rate}%` }}</span><span class="class-track"><span class="class-fill" :style="{ width: `${item.rate ?? 0}%` }"></span></span></span>
           </span>
         </button>
         <div v-else class="weak-row static" :class="scoreTone(node.rate)">
@@ -36,7 +36,7 @@ const rows = computed(() => weakRows(props.nodes, props.view));
           <span class="weak-meta">已评 {{ node.answerCount }} · {{ node.studentCount }} 人</span>
           <span v-if="node.weakness && node.weakness !== 'stable'" class="weak-flag">{{ weaknessLabels[node.weakness] }}</span>
           <span v-if="node.classRates?.length" class="class-rates">
-            <span v-for="item in node.classRates" :key="item.classId" class="class-rate">{{ item.className }} {{ item.rate === null ? "—" : `${item.rate}%` }}</span>
+            <span v-for="item in node.classRates" :key="item.classId" class="class-rate"><span>{{ item.className }} {{ item.rate === null ? "—" : `${item.rate}%` }}</span><span class="class-track"><span class="class-fill" :style="{ width: `${item.rate ?? 0}%` }"></span></span></span>
           </span>
         </div>
       </li>
@@ -64,7 +64,9 @@ button.weak-row { cursor: pointer; }
 .weak-meta, .weak-flag { color: #526a72; font-size: 12px; }
 .weak-flag { justify-self: start; padding: 2px 8px; border-radius: 999px; background: #fff1f2; color: #9f1239; }
 .class-rates { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
-.class-rate { font-size: 12px; color: #365955; background: #f4faf8; border-radius: 999px; padding: 2px 8px; }
+.class-rate { display: grid; gap: 3px; flex: 1 1 140px; min-width: min(100%, 140px); font-size: 12px; color: #365955; background: #f4faf8; border-radius: 8px; padding: 4px 8px; }
+.class-track { display: block; height: 6px; border-radius: 999px; background: #e5eeeb; overflow: hidden; }
+.class-fill { display: block; height: 100%; background: #0f766e; }
 @media (max-width: 767px) {
   .weak-row { grid-template-columns: minmax(0, 1fr) auto; }
   .weak-meta { grid-column: 1 / -1; }

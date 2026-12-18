@@ -22672,8 +22672,8 @@
         "from",
         "to"
       ],
-      "status": "reserved",
-      "description": "仅预留；gradeLevel范围1-12，学年必填。"
+      "status": "implemented",
+      "description": "已实现。必填 schoolYear、subject、from、to，可选 commonPapersOnly。普通教师可读同年级汇总；未任教班级不返回学生明细。"
     }
   ],
   "x-error-catalog": {

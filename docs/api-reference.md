@@ -1,6 +1,6 @@
 # 青卷 API 请求与返回字段参考 V1
 
-日期：2026-11-17。保留**88个操作编号**，其中**83项当前可用**，**图片识题A62—A66共5项已归档**；班级学情R02已实现，年级学情R03继续预留。A82返回固定学科列表。A83—A87为管理员升年级、毕业与撤回。A88只读返回本夏季升年级提醒。归档接口当前只返回统一不可用错误，原请求模型用于追溯，见[归档说明](question-recognition-archive.md)。
+日期：2026-11-17。保留**88个操作编号**，其中**83项当前可用**，**图片识题A62—A66共5项已归档**；班级学情R02和年级学情R03已实现。A82返回固定学科列表。A83—A87为管理员升年级、毕业与撤回。A88只读返回本夏季升年级提醒。归档接口当前只返回统一不可用错误，原请求模型用于追溯，见[归档说明](question-recognition-archive.md)。
 
 - [接口清单与业务规则](api-contract.md)
 - [全部字段模型](api-models.md)
@@ -2745,12 +2745,12 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 
 ## 后续预留接口
 
-以下仅保留方向，不生成空响应接口，也不计入已实现业务验收。
+以下学情接口已经按现有表只读实现，不计入 A01—A88 的 83 项业务编号。
 
 | 编号 | 路径 | 已知必填筛选 | 状态 |
 | --- | --- | --- | --- |
 | R02 | `/teacher/learning/classes/{classId}` | `subject`, `from`, `to`；可选 `pointId` | 已实现，见班级与年级分析说明 |
-| R03 | `/teacher/learning/grades/{gradeLevel}` | `schoolYear`, `subject`, `from`, `to` | 指标及返回模型另行确定 |
+| R03 | `/teacher/learning/grades/{gradeLevel}` | `schoolYear`, `subject`, `from`, `to`；可选 `commonPapersOnly` | 已实现，见班级与年级分析说明 |
 
 ## 第一阶段校验范围
 

@@ -49,7 +49,7 @@ async function capture(page: Page, name: string) {
   await page.screenshot({ path: `artifacts/learning-entry/${name}-1440.png`, fullPage: true, animations: "disabled" });
 }
 
-test("学情主入口默认选择任务，学生分析已开放，班级年级占位不请求统计", async ({ page }) => {
+test("学情主入口默认选择任务，学生、班级和年级分析都已开放", async ({ page }) => {
   await login(page);
   await page.getByRole("navigation", { name: "真实服务导航", exact: true }).getByRole("link", { name: "学情分析", exact: true }).click();
   await expect(page).toHaveURL(/\/live\/teacher\/learning\/tasks/);
@@ -69,9 +69,11 @@ test("学情主入口默认选择任务，学生分析已开放，班级年级�
   await expect(sections.getByRole("link", { name: "班级分析", exact: true })).not.toContainText("待建设");
   await expect(page.getByTestId("live-learning-placeholder")).toHaveCount(0);
   await activeLearning(page);
-  await sections.getByRole("link", { name: /^年级分析/ }).click();
-  await expect(page).toHaveURL(/\/live\/teacher\/learning\/grades$/);
-  await expect(page.getByTestId("live-learning-placeholder")).toContainText("待建设");
+  await sections.getByRole("link", { name: "年级分析", exact: true }).click();
+  await expect(page).toHaveURL(/\/live\/teacher\/learning\/grades/);
+  await expect(page.getByTestId("live-grade-analysis")).toBeVisible();
+  await expect(sections.getByRole("link", { name: "年级分析", exact: true })).not.toContainText("待建设");
+  await expect(page.getByTestId("live-learning-placeholder")).toHaveCount(0);
   await expect(page.getByTestId("live-learning-task-list")).toHaveCount(0);
   await activeLearning(page);
   expect(statisticalReads).toBe(0);

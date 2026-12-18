@@ -83,6 +83,12 @@ POLICIES = (
         "/teacher/learning/classes/{classId}",
         query="subject from to pointId",
     ),
+    policy(
+        "R03",
+        "GET",
+        "/teacher/learning/grades/{gradeLevel}",
+        query="schoolYear subject from to commonPapersOnly",
+    ),
     policy("P01", "POST", "/pi/auth/login", body=True),
     policy("P02", "POST", "/pi/auth/logout"),
     policy("P03", "GET", "/pi/me"),

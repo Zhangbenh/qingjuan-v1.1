@@ -122,3 +122,73 @@ export interface ClassAnalysisLocation {
   includeArchived: boolean;
   pointId?: string;
 }
+
+export type CommonPaperRule = "all-classes-with-data" | "at-least-two" | "none";
+
+export interface GradeClassRef {
+  classId: string;
+  className: string;
+  classNumber: number;
+  canViewClassAnalysis: boolean;
+  activeStudentCount: number;
+}
+
+export interface GradeClassComparison extends GradeClassRef {
+  gradedTaskCount: number;
+  submissionRate: number | null;
+  averageScoreRate: number | null;
+  highScoreRate: number | null;
+  attentionCount: number;
+  deltaFromGrade: number | null;
+  scoreBands: ScoreBand[];
+}
+
+export interface GradeTask {
+  taskId: string;
+  title: string;
+  paperId: string;
+  paperTitle: string;
+  publishedAt: string;
+  classCount: number;
+  gradedClassCount: number;
+  averageScoreRate: number | null;
+  submissionRate: number | null;
+  gradedCount: number;
+  assignedCount: number;
+}
+
+export interface GradeAnalysis {
+  options: { schoolYears: string[]; gradesByYear: Record<string, number[]> };
+  scope: { schoolYear: string; gradeLevel: number; subject: string; from: string; to: string; commonPapersOnly: boolean };
+  asOf: string;
+  coverage: {
+    summary: string;
+    classes: GradeClassRef[];
+    taskCount: number;
+    gradedTaskCount: number;
+    paperCount: number;
+    commonPaperCount: number | null;
+    commonPaperRule: CommonPaperRule | null;
+    classesWithData: number | null;
+    gradedSubmissionCount: number;
+    assigned: number;
+    submitted: number;
+    averageSubmissionRate: number | null;
+    averageScoreRate: number | null;
+    scoreBands: ScoreBand[];
+  };
+  knowledgeCoverage: ClassAnalysis["knowledgeCoverage"];
+  knowledge: CohortKnowledgeNode[];
+  classes: GradeClassComparison[];
+  tasks: GradeTask[];
+}
+
+export interface GradeAnalysisLocation {
+  schoolYear: string;
+  gradeLevel: number;
+  subject: string;
+  from: string;
+  to: string;
+  commonPapersOnly: boolean;
+  knowledgeView: KnowledgeView;
+}
