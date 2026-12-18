@@ -50,7 +50,7 @@ function classLink(classId: string) {
       <label>结束日期
         <el-date-picker v-model="f.form.toDay" aria-label="分析结束日期" type="date" value-format="YYYY-MM-DD" format="YYYY-MM-DD" />
       </label>
-      <label class="archive-toggle"><input v-model="f.form.commonPapersOnly" type="checkbox" /> 仅对比同卷任务</label>
+      <label class="archive-toggle"><input v-model="f.form.commonPapersOnly" type="checkbox" /><span>仅对比同卷任务</span></label>
       <div class="filter-actions">
         <el-button native-type="submit" type="primary" :loading="f.loading.value">查询</el-button>
         <el-button :loading="f.loading.value" @click="f.load">刷新</el-button>
@@ -118,7 +118,8 @@ function classLink(classId: string) {
 .cohort-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px; align-items: end; min-width: 0; margin-bottom: 12px; }
 .cohort-filters label { display: grid; gap: 4px; min-width: 0; color: #365955; font-size: 13px; }
 .cohort-filters select, .cohort-filters :deep(.el-date-editor), .cohort-filters :deep(.el-select) { width: 100%; max-width: 100%; min-width: 0; }
-.archive-toggle { display: flex; align-items: center; gap: 6px; min-height: 32px; }
+.cohort-filters label.archive-toggle { display: flex; flex-flow: row nowrap; align-items: center; gap: 8px; min-height: 32px; width: max-content; max-width: 100%; justify-self: start; }
+.cohort-filters label.archive-toggle input { margin: 0; flex: none; width: 16px; height: 16px; }
 .filter-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .range-note, .block-note, .as-of, .coverage-banner { color: #5d7478; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
 .coverage-banner { margin: 0; padding: 10px 12px; border: 1px solid #d7e6e2; border-radius: 10px; background: #f4faf8; color: #134e4a; }

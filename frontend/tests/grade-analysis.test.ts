@@ -58,6 +58,7 @@ describe("年级分析筛选", () => {
     const markers = ["grade-weak-knowledge", "grade-classes", "grade-tasks"].map(marker => source.indexOf(marker));
     expect(markers).toEqual([...markers].sort((a, b) => a - b));
     expect(source.indexOf("v-else class=\"class-name plain\"")).toBeGreaterThan(source.indexOf("v-if=\"row.canViewClassAnalysis\""));
+    expect(source).toContain(".cohort-filters label.archive-toggle { display: flex; flex-flow: row nowrap; align-items: center; gap: 8px;");
     expect(source).toContain("minmax(min(100%, 180px), 1fr)");
     expect(source).toContain("overflow-wrap: anywhere");
     expect(source).toContain("@media (max-width: 767px)");
