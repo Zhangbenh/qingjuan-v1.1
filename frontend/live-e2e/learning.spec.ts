@@ -63,13 +63,17 @@ test("学情主入口默认选择任务，学生分析已开放，班级年级�
   await expect(page.getByTestId("live-learning-students")).toBeVisible();
   await expect(sections.getByRole("link", { name: "学生分析", exact: true })).not.toContainText("待建设");
   await activeLearning(page);
-  for (const [scope, label] of [["classes", "班级分析"], ["grades", "年级分析"]]) {
-    await sections.getByRole("link", { name: new RegExp(`^${label}`) }).click();
-    await expect(page).toHaveURL(new RegExp(`/live/teacher/learning/${scope}$`));
-    await expect(page.getByTestId("live-learning-placeholder")).toContainText("待建设");
-    await expect(page.getByTestId("live-learning-task-list")).toHaveCount(0);
-    await activeLearning(page);
-  }
+  await sections.getByRole("link", { name: "班级分析", exact: true }).click();
+  await expect(page).toHaveURL(/\/live\/teacher\/learning\/classes/);
+  await expect(page.getByTestId("live-class-analysis")).toBeVisible();
+  await expect(sections.getByRole("link", { name: "班级分析", exact: true })).not.toContainText("待建设");
+  await expect(page.getByTestId("live-learning-placeholder")).toHaveCount(0);
+  await activeLearning(page);
+  await sections.getByRole("link", { name: /^年级分析/ }).click();
+  await expect(page).toHaveURL(/\/live\/teacher\/learning\/grades$/);
+  await expect(page.getByTestId("live-learning-placeholder")).toContainText("待建设");
+  await expect(page.getByTestId("live-learning-task-list")).toHaveCount(0);
+  await activeLearning(page);
   expect(statisticalReads).toBe(0);
   await capture(page, "placeholder");
   await sections.getByRole("link", { name: "试卷分析", exact: true }).click();

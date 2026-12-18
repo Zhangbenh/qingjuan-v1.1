@@ -50,7 +50,7 @@
 | A68 | GET `/teacher/learning/students/{studentId}` | 必填 subject/from/to，page/pageSize 只影响明细。includeRecent=true 返回近期成绩，includeRecentLossPoints=true 返回近期失分点，两个选项可独立使用。 |
 | A76 | GET `/teacher/learning/students/{studentId}/knowledge/{pointId}/answers` | 必填 subject/mode。from/to 成对传入。recent-losses 必须带时间范围，all 可同时省略表示全部时间。 |
 
-A68落实原R01，R02与R03继续预留。概览见[分析模型](api-models.md#studentlearninganalysis)，考点作答见[分页模型](api-models.md#studentknowledgeanswerspage)。各接口分别在一次一致读取中计算结果，asOf仅表示本次计算时间。这些都是只读查询。匿名401、学生403、无权或未知学生404、参数错误422。重复、未知参数沿用公共拒绝规则。
+A68落实原R01，班级分析R02已实现，R03继续预留。概览见[分析模型](api-models.md#studentlearninganalysis)，考点作答见[分页模型](api-models.md#studentknowledgeanswerspage)。各接口分别在一次一致读取中计算结果，asOf仅表示本次计算时间。这些都是只读查询。匿名401、学生403、无权或未知学生404、参数错误422。重复、未知参数沿用公共拒绝规则。
 
 进入、手动刷新、身份核验通过或从阅卷返回时重读，不持续轮询。相同范围刷新失败保留旧结果及统计时间；切学生／范围先清旧范围数据。取消请求、读取序号和身份工作区共同阻止迟到覆盖。
 

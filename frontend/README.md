@@ -105,7 +105,7 @@ npm run build
 
 题库继续提供“批量导入”和“新增题目”，已有手工草稿及识题来源草稿均可手工编辑和确认。保存草稿可不完整，确认时检查题型、答案、分值、媒体和知识点。组卷只选择可用题。
 
-图片识题按钮、任务页面、AI建议、质量复核和识题原图裁切入口已停用。旧 `/live/teacher/questions/recognitions` 及任务深链转回草稿列表；题目编辑页使用普通手工流程。识题数据及旧质量记录保留，A62—A66在后端统一返回503 `RECOGNITION_ARCHIVED`。当前67项业务可用、5项识题接口归档，班级与年级学情继续预留，详见[归档说明](../docs/question-recognition-archive.md)。
+图片识题按钮、任务页面、AI建议、质量复核和识题原图裁切入口已停用。旧 `/live/teacher/questions/recognitions` 及任务深链转回草稿列表；题目编辑页使用普通手工流程。识题数据及旧质量记录保留，A62—A66在后端统一返回503 `RECOGNITION_ARCHIVED`。当前83项业务可用、5项识题接口归档，班级学情已实现，年级学情继续预留，详见[班级与年级分析](../docs/class-grade-analysis.md)。
 
 识题组件及客户端源代码保留在 `frontend/src/live/recognitions/`，供之后恢复与复核；当前路由不加载这些任务页面。2026-11-13的单题云端验证记录作为[历史验收](../docs/question-recognition-acceptance.md#2026-11-13真实云端验收)保留，当前归档验证见[归档验收](../docs/question-recognition-archive-acceptance.md)。
 

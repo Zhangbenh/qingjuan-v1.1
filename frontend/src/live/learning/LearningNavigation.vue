@@ -3,7 +3,7 @@ defineProps<{ active: "tasks" | "students" | "classes" | "grades" }>();
 const sections = [
   { key: "tasks", label: "试卷分析", pending: false },
   { key: "students", label: "学生分析", pending: false },
-  { key: "classes", label: "班级分析", pending: true },
+  { key: "classes", label: "班级分析", pending: false },
   { key: "grades", label: "年级分析", pending: true },
 ] as const;
 </script>
