@@ -20,4 +20,9 @@ function blank(index:number,value:string){const next=Array.from({length:props.qu
 </template>
 <style scoped>
 .student-answer-input{margin-top:24px}.el-radio-group,.el-checkbox-group{display:flex;flex-direction:column;align-items:stretch;gap:12px;width:100%}.el-radio,.el-checkbox{margin:0;min-height:48px;height:auto;white-space:normal;padding:12px 16px}.student-answer-input :deep(.el-radio__label),.student-answer-input :deep(.el-checkbox__label){display:flex;gap:12px;white-space:normal;line-height:1.8;min-width:0;width:100%}.student-answer-input :deep(.blocks-view){flex:1}.student-blanks{display:grid;gap:14px}.student-blanks label{display:grid;grid-template-columns:70px 1fr;align-items:center;gap:12px}
+@media (max-width: 1023px) {
+  :global(body.qj-student .student-answer-input .el-input__inner),
+  :global(body.qj-student .student-answer-input .el-textarea__inner){ font-size: 16px; }
+  :global(body.qj-student .student-blanks label){ grid-template-columns: minmax(0, 72px) minmax(0, 1fr); }
+}
 </style>

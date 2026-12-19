@@ -4,13 +4,15 @@ import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from "vu
 import BlocksView from "../questions/BlocksView.vue";
 import { questionLabels } from "../questions/types";
 import { formatBeijing } from "../tasks/timing";
+import { useViewportBand } from "../layout/use-viewport";
 import StudentAnswerInput from "./StudentAnswerInput.vue";
 import { useStudentAnswers } from "./answer-flow";
 import { answerProgress, answerSaveState, createAnswerAutoAdvance, progressLabels, saveStateLabels } from "./answer-interaction";
 import type { AnswerValue } from "./types";
 
 const route = useRoute(), router = useRouter(), id = String(route.params.taskId), f = useStudentAnswers(id);
-const review = ref(false), questionPanel = ref<HTMLElement | null>(null), heading = ref<HTMLElement | null>(null), questionOffset = ref(204);
+const band = useViewportBand();
+const review = ref(false), sheetOpen = ref(false), questionPanel = ref<HTMLElement | null>(null), heading = ref<HTMLElement | null>(null), questionOffset = ref(204);
 let headingObserver: ResizeObserver | undefined;
 const index = computed(() => Math.max(0, f.questions.value.findIndex(q => q.paperItemId === route.query.q)));
 const question = computed(() => f.questions.value[index.value]);
@@ -59,7 +61,12 @@ function updateAnswer(value: AnswerValue) {
   f.update(question.value.paperItemId, value);
   autoAdvance.changed();
 }
+function closeSheet() { sheetOpen.value = false; }
+function onSheetKey(event: KeyboardEvent) {
+  if (event.key === "Escape" && sheetOpen.value) closeSheet();
+}
 async function choose(item: string) {
+  closeSheet();
   autoAdvance.cancel();
   if (f.submitting.value || f.preparing.value || !f.questions.value.some(q => q.paperItemId === item)) return;
   if (item !== question.value?.paperItemId) {
@@ -87,14 +94,25 @@ function inspect() {
 function revisit(item: string) { review.value = false; void choose(item); }
 function cancelWhenHidden() { if (document.visibilityState !== "visible") autoAdvance.cancel(); }
 const cancelWhenBlurred = () => autoAdvance.cancel();
+watch(band, (value) => { if (value !== "phone") closeSheet(); });
+watch(sheetOpen, (open) => {
+  if (typeof document === "undefined") return;
+  document.body.classList.toggle("qj-student-sheet-open", open && band.value === "phone");
+});
 onMounted(() => {
+  window.addEventListener("keydown", onSheetKey);
   window.addEventListener("blur", cancelWhenBlurred); document.addEventListener("visibilitychange", cancelWhenHidden);
   if (heading.value && typeof ResizeObserver !== "undefined") {
     headingObserver = new ResizeObserver(records => { questionOffset.value = Math.ceil(records[0]?.contentRect.height ?? 116) + 104; });
     headingObserver.observe(heading.value);
   }
 });
-onScopeDispose(() => { autoAdvance.dispose(); headingObserver?.disconnect(); window.removeEventListener("blur", cancelWhenBlurred); document.removeEventListener("visibilitychange", cancelWhenHidden); });
+onScopeDispose(() => {
+  autoAdvance.dispose(); headingObserver?.disconnect();
+  window.removeEventListener("keydown", onSheetKey);
+  window.removeEventListener("blur", cancelWhenBlurred); document.removeEventListener("visibilitychange", cancelWhenHidden);
+  document.body.classList.remove("qj-student-sheet-open");
+});
 </script>
 
 <template>
@@ -108,7 +126,9 @@ onScopeDispose(() => { autoAdvance.dispose(); headingObserver?.disconnect(); win
           <span>单选、判断首次作答后自动前进。点答题卡可切题，答完全部题目后可交卷。</span>
         </p>
       </div>
+      <p v-if="band === 'phone' && f.questions.value.length" class="student-progress-compact">{{ completedCount }}/{{ cards.length }}</p>
       <div class="student-timer" role="timer" aria-label="剩余作答时间"><span>剩余时间</span><strong>{{ countdown }}</strong></div>
+      <button v-show="band === 'phone' && f.questions.value.length" type="button" class="student-sheet-toggle" data-testid="student-answer-sheet-toggle" :aria-expanded="sheetOpen" @click="sheetOpen = true">答题卡 {{ completedCount }}/{{ cards.length }}</button>
     </header>
     <el-alert v-if="f.error.value" :title="f.error.value" type="error" :closable="false"><el-button @click="f.checkResult">核对服务器状态</el-button></el-alert>
     <el-alert v-if="f.notice.value" :title="f.notice.value" type="warning" :closable="false" />
@@ -120,15 +140,15 @@ onScopeDispose(() => { autoAdvance.dispose(); headingObserver?.disconnect(); win
     <el-alert v-if="problemCards.length" class="student-save-problems" title="以下题目的保存需要处理，答案仍保留在本页。" type="warning" :closable="false"><el-button v-for="card in problemCards" :key="card.question.paperItemId" link type="warning" @click="choose(card.question.paperItemId)">第{{ card.question.order }}题 · {{ saveStateLabels[card.save] }}</el-button></el-alert>
     <el-skeleton v-if="f.loading.value && !f.view.value" :rows="8" animated />
     <div v-if="question && entry" class="student-answer-grid">
-      <div class="student-answer-sidebar">
+      <div class="student-answer-sidebar" :class="{ 'is-sheet': band === 'phone', 'is-open': band === 'phone' && sheetOpen }" :role="band === 'phone' && sheetOpen ? 'dialog' : undefined" :aria-modal="band === 'phone' && sheetOpen ? true : undefined" :aria-label="band === 'phone' && sheetOpen ? '答题卡' : undefined" data-testid="student-answer-sheet" @click.self="closeSheet">
         <aside class="student-question-nav" aria-label="答题卡">
-          <div class="question-nav-heading"><h2>答题卡</h2><span>{{ completedCount }} / {{ cards.length }} 已答</span></div>
+          <div class="question-nav-heading"><h2>答题卡</h2><span>{{ completedCount }} / {{ cards.length }} 已答</span><button v-if="band === 'phone'" type="button" class="student-sheet-close" @click="closeSheet">关闭</button></div>
           <div class="student-question-scroll" data-testid="student-question-scroll" role="region" aria-label="题号列表" tabindex="0">
             <div class="student-question-buttons"><button v-for="card in cards" :key="card.question.paperItemId" type="button" :data-testid="`student-question-${card.question.order}`" :data-answer-status="card.progress" :data-save-state="card.save" :aria-label="card.label" :title="card.label" :aria-current="card.current ? 'step' : undefined" :class="[card.progress, { current: card.current, unsaved: ['dirty', 'saving'].includes(card.save), 'save-problem': ['error', 'unknown', 'conflict'].includes(card.save) }]" :disabled="f.submitting.value || f.preparing.value" @click="choose(card.question.paperItemId)"><span class="question-number">{{ card.question.order }}<span v-if="card.progress === 'complete'" class="question-check" aria-hidden="true">✓</span></span><small>{{ progressLabels[card.progress] }}</small><span v-if="['dirty', 'saving', 'error', 'unknown', 'conflict'].includes(card.save)" class="question-save-indicator" aria-hidden="true">{{ ['error', 'unknown', 'conflict'].includes(card.save) ? '!' : '·' }}</span></button></div>
           </div>
           <div class="question-nav-legend"><span><i class="legend-empty" />未答</span><span><i class="legend-partial" />未完成</span><span><i class="legend-complete" />已答 ✓</span></div><p>粗边框为当前题；圆点表示保存中，叹号表示保存需处理。</p>
         </aside>
-        <div v-if="f.allAnswered.value" class="student-review-region" data-testid="student-review-region" role="group" aria-label="交卷操作">
+        <div v-if="band !== 'phone' && f.allAnswered.value" class="student-review-region" data-testid="student-review-region" role="group" aria-label="交卷操作">
           <el-button class="student-review-action" type="primary" size="large" :disabled="f.readOnly.value"
             :loading="f.submitting.value || f.preparing.value" @click="inspect">检查并交卷</el-button>
         </div>
@@ -147,7 +167,10 @@ onScopeDispose(() => { autoAdvance.dispose(); headingObserver?.disconnect(); win
     <footer class="student-answer-bar">
       <div class="student-answer-bar-inner">
         <span class="student-save-status" role="status">{{ f.saveLabel.value }}<small v-if="f.unsavedCount.value">还有{{ f.unsavedCount.value }}题待保存</small></span>
-        <el-button v-if="f.canSaveRecovered.value" :disabled="f.saving.value" @click="f.saveRecoveredAnswers">保存恢复的答案</el-button>
+        <div class="student-answer-bar-actions">
+          <el-button v-if="f.canSaveRecovered.value" :disabled="f.saving.value" @click="f.saveRecoveredAnswers">保存恢复的答案</el-button>
+          <el-button v-if="band === 'phone' && f.allAnswered.value" class="student-phone-submit" type="primary" :disabled="f.readOnly.value" :loading="f.submitting.value || f.preparing.value" @click="inspect">检查并交卷</el-button>
+        </div>
       </div>
     </footer>
     <el-dialog :model-value="f.decision.visible.value" title="还有未保存的答案" width="520px" :close-on-click-modal="false" :show-close="false" :close-on-press-escape="false"><p>离开不会暂停计时。尚未保存的答案仅留在本页面；原交卷结果待确认时，离开后仍须核对回执。</p><template #footer><el-button @click="f.decision.settle('cancel')">取消</el-button><el-button @click="f.decision.settle('discard')">放弃未保存并离开</el-button><el-button type="primary" @click="f.decision.settle('save')">保存后离开</el-button></template></el-dialog>
@@ -189,5 +212,131 @@ onScopeDispose(() => { autoAdvance.dispose(); headingObserver?.disconnect(); win
   .student-answer-sidebar { position: static; max-height: none; }
   .student-question-scroll { max-height: 40dvh; }
 }
-.question-nav-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;gap:8px}.question-nav-heading h2{font-size:16px;margin:0}.question-nav-heading>span{color:#71878f;font-size:12px;white-space:nowrap}.student-question-buttons{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.student-question-buttons button{position:relative;min-height:56px;background:#f6f7f7;border:1px solid #dbe5e4;border-radius:5px;color:#718187;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:5px 2px;cursor:pointer}.question-number{font-size:14px;font-weight:600;line-height:1.4}.question-check{font-size:10px;margin-left:1px}.student-question-buttons small{font-size:10px;line-height:1.2}.student-question-buttons button.complete{background:#e8f2f0;color:#0f766e;border-color:#c3ddd5}.student-question-buttons button.partial{background:#fff7e8;color:#98631f;border-color:#ecd5aa}.student-question-buttons button.current{border:2px solid #0f766e;box-shadow:0 0 0 2px #0f766e17}.student-question-buttons button:focus-visible{outline:2px solid #0f766e;outline-offset:2px}.question-save-indicator{position:absolute;right:3px;top:0;color:#ae7522;font-weight:800;font-size:20px;line-height:1}.student-question-buttons button.save-problem .question-save-indicator{font-size:11px;top:3px;width:13px;height:13px;border-radius:50%;background:#a75227;color:white;display:grid;place-items:center}.question-nav-legend{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:#71878f;margin:18px 0 8px}.question-nav-legend span{display:flex;align-items:center;gap:4px}.question-nav-legend i{display:inline-block;width:9px;height:9px;border-radius:2px;border:1px solid #dbe5e4;background:#f6f7f7}.question-nav-legend .legend-partial{background:#fff7e8;border-color:#ecd5aa}.question-nav-legend .legend-complete{background:#e8f2f0;border-color:#c3ddd5}.student-question-nav p,.student-deadline{font-size:12px;color:#71878f;line-height:1.8}.student-question-nav p{margin:0}.student-deadline{margin:-6px 0 16px}.student-question-panel{min-width:0;scroll-margin-top:var(--student-question-offset)}.student-question{min-width:0}.student-question-meta{color:#71878f;font-size:12px;margin-bottom:20px}.student-last-notice{margin-top:24px;background:#edf7f3;border-radius:5px;padding:12px;color:#315c57;font-size:13px}.answer-conflict{margin-top:20px;padding:16px;background:#fff8e9;overflow-wrap:anywhere}.student-answer-bar{position:fixed;bottom:0;left:0;right:0;background:white;border-top:1px solid #e0e7eb;z-index:16;padding:14px 32px}.student-answer-bar-inner{max-width:1440px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:20px}.student-save-status{font-size:12px;color:#61777c;line-height:1.6;display:flex;flex-direction:column;min-width:0}.student-save-status>small{font-size:11px;color:#8e712d}.real-student-answer>.el-alert{margin-bottom:16px}.student-save-problems .el-button{margin-right:12px}@media(max-width:1280px){.student-progress>span{display:block;margin-left:0}.student-answer-grid{grid-template-columns:216px minmax(0,1fr);gap:20px}.student-answer-bar{padding-left:24px;padding-right:24px}}
+.question-nav-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;gap:8px}.question-nav-heading h2{font-size:16px;margin:0}.question-nav-heading>span{color:#71878f;font-size:12px;white-space:nowrap}.student-question-buttons{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.student-question-buttons button{position:relative;min-height:56px;background:#f6f7f7;border:1px solid #dbe5e4;border-radius:5px;color:#718187;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:5px 2px;cursor:pointer}.question-number{font-size:14px;font-weight:600;line-height:1.4}.question-check{font-size:10px;margin-left:1px}.student-question-buttons small{font-size:10px;line-height:1.2}.student-question-buttons button.complete{background:#e8f2f0;color:#0f766e;border-color:#c3ddd5}.student-question-buttons button.partial{background:#fff7e8;color:#98631f;border-color:#ecd5aa}.student-question-buttons button.current{border:2px solid #0f766e;box-shadow:0 0 0 2px #0f766e17}.student-question-buttons button:focus-visible{outline:2px solid #0f766e;outline-offset:2px}.question-save-indicator{position:absolute;right:3px;top:0;color:#ae7522;font-weight:800;font-size:20px;line-height:1}.student-question-buttons button.save-problem .question-save-indicator{font-size:11px;top:3px;width:13px;height:13px;border-radius:50%;background:#a75227;color:white;display:grid;place-items:center}.question-nav-legend{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:#71878f;margin:18px 0 8px}.question-nav-legend span{display:flex;align-items:center;gap:4px}.question-nav-legend i{display:inline-block;width:9px;height:9px;border-radius:2px;border:1px solid #dbe5e4;background:#f6f7f7}.question-nav-legend .legend-partial{background:#fff7e8;border-color:#ecd5aa}.question-nav-legend .legend-complete{background:#e8f2f0;border-color:#c3ddd5}.student-question-nav p,.student-deadline{font-size:12px;color:#71878f;line-height:1.8}.student-question-nav p{margin:0}.student-deadline{margin:-6px 0 16px}.student-question-panel{min-width:0;scroll-margin-top:var(--student-question-offset)}.student-question{min-width:0}.student-question-meta{color:#71878f;font-size:12px;margin-bottom:20px}.student-last-notice{margin-top:24px;background:#edf7f3;border-radius:5px;padding:12px;color:#315c57;font-size:13px}.answer-conflict{margin-top:20px;padding:16px;background:#fff8e9;overflow-wrap:anywhere}.student-answer-bar{position:fixed;bottom:0;left:0;right:0;background:white;border-top:1px solid #e0e7eb;z-index:16;padding:14px 32px}.student-answer-bar-inner{max-width:1440px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:20px}.student-answer-bar-actions{display:contents}.student-save-status{font-size:12px;color:#61777c;line-height:1.6;display:flex;flex-direction:column;min-width:0}.student-save-status>small{font-size:11px;color:#8e712d}.real-student-answer>.el-alert{margin-bottom:16px}.student-save-problems .el-button{margin-right:12px}@media(max-width:1280px){.student-progress>span{display:block;margin-left:0}.student-answer-grid{grid-template-columns:216px minmax(0,1fr);gap:20px}.student-answer-bar{padding-left:24px;padding-right:24px}}
+</style>
+<style scoped>
+.student-progress-compact,
+.student-sheet-toggle,
+.student-sheet-close { display: none; }
+@media (max-width: 767px) {
+  :global(body.qj-student .real-student-answer){ padding-bottom: calc(140px + env(safe-area-inset-bottom)); }
+  :global(body.qj-student .student-answer-header){
+    top: var(--student-topbar-height, 56px);
+    margin-top: -12px;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    padding: 4px 0;
+    min-height: 44px;
+    min-width: 0;
+  }
+  :global(body.qj-student .student-heading-copy){ flex: 1 1 auto; min-width: 0; }
+  :global(body.qj-student .student-answer-header a),
+  :global(body.qj-student .student-progress){ display: none; }
+  :global(body.qj-student .student-answer-header h1){
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.3;
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    -webkit-line-clamp: unset;
+  }
+  :global(body.qj-student .student-progress-compact){
+    display: block;
+    flex: none;
+    margin: 0;
+    color: #0f766e;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  :global(body.qj-student .student-timer){ gap: 0; }
+  :global(body.qj-student .student-timer span){ display: none; }
+  :global(body.qj-student .student-timer strong){ font-size: 15px; }
+  :global(body.qj-student .student-sheet-toggle){
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 10px;
+    border: 1px solid #c3ddd5;
+    border-radius: 6px;
+    background: #e8f2f0;
+    color: #0f766e;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  :global(body.qj-student .student-answer-grid){ grid-template-columns: minmax(0, 1fr); }
+  :global(body.qj-student .student-question-panel){ order: 1; }
+  :global(body.qj-student .student-answer-sidebar.is-sheet){
+    display: none;
+    position: static;
+    max-height: none;
+  }
+  :global(body.qj-student .student-answer-sidebar.is-sheet.is-open){
+    display: flex;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    align-self: stretch;
+    justify-self: stretch;
+    z-index: 40;
+    margin: 0;
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+    background: #17323973;
+    box-sizing: border-box;
+    justify-content: center;
+    align-items: flex-end;
+  }
+  :global(body.qj-student .student-answer-sidebar.is-open .student-question-nav){
+    width: min(100%, 420px);
+    max-height: min(78dvh, 640px);
+    overflow: auto;
+  }
+  :global(body.qj-student .student-sheet-close){
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    margin-left: auto;
+    border: 1px solid #dbe5e4;
+    border-radius: 6px;
+    background: #fff;
+    color: #28484c;
+  }
+  :global(body.qj-student .student-answer-bar){
+    padding: 8px 12px calc(12px + env(safe-area-inset-bottom));
+  }
+  :global(body.qj-student .student-answer-bar-actions){
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  :global(body.qj-student .student-phone-submit){ min-height: 44px; }
+  :global(body.qj-student .student-question-panel){ padding-bottom: 8px; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  :global(body.qj-student .student-answer-grid){
+    grid-template-columns: 188px minmax(0, 1fr);
+    gap: 12px;
+  }
+  :global(body.qj-student .student-question-nav){ padding: 10px; }
+  :global(body.qj-student .student-question-buttons){ grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  :global(body.qj-student .student-answer-header){ gap: 12px; min-width: 0; }
+  :global(body.qj-student .student-answer-bar){ padding-left: 20px; padding-right: 20px; }
+}
 </style>

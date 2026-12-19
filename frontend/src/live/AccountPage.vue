@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
+import { useViewportBand } from "./layout/use-viewport";
 import { useLiveSession } from "./session";
 import { liveErrorMessage } from "./http";
 import PageHeading from "../shared/components/PageHeading.vue";
 
 const session = useLiveSession();
 const router = useRouter();
+const band = useViewportBand();
+const descriptionColumns = computed(() => session.user?.role === "student" && band.value === "phone" ? 1 : 2);
 const currentPassword = ref("");
 const newPassword = ref("");
 const confirmation = ref("");
@@ -34,7 +37,7 @@ async function changePassword() {
   <section v-if="session.user" class="account-page">
     <PageHeading title="我的账户" description="核对当前登录信息，管理自己的密码。" />
     <el-card shadow="never" class="account-card">
-      <el-descriptions :column="2" border>
+      <el-descriptions :column="descriptionColumns" border>
         <el-descriptions-item label="姓名">{{ session.user.name }}</el-descriptions-item>
         <el-descriptions-item label="账号">{{ session.user.loginName }}</el-descriptions-item>
         <el-descriptions-item label="身份">{{ session.user.role === 'teacher' ? (session.user.isAdmin ? '管理员' : '教师') : '学生' }}</el-descriptions-item>
@@ -64,4 +67,17 @@ async function changePassword() {
 .password-card { margin-top: 24px; max-width: 620px; }
 .el-form { margin-top: 24px; max-width: 420px; }
 .student-note { margin: 20px 0 0; }
+@media (max-width: 1023px) {
+  :global(body.qj-student .account-page .el-input__inner){ font-size: 16px; }
+}
+@media (max-width: 767px) {
+  :global(body.qj-student .account-page){ min-width: 0; }
+  :global(body.qj-student .password-card),
+  :global(body.qj-student .account-page .el-form){ max-width: none; }
+  :global(body.qj-student .account-page .el-button),
+  :global(body.qj-student .student-note a){ min-height: 44px; }
+  :global(body.qj-student .student-note a){ display: inline-flex; align-items: center; }
+  :global(body.qj-student .account-page .el-descriptions__label),
+  :global(body.qj-student .account-page .el-descriptions__content){ overflow-wrap: anywhere; }
+}
 </style>

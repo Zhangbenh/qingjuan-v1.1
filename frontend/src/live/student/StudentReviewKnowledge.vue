@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
+import { useViewportBand } from "../layout/use-viewport";
 import { reviewQuestionAnchor, type StudentReviewUnit } from "./review-groups";
 
 const props = defineProps<{ units: StudentReviewUnit[]; activeGroup?: string; activeQuestion?: string }>();
 const emit = defineEmits<{ navigate: [anchor: string] }>();
 const directoryList = ref<HTMLOListElement | null>(null);
+const band = useViewportBand();
+const collapsed = ref(true);
+const directoryVisible = computed(() => band.value !== "phone" || !collapsed.value);
 
 watch(() => props.activeQuestion, () => {
   const list = directoryList.value;
@@ -21,7 +25,8 @@ watch(() => props.activeQuestion, () => {
 
 <template>
   <nav class="review-knowledge" aria-labelledby="review-knowledge-heading" data-testid="student-review-knowledge">
-    <h2 id="review-knowledge-heading">失分考点目录</h2>
+    <h2 id="review-knowledge-heading">失分考点目录<button v-show="band === 'phone'" type="button" class="review-directory-toggle" :aria-expanded="!collapsed" aria-controls="review-knowledge-body" @click="collapsed = !collapsed">{{ collapsed ? '展开' : '收起' }}</button></h2>
+    <div id="review-knowledge-body" class="review-directory-body" v-show="directoryVisible">
     <ol v-if="units.length" ref="directoryList" class="unit-list">
       <li v-for="unit in units" :key="unit.key">
         <h3 v-if="unit.name" class="unit-heading">{{ unit.name }}</h3>
@@ -48,6 +53,7 @@ watch(() => props.activeQuestion, () => {
       </li>
     </ol>
     <p v-else class="directory-empty">本次没有失分考点</p>
+    </div>
   </nav>
 </template>
 
@@ -71,4 +77,14 @@ watch(() => props.activeQuestion, () => {
 .question-links a:hover, .question-links a:focus-visible { text-decoration: underline; }
 .question-links a[aria-current] { color: #fff; background: #17685f; }
 .directory-empty { margin: 9px 0 0; color: #526c69; font-size: 13px; }
+.review-directory-body { display: contents; }
+@media (max-width: 1023px) {
+  :global(body.qj-student .question-links a){ min-height: 36px; display: inline-flex; align-items: center; }
+}
+@media (max-width: 767px) {
+  :global(body.qj-student .review-directory-body){ display: block; }
+  :global(body.qj-student .review-knowledge h2){ display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+  :global(body.qj-student .review-directory-toggle){ min-width: 44px; min-height: 44px; border: 1px solid #c3ddd5; border-radius: 6px; background: #fff; color: #0f766e; font-weight: 600; }
+  :global(body.qj-student .question-links a){ min-height: 44px; padding: 8px 12px; font-size: 14px; }
+}
 </style>
