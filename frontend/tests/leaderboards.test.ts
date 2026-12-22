@@ -52,8 +52,10 @@ describe("学生榜单响应校验", () => {
       excellence: [],
       progress: [],
       decline: [],
+      lagging: [],
     };
     expect(() => assertTeacherLeaderboards(teacher)).not.toThrow();
+    expect(() => assertTeacherLeaderboards({ ...teacher, lagging: undefined })).toThrow(/不完整/);
     const student = {
       asOf: "2026-12-22T00:00:00Z",
       className: "一班",
@@ -64,5 +66,33 @@ describe("学生榜单响应校验", () => {
     };
     expect(() => assertStudentLeaderboards(student)).not.toThrow();
     expect(() => assertStudentLeaderboards({ ...student, decline: [] })).toThrow(/退步/);
+    expect(() => assertStudentLeaderboards({ ...student, lagging: [] })).toThrow(/后进/);
+  });
+});
+
+describe("教师后进榜展示", () => {
+  it("教师页以 2×2 展示优秀、进步、退步和后进四榜", () => {
+    const page = read("../src/live/learning/leaderboards/TeacherLeaderboardsPage.vue");
+    expect(page).toContain('title: "优秀榜"');
+    expect(page).toContain('title: "进步榜"');
+    expect(page).toContain('title: "退步榜"');
+    expect(page).toContain('title: "后进榜"');
+    expect(page).toContain("按最近最多 3 次已阅均分从低到高");
+    expect(page).toContain("优秀、进步、退步和后进情况");
+    expect(page).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
+    expect(page.indexOf('key: "excellence"')).toBeLessThan(page.indexOf('key: "progress"'));
+    expect(page.indexOf('key: "progress"')).toBeLessThan(page.indexOf('key: "decline"'));
+    expect(page.indexOf('key: "decline"')).toBeLessThan(page.indexOf('key: "lagging"'));
+    expect(page).toContain("leaderboard-${board.key}");
+    expect(page).toContain("studentLink(row.studentId)");
+  });
+
+  it("学生端班级榜单不出现后进榜", () => {
+    const panel = read("../src/live/student/StudentLeaderboardPanel.vue");
+    const types = read("../src/live/learning/leaderboards/types.ts");
+    expect(panel).not.toContain("后进榜");
+    expect(panel).not.toContain("lagging");
+    expect(types).toContain("lagging: TeacherLeaderboardItem[]");
+    expect(types).not.toMatch(/interface StudentLeaderboards \{[\s\S]*lagging/);
   });
 });
