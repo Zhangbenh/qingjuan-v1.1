@@ -17,6 +17,7 @@ const boards = computed(() => [
   { key: "excellence", title: "优秀榜", note: "按最近最多 3 次已阅均分从高到低", rows: f.data.value?.excellence ?? [], metric: "avg" as const },
   { key: "progress", title: "进步榜", note: "最近一次相对此前均值上升", rows: f.data.value?.progress ?? [], metric: "delta" as const },
   { key: "decline", title: "退步榜", note: "最近一次相对此前均值下降", rows: f.data.value?.decline ?? [], metric: "delta" as const },
+  { key: "lagging", title: "后进榜", note: "按最近最多 3 次已阅均分从低到高", rows: f.data.value?.lagging ?? [], metric: "avg" as const },
 ]);
 function studentLink(studentId: string) {
   return { path: `/live/teacher/learning/students/${studentId}`, query: f.form.subject ? { subject: f.form.subject } : {} };
@@ -24,7 +25,7 @@ function studentLink(studentId: string) {
 </script>
 <template>
   <section class="cohort-page teacher-leaderboards" data-testid="live-teacher-leaderboards">
-    <PageHeading title="学情分析" description="按当前在籍学生查看优秀、进步和退步情况。" />
+    <PageHeading title="学情分析" description="按当前在籍学生查看优秀、进步、退步和后进情况。" />
     <LearningNavigation active="leaderboards" />
     <form class="cohort-filters" @submit.prevent="f.search">
       <label class="subject-label">学科
@@ -95,7 +96,7 @@ function studentLink(studentId: string) {
 .cohort-filters select, .cohort-filters :deep(.el-select) { width: 100%; max-width: 100%; min-width: 0; }
 .filter-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .range-note, .block-note, .as-of { color: #5d7478; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
-.board-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; min-width: 0; }
+.board-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; min-width: 0; }
 .board-card { min-width: 0; padding: 14px; border: 1px solid #e1ebe8; border-radius: 12px; background: #f8fbfa; }
 .board-card h2 { margin: 0 0 6px; font-size: 18px; color: #134e4a; }
 .board-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }

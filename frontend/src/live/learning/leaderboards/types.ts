@@ -41,6 +41,7 @@ export interface TeacherLeaderboards {
   excellence: TeacherLeaderboardItem[];
   progress: TeacherLeaderboardItem[];
   decline: TeacherLeaderboardItem[];
+  lagging: TeacherLeaderboardItem[];
 }
 
 export interface StudentLeaderboardItem {

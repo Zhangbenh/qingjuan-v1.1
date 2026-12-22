@@ -1,4 +1,4 @@
-"""Leaderboards count only graded whole-class work and keep student decline private."""
+"""Leaderboards count only graded whole-class work and keep student decline and lagging private."""
 
 from uuid import uuid4
 
@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from app.main import create_app
 from app.modules.leaderboards.stats import (
     competition_ranks,
+    lagging_board,
     recent_delta,
     recent_window,
 )
@@ -89,6 +90,17 @@ def test_three_and_two_task_boards_exclude_short_histories(client, records, data
     assert decline["榜单2"]["delta"] == -30
     assert decline["榜单2"]["latestScoreRate"] == 40
     assert "榜单3" not in progress and "榜单3" not in decline
+    lagging = {row["studentName"]: row for row in body["lagging"]}
+    assert lagging["榜单2"]["avgScoreRate"] == 60
+    assert lagging["榜单4"]["avgScoreRate"] == 70
+    assert lagging["榜单4"]["gradedCount"] == 1
+    assert lagging["榜单1"]["avgScoreRate"] == 70
+    assert [row["studentName"] for row in body["lagging"] if row["studentName"].startswith("榜单")] == [
+        "榜单2",
+        "榜单4",
+        "榜单1",
+        "榜单3",
+    ]
     assert body["rule"].startswith("仅统计发给全班的已阅任务")
 
 
@@ -117,6 +129,12 @@ def test_specified_students_and_ungraded_work_are_excluded(client, records, data
     assert "口径2" not in found
     assert "口径3" not in found
     assert all(row["studentName"] != "口径1" or row["recentScores"][0]["title"] == "整班已阅" for row in body["excellence"])
+    lagging = {row["studentName"]: row for row in body["lagging"]}
+    assert lagging["口径1"]["avgScoreRate"] == 80
+    assert lagging["口径1"]["gradedCount"] == 1
+    assert "口径2" not in lagging
+    assert "口径3" not in lagging
+    assert all(row["studentName"] != "口径1" or row["recentScores"][0]["title"] == "整班已阅" for row in body["lagging"])
 
 
 def test_competition_ties_share_rank(client, records, database):
@@ -143,6 +161,7 @@ def test_student_privacy_and_own_class_scope(client, records, database, settings
         body = student.get(API + STUDENT, params={"days": "all"}).json()
         assert student.get(API + STUDENT, params={"days": "all"}).status_code == 200
         assert "decline" not in body
+        assert "lagging" not in body
         assert body["className"] == "验证一班"
         assert all("studentNo" not in row and "classId" not in row for row in body["excellence"] + body["progress"])
         assert all(row["studentName"] != "外班1" for row in body["excellence"])
@@ -154,7 +173,8 @@ def test_student_privacy_and_own_class_scope(client, records, database, settings
         self_row = next(row for row in body["excellence"] if row["isSelf"])
         assert self_row["studentName"] == "验证学生"
         assert "decline" not in body
-        assert all("decline" not in row for row in body["excellence"] + body["progress"])
+        assert "lagging" not in body
+        assert all("decline" not in row and "lagging" not in row for row in body["excellence"] + body["progress"])
         assert_error(student.get(API + TEACHER), 403, "FORBIDDEN")
         assert_error(student.get(API + STUDENT, params={"classId": str(records["class_b"])}), 422, "VALIDATION_ERROR")
 
@@ -185,6 +205,7 @@ def test_student_default_limit_is_five_and_teacher_stays_ten(client, records, da
     teacher = read_teacher(client, classId=records["class_a"], days="all")
     assert teacher["scope"]["limit"] == 10
     assert len(teacher["excellence"]) == 10
+    assert len(teacher["lagging"]) == 10
     with student_client(settings) as student:
         defaulted = student.get(API + STUDENT, params={"days": "all"})
         assert defaulted.status_code == 200, defaulted.text
@@ -208,6 +229,7 @@ def test_role_prefix_and_teacher_scope_permissions(client, records, database, se
     grade = read_teacher(client, scope="grade", gradeLevel=5, days=90)
     assert grade["scope"]["scope"] == "grade"
     assert "decline" in grade
+    assert "lagging" in grade
     with TestClient(create_app(settings), base_url=ORIGIN) as teacher_b:
         login(teacher_b, "fixture.teacher.b")
         assert_error(
@@ -220,3 +242,80 @@ def test_role_prefix_and_teacher_scope_permissions(client, records, database, se
     with student_client(settings) as student:
         assert_error(student.get(API + TEACHER), 403, "FORBIDDEN")
         assert_error(client.get(API + STUDENT), 403, "FORBIDDEN")
+
+
+def _metric_row(student_id, name, avg, latest, graded, student_no=""):
+    return {
+        "studentId": student_id,
+        "studentName": name,
+        "studentNo": student_no,
+        "classId": "class",
+        "className": "一班",
+        "avgScoreRate": avg,
+        "latestScoreRate": latest,
+        "previousAvgScoreRate": None,
+        "delta": None,
+        "gradedCount": graded,
+        "recentScores": [],
+    }
+
+
+def test_lagging_board_sorts_ascending_and_breaks_ties():
+    ranked = lagging_board(
+        [
+            _metric_row("s-high", "高分", 90, 90, 3, "04"),
+            _metric_row("s-low-latest", "低近次", 70, 50, 2, "02"),
+            _metric_row("s-more-graded", "多次已阅", 70, 80, 3, "03"),
+            _metric_row("s-few-graded", "一次已阅", 70, 80, 1, "01"),
+            _metric_row("s-none", "未阅", None, None, 0, "00"),
+        ],
+        10,
+    )
+    assert [row["studentName"] for row in ranked] == ["低近次", "多次已阅", "一次已阅", "高分"]
+    assert [row["rank"] for row in ranked] == [1, 1, 1, 4]
+    assert all(row["studentName"] != "未阅" for row in ranked)
+
+
+def test_lagging_ascending_sort_ties_and_competition_ranks(client, records, database):
+    login(client)
+    lowest, tied_a, tied_b, highest = add_students(database, records["class_a"], count=4, prefix="后进")
+    publish_class_task(
+        client,
+        database,
+        records,
+        "后进卷",
+        {lowest: [5], tied_a: [6], tied_b: [6], highest: [9]},
+    )
+    body = read_teacher(client, classId=records["class_a"], days="all")
+    lagging = [row for row in body["lagging"] if row["studentName"].startswith("后进")]
+    assert lagging[0]["studentName"] == "后进1"
+    assert {row["studentName"] for row in lagging[1:3]} == {"后进2", "后进3"}
+    assert lagging[3]["studentName"] == "后进4"
+    assert [row["avgScoreRate"] for row in lagging] == [50, 60, 60, 90]
+    ranks = {row["studentName"]: row["rank"] for row in lagging}
+    assert ranks["后进1"] == 1
+    assert ranks["后进2"] == ranks["后进3"] == 2
+    assert ranks["后进4"] == 4
+    sample = lagging[0]
+    assert sample["latestScoreRate"] == 50
+    assert sample["gradedCount"] == 1
+    assert sample["delta"] is None
+    assert sample["previousAvgScoreRate"] is None
+    assert sample["recentScores"][0]["title"] == "后进卷"
+    assert "studentNo" in sample and "classId" in sample and "className" in sample
+
+
+def test_lagging_tie_breakers_prefer_lower_latest_then_higher_graded_count(client, records, database):
+    login(client)
+    lower_latest, more_graded, fewer_graded = add_students(database, records["class_a"], count=3, prefix="后进平")
+    publish_class_task(client, database, records, "平局一", {lower_latest: [9], more_graded: [7], fewer_graded: [7]})
+    publish_class_task(client, database, records, "平局二", {lower_latest: [7], more_graded: [7]})
+    publish_class_task(client, database, records, "平局三", {lower_latest: [5], more_graded: [7]})
+    body = read_teacher(client, classId=records["class_a"], days="all")
+    lagging = [row for row in body["lagging"] if row["studentName"].startswith("后进平")]
+    assert [row["studentName"] for row in lagging] == ["后进平1", "后进平2", "后进平3"]
+    assert all(row["avgScoreRate"] == 70 for row in lagging)
+    assert lagging[0]["latestScoreRate"] == 50
+    assert lagging[1]["latestScoreRate"] == 70 and lagging[1]["gradedCount"] == 3
+    assert lagging[2]["latestScoreRate"] == 70 and lagging[2]["gradedCount"] == 1
+    assert [row["rank"] for row in lagging] == [1, 1, 1]

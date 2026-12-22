@@ -103,6 +103,20 @@ def excellence_board(students, limit):
     return competition_ranks(eligible, "avgScoreRate")[:limit]
 
 
+def lagging_board(students, limit):
+    eligible = [row for row in students if row["gradedCount"] >= 1 and row["avgScoreRate"] is not None]
+    eligible.sort(
+        key=lambda row: (
+            Decimal(str(row["avgScoreRate"])),
+            Decimal(str(row["latestScoreRate"] or 0)),
+            -row["gradedCount"],
+            row.get("studentNo") or "",
+            row["studentId"],
+        )
+    )
+    return competition_ranks(eligible, "avgScoreRate")[:limit]
+
+
 def progress_board(students, limit):
     eligible = [
         row

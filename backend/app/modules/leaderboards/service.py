@@ -14,6 +14,7 @@ from .stats import (
     decline_board,
     excellence_board,
     find_rank,
+    lagging_board,
     progress_board,
     public_student_item,
     public_teacher_item,
@@ -120,6 +121,10 @@ class LeaderboardService:
                 public_teacher_item(row, include_delta=True)
                 for row in decline_board(students, limit)
             ]
+            lagging = [
+                public_teacher_item(row, include_delta=False)
+                for row in lagging_board(students, limit)
+            ]
             return {
                 "asOf": timestamp(packet["as_of"]),
                 "rule": RULE,
@@ -152,6 +157,7 @@ class LeaderboardService:
                 "excellence": excellence,
                 "progress": progress,
                 "decline": decline,
+                "lagging": lagging,
             }
 
     def student_leaderboards(self, raw, filters):
