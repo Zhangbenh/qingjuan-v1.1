@@ -86,7 +86,8 @@ describe("学生页面的手机和平板行为", () => {
     expect(tasks).toContain('v-if="band === \'phone\'"');
     expect(tasks).toContain("student-task-card");
     expect(tasks).toContain("<details class=\"student-task-note\">");
-    expect(tasks).toContain("band !== 'tablet'");
+    expect(tasks).toContain("student-home");
+    expect(tasks).not.toContain('label="说明"');
     expect(tasks).toContain("min-height: 44px");
   });
 

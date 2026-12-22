@@ -89,6 +89,21 @@ POLICIES = (
         "/teacher/learning/grades/{gradeLevel}",
         query="schoolYear subject from to commonPapersOnly",
     ),
+    policy(
+        "R04",
+        "GET",
+        "/teacher/learning/leaderboards",
+        query=(
+            "subject subjectId subject_id scope classId class_id "
+            "gradeLevel gradeId grade_id days limit"
+        ),
+    ),
+    policy(
+        "R05",
+        "GET",
+        "/student/leaderboards",
+        query="subject subjectId subject_id days",
+    ),
     policy("P01", "POST", "/pi/auth/login", body=True),
     policy("P02", "POST", "/pi/auth/logout"),
     policy("P03", "GET", "/pi/me"),

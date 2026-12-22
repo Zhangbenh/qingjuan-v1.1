@@ -41,7 +41,7 @@ def main():
                 assert body.get("required") is True, operation["operationId"]
                 assert body["content"], operation["operationId"]
     assert sorted(code for code, *_ in operations) == [f"A{n:02}" for n in range(1, 89)]
-    assert [item["operationId"] for item in spec["x-reserved-endpoints"]] == ["R02", "R03"]
+    assert [item["operationId"] for item in spec["x-reserved-endpoints"]] == ["R02", "R03", "R04", "R05"]
     inventory = (ROOT / "docs/api-contract.md").read_text()
     expected = set(re.findall(r"^\| (A\d\d) \| (GET|POST|PUT|PATCH|DELETE) \| `([^`]+)`", inventory, re.M))
     assert expected == {(code, method.upper(), path) for code, path, method, _ in operations}
@@ -118,7 +118,7 @@ def main():
             json.loads(block)
             json_blocks += 1
     print("PASS OpenAPI 3.1 structure and local references")
-    print("PASS 88 retained operation IDs match inventory; 83 available, 5 recognition operations archived; 2 reserved")
+    print("PASS 88 retained operation IDs match inventory; 83 available, 5 recognition operations archived; 4 reserved")
     print("PASS parameter placement, CSRF declarations, status/error-code mappings")
     print(f"PASS {successes} positive/negative model examples")
     print("PASS student field whitelist, submitted receipt branch, publication replay flags")

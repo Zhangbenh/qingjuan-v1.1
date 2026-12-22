@@ -28,6 +28,7 @@ const router = createRouter({
         { path: "teacher/learning/classes", component: () => import("../live/learning/classes/ClassAnalysisPage.vue"), meta: { title: "班级分析", liveTeacher: true, liveNavigation: "learning" } },
         { path: "teacher/learning/classes/:classId", component: () => import("../live/learning/classes/ClassAnalysisPage.vue"), meta: { title: "班级分析", liveTeacher: true, liveNavigation: "learning" } },
         { path: "teacher/learning/grades", component: () => import("../live/learning/grades/GradeAnalysisPage.vue"), meta: { title: "年级分析", liveTeacher: true, liveNavigation: "learning" } },
+        { path: "teacher/learning/leaderboards", component: () => import("../live/learning/leaderboards/TeacherLeaderboardsPage.vue"), meta: { title: "学生榜单", liveTeacher: true, liveNavigation: "learning" } },
         { path: "teacher/tasks", component: () => import("../live/tasks/TaskListPage.vue"), meta: { title: "试卷任务", liveTeacher: true } },
         { path: "teacher/tasks/new", component: () => import("../live/tasks/PublishPage.vue"), meta: { title: "发布试卷任务", liveTeacher: true, liveWorkspace: "task-publish" } },
         { path: "teacher/tasks/:taskId", component: () => import("../live/tasks/TaskDetailPage.vue"), meta: { liveTeacher: true, liveWorkspace: "task-detail" }, children: [

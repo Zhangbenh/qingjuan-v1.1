@@ -38,7 +38,7 @@ describe("真实教师空间的产品导航边界", () => {
   });
 
   it("路由归属优先于历史地址，侧栏与面包屑可复用同一结果", () => {
-    for (const path of ["/live/teacher/learning/tasks", "/live/teacher/learning/students", "/live/teacher/learning/classes", "/live/teacher/learning/grades", "/live/teacher/tasks/uuid/analysis"]) {
+    for (const path of ["/live/teacher/learning/tasks", "/live/teacher/learning/students", "/live/teacher/learning/classes", "/live/teacher/learning/grades", "/live/teacher/learning/leaderboards", "/live/teacher/tasks/uuid/analysis"]) {
       expect(activeTeacherNavigation(path, "learning")?.id).toBe("learning");
     }
     expect(activeTeacherNavigation("/live/teacher/admin/teachers")?.id).toBe("teachers");

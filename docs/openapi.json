@@ -22674,6 +22674,22 @@
       ],
       "status": "implemented",
       "description": "已实现。必填 schoolYear、subject、from、to，可选 commonPapersOnly。普通教师可读同年级汇总；未任教班级不返回学生明细。"
+    },
+    {
+      "operationId": "R04",
+      "method": "GET",
+      "path": "/teacher/learning/leaderboards",
+      "requiredFilters": [],
+      "status": "implemented",
+      "description": "已实现。教师与管理员可读优秀榜、进步榜和退步榜。只统计当前在籍学生、整班发布且完整已阅的任务；指定学生补测、未交和待阅不计入，也不按 0 分。默认近 90 个北京时间自然日。"
+    },
+    {
+      "operationId": "R05",
+      "method": "GET",
+      "path": "/student/leaderboards",
+      "requiredFilters": [],
+      "status": "implemented",
+      "description": "已实现。学生只读取本人当前班级的优秀榜和进步榜，以及本人摘要。不返回退步榜或同伴退步数据；本人下降时仅返回私下的 gentleReminder。"
     }
   ],
   "x-error-catalog": {
