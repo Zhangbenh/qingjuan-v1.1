@@ -25,14 +25,18 @@ describe("教师与学生榜单入口", () => {
     expect(receipt).not.toContain("StudentLeaderboardPanel");
   });
 
-  it("学生榜单同时展示优秀榜和进步榜，默认各取前 5 名", () => {
+  it("桌面同时展示两榜，窄屏用标签切换，默认各取前 5 名", () => {
     const panel = read("../src/live/student/StudentLeaderboardPanel.vue");
     const api = read("../src/live/learning/leaderboards/api.ts");
+    const tasks = read("../src/live/student/StudentTasksPage.vue");
     expect(panel).toContain("student-excellence-board");
     expect(panel).toContain("student-progress-board");
     expect(panel).toContain("slice(0, 5)");
-    expect(panel).not.toContain("board-tabs");
+    expect(panel).toContain('v-if="compact" class="board-tabs"');
+    expect(panel).toContain("showExcellence");
+    expect(panel).toContain("showProgress");
     expect(panel).not.toContain("expand-toggle");
+    expect(tasks).toContain(":compact=\"band !== 'desktop'\"");
     expect(api).toContain('limit: filters.limit ?? "5"');
     expect(api).toContain('limit: "10"');
   });
