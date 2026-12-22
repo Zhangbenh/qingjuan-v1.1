@@ -1,10 +1,11 @@
 <script setup lang="ts">
-defineProps<{ active: "tasks" | "students" | "classes" | "grades" }>();
+defineProps<{ active: "tasks" | "students" | "classes" | "grades" | "leaderboards" }>();
 const sections = [
   { key: "tasks", label: "试卷分析", pending: false },
   { key: "students", label: "学生分析", pending: false },
   { key: "classes", label: "班级分析", pending: false },
   { key: "grades", label: "年级分析", pending: false },
+  { key: "leaderboards", label: "学生榜单", pending: false },
 ] as const;
 </script>
 <template>

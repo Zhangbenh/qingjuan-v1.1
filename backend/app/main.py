@@ -30,12 +30,17 @@ from .modules.auth.router import build_router as auth_router
 from .modules.auth.service import AuthService
 from .modules.classes.router import build_router as classes_router
 from .modules.classes.service import ClassService
+from .modules.cohort_analysis.router import build_router as cohort_analysis_router
+from .modules.cohort_analysis.service import CohortAnalysisService
 from .modules.dashboard.router import build_router as dashboard_router
 from .modules.dashboard.service import DashboardService
 from .modules.grading.router import build_router as grading_router
 from .modules.grading.service import GradingService
 from .modules.knowledge.router import build_router as knowledge_router
 from .modules.knowledge.service import KnowledgeService
+from .modules.leaderboards.router import build_student_router as student_leaderboards_router
+from .modules.leaderboards.router import build_teacher_router as teacher_leaderboards_router
+from .modules.leaderboards.service import LeaderboardService
 from .modules.media.router import build_router as media_router
 from .modules.media.service import MediaService
 from .modules.papers.router import build_router as papers_router
@@ -50,8 +55,6 @@ from .modules.question_recognitions.service import RecognitionService
 from .modules.question_recognitions.worker import RecognitionWorker
 from .modules.questions.router import build_router as questions_router
 from .modules.questions.service import QuestionService
-from .modules.cohort_analysis.router import build_router as cohort_analysis_router
-from .modules.cohort_analysis.service import CohortAnalysisService
 from .modules.student_analysis.router import build_router as student_analysis_router
 from .modules.student_analysis.service import StudentAnalysisService
 from .modules.student_tasks.router import build_router as student_tasks_router
@@ -365,6 +368,7 @@ def create_app(settings: Settings | None = None):
     app.state.analytics = AnalyticsService(auth)
     app.state.student_analysis = StudentAnalysisService(auth)
     app.state.cohort_analysis = CohortAnalysisService(auth)
+    app.state.leaderboards = LeaderboardService(auth)
     app.state.dashboard = DashboardService(auth)
     app.state.auto_submit = AutoSubmitWorker(
         db,
@@ -376,6 +380,8 @@ def create_app(settings: Settings | None = None):
     app.include_router(analytics_router(app.state.analytics, settings))
     app.include_router(student_analysis_router(app.state.student_analysis, settings))
     app.include_router(cohort_analysis_router(app.state.cohort_analysis, settings))
+    app.include_router(teacher_leaderboards_router(app.state.leaderboards, settings))
+    app.include_router(student_leaderboards_router(app.state.leaderboards, settings))
     app.include_router(dashboard_router(app.state.dashboard, settings))
     app.include_router(subjects_router())
     app.include_router(knowledge_router(app.state.knowledge, settings))

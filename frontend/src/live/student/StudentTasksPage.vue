@@ -8,13 +8,16 @@ import { liveErrorMessage, StaleSessionError } from "../http";
 import { availabilityAt, beijingInput, useTaskClock } from "../tasks/timing";
 import { useStudentApi } from "./api";
 import { assertPage, assertView } from "./model";
+import StudentLeaderboardPanel from "./StudentLeaderboardPanel.vue";
 import type { StudentFilters, StudentPage, StudentSummary } from "./types";
 
 const route = useRoute(), router = useRouter(), session = useLiveSession(), api = useStudentApi();
 const band = useViewportBand();
-const columnWidth = computed(() => band.value === "tablet"
-  ? { title: 128, status: 88, count: 48, score: 56, limit: 72, deadline: 132, action: 96 }
-  : { title: 160, status: 124, count: 52, score: 64, limit: 84, deadline: 154, action: 122 });
+const columnWidth = computed(() => band.value === "desktop"
+  ? { title: 108, status: 80, count: 44, score: 48, limit: 64, deadline: 100, action: 108 }
+  : band.value === "tablet"
+    ? { title: 128, status: 88, count: 48, score: 56, limit: 72, deadline: 132, action: 96 }
+    : { title: 160, status: 124, count: 52, score: 64, limit: 84, deadline: 154, action: 122 });
 const positive = (value: unknown, fallback: number, max = 1000000) =>
   typeof value === "string" && /^[1-9]\d*$/.test(value) && Number(value) <= max ? Number(value) : fallback;
 const filters = computed<StudentFilters>(() => {
@@ -130,7 +133,9 @@ onScopeDispose(() => { active = false; sequence++; controller?.abort(); });
 </script>
 
 <template>
-  <section class="student-tasks">
+  <section class="student-home">
+    <StudentLeaderboardPanel class="student-home-board" :compact="band !== 'desktop'" />
+    <section class="student-tasks">
     <PageHeading title="我的试卷">
       <template #actions>
         <el-button class="student-filter-toggle" :aria-expanded="showFilters" aria-controls="student-task-filters"
@@ -222,11 +227,6 @@ onScopeDispose(() => { active = false; sequence++; controller?.abort(); });
         <el-table-column label="截止时间（北京时间）" :width="columnWidth.deadline">
           <template #default="{ row }">{{ beijingInput(row.effectiveDeadlineAt ?? row.closesAt) || "不限" }}</template>
         </el-table-column>
-        <el-table-column v-if="band !== 'tablet'" label="说明" min-width="170">
-          <template #default="{ row }">
-            <p class="student-task-instructions">{{ row.instructions?.trim() ? row.instructions : "—" }}</p>
-          </template>
-        </el-table-column>
         <el-table-column label="操作" :width="columnWidth.action" align="center">
           <template #default="{ row }">
             <el-button v-if="taskView(row) === views.ready" class="student-task-action" type="primary"
@@ -243,11 +243,26 @@ onScopeDispose(() => { active = false; sequence++; controller?.abort(); });
         :page-size="filters.pageSize" :total="data.total" layout="total,prev,pager,next"
         @current-change="(page: number) => router.replace({ query: pageQuery(filters, page) })" />
     </el-card>
+    </section>
   </section>
 </template>
 
 <style scoped>
-.student-tasks { max-width: 1160px; margin: auto; min-width: 0; }
+.student-home { display: grid; grid-template-columns: minmax(280px, 300px) minmax(0, 1fr); gap: 16px; align-items: start; max-width: 1480px; margin: auto; min-width: 0; }
+.student-tasks :deep(.el-card), .student-tasks :deep(.el-table) { max-width: 100%; }
+.student-tasks :deep(.el-table__body-wrapper), .student-tasks :deep(.el-table__header-wrapper) { overflow-x: auto; }
+@media (min-width: 1024px) {
+  .student-tasks :deep(.el-table) { width: 100% !important; max-width: 100%; }
+  .student-tasks :deep(.el-table table) { width: 100% !important; table-layout: fixed; }
+  .student-tasks :deep(.el-table .cell) { overflow-wrap: anywhere; white-space: normal; }
+  .student-tasks .student-task-action { min-width: 0; width: 100%; max-width: 108px; padding-inline: 6px; box-sizing: border-box; }
+}
+.student-home-board { position: sticky; top: 88px; }
+.student-tasks { max-width: none; margin: 0; min-width: 0; }
+@media (max-width: 1023px) {
+  .student-home { grid-template-columns: minmax(0, 1fr); max-width: 1160px; }
+  .student-home-board { position: static; }
+}
 .student-filter-toggle { min-width: 86px; height: 36px; }
 .student-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; padding: 12px; background: #f5f8f8; border-radius: 6px; }
 .student-filters .el-input, .student-filters .el-select { flex: 0 1 220px; }
@@ -255,7 +270,8 @@ onScopeDispose(() => { active = false; sequence++; controller?.abort(); });
 .filter-count { margin-left: 6px; color: var(--el-color-primary); font-weight: 600; }
 .student-start-notice { margin-bottom: 12px; }
 .student-tasks :deep(.el-table__cell) { padding: 12px 0; }
-.student-tasks :deep(.el-table .cell) { padding-inline: 10px; }
+.student-tasks :deep(.el-table .cell) { padding-inline: 8px; }
+.student-tasks :deep(.el-table .el-table__cell:last-child .cell) { padding-right: 12px; overflow: visible; }
 .student-tasks :deep(.el-table__body .el-table__cell) { vertical-align: top; }
 .student-task-title { color: #28484c; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .student-task-meta { margin: 4px 0 0; color: #617a83; font-size: 12px; }
@@ -264,7 +280,7 @@ onScopeDispose(() => { active = false; sequence++; controller?.abort(); });
 .student-task-status.el-tag--info { --el-tag-text-color: #52646c; }
 .student-task-status.el-tag--success { --el-tag-text-color: #326c53; }
 .student-task-status.el-tag--warning { --el-tag-text-color: #89571d; }
-.student-task-action { min-width: 100px; text-decoration: none; }
+.student-task-action { min-width: 92px; text-decoration: none; }
 .el-pagination { margin-top: 16px; }
 @media (max-width: 767px) {
   :global(body.qj-student .student-filters){ flex-direction: column; align-items: stretch; }
