@@ -102,7 +102,7 @@ POLICIES = (
         "R05",
         "GET",
         "/student/leaderboards",
-        query="subject subjectId subject_id days",
+        query="subject subjectId subject_id days limit",
     ),
     policy("P01", "POST", "/pi/auth/login", body=True),
     policy("P02", "POST", "/pi/auth/logout"),

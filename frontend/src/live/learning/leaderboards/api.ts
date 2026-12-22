@@ -17,8 +17,8 @@ export function useTeacherLeaderboardApi() {
 export function useStudentLeaderboardApi() {
   const session = useLiveSession();
   return {
-    read(filters: { subject?: string; days?: string } = {}, signal?: AbortSignal) {
-      const params = new URLSearchParams({ days: filters.days ?? "90" });
+    read(filters: { subject?: string; days?: string; limit?: string } = {}, signal?: AbortSignal) {
+      const params = new URLSearchParams({ days: filters.days ?? "90", limit: filters.limit ?? "5" });
       if (filters.subject) params.set("subject", filters.subject);
       return session.authorizedRequest<StudentLeaderboards>(`/student/leaderboards?${params}`, { signal });
     },

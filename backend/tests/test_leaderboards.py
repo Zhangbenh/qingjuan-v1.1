@@ -165,6 +165,38 @@ def test_student_privacy_and_own_class_scope(client, records, database, settings
         assert other_body["mySummary"]["gentleReminder"] is None
 
 
+def test_student_default_limit_is_five_and_teacher_stays_ten(client, records, database, settings):
+    login(client)
+    extras = add_students(database, records["class_a"], count=11, prefix="限额")
+    publish_class_task(
+        client,
+        database,
+        records,
+        "限额一",
+        {student_id: [4 + index % 6] for index, student_id in enumerate(extras)},
+    )
+    publish_class_task(
+        client,
+        database,
+        records,
+        "限额二",
+        {student_id: [5 + (index % 5)] for index, student_id in enumerate(extras)},
+    )
+    teacher = read_teacher(client, classId=records["class_a"], days="all")
+    assert teacher["scope"]["limit"] == 10
+    assert len(teacher["excellence"]) == 10
+    with student_client(settings) as student:
+        defaulted = student.get(API + STUDENT, params={"days": "all"})
+        assert defaulted.status_code == 200, defaulted.text
+        body = defaulted.json()
+        assert len(body["excellence"]) == 5
+        explicit = student.get(API + STUDENT, params={"days": "all", "limit": "5"}).json()
+        assert len(explicit["excellence"]) == 5
+        wider = student.get(API + STUDENT, params={"days": "all", "limit": "10"}).json()
+        assert len(wider["excellence"]) == 10
+        assert_error(student.get(API + STUDENT, params={"limit": "11"}), 422, "VALIDATION_ERROR")
+
+
 def test_role_prefix_and_teacher_scope_permissions(client, records, database, settings):
     assert_error(client.get(API + TEACHER), 401, "SESSION_REQUIRED")
     login(client)

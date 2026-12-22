@@ -22689,7 +22689,7 @@
       "path": "/student/leaderboards",
       "requiredFilters": [],
       "status": "implemented",
-      "description": "已实现。学生只读取本人当前班级的优秀榜和进步榜，以及本人摘要。不返回退步榜或同伴退步数据；本人下降时仅返回私下的 gentleReminder。"
+      "description": "已实现。学生只读取本人当前班级的优秀榜和进步榜，以及本人摘要。默认各返回前 5 名，limit 可取 1 到 10。不返回退步榜或同伴退步数据；本人下降时仅返回私下的 gentleReminder。"
     }
   ],
   "x-error-catalog": {

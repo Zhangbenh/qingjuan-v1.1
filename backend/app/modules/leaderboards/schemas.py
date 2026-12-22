@@ -86,4 +86,15 @@ class TeacherLeaderboardFilters(DaysLimit):
         return int(value)
 
 class StudentLeaderboardFilters(DaysLimit):
-    limit: int = Field(default=10, ge=1, le=10)
+    limit: int = Field(default=5, ge=1, le=10)
+
+    @field_validator("limit", mode="before")
+    @classmethod
+    def parse_limit(cls, value):
+        if value is None or value == "":
+            return 5
+        if isinstance(value, bool) or (
+            isinstance(value, str) and not re.fullmatch(r"[0-9]+", value.strip())
+        ):
+            raise ValueError("integer query parameter required")
+        return int(value)
