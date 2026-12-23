@@ -9,6 +9,9 @@ import type { TaskDetail } from "../../tasks/types";
 import { useGradingApi } from "../../grading/api";
 import { assertSubmission, assertTeacherAnswer } from "../../grading/model";
 import type { Submission, TeacherAnswer } from "../../grading/types";
+import { DEFAULT_SUBJECT, subjects } from "../../subjects";
+import { useSubjectCatalog } from "../../subject-catalog";
+import { resolveReturnTo } from "../../navigation/return-to";
 import { useStudentLearningApi } from "./api";
 import { isReviewLoss } from "./answer-review";
 import { analysisLocation, analysisQuery, analysisRequest, dateRange, rangeDays, scopeError, studentListPath } from "./location";
@@ -18,7 +21,7 @@ import { ancestorNames, performanceRows } from "./knowledge-performance";
 import type { StudentAnalysisLocation, StudentLearningAnalysis, StudentLearningTask } from "./types";
 
 export function useStudentAnalysis() {
-  const session = useLiveSession(), route = useRoute(), router = useRouter(), api = useStudentLearningApi(), tasks = useTaskApi(), grading = useGradingApi();
+  const session = useLiveSession(), route = useRoute(), router = useRouter(), api = useStudentLearningApi(), tasks = useTaskApi(), grading = useGradingApi(), catalog = useSubjectCatalog();
   const owner = session.principalKey, actorId = session.user?.id, workspace = session.workspaceEpoch;
   const studentId = computed(() => String(route.params.studentId));
   const anchor = session.state?.serverTime ?? new Date().toISOString();
@@ -59,6 +62,13 @@ export function useStudentAnalysis() {
   const listTarget = computed(() => studentListTarget(owner));
   const paperReturn = computed(() => location.value.paperReturn ?? "");
   const paperTitle = computed(() => location.value.paperTitle ?? "");
+  const contextualReturn = computed(() => {
+    if (paperReturn.value) return null;
+    const fallback = studentListTarget(owner);
+    const fallbackPath = `${fallback.path}${Object.keys(fallback.query).length ? `?${new URLSearchParams(fallback.query as Record<string, string>)}` : ""}`;
+    const resolved = resolveReturnTo(route.query, { to: fallbackPath, label: "← 返回学生选择" }, route.path);
+    return resolved;
+  });
   const inspectorOpen = computed(() => !!location.value.taskId);
 
   watch(() => JSON.stringify([studentId.value, location.value.subject, location.value.from, location.value.to]), key => {
@@ -70,16 +80,29 @@ export function useStudentAnalysis() {
   async function load() {
     if (!sameOwner()) return;
     const currentStudent = studentId.value;
-    const filters = { ...request.value }, key = JSON.stringify(filters), invalid = scopeError(location.value);
+    const filters = { ...request.value }, key = JSON.stringify(filters);
     controller?.abort(); const ticket = ++sequence;
     if (key !== loadedKey) {
       const current = data.value?.scope;
       if (current && (current.subject !== filters.subject || !sameInstant(current.from, filters.from) || !sameInstant(current.to, filters.to))) data.value = null;
       clearInspection();
     }
+    if (!location.value.subject) {
+      loading.value = true; error.value = "";
+      try {
+        await catalog.load();
+        if (ticket !== sequence || !sameOwner()) return;
+        const subject = subjects.value.includes(DEFAULT_SUBJECT) ? DEFAULT_SUBJECT : subjects.value[0] ?? "";
+        if (!subject) { data.value = null; loadedKey = ""; clearInspection(); error.value = "请选择分析学科。"; loading.value = false; return; }
+        await router.replace({ query: analysisQuery({ ...location.value, subject }) });
+      } catch (failure) { if (ticket === sequence && sameOwner()) error.value = liveErrorMessage(failure); }
+      finally { if (ticket === sequence) loading.value = false; }
+      return;
+    }
+    const invalid = scopeError(location.value);
     if (invalid) { data.value = null; loadedKey = ""; clearInspection(); error.value = invalid; loading.value = false; return; }
     const canonical = analysisQuery(location.value);
-    if (["subject", "from", "to", "page", "pageSize", "knowledgeView", "knowledgePage", "knowledgeNode", "paperReturn", "paperTitle"].some(key => route.query[key] !== canonical[key])) {
+    if (["subject", "from", "to", "page", "pageSize", "knowledgeView", "knowledgePage", "knowledgeNode", "paperReturn", "paperTitle", "returnTo"].some(key => route.query[key] !== canonical[key])) {
       loading.value = false; error.value = "";
       try { await router.replace({ query: canonical }); if (ticket === sequence && sameOwner() && key === JSON.stringify(request.value)) await load(); }
       catch (failure) { if (ticket === sequence && sameOwner()) error.value = liveErrorMessage(failure); }
@@ -99,10 +122,10 @@ export function useStudentAnalysis() {
   function navigate(change: Partial<StudentAnalysisLocation>) { return router.replace({ query: analysisQuery({ ...location.value, ...change }) }); }
   function switchStudent(id: string) {
     if (!sameOwner() || id === studentId.value || scopeError(location.value)) return;
-    const { subject, from, to, pageSize, paperReturn, paperTitle } = location.value;
+    const { subject, from, to, pageSize, paperReturn, paperTitle, returnTo } = location.value;
     return router.push({
       path: `${studentListPath}/${id}`,
-      query: analysisQuery({ subject, from, to, pageSize, page: 1, knowledgeView: "unit", knowledgePage: 1, paperReturn, paperTitle }),
+      query: analysisQuery({ subject, from, to, pageSize, page: 1, knowledgeView: "unit", knowledgePage: 1, paperReturn, paperTitle, returnTo }),
     });
   }
   function selectKnowledge(nodeId: string) {
@@ -155,12 +178,12 @@ export function useStudentAnalysis() {
     const row = selection.value, current = answer.value;
     if (!row || !current) return null;
     const target = router.resolve({ path: route.path, query: analysisQuery({ ...location.value, taskId: row.taskId, answerId: current.answerId }) }).fullPath;
-    return { path: `/live/teacher/tasks/${row.taskId}/grading`, query: { mode: "student", reviewStatus: "all", classId: row.student.classId, taskStudentId: row.taskStudentId, paperItemId: current.paperItemId, answerId: current.answerId, studentAnalysisReturn: target } };
+    return { path: `/live/teacher/tasks/${row.taskId}/grading`, query: { mode: "student", reviewStatus: "all", classId: row.student.classId, taskStudentId: row.taskStudentId, paperItemId: current.paperItemId, answerId: current.answerId, studentAnalysisReturn: target, ...(location.value.returnTo ? { returnTo: location.value.returnTo } : {}) } };
   }
   watch(() => JSON.stringify([session.principalKey, session.workspaceEpoch]), () => { if (session.principalKey !== owner || session.workspaceEpoch !== workspace) clear(); });
   watch(studentId, clear, { flush: "sync" });
   watch(() => JSON.stringify([studentId.value, request.value, session.scopeEpoch, session.checking, session.error]), load, { immediate: true });
   watch(() => JSON.stringify([location.value.taskId, location.value.answerId, taskPageMatches.value, data.value?.asOf, session.scopeEpoch, session.checking, session.error]), inspect);
   onScopeDispose(() => { alive = false; clear(); });
-  return { studentId, location, form, data, loading, error, load, search, page, navigate, switchStudent, selectKnowledge, listTarget, paperReturn, paperTitle, trend, reviewFocus, reviewLossPoints, taskPageMatches, knowledgeNode, inspectorOpen, selection, submission, answer, answerLoading, answerError, inspect, openSubmission, closeInspector, chooseAnswer, gradingTarget };
+  return { studentId, location, form, data, loading, error, load, search, page, navigate, switchStudent, selectKnowledge, listTarget, paperReturn, paperTitle, contextualReturn, trend, reviewFocus, reviewLossPoints, taskPageMatches, knowledgeNode, inspectorOpen, selection, submission, answer, answerLoading, answerError, inspect, openSubmission, closeInspector, chooseAnswer, gradingTarget };
 }

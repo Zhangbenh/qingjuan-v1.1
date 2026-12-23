@@ -1,11 +1,19 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { useRoute } from "vue-router";
+import { keepReturnTo } from "../navigation/return-to";
 import { formatBeijing } from "./timing";
 import { useTaskContext } from "./detail-flow";
 import { gradingEntry } from "./grading-entry";
 const { task } = useTaskContext();
+const route = useRoute();
 const props = defineProps<{ readOnly?: boolean }>();
-const entry = computed(() => task.value && !props.readOnly ? gradingEntry(task.value) : null);
+const entry = computed(() => {
+  if (!task.value || props.readOnly) return null;
+  const item = gradingEntry(task.value);
+  return { ...item, target: { ...item.target, query: keepReturnTo({ ...(item.target.query as Record<string, string>) }, route.query) } };
+});
+const collectionTarget = computed(() => task.value ? { path: `/live/teacher/tasks/${task.value.taskId}/collection`, query: keepReturnTo({}, route.query) } : "");
 </script>
 <template>
   <div v-if="task" class="task-overview" :class="{ 'task-overview-read-only': readOnly }">
@@ -32,7 +40,7 @@ const entry = computed(() => task.value && !props.readOnly ? gradingEntry(task.v
         <h2>任务说明</h2><p class="instructions">{{ task.instructions || '没有额外作答说明' }}</p>
         <p v-if="task.closedAt" class="muted">结束时间：{{ formatBeijing(task.closedAt) }}</p>
         <template v-if="!readOnly">
-          <router-link :to="`/live/teacher/tasks/${task.taskId}/collection`" class="el-button">查看固定收卷名单</router-link>
+          <router-link :to="collectionTarget" class="el-button">查看固定收卷名单</router-link>
           <p class="muted">已提交答卷可由发布教师批阅。学生的整份试卷评完后，可以在回执页查看成绩和错题。</p>
         </template>
       </el-card>

@@ -79,9 +79,10 @@ watch(
 <template>
   <section class="student-analysis" data-testid="live-student-analysis">
     <router-link v-if="f.paperReturn.value" :to="f.paperReturn.value" class="paper-return" data-testid="return-paper-analysis">← 返回《{{ f.paperTitle.value || '试卷' }}》分析</router-link>
+    <router-link v-else-if="f.contextualReturn.value && f.location.value.returnTo" :to="f.contextualReturn.value.to" class="paper-return" data-testid="return-contextual">{{ f.contextualReturn.value.label }}</router-link>
     <header class="profile-bar" data-testid="student-profile-header">
       <div class="profile-identity">
-        <router-link :to="f.listTarget.value" class="back-link">← 返回学生选择</router-link>
+        <router-link v-if="!f.paperReturn.value && !f.location.value.returnTo" :to="f.listTarget.value" class="back-link">← 返回学生选择</router-link>
         <h1>{{ student?.name ?? '学生个人分析' }}</h1>
         <span v-if="classroom" class="profile-class">{{ classroom.name }}{{ student?.identitySource === 'history' ? '（历史）' : '' }}</span>
       </div>

@@ -1,14 +1,19 @@
 <script setup lang="ts">
+import { computed } from "vue";
+import { useRoute } from "vue-router";
+import { resolveReturnTo } from "../navigation/return-to";
 import { useClassWorkspace } from "./flows";
 import DraftDecision from "./DraftDecision.vue";
 import PageHeading from "../../shared/components/PageHeading.vue";
 import SubjectSelect from "../SubjectSelect.vue";
 const { router, loading, error, notice, classroom, session, can, saving, begin, archive, tab, changeTab, search, searchStudents, students, openStudent, rosterFilters, updateQuery, teachers, editor, editorError, editorErrorCode, reloadEditor, teacherDraft, candidateError, candidateId, candidateOptions, candidateSubject, candidateLoading, searchCandidates, onCandidateEnd, addTeacher, guard, save, student, studentLoading, closeStudent, canManageStudent, canResetStudent, toggleStudent, leaveStudent, title, form, moveModeChanged, targetKeyword, loadTargets, targetError, targets, classId, targetPage, load, detailRefreshNeededId } = useClassWorkspace();
+const route = useRoute();
+const classBack = computed(() => resolveReturnTo(route.query, { to: "/live/teacher/classes", label: "← 班级" }, route.path));
 </script>
 
 <template>
   <section class="roster-workspace" v-loading="loading">
-    <router-link to="/live/teacher/classes" class="back-link">← 班级</router-link>
+    <router-link :to="classBack.to" class="back-link" data-testid="return-contextual">{{ classBack.label }}</router-link>
     <el-alert v-if="notice" :title="notice" type="success" :closable="true" @close="notice = ''" class="roster-alert" />
     <el-alert v-if="error" :title="error" type="error" :closable="false" class="roster-alert"><el-button link type="primary" @click="load">重试读取</el-button></el-alert>
     <template v-if="classroom">

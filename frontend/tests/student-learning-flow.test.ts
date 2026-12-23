@@ -6,13 +6,18 @@ import { studentListTarget } from "../src/live/learning/students/selection-memor
 import { analysisQuery } from "../src/live/learning/students/location";
 import type { LearningStudentClassPage, StudentKnowledgePerformance } from "../src/live/learning/students/types";
 import { filters, knowledgeResults, studentAnalysis, studentId, studentPage, submission, task, teacherAnswer, time, uuid } from "./student-learning-support";
-const ctx = vi.hoisted(() => ({ route: {} as any, session: {} as any, api: {} as any, tasks: {} as any, grading: {} as any, roster: {} as any, replace: vi.fn(), resolve: vi.fn(), push: vi.fn() }));
+const ctx = vi.hoisted(() => ({ route: {} as any, session: {} as any, api: {} as any, tasks: {} as any, grading: {} as any, roster: {} as any, catalog: ["数学", "科学"] as string[], replace: vi.fn(), resolve: vi.fn(), push: vi.fn() }));
 vi.mock("vue-router", () => ({ useRoute: () => ctx.route, useRouter: () => ({ replace: ctx.replace, resolve: ctx.resolve, push: ctx.push }) }));
 vi.mock("../src/live/session", () => ({ useLiveSession: () => ctx.session }));
 vi.mock("../src/live/learning/students/api", () => ({ useStudentLearningApi: () => ctx.api }));
 vi.mock("../src/live/roster/api", () => ({ useRosterApi: () => ctx.roster }));
 vi.mock("../src/live/tasks/api", () => ({ useTaskApi: () => ctx.tasks }));
 vi.mock("../src/live/grading/api", () => ({ useGradingApi: () => ctx.grading }));
+vi.mock("../src/live/subject-catalog", async () => {
+  const { subjects } = await import("../src/live/subjects");
+  return { useSubjectCatalog: () => ({ load: async () => { subjects.value = [...ctx.catalog]; }, subjects, loading: { value: false }, error: { value: "" } }) };
+});
+import { subjects } from "../src/live/subjects";
 import { useStudentAnalysis } from "../src/live/learning/students/flow";
 import { useStudentList } from "../src/live/learning/students/list-flow";
 let scope: EffectScope;
@@ -28,7 +33,8 @@ function classPage(): LearningStudentClassPage {
 }
 beforeEach(() => {
   scope = effectScope(); clearLearningMemory(); learningIdentity(`${uuid(1)}:teacher`);
-  ctx.route = reactive({ path: `/live/teacher/learning/students/${studentId}`, params: { studentId }, query: analysisQuery({ ...filters, knowledgeView: "unit", knowledgePage: 1 }) });
+  ctx.catalog = ["数学", "科学"]; subjects.value = [];
+  ctx.route = reactive({ path: `/live/teacher/learning/students/${studentId}`, fullPath: `/live/teacher/learning/students/${studentId}`, params: { studentId }, query: analysisQuery({ ...filters, knowledgeView: "unit", knowledgePage: 1 }) });
   ctx.session = reactive({ principalKey: `${uuid(1)}:teacher`, user: { id: uuid(1), role: "teacher" }, checking: false, error: "", scopeEpoch: 1, workspaceEpoch: 1, state: { serverTime: time } });
   ctx.roster = { listClasses: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 100 }) };
   ctx.api = { analysis: vi.fn().mockImplementation(async (_id, input) => response(input)), list: vi.fn().mockImplementation(async input => ({ ...classPage(), subject: input.subject ?? "科学", page: input.page, pageSize: input.pageSize })) };
@@ -39,9 +45,31 @@ beforeEach(() => {
   ctx.resolve.mockReset().mockImplementation(({ path, query }) => ({ fullPath: `${path}?${new URLSearchParams(query)}` }));
 });
 afterEach(() => { scope.stop(); vi.restoreAllMocks(); });
-it("缺少学科时停留可编辑范围，不猜测也不调用A68；默认日期规范化进入网址", async () => {
-  ctx.route.query = {}; const f = scope.run(useStudentAnalysis)!; await flush(); expect(ctx.api.analysis).not.toHaveBeenCalled(); expect(f.error.value).toContain("学科");
-  f.form.subject = "科学"; await f.search(); await flush(); expect(ctx.route.query.from).toBeDefined(); expect(ctx.route.query.to).toBeDefined(); expect(ctx.api.analysis).toHaveBeenCalledTimes(1);
+it("缺少学科时自动选用科学并立即读取分析，学科目录为空才提示选择", async () => {
+  ctx.route.query = { returnTo: "/live/teacher/learning/leaderboards?days=30" };
+  const f = scope.run(useStudentAnalysis)!; await flush();
+  expect(ctx.route.query.subject).toBe("科学");
+  expect(ctx.route.query.returnTo).toBe("/live/teacher/learning/leaderboards?days=30");
+  expect(ctx.api.analysis).toHaveBeenCalledTimes(1);
+  expect(f.error.value).toBe("");
+  scope.stop(); scope = effectScope();
+  ctx.catalog = []; subjects.value = [];
+  ctx.route.query = {};
+  const empty = scope.run(useStudentAnalysis)!; await flush();
+  expect(ctx.api.analysis).toHaveBeenCalledTimes(1);
+  expect(empty.error.value).toContain("学科");
+});
+it("规范化网址和切换同班学生时保留 returnTo", async () => {
+  const returnTo = "/live/teacher/learning/leaderboards?scope=class&days=90";
+  ctx.route.query = { subject: "科学", returnTo };
+  const f = scope.run(useStudentAnalysis)!; await flush();
+  expect(ctx.route.query.returnTo).toBe(returnTo);
+  expect(f.location.value.returnTo).toBe(returnTo);
+  await f.switchStudent(uuid(901));
+  expect(ctx.push).toHaveBeenCalledWith(expect.objectContaining({
+    path: `/live/teacher/learning/students/${uuid(901)}`,
+    query: expect.objectContaining({ returnTo, subject: "科学", page: "1" }),
+  }));
 });
 it("同范围刷新失败保留计算时间，改变学科范围失败不混用旧结果", async () => {
   const f = scope.run(useStudentAnalysis)!; await flush(); const old = f.data.value;
@@ -86,8 +114,8 @@ it("切换同班学生立即清除旧成绩，迟到响应不能覆盖新学生"
 it("有效范围读取在途时切为无效范围，取消旧读取且迟到结果不能挂回旧范围", async () => {
   let resolve!: (v: unknown) => void; ctx.api.analysis.mockImplementationOnce(() => new Promise(r => resolve = r)); const f = scope.run(useStudentAnalysis)!; await flush();
   const signal = ctx.api.analysis.mock.calls[0]![2] as AbortSignal; expect(signal.aborted).toBe(false);
-  ctx.route.query = { ...ctx.route.query, subject: "" }; await flush(); expect(signal.aborted).toBe(true); expect(f.data.value).toBeNull(); expect(f.loading.value).toBe(false); expect(f.error.value).toContain("学科");
-  resolve(response()); await flush(); expect(f.data.value).toBeNull(); expect(f.error.value).toContain("学科"); expect(ctx.api.analysis).toHaveBeenCalledTimes(1);
+  ctx.route.query = { ...ctx.route.query, from: "invalid" }; await flush(); expect(signal.aborted).toBe(true); expect(f.data.value).toBeNull(); expect(f.loading.value).toBe(false); expect(f.error.value).toContain("时间");
+  resolve(response()); await flush(); expect(f.data.value).toBeNull(); expect(f.error.value).toContain("时间"); expect(ctx.api.analysis).toHaveBeenCalledTimes(1);
 });
 it("新范围规范化网址等待期间已取消旧请求，旧响应不能短暂显示在新范围", async () => {
   let resolve!: (v: unknown) => void; ctx.api.analysis.mockImplementationOnce(() => new Promise(r => resolve = r)); const f = scope.run(useStudentAnalysis)!; await flush();

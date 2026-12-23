@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { useRoute } from "vue-router";
 import PageHeading from "../../../shared/components/PageHeading.vue";
 import SubjectSelect from "../../SubjectSelect.vue";
+import { useLiveSession } from "../../session";
 import { formatBeijing } from "../../tasks/timing";
 import LearningNavigation from "../LearningNavigation.vue";
 import { useTeacherLeaderboards } from "./flow";
+import { teacherLeaderboardStudentLink } from "./student-link";
 import type { TeacherLeaderboardItem } from "./types";
 
 const f = useTeacherLeaderboards();
+const route = useRoute();
+const session = useLiveSession();
 const percent = (value: number | null | undefined) => (value === null || value === undefined ? "—" : `${value}%`);
 const signed = (value: number | null | undefined) =>
   value === null || value === undefined ? "—" : `${value > 0 ? "+" : ""}${value}%`;
@@ -20,7 +25,9 @@ const boards = computed(() => [
   { key: "lagging", title: "后进榜", note: "按最近最多 3 次已阅均分从低到高", rows: f.data.value?.lagging ?? [], metric: "avg" as const },
 ]);
 function studentLink(studentId: string) {
-  return { path: `/live/teacher/learning/students/${studentId}`, query: f.form.subject ? { subject: f.form.subject } : {} };
+  const days = route.query.days === "30" || route.query.days === "90" || route.query.days === "all" ? route.query.days : f.form.days;
+  const subject = typeof route.query.subject === "string" ? route.query.subject : "";
+  return teacherLeaderboardStudentLink(studentId, { subject, days }, route, session.state?.serverTime ?? new Date().toISOString());
 }
 </script>
 <template>

@@ -1,7 +1,8 @@
 import type { LocationQuery } from "vue-router";
+import { validTeacherReturnTo } from "../navigation/return-to";
 import { validId } from "../papers/model";
 
-const keys = ["view", "matrixDisplay", "classId", "page", "pageSize", "questionPage", "answerId", "detailPage", "scoreSort", "detailSort", "questionSort", "taskStudentId", "paperItemId"] as const;
+const keys = ["view", "matrixDisplay", "classId", "page", "pageSize", "questionPage", "answerId", "detailPage", "scoreSort", "detailSort", "questionSort", "taskStudentId", "paperItemId", "returnTo"] as const;
 
 function cleanAnalysisSearch(params: URLSearchParams): URLSearchParams | null {
   if ([...params.keys()].some(key => !keys.includes(key as typeof keys[number])) || keys.some(key => params.getAll(key).length > 1)) return null;
@@ -19,6 +20,7 @@ function cleanAnalysisSearch(params: URLSearchParams): URLSearchParams | null {
     else if (key === "scoreSort" || key === "detailSort") { if (!["number", "score_asc", "score_desc"].includes(item)) return null; }
     else if (key === "questionSort") { if (!["paper", "rate_asc", "rate_desc"].includes(item)) return null; }
     else if (key === "classId" || key === "answerId" || key === "taskStudentId" || key === "paperItemId") { if (!validId(item)) return null; }
+    else if (key === "returnTo") { if (!validTeacherReturnTo(item)) return null; }
     else if (!/^[1-9]\d*$/.test(item) || !Number.isSafeInteger(Number(item)) || Number(item) > (key === "pageSize" ? 100 : key === "questionPage" ? 50 : 2147483647)) return null;
   }
   const clean = new URLSearchParams();

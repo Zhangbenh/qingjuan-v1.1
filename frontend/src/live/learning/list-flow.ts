@@ -8,6 +8,7 @@ import { useTaskApi } from "../tasks/api";
 import { assertTaskPage, invalidTask, taskFilters, timeToken, toQuery } from "../tasks/model";
 import { useTaskClock } from "../tasks/timing";
 import type { TaskPage, TaskSummary } from "../tasks/types";
+import { withReturnTo } from "../navigation/return-to";
 import { learningGeneration, rememberLearningQuery } from "./memory";
 
 export function useLearningTaskList() {
@@ -77,7 +78,7 @@ export function useLearningTaskList() {
   }
   function page(nextPage: number, pageSize = filters.value.pageSize) { return router.replace({ query: toQuery({ ...filters.value, page: nextPage, pageSize }) }); }
   function analysisTarget(task: TaskSummary) {
-    return { path: `/live/teacher/tasks/${task.taskId}/analysis`, query: { ...(filters.value.classId ? { classId: filters.value.classId } : {}) } };
+    return withReturnTo({ path: `/live/teacher/tasks/${task.taskId}/analysis`, query: { ...(filters.value.classId ? { classId: filters.value.classId } : {}) } }, route);
   }
   function clear() { sequence++; controller?.abort(); data.value = null; error.value = ""; loading.value = false; loadedKey = ""; }
   watch(() => session.principalKey, next => { if (next !== owner) clear(); });

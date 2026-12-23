@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { useRoute } from "vue-router";
 import PageHeading from "../../../shared/components/PageHeading.vue";
 import SubjectSelect from "../../SubjectSelect.vue";
+import { withReturnTo } from "../../navigation/return-to";
 import { formatBeijing } from "../../tasks/timing";
 import LearningNavigation from "../LearningNavigation.vue";
 import ScoreBandBars from "../cohort/ScoreBandBars.vue";
@@ -10,6 +12,7 @@ import { rangeDays } from "./location";
 import { useGradeAnalysis } from "./flow";
 
 const f = useGradeAnalysis();
+const route = useRoute();
 const location = computed(() => f.location());
 const days = computed(() => rangeDays(location.value.from, location.value.to));
 const years = computed(() => {
@@ -21,7 +24,7 @@ const percent = (value: number | null | undefined) => value === null || value ==
 const signed = (value: number | null) => value === null ? "—" : `${value > 0 ? "+" : ""}${value}`;
 function classLink(classId: string) {
   const scope = location.value;
-  return { path: `/live/teacher/learning/classes/${classId}`, query: { subject: scope.subject, from: scope.from, to: scope.to } };
+  return withReturnTo({ path: `/live/teacher/learning/classes/${classId}`, query: { subject: scope.subject, from: scope.from, to: scope.to } }, route);
 }
 </script>
 <template>

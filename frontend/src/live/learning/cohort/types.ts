@@ -121,6 +121,7 @@ export interface ClassAnalysisLocation {
   knowledgeView: KnowledgeView;
   includeArchived: boolean;
   pointId?: string;
+  returnTo?: string;
 }
 
 export type CommonPaperRule = "all-classes-with-data" | "at-least-two" | "none";

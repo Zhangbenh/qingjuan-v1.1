@@ -1,13 +1,18 @@
 <script setup lang="ts">
+import { computed } from "vue";
+import { useRoute } from "vue-router";
 import PageHeading from "../../shared/components/PageHeading.vue";
 import PaperPreview from "../papers/PaperPreview.vue";
 import { paperStatusLabels } from "../papers/types";
+import { resolveReturnTo } from "../navigation/return-to";
 import { usePublishTask } from "./publish-flow";
 const f = usePublishTask();
+const route = useRoute();
+const publishBack = computed(() => resolveReturnTo(route.query, { to: "/live/teacher/tasks", label: "返回任务列表" }, route.path));
 </script>
 <template>
   <section class="publish-page">
-    <PageHeading title="发布试卷任务" description="核对已保存的试卷与任教班级，将本次接收名单固定下来。"><template #actions><router-link to="/live/teacher/tasks"><el-button>返回任务列表</el-button></router-link></template></PageHeading>
+    <PageHeading title="发布试卷任务" description="核对已保存的试卷与任教班级，将本次接收名单固定下来。"><template #actions><router-link :to="publishBack.to" data-testid="return-contextual"><el-button>{{ publishBack.label }}</el-button></router-link></template></PageHeading>
     <el-alert v-if="f.notice.value" :title="f.notice.value" type="success" :closable="false" class="task-alert" />
     <el-alert v-if="f.error.value" :title="f.error.value" type="error" :closable="false" class="task-alert" role="alert" />
     <el-card v-if="f.pending.value" shadow="never" class="pending-publish"><h2>{{ f.confirmed.value || f.pending.value.phase === 'confirmed' ? '发布结果已确认' : '原发布请求待核对' }}</h2><p>原任务名称：{{ f.pending.value.body.title }} · {{ f.pending.value.body.studentIds?.length ? `指定 ${f.pending.value.body.studentIds.length} 名学生` : `接收 ${f.pending.value.body.classIds.length} 个班级` }}</p><p class="muted timing-summary">{{ f.timingText.value }}</p><p class="muted">请求编号 {{ f.pending.value.body.requestId }}。刷新或连接中断后继续使用同一编号和参数，不会自动再发布。</p><div class="pending-actions"><el-button :disabled="f.sending.value || f.checkingResult.value" :loading="f.checkingResult.value" @click="f.checkResult">核对原发布结果</el-button><el-button v-if="!f.confirmed.value && f.pending.value.phase !== 'confirmed'" type="primary" plain :disabled="f.sending.value || f.checkingResult.value || f.conflict.value" :loading="f.sending.value" @click="f.retry">同一请求重试</el-button><el-button v-else type="primary" @click="f.openTask()">打开已发布任务</el-button><el-button v-if="f.conflict.value" :disabled="f.sending.value || f.checkingResult.value" @click="f.recheckPendingVersion">重新核对原请求试卷版本</el-button></div></el-card>

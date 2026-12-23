@@ -11,6 +11,7 @@ import RolloverDialog from "./roster/RolloverDialog.vue";
 import RolloverHistoryDialog from "./roster/RolloverHistoryDialog.vue";
 import PageHeading from "../shared/components/PageHeading.vue";
 import { rolloverQueryRequestsOpen } from "./roster/reminder";
+import { withReturnTo } from "./navigation/return-to";
 
 const session = useLiveSession();
 const api = useRosterApi();
@@ -97,7 +98,7 @@ function sizeChange(pageSize: number) { void router.replace({ query: classFilter
         <el-table-column prop="studentCount" label="在籍人数" width="100" />
         <el-table-column prop="eligibleStudentCount" label="可发布人数" width="110" class-name="qj-col-extra" label-class-name="qj-col-extra" />
         <el-table-column label="状态" width="100"><template #default="{ row }"><el-tag :type="row.status === 'active' ? 'success' : 'info'">{{ row.status === 'active' ? '在用' : '已归档' }}</el-tag></template></el-table-column>
-        <el-table-column label="操作" width="100"><template #default="{ row }"><el-button link type="primary" @click="router.push(`/live/teacher/classes/${row.id}`)">进入班级</el-button></template></el-table-column>
+        <el-table-column label="操作" width="100"><template #default="{ row }"><el-button link type="primary" @click="router.push(withReturnTo(`/live/teacher/classes/${row.id}`, route))">进入班级</el-button></template></el-table-column>
       </el-table>
       <div v-if="!error" class="class-pagination"><el-pagination :current-page="filters.page" :page-size="filters.pageSize" :page-sizes="pageSizes" :total="data?.total ?? 0" layout="total, sizes, prev, pager, next" @current-change="pageChange" @size-change="sizeChange" /></div>
     </el-card>

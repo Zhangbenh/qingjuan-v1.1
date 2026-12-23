@@ -11,6 +11,7 @@ import { mayHaveWritten } from "../questions/model";
 import type { ClassSummary } from "../types";
 import type { StudentBasic } from "../roster/types";
 import type { PaperDetail, PaperSummary } from "../papers/types";
+import { readReturnTo } from "../navigation/return-to";
 import { useTaskApi } from "./api";
 import { assertPublishResult, assertTaskDetail, normalizePublish } from "./model";
 import { clearPending, readPending, writePending } from "./pending";
@@ -104,7 +105,8 @@ export function usePublishTask() {
       if (selectedClasses.value.length && !(await confirm("更换试卷会清空已选择的班级，再按新试卷学科核对任教资格。任务名称和说明保留。", "更换发布试卷"))) return;
       if (!sameOwner() || frozen.value) return;
       clearSelection(); paper.value = null; classes.value = []; conflict.value = false; form.paperId = id;
-      await router.replace({ query: { paperId: id } }); await loadPaper(id, true);
+      const returnTo = readReturnTo(route.query);
+      await router.replace({ query: { paperId: id, ...(returnTo ? { returnTo } : {}) } }); await loadPaper(id, true);
     } finally { choosingPaper = false; }
   }
   async function rereadPaper() {
@@ -272,7 +274,8 @@ export function usePublishTask() {
     skipLeave = true;
     try {
       const expectedPath = `/live/teacher/tasks/${task.taskId}/overview`;
-      const result = await router.push(expectedPath);
+      const returnTo = readReturnTo(route.query);
+      const result = await router.push(returnTo ? { path: expectedPath, query: { returnTo } } : expectedPath);
       if (result || session.principalKey !== owner || session.user?.id !== ownerId || router.currentRoute.value.path !== expectedPath) throw new Error("任务已发布，页面跳转未完成，请使用打开任务重试。");
       clearPending(ownerId);
     } catch (failure) { error.value = `任务已发布。${liveErrorMessage(failure)}`; }

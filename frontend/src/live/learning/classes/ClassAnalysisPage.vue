@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { useRoute } from "vue-router";
 import PageHeading from "../../../shared/components/PageHeading.vue";
 import SubjectSelect from "../../SubjectSelect.vue";
+import { resolveReturnTo, withReturnTo } from "../../navigation/return-to";
 import { formatBeijing } from "../../tasks/timing";
 import LearningNavigation from "../LearningNavigation.vue";
 import ScoreBandBars from "../cohort/ScoreBandBars.vue";
@@ -12,6 +14,7 @@ import { rangeDays } from "./location";
 import { useClassAnalysis } from "./flow";
 
 const f = useClassAnalysis();
+const route = useRoute();
 const sortKey = ref<"rate" | "missing" | "delta" | "name">("rate");
 const percent = (value: number | null | undefined) => value === null || value === undefined ? "—" : `${value}%`;
 const days = computed(() => rangeDays(f.location.value.from, f.location.value.to));
@@ -21,12 +24,13 @@ const detail = computed(() => {
   const current = f.data.value?.knowledgeDetail;
   return current?.pointId === f.location.value.pointId ? current : null;
 });
+const contextualReturn = computed(() => f.location.value.returnTo ? resolveReturnTo(route.query, { to: "/live/teacher/learning/grades", label: "← 返回年级分析" }, route.path) : null);
 function studentLink(studentId: string) {
   const scope = f.location.value;
-  return { path: `/live/teacher/learning/students/${studentId}`, query: { subject: scope.subject, from: scope.from, to: scope.to } };
+  return withReturnTo({ path: `/live/teacher/learning/students/${studentId}`, query: { subject: scope.subject, from: scope.from, to: scope.to } }, route);
 }
 function taskLink(taskId: string) {
-  return `/live/teacher/tasks/${taskId}/analysis?classId=${f.location.value.classId}`;
+  return withReturnTo(`/live/teacher/tasks/${taskId}/analysis?classId=${f.location.value.classId}`, route);
 }
 function onClassChange(classId: string | number | boolean | undefined) {
   if (typeof classId === "string" && classId) void f.chooseClass(classId);
@@ -34,6 +38,7 @@ function onClassChange(classId: string | number | boolean | undefined) {
 </script>
 <template>
   <section class="cohort-page class-analysis" data-testid="live-class-analysis">
+    <router-link v-if="contextualReturn" :to="contextualReturn.to" class="back-link" data-testid="return-contextual">{{ contextualReturn.label }}</router-link>
     <PageHeading title="学情分析" description="先看全班共性薄弱知识点，再看变化、分层和历次任务。" />
     <LearningNavigation active="classes" />
     <form class="cohort-filters" @submit.prevent="f.search">
@@ -161,6 +166,7 @@ function onClassChange(classId: string | number | boolean | undefined) {
 </template>
 <style scoped>
 .cohort-page { min-width: 0; max-width: 100%; }
+.back-link { display: inline-block; margin-bottom: 12px; color: #0f766e; }
 .cohort-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px; align-items: end; min-width: 0; margin-bottom: 12px; }
 .cohort-filters > label { display: grid; gap: 4px; min-width: 0; color: #365955; font-size: 13px; }
 .cohort-filters :deep(.el-date-editor), .cohort-filters :deep(.el-select) { width: 100%; max-width: 100%; min-width: 0; }

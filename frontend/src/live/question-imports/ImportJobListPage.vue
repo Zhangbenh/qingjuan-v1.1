@@ -1,10 +1,16 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
+import { useRoute } from "vue-router";
 import PageHeading from "../../shared/components/PageHeading.vue";
+import { withReturnTo } from "../navigation/return-to";
 import { useImportJobList } from "./flow";
 import { useImportBooks } from "./books-flow";
 import { importJobLabels, importJobStatusLabel, importJobWaitingForProvider, importMatchingPaused } from "./types";
 const { filters, data, loading, error, paused, load, search } = useImportJobList();
+const route = useRoute();
+function jobLink(jobId: string, reviewView?: string) {
+  return withReturnTo({ path: `/live/teacher/questions/imports/${jobId}`, query: reviewView ? { reviewView } : {} }, route);
+}
 const books = useImportBooks(), bookId = ref(""), status = ref("");
 watch(filters, (value) => { bookId.value = value.bookId ?? ""; status.value = value.status ?? ""; }, { immediate: true });
 void books.load();
@@ -20,7 +26,7 @@ void books.load();
             <el-tag :type="importJobWaitingForProvider(row) || importMatchingPaused(row.status, row.matchingAvailable) ? 'warning' : undefined">{{ importJobStatusLabel(row) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="questionCount" label="总题量" width="90" /><el-table-column prop="draftCount" label="待校对" width="85" /><el-table-column prop="activeCount" label="已确认" width="90" /><el-table-column label="创建时间" min-width="170"><template #default="{row}">{{ new Date(row.createdAt).toLocaleString('zh-CN') }}</template></el-table-column><el-table-column label="操作" width="180"><template #default="{row}"><div class="import-job-actions"><router-link v-if="row.draftCount > 0" :to="{ path: `/live/teacher/questions/imports/${row.id}`, query: { reviewView: 'draft' } }" class="continue-review">继续校对</router-link><router-link :to="`/live/teacher/questions/imports/${row.id}`">{{ row.draftCount > 0 ? '查看全部' : '查看校对' }}</router-link></div></template></el-table-column>
+        <el-table-column prop="questionCount" label="总题量" width="90" /><el-table-column prop="draftCount" label="待校对" width="85" /><el-table-column prop="activeCount" label="已确认" width="90" /><el-table-column label="创建时间" min-width="170"><template #default="{row}">{{ new Date(row.createdAt).toLocaleString('zh-CN') }}</template></el-table-column><el-table-column label="操作" width="180"><template #default="{row}"><div class="import-job-actions"><router-link v-if="row.draftCount > 0" :to="jobLink(row.id, 'draft')" class="continue-review">继续校对</router-link><router-link :to="jobLink(row.id)">{{ row.draftCount > 0 ? '查看全部' : '查看校对' }}</router-link></div></template></el-table-column>
       </el-table>
       <el-pagination v-if="data" class="import-job-pagination" :current-page="filters.page" :page-size="filters.pageSize" :total="data.total" :disabled="loading || paused" layout="total, prev, pager, next" @current-change="(p: number) => search(bookId, status, p)" />
     </el-card>

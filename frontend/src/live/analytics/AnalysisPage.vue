@@ -7,6 +7,7 @@ import { useTaskContext } from "../tasks/detail-flow";
 import TaskOverviewPage from "../tasks/TaskOverviewPage.vue";
 import { useLiveSession } from "../session";
 import { learningListTarget } from "../learning/memory";
+import { resolveReturnTo, withReturnTo } from "../navigation/return-to";
 import StudentAnswerDetail from "../learning/students/StudentAnswerDetail.vue";
 import QuestionPerformanceChart from "./QuestionPerformanceChart.vue";
 import QuestionPerformanceDialog from "./QuestionPerformanceDialog.vue";
@@ -57,7 +58,7 @@ provide(analysisStudentLinkKey, {
   to(studentId) {
     const current = task.value;
     if (!current) return "/live/teacher/learning/students";
-    return studentAnalysisTarget({
+    return withReturnTo(studentAnalysisTarget({
       studentId,
       subject: current.subject,
       publishedAt: current.publishedAt,
@@ -65,7 +66,7 @@ provide(analysisStudentLinkKey, {
       taskId: current.taskId,
       taskTitle: current.title,
       location: f.location.value,
-    });
+    }), route);
   },
   remember: rememberStudent,
 });
@@ -152,6 +153,11 @@ const questionIndex = computed(() => questions.value.findIndex(question => quest
 const selectedQuestion = computed(() => questions.value[questionIndex.value]);
 const questionContent = computed(() => f.paper.value?.items.find(item => item.paperItemId === selectedQuestionId.value)?.content);
 const showingInspector = computed(() => !!f.location.value.answerId);
+const analysisBack = computed(() => {
+  const fallback = learningListTarget(session.principalKey);
+  const fallbackPath = `${fallback.path}${Object.keys(fallback.query).length ? `?${new URLSearchParams(fallback.query)}` : ""}`;
+  return resolveReturnTo(route.query, { to: fallbackPath, label: "← 返回任务选择" }, route.path);
+});
 
 function openQuestion(id: string) {
   selectedQuestionId.value = id;
@@ -174,7 +180,7 @@ watch([() => session.workspaceEpoch, () => task.value?.taskId, () => f.location.
     <header v-if="task" class="analysis-header" data-testid="live-analysis-heading">
       <div class="analysis-header-row">
         <div class="analysis-title">
-          <router-link :to="learningListTarget(session.principalKey)" class="analysis-link">← 返回任务选择</router-link>
+          <router-link :to="analysisBack.to" class="analysis-link" data-testid="return-contextual">{{ analysisBack.label }}</router-link>
           <h1 :title="task.title">{{ task.title }}</h1>
         </div>
         <div class="analysis-header-actions">

@@ -1,4 +1,5 @@
 import type { LocationQuery } from "vue-router";
+import { readReturnTo } from "../navigation/return-to";
 import { validId } from "../papers/model";
 import type { AnalysisLocation } from "./types";
 const positive = (value: unknown, fallback: number, max = Number.MAX_SAFE_INTEGER) => typeof value === "string" && /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) <= max ? Number(value) : fallback;
@@ -22,6 +23,7 @@ export function analysisLocation(query: LocationQuery): AnalysisLocation {
     ...(questionSort === "rate_asc" || questionSort === "rate_desc" ? { questionSort } : {}),
     ...(sortedAnswer && validId(query.taskStudentId) && validId(query.paperItemId)
       ? { taskStudentId: query.taskStudentId as string, paperItemId: query.paperItemId as string } : {}),
+    ...(readReturnTo(query) ? { returnTo: readReturnTo(query) } : {}),
   };
 }
 export function analysisQuery(location: AnalysisLocation): Record<string, string> { return Object.fromEntries(Object.entries(location).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)])); }

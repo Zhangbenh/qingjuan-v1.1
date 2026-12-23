@@ -14,9 +14,11 @@ import { useImportReview, type ReviewRow } from "./review-flow";
 import { freshReviewSuggestions } from "./review-model";
 import { importJobPending, importJobStatusLabel, importJobWaitingForProvider, importMatchingPaused, importMatchingPending, importMatchingStatusLabel, importQuestionState, type ImportItemStatus } from "./types";
 import { useLiveSession } from "../session";
+import { resolveReturnTo } from "../navigation/return-to";
 
 const route = useRoute(), router = useRouter();
 const session = useLiveSession();
+const importBack = computed(() => resolveReturnTo(route.query, { to: "/live/teacher/questions/imports", label: "← 导入批次" }, route.path));
 const { job, loading, saving, error, notice, paused, busy, pendingRun, load, run } = useImportJob();
 const waitingForProvider = computed(() => !!job.value && importJobWaitingForProvider(job.value));
 const review = useImportReview(job, { onSaved: load });
@@ -162,7 +164,7 @@ async function rematch(row: ReviewRow) {
 </script>
 <template>
   <section ref="pageElement" class="import-job-page">
-    <router-link to="/live/teacher/questions/imports" class="back-link">← 导入批次</router-link>
+    <router-link :to="importBack.to" class="back-link" data-testid="return-contextual">{{ importBack.label }}</router-link>
     <PageHeading title="导入批次校对" :description="job ? `${job.book.subject} · ${job.book.gradeLevel}年级 · ${job.book.name} · 直接看题，逐题确认` : '读取导入与匹配进度'">
       <template #actions>
         <el-tag v-if="dirtyCount" type="warning">{{ dirtyCount }}题有未保存修改</el-tag>
