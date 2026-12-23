@@ -5,10 +5,11 @@ import { clearLearningMemory, learningIdentity, learningListTarget } from "../sr
 import type { TaskFilters, TaskSummary } from "../src/live/tasks/types";
 import { body, task, time, uuid } from "./task-support";
 
-const ctx = vi.hoisted(() => ({ route: {} as any, session: {} as any, api: {} as any, replace: vi.fn() }));
+const ctx = vi.hoisted(() => ({ route: {} as any, session: {} as any, api: {} as any, roster: {} as any, replace: vi.fn() }));
 vi.mock("vue-router", () => ({ useRoute: () => ctx.route, useRouter: () => ({ replace: ctx.replace }) }));
 vi.mock("../src/live/session", () => ({ useLiveSession: () => ctx.session }));
 vi.mock("../src/live/tasks/api", () => ({ useTaskApi: () => ctx.api }));
+vi.mock("../src/live/roster/api", () => ({ useRosterApi: () => ctx.roster }));
 import { useLearningTaskList } from "../src/live/learning/list-flow";
 
 const owner = `${uuid(1)}:teacher`;
@@ -21,6 +22,7 @@ beforeEach(() => {
   vi.spyOn(console, "warn").mockImplementation(() => {}); clearLearningMemory(); learningIdentity(owner); scope = effectScope();
   ctx.route = reactive({ query: {}, fullPath: "/live/teacher/learning/tasks" });
   ctx.session = reactive({ principalKey: owner, user: { id: uuid(1), role: "teacher" }, checking: false, error: "", scopeEpoch: 1 });
+  ctx.roster = { listClasses: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 100 }) };
   ctx.replace.mockReset().mockImplementation(async ({ query }) => { ctx.route.query = query; });
   ctx.api = { list: vi.fn(async (filters: TaskFilters) => packet(filters)) };
 });
@@ -62,7 +64,7 @@ describe("真实学情入口复用任务读取及应用范围", () => {
     expect(f.form.keyword).toBe("还没查询");
   });
   it("无效学年和发布时间拒绝查询，不默默忽略条件", async () => {
-    const f = await ready(), reads = ctx.api.list.mock.calls.length;
+    const f = await ready(), reads = ctx.api.list.mock.calls.length; ctx.replace.mockClear();
     f.form.schoolYear = "2026-2029"; await f.search(); expect(f.error.value).toContain("连续");
     f.form.schoolYear = ""; f.form.from = "invalid"; await f.search(); expect(f.error.value).toContain("有效");
     f.form.from = "2026-11-11T01:00:00Z"; f.form.to = "2026-11-11T00:00:00Z"; await f.search(); expect(f.error.value).toContain("晚于");

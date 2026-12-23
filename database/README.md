@@ -72,6 +72,7 @@ python3 database/manage.py test
 - `011_teacher_close_submission`允许服务器将教师提前收取的未到期答卷标为`teacher_close`，记录发起收卷时间。到期答卷仍标为`timeout`，迁移不更新已有答卷。
 - `012_task_recipient_mode`为tasks增加`recipient_mode`，取值`class`或`students`，默认`class`。旧任务不回填名单，发布后该列不可修改。
 - `013_question_explanation`为questions增加可选`explanation`，`text NOT NULL DEFAULT ''`，最长10000字符。旧题保持空串。该列不加入题目校验必填键。
+- `015_paper_grade_level`为papers增加可空`grade_level`（1—12）。旧卷按已发布任务快照年级回填；任务年级不一致时取最近一次单一年级任务；仍空则按标题中的中文或阿拉伯数字年级及初一至高三匹配。不删除、不清空已有数据。
 - 已发布试卷、历史作答及仍被引用的图片，通过约束与契约保护，日常操作使用归档。
 
 ## 备份

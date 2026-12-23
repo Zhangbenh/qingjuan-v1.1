@@ -2,21 +2,41 @@ import { computed, onUnmounted, reactive, ref, shallowRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useLiveSession } from "../session";
 import { StaleSessionError, liveErrorMessage } from "../http";
+import { defaultGradeChoice, explicitGradeChoice, gradeChoiceQuery, gradeChoiceValue, loadTaughtScope, type GradeChoice } from "../taught-scope";
 import { usePaperApi } from "./api";
 import { assertPaperDetail, draftFromPaper, paperFilters, paperQuery } from "./model";
 import type { PaperDetail, PaperDraft, PaperPage } from "./types";
 export function usePaperList() {
   const api = usePaperApi(), session = useLiveSession(), route = useRoute(), router = useRouter();
   const filters = computed(() => paperFilters(route.query));
-  const form = reactive({ keyword: "", subject: "", status: "all", owner: "all" as "all" | "mine" });
-  watch(filters, (f) => Object.assign(form, { keyword: f.keyword, subject: f.subject ?? "", status: f.status, owner: f.owner ?? "all" }), { immediate: true });
+  const form = reactive({ keyword: "", subject: "", status: "all", owner: "all" as "all" | "mine", gradeChoice: "" as GradeChoice });
+  const taughtGrades = ref<number[]>([]);
+  let defaultsKey = "";
+  watch(filters, (f) => Object.assign(form, { keyword: f.keyword, subject: f.subject ?? "", status: f.status, owner: f.owner ?? "all", gradeChoice: gradeChoiceValue(f) }), { immediate: true });
   const data = shallowRef<PaperPage | null>(null), preview = shallowRef<PaperDetail | null>(null);
   const previewDraft = computed(() => preview.value ? draftFromPaper(preview.value) : null);
   const loading = ref(false), previewLoading = ref(false), error = ref(""), previewError = ref("");
   const createOpen = ref(false), createBusy = ref(false), createError = ref("");
   let sequence = 0, previewSequence = 0, controller: AbortController | undefined, previewController: AbortController | undefined;
+  async function ensureTaught() {
+    try { taughtGrades.value = (await loadTaughtScope()).grades; }
+    catch { taughtGrades.value = []; }
+  }
+  async function applyDefaults() {
+    if (!session.user || session.checking || session.error) return false;
+    if (explicitGradeChoice(route.query)) { void ensureTaught(); return false; }
+    await ensureTaught();
+    if (explicitGradeChoice(route.query)) return false;
+    const query = { ...paperQuery(filters.value), ...Object.fromEntries(Object.entries(defaultGradeChoice(taughtGrades.value)).map(([name, value]) => [name, String(value)])), ...(typeof route.query.previewId === "string" ? { previewId: route.query.previewId } : {}), ...(typeof route.query.previewPage === "string" ? { previewPage: route.query.previewPage } : {}) };
+    const key = JSON.stringify([session.user.id, query]);
+    if (defaultsKey === key) return false;
+    defaultsKey = key;
+    await router.replace({ query });
+    return true;
+  }
   async function load() {
     if (!session.user || session.checking || session.error) return;
+    if (await applyDefaults()) return;
     controller?.abort(); const abort = new AbortController(); controller = abort; const ticket = ++sequence;
     loading.value = true; error.value = ""; data.value = null;
     try {
@@ -36,12 +56,12 @@ export function usePaperList() {
     catch (failure) { if (ticket === previewSequence && !abort.signal.aborted && !(failure instanceof StaleSessionError)) previewError.value = liveErrorMessage(failure); }
     finally { if (ticket === previewSequence) previewLoading.value = false; }
   }
-  watch(() => JSON.stringify([filters.value, session.user?.id, session.scopeEpoch]), load, { immediate: true });
+  watch(() => JSON.stringify([filters.value, session.user?.id, session.scopeEpoch, route.query.gradeScope, route.query.gradeLevel]), load, { immediate: true });
   watch(() => JSON.stringify([route.query.previewId, session.user?.id, session.scopeEpoch]), loadPreview, { immediate: true });
   onUnmounted(() => { sequence++; previewSequence++; controller?.abort(); previewController?.abort(); });
   async function search() {
     const previous = route.fullPath;
-    await router.replace({ query: paperQuery(paperFilters({ ...form, page: "1", pageSize: String(filters.value.pageSize) })) });
+    await router.replace({ query: paperQuery(paperFilters({ keyword: form.keyword, subject: form.subject, status: form.status, owner: form.owner, page: "1", pageSize: String(filters.value.pageSize), ...gradeChoiceQuery(form.gradeChoice || ""), gradeLevel: typeof form.gradeChoice === "number" ? String(form.gradeChoice) : "" })) });
     if (previous === route.fullPath) await load();
   }
   function page(page: number, pageSize = filters.value.pageSize) { return router.replace({ query: { ...paperQuery({ ...filters.value, page, pageSize }), ...(route.query.previewId ? { previewId: route.query.previewId } : {}) } }); }
@@ -52,7 +72,7 @@ export function usePaperList() {
     createError.value = "";
     createOpen.value = true;
   }
-  async function startNewPaper(info: Pick<PaperDraft, "title" | "subject" | "description">) {
+  async function startNewPaper(info: Pick<PaperDraft, "title" | "subject" | "description" | "gradeLevel">) {
     if (!createOpen.value || createBusy.value) return;
     createBusy.value = true;
     createError.value = "";
@@ -70,5 +90,5 @@ export function usePaperList() {
       createBusy.value = false;
     }
   }
-  return { route, filters, form, data, preview, previewDraft, loading, previewLoading, error, previewError, load, loadPreview, search, page, openPreview, closePreview, edit, createOpen, createBusy, createError, openCreate, startNewPaper };
+  return { route, filters, form, data, preview, previewDraft, taughtGrades, loading, previewLoading, error, previewError, load, loadPreview, search, page, openPreview, closePreview, edit, createOpen, createBusy, createError, openCreate, startNewPaper };
 }

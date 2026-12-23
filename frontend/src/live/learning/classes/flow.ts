@@ -2,6 +2,7 @@ import { computed, onScopeDispose, reactive, ref, shallowRef, watch } from "vue"
 import { useRoute, useRouter } from "vue-router";
 import { liveErrorMessage, StaleSessionError } from "../../http";
 import { useRosterApi } from "../../roster/api";
+import { loadTaughtScope, preferredTaughtClass } from "../../taught-scope";
 import { useLiveSession } from "../../session";
 import { DEFAULT_SUBJECT, subjects } from "../../subjects";
 import { useSubjectCatalog } from "../../subject-catalog";
@@ -75,7 +76,10 @@ export function useClassAnalysis() {
       try {
         await loadClasses();
         if (ticket !== sequence || !sameOwner()) return;
-        const first = classes.value[0];
+        let teaching: typeof classes.value = [];
+        try { teaching = (await loadTaughtScope()).classes; } catch { teaching = []; }
+        if (ticket !== sequence || !sameOwner()) return;
+        const first = preferredTaughtClass(teaching, classes.value);
         if (!first) { error.value = "当前没有可查看的班级。"; loading.value = false; return; }
         await router.replace({ path: `/live/teacher/learning/classes/${first.id}`, query: classQuery({ ...current, classId: first.id }) });
       } catch (failure) {

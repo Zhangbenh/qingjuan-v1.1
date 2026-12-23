@@ -1,6 +1,6 @@
 # 青卷 API 错误码 V1
 
-日期：2026-11-17。错误定义来自 [OpenAPI](openapi.json)；逐接口允许的错误见 [接口参考](api-reference.md)。当前76项业务可用，识题A62—A66已归档并返回 `RECOGNITION_ARCHIVED`。旧识题错误码保留用于历史记录，见[归档说明](question-recognition-archive.md)。
+日期：2026-11-17。错误定义来自 [OpenAPI](openapi.json)；逐接口允许的错误见 [接口参考](api-reference.md)。当前83项业务可用，识题A62—A66已归档并返回 `RECOGNITION_ARCHIVED`。旧识题错误码保留用于历史记录，见[归档说明](question-recognition-archive.md)。
 
 ## 统一错误格式
 
@@ -45,8 +45,6 @@ HTTP错误不伪装为200成功。403表示角色或可见对象上的操作不�
 | 409 | `VERSION_CONFLICT` | 答案记录已发生变化 | 保留输入，读回当前内容与version，人工确认合并后再保存。 |
 | 409 | `UPDATE_CONFLICT` | 资料已发生变化 | 保留编辑内容，重新读取updatedAt并核对差异。 |
 | 409 | `STATE_CONFLICT` | 当前状态不允许此操作 | 重新读取资源状态，不将失败显示为成功。 |
-| 409 | `ROLLOVER_OUTSIDE_WINDOW` | 升年级只能在每年 7 月 1 日至 9 月 30 日确认。 | 预览可以全年查看。确认按钮保持禁用，等到每年 7 月 1 日至 9 月 30 日（Asia/Shanghai）再确认。撤回不受这个窗口限制。 |
-| 409 | `ROLLOVER_YEAR_MISMATCH` | 只能确认刚结束的学年。 | 当前公历年只能确认上一个刚结束的学年。预览仍可查看，确认按钮保持禁用。撤回不受这个窗口限制。 |
 | 409 | `PUBLISH_REQUEST_CONFLICT` | 发布请求编号已被不同操作使用 | 仅真正的新发布生成新requestId；不盲目更换编号重试未知结果。 |
 | 409 | `DUPLICATE_LOGIN_NAME` | 登录名已存在 | 更换登录名，不接管已有账号。 |
 | 409 | `DUPLICATE_IDENTITY_NUMBER` | 学号或工号已存在 | 检查已有账号归属，不把新建变为认领。 |
@@ -89,6 +87,8 @@ HTTP错误不伪装为200成功。403表示角色或可见对象上的操作不�
 | 409 | `MATCHING_RUN_CONFLICT` | 同一匹配请求编号已用于其他操作 | 核对原动作和题号；独立的新操作使用新requestId。 |
 | 409 | `MATCHING_RUN_LIMIT` | 批次主动匹配次数达到100次上限 | 保留现有草稿和建议，改为手工选择知识点。 |
 | 503 | `MATCHING_NOT_CONFIGURED` | AI知识点匹配服务尚未配置 | 仍可查看和手工完成草稿；由本机配置后主动重试。 |
+| 409 | `ROLLOVER_OUTSIDE_WINDOW` | 升年级只能在每年 7 月 1 日至 9 月 30 日确认。 | 预览可以全年查看。确认按钮保持禁用，等到每年 7 月 1 日至 9 月 30 日再确认。撤回不受这个窗口限制。 |
+| 409 | `ROLLOVER_YEAR_MISMATCH` | 只能确认刚结束的学年。 | 当前公历年只能确认上一个刚结束的学年。预览仍可查看，确认按钮保持禁用。撤回不受这个窗口限制。 |
 
 ## 提交与退出的例外
 

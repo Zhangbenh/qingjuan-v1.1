@@ -3393,7 +3393,7 @@
       "get": {
         "operationId": "A13",
         "summary": "分页查询试卷",
-        "description": "普通教师只看到自己创建的试卷。管理员默认看到全部试卷，owner=mine 时只看自己的；他人试卷只读，名称关键词按字面包含匹配，学科去首尾空格后精确匹配；status默认all，包含归档。按updatedAt倒序、id稳定排序；列表不返回完整题目内容。",
+        "description": "普通教师只看到自己创建的试卷。管理员默认看到全部试卷，owner=mine 时只看自己的；他人试卷只读，名称关键词按字面包含匹配，学科去首尾空格后精确匹配；status默认all，包含归档。按updatedAt倒序、id稳定排序；列表不返回完整题目内容。可按gradeLevel或gradeScope=teaching筛选；teaching时包含本人尚未标注年级的草稿。",
         "tags": [
           "试卷"
         ],
@@ -3470,6 +3470,30 @@
               "default": "all"
             },
             "description": "管理员可按全部或只看自己筛选；普通教师忽略该参数，只看到自己的记录。"
+          },
+          {
+            "name": "gradeLevel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            },
+            "description": "按单一适用年级筛选，1—12。与gradeScope同时出现时以gradeLevel为准。"
+          },
+          {
+            "name": "gradeScope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "teaching",
+                "all"
+              ]
+            },
+            "description": "teaching表示当前教师在任且班级为active的任教年级；all表示不按任教年级收窄。无任教班级时teaching回退为不筛选。"
           }
         ],
         "responses": {
@@ -4941,7 +4965,7 @@
       "get": {
         "operationId": "A36",
         "summary": "任务列表",
-        "description": "普通教师只看到自己发布的任务。管理员默认看到全部任务，owner=mine 时只看自己的；他人任务只读。名称关键词按字面包含匹配。",
+        "description": "普通教师只看到自己发布的任务。管理员默认看到全部任务，owner=mine 时只看自己的；他人任务只读。名称关键词按字面包含匹配。status=active只返回当前开放中任务。可按gradeLevel或gradeScope=teaching筛选任务快照年级。",
         "tags": [
           "任务"
         ],
@@ -4986,9 +5010,11 @@
               "type": "string",
               "enum": [
                 "open",
-                "closed"
+                "closed",
+                "active"
               ]
-            }
+            },
+            "description": "open为未结束（含待开始/已截止），closed为已结束，active为当前开放中。"
           },
           {
             "name": "subject",
@@ -5020,6 +5046,19 @@
               "minimum": 1,
               "maximum": 12
             }
+          },
+          {
+            "name": "gradeScope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "teaching",
+                "all"
+              ]
+            },
+            "description": "teaching表示当前教师在任且班级为active的任教年级；all表示不按任教年级收窄。无任教班级时teaching回退为不筛选。"
           },
           {
             "name": "classId",
@@ -7460,7 +7499,7 @@
       "get": {
         "operationId": "A67",
         "summary": "学生分析选择列表",
-        "description": "仅教师。候选为当前有权查看的在籍学生与本人历史发布任务接收者的并集，按studentId去重；班级筛选匹配当前可见关系或本人历史快照。历史身份不能授予当前其他班级或其他发布教师成绩权限。关键词按展示姓名和学号字面包含匹配。未知/重复参数和非法分页拒绝。 view=classes 按展示班级分页，同一班级和同一学生各显示一次。近90个北京时间自然日内，按所选学科最近三份完整已阅试卷的得分率等权计算。省略 subject 使用本人最近发布任务的学科。",
+        "description": "仅教师。候选为当前有权查看的在籍学生与本人历史发布任务接收者的并集，按studentId去重；班级筛选匹配当前可见关系或本人历史快照。历史身份不能授予当前其他班级或其他发布教师成绩权限。关键词按展示姓名和学号字面包含匹配。未知/重复参数和非法分页拒绝。 view=classes 按展示班级分页，同一班级和同一学生各显示一次。近90个北京时间自然日内，按所选学科最近三份完整已阅试卷的得分率等权计算。省略 subject 使用本人最近发布任务的学科。可按gradeLevel或gradeScope=teaching同时收窄学生/班级分组与classes选项。",
         "tags": [
           "学生分析"
         ],
@@ -7528,6 +7567,30 @@
               "maxLength": 64
             },
             "description": "班级色块使用的统计学科。"
+          },
+          {
+            "name": "gradeLevel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            },
+            "description": "按展示班级年级筛选，1—12。"
+          },
+          {
+            "name": "gradeScope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "teaching",
+                "all"
+              ]
+            },
+            "description": "teaching表示当前教师在任且班级为active的任教年级；all表示不按任教年级收窄。无任教班级时teaching回退为不筛选。"
           }
         ],
         "responses": {
@@ -11083,6 +11146,15 @@
             "minLength": 0,
             "maxLength": 10000
           },
+          "gradeLevel": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 12,
+            "description": "可选适用年级，1—12；空表示尚未标注。"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -11165,6 +11237,15 @@
             "type": "string",
             "minLength": 0,
             "maxLength": 10000
+          },
+          "gradeLevel": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 12,
+            "description": "可选适用年级，1—12；空表示尚未标注。"
           },
           "status": {
             "type": "string",
@@ -11260,6 +11341,15 @@
             "maxLength": 10000,
             "default": ""
           },
+          "gradeLevel": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 12,
+            "description": "可选适用年级，1—12；空表示尚未标注。"
+          },
           "items": {
             "type": "array",
             "items": {
@@ -11294,6 +11384,15 @@
             "type": "string",
             "minLength": 0,
             "maxLength": 10000
+          },
+          "gradeLevel": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 12,
+            "description": "可选适用年级，1—12；空表示尚未标注。"
           },
           "items": {
             "type": "array",

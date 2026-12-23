@@ -501,7 +501,7 @@ A06 指定 `includeFace=true` 时为每题附上 `face`，包含题干、选项�
 
 ## 9. 试卷与手工组卷实施补充
 
-A13—A19沿用原方法和路径，负责7项试卷管理操作；只使用既有papers、paper_items及媒体服务，不新增表或迁移。题库选题须本人、同科、可用，加入时读取完整内容并生成卷内独立快照；不提供直接录入临时题或回写题库，发布由A38任务模块负责。允许保存零题草稿，满分0；单题分值精确求和，整卷总分不固定100，也不套用单题上限。
+A13—A19沿用原方法和路径，负责7项试卷管理操作；只使用既有papers、paper_items及媒体服务。试卷可保存可选gradeLevel；列表可按gradeLevel或gradeScope=teaching筛选，teaching时同时保留本人尚未标注年级的草稿。题库选题须本人、同科、可用，加入时读取完整内容并生成卷内独立快照；不提供直接录入临时题或回写题库，发布由A38任务模块负责。允许保存零题草稿，满分0；单题分值精确求和，整卷总分不固定100，也不套用单题上限。
 
 sourceQuestionId仅是来源，已有项来源不可重绑；新项使用null正式编号与唯一clientItemKey，保存后必须同时采用完整paper、itemIdMap和原样更新时间。A16完整替换、缺席旧项即删除；999题与2 MiB上限不能靠截断或分批规避。后端锁父卷后校验令牌及状态，题目增删、重排、内容分值和父时间一起提交；整卷无变化不推进时间，旧令牌仍拒绝。换科时先删除旧子项、更新父卷、再重建，保留已有编号和创建时间，失败全部回滚。
 
@@ -533,7 +533,7 @@ A36—A40初次实施累计增加至39项真实业务操作；此后A55增加至
 
 A38新增可空opensAt、closesAt、timeLimitMinutes，省略与NULL等价。opensAt过去值表示发布后即可开放；closesAt必须晚于opensAt（若填写）及实际发布时间；个人时长为1—2147483647的整数分钟。未知字段和格式／类型／相对关系错误422；是否已过截止只在首发锁内判断。配置在发布时固定，不提供延期接口。
 
-status仍是open/closed，closedAt仍是实际手动结束。另以同一次serverNow派生availability，优先级为closed、expired、scheduled、active；到closesAt不写status/closedAt，不改变应交、已交、答案或评分，个人时长不使整个任务截止。A36外层增加serverNow，每项包含三项时间和availability；A37及A38.task包含同样字段和serverNow；A39无body、A40结构均不变。from/to仍筛实际发布时间，status=open包含待开始、开放中和已截止。
+status仍是open/closed，closedAt仍是实际手动结束。另以同一次serverNow派生availability，优先级为closed、expired、scheduled、active；到closesAt不写status/closedAt，不改变应交、已交、答案或评分，个人时长不使整个任务截止。A36外层增加serverNow，每项包含三项时间和availability；A37及A38.task包含同样字段和serverNow；A39无body、A40结构均不变。from/to仍筛实际发布时间，status=open包含待开始、开放中和已截止。A36另接受status=active，只返回当前开放中的任务；gradeScope=teaching按当前教师active任教班级的年级筛选任务快照。
 
 ### 11.2 过期发布和历史恢复
 

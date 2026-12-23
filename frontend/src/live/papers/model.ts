@@ -3,23 +3,24 @@ import { LiveApiError } from "../http";
 import { clone, serialize, validateQuestion, validateScoreText } from "../questions/model";
 import type { MediaAsset, QuestionDetail } from "../questions/types";
 import { subjectWriteError } from "../subjects";
+import { parseGradeChoice } from "../taught-scope";
 import { paperStatusLabels, type PaperBody, type PaperDetail, type PaperDraft, type DraftPaperItem, type PaperFilters, type PaperSaveResult } from "./types";
 export const validId = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 const positive = (value: unknown, fallback: number, max = Number.MAX_SAFE_INTEGER) => typeof value === "string" && /^[1-9][0-9]*$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) <= max ? Number(value) : fallback;
 const text = (value: unknown) => typeof value === "string" ? value : "";
 export function paperFilters(query: LocationQuery): PaperFilters {
   const status = text(query.status);
-  return { page: positive(query.page, 1), pageSize: positive(query.pageSize, 20, 100), keyword: text(query.keyword).slice(0, 100), status: status in paperStatusLabels ? status as PaperFilters["status"] : "all", owner: query.owner === "mine" ? "mine" : "all", ...(text(query.subject).trim() ? { subject: text(query.subject).trim().slice(0, 64) } : {}) };
+  return { page: positive(query.page, 1), pageSize: positive(query.pageSize, 20, 100), keyword: text(query.keyword).slice(0, 100), status: status in paperStatusLabels ? status as PaperFilters["status"] : "all", owner: query.owner === "mine" ? "mine" : "all", ...(text(query.subject).trim() ? { subject: text(query.subject).trim().slice(0, 64) } : {}), ...parseGradeChoice(query) };
 }
 export function paperQuery(filters: PaperFilters) { return Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined && value !== "").map(([key, value]) => [key, String(value)])); }
-export function newPaper(): PaperDraft { return { title: "", subject: "", description: "", items: [] }; }
+export function newPaper(): PaperDraft { return { title: "", subject: "", description: "", gradeLevel: null, items: [] }; }
 export function itemFromQuestion(record: QuestionDetail, key: string): DraftPaperItem {
   if (record.status !== "active") throw new Error("只有已确认的可用题目可以加入试卷。");
   return { key, paperItemId: null, sourceQuestionId: record.id, question: clone({ content: record.content, defaultScore: record.defaultScore }), scoreInput: String(record.defaultScore), legacyKnowledge: false };
 }
 export function draftFromPaper(record: PaperDetail, keyById: Map<string, string> = new Map()): PaperDraft {
   return {
-    title: record.title, subject: record.subject, description: record.description,
+    title: record.title, subject: record.subject, description: record.description, gradeLevel: record.gradeLevel ?? null,
     items: record.items.map((item) => ({
       key: keyById.get(item.paperItemId) ?? item.paperItemId,
       paperItemId: item.paperItemId,
@@ -39,7 +40,7 @@ export function paperTotal(draft: PaperDraft): number | null {
 }
 export function serializePaper(draft: PaperDraft): PaperBody {
   return {
-    title: draft.title.trim(), subject: draft.subject.trim(), description: draft.description,
+    title: draft.title.trim(), subject: draft.subject.trim(), description: draft.description, gradeLevel: draft.gradeLevel ?? null,
     items: draft.items.map((item, index) => {
       const score = Number(item.scoreInput);
       const content = serialize({ content: item.question.content, defaultScore: score }).content;
@@ -86,7 +87,7 @@ export function assertPaperDetail(value: unknown): asserts value is PaperDetail 
   try {
     const p = value as PaperDetail;
     const time = (value: unknown) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value);
-    if (!p || !validId(p.id) || !validId(p.createdBy) || typeof p.title !== "string" || !p.title.trim() || Array.from(p.title).length > 200 || typeof p.subject !== "string" || !p.subject.trim() || Array.from(p.subject).length > 64 || typeof p.description !== "string" || Array.from(p.description).length > 10000 || !(p.status in paperStatusLabels) || !time(p.updatedAt) || !time(p.createdAt) || !Array.isArray(p.items) || p.items.length > 999 || p.questionCount !== p.items.length || !Array.isArray(p.allowedActions) || p.allowedActions.some((a) => !["read", "edit", "copy", "archive", "delete"].includes(a)) || new Set(p.items.map((i) => i.paperItemId)).size !== p.items.length) invalid();
+    if (!p || !validId(p.id) || !validId(p.createdBy) || typeof p.title !== "string" || !p.title.trim() || Array.from(p.title).length > 200 || typeof p.subject !== "string" || !p.subject.trim() || Array.from(p.subject).length > 64 || typeof p.description !== "string" || Array.from(p.description).length > 10000 || !(p.gradeLevel == null || (Number.isInteger(p.gradeLevel) && p.gradeLevel >= 1 && p.gradeLevel <= 12)) || !(p.status in paperStatusLabels) || !time(p.updatedAt) || !time(p.createdAt) || !Array.isArray(p.items) || p.items.length > 999 || p.questionCount !== p.items.length || !Array.isArray(p.allowedActions) || p.allowedActions.some((a) => !["read", "edit", "copy", "archive", "delete"].includes(a)) || new Set(p.items.map((i) => i.paperItemId)).size !== p.items.length) invalid();
     p.items.forEach((item, index) => {
       if (!validId(item.paperItemId) || item.sourceQuestionId !== null && !validId(item.sourceQuestionId) || item.order !== index + 1 || item.content.subject !== p.subject || validatePaperItemExplanation(item.explanation) || validateQuestion({ content: item.content, defaultScore: item.score }, {}, false, !item.content.knowledgePointIds.length)) invalid();
     });
@@ -95,7 +96,7 @@ export function assertPaperDetail(value: unknown): asserts value is PaperDetail 
 }
 export function assertPaperSave(value: unknown, request: PaperBody, expectedId?: string): asserts value is PaperSaveResult {
   const result = value as PaperSaveResult; assertPaperDetail(result?.paper);
-  if (expectedId && result.paper.id !== expectedId || result.paper.status !== "draft" || !Array.isArray(result.itemIdMap) || result.paper.items.length !== request.items.length || result.paper.title !== request.title || result.paper.subject !== request.subject || result.paper.description !== request.description) invalid();
+  if (expectedId && result.paper.id !== expectedId || result.paper.status !== "draft" || !Array.isArray(result.itemIdMap) || result.paper.items.length !== request.items.length || result.paper.title !== request.title || result.paper.subject !== request.subject || result.paper.description !== request.description || (request.gradeLevel ?? null) !== (result.paper.gradeLevel ?? null)) invalid();
   const fresh = request.items.filter((item) => item.paperItemId === null);
   if (result.itemIdMap.length !== fresh.length || new Set(result.itemIdMap.map((m) => m.clientItemKey)).size !== fresh.length || new Set(result.itemIdMap.map((m) => m.paperItemId)).size !== fresh.length) invalid();
   request.items.forEach((input, index) => {

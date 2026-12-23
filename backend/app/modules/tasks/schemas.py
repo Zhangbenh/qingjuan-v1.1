@@ -82,10 +82,11 @@ class PageFilters(BaseModel):
 
 
 class TaskFilters(PageFilters):
-    status: Literal["open", "closed"] | None = None
+    status: Literal["open", "closed", "active"] | None = None
     subject: str | None = Field(default=None, min_length=1, max_length=64)
     schoolYear: str | None = Field(default=None, pattern=r"^[0-9]{4}-[0-9]{4}$")
     gradeLevel: int | None = Field(default=None, ge=1, le=12)
+    gradeScope: Literal["teaching", "all"] | None = None
     classId: Identifier | None = None
     from_: TimeToken | None = Field(default=None, alias="from")
     to: TimeToken | None = None

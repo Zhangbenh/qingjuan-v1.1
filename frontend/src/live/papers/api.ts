@@ -6,7 +6,7 @@ export function usePaperApi() {
   return {
     list(filters: PaperFilters, signal?: AbortSignal) {
       const query = new URLSearchParams();
-      Object.entries(filters).forEach(([key, value]) => { if (value !== undefined && value !== "") query.set(key, String(value)); });
+      Object.entries(filters).forEach(([key, value]) => { if (value !== undefined && value !== "" && !(key === "gradeScope" && (filters.gradeLevel || value !== "teaching"))) query.set(key, String(value)); });
       return session.authorizedRequest<PaperPage>(`/teacher/papers?${query}`, { signal });
     },
     get: (id: string, signal?: AbortSignal) => session.authorizedRequest<PaperDetail>(path(id), { signal }),

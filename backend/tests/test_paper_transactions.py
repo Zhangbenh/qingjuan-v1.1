@@ -180,7 +180,7 @@ def test_paper_detail_holds_parent_snapshot_while_loading_items(
                 repository.find_paper(connection, paper["id"], records["teacher_a"], lock=True)
                 for item in paper["items"]:
                     repository.delete_item(connection, item["paperItemId"])
-                repository.update_paper(connection, paper["id"], "已清空的新版本", "科学", "")
+                repository.update_paper(connection, paper["id"], "已清空的新版本", "科学", "", None)
         finally:
             writer_done.set()
 

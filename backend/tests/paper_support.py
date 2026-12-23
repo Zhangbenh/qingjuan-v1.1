@@ -50,6 +50,7 @@ def save_body(paper, *, items=None, **changes):
         "title": paper["title"],
         "subject": paper["subject"],
         "description": paper["description"],
+        "gradeLevel": paper.get("gradeLevel"),
         "items": deepcopy(paper["items"] if items is None else items),
         "expectedUpdatedAt": paper["updatedAt"],
     }

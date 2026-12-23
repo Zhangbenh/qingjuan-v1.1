@@ -582,6 +582,7 @@ draft可读、改、复制、归档，无任务引用才可删；locked只读、
 | `title` | string | 是 | 最短 `1`；最长 `200` |
 | `subject` | string | 是 | 最短 `1`；最长 `64`；规范化的学科名称；去首尾空格，不接受仅空白。 |
 | `description` | string | 是 | 最短 `0`；最长 `10000` |
+| `gradeLevel` | integer / null | 否 | 最小 `1`；最大 `12`；可选适用年级，1—12；空表示尚未标注。 |
 | `status` | string | 是 | 取值 `["draft","locked","archived"]` |
 | `questionCount` | integer | 是 | 最小 `0`；最大 `999` |
 | `fullScore` | [TotalScore](api-models.md#totalscore) | 是 | 见引用模型及业务规则 |
@@ -603,6 +604,7 @@ draft可读、改、复制、归档，无任务引用才可删；locked只读、
 | `title` | string | 是 | 最短 `1`；最长 `200` |
 | `subject` | string | 是 | 最短 `1`；最长 `64`；规范化的学科名称；去首尾空格，不接受仅空白。 |
 | `description` | string | 是 | 最短 `0`；最长 `10000` |
+| `gradeLevel` | integer / null | 否 | 最小 `1`；最大 `12`；可选适用年级，1—12；空表示尚未标注。 |
 | `status` | string | 是 | 取值 `["draft","locked","archived"]` |
 | `questionCount` | integer | 是 | 最小 `0`；最大 `999` |
 | `fullScore` | [TotalScore](api-models.md#totalscore) | 是 | 见引用模型及业务规则 |
@@ -623,6 +625,7 @@ draft可读、改、复制、归档，无任务引用才可删；locked只读、
 | `title` | string | 是 | 最短 `1`；最长 `200` |
 | `subject` | string | 是 | 最短 `1`；最长 `64`；规范化的学科名称；去首尾空格，不接受仅空白。 |
 | `description` | string | 否 | 默认 `""`；最短 `0`；最长 `10000` |
+| `gradeLevel` | integer / null | 否 | 最小 `1`；最大 `12`；可选适用年级，1—12；空表示尚未标注。 |
 | `items` | 数组＜[NewPaperItemInput](api-models.md#newpaperiteminput)＞ | 否 | 默认 `[]`；最少项 `0`；最多项 `999` |
 
 未知字段：拒绝。
@@ -636,6 +639,7 @@ draft可读、改、复制、归档，无任务引用才可删；locked只读、
 | `title` | string | 是 | 最短 `1`；最长 `200` |
 | `subject` | string | 是 | 最短 `1`；最长 `64`；规范化的学科名称；去首尾空格，不接受仅空白。 |
 | `description` | string | 是 | 最短 `0`；最长 `10000` |
+| `gradeLevel` | integer / null | 否 | 最小 `1`；最大 `12`；可选适用年级，1—12；空表示尚未标注。 |
 | `items` | 数组＜[PaperItemInput](api-models.md#paperiteminput)＞ | 是 | 最少项 `0`；最多项 `999` |
 | `expectedUpdatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 原样提交服务器最近返回的updatedAt；禁止浏览器生成或截断精度。 |
 
@@ -1179,6 +1183,14 @@ title可省略，默认原名前196字符加（副本）；总长最多200字符
 | `order` | integer | 是 | 最小 `1` |
 | `questionType` | [QuestionType](api-models.md#questiontype) | 是 | 见引用模型及业务规则 |
 | `score` | [PositiveScore](api-models.md#positivescore) | 是 | 见引用模型及业务规则 |
+
+## SubjectCatalog
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `subjects` | 数组＜string＞ | 是 | 最少项 `9`；最多项 `9`；项目不可重复；固定顺序：语文、数学、英语、科学、生物、地理、物理、化学、信息科技。 |
+
+未知字段：拒绝。
 
 ## TeacherDashboard
 
@@ -4516,13 +4528,204 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 
 未知字段：拒绝。
 
-## SubjectCatalog
-
-固定学科列表。顺序即录入和筛选下拉的顺序。
+## RolloverSummary
 
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
-| `subjects` | 数组＜string＞ | 是 | 恰好 9 项且互不重复；取值只能是语文、数学、英语、科学、生物、地理、物理、化学、信息科技 |
+| `promotedClasses` | integer | 是 | 最小 `0` |
+| `graduatedClasses` | integer | 是 | 最小 `0` |
+| `createdClasses` | integer | 是 | 最小 `0` |
+| `reusedClasses` | integer | 是 | 最小 `0` |
+| `archivedClasses` | integer | 是 | 最小 `0` |
+| `movingStudents` | integer | 是 | 最小 `0` |
+| `membershipsEnded` | integer | 是 | 最小 `0` |
+| `accountsDisabled` | integer | 是 | 最小 `0` |
+| `skipped` | integer | 是 | 最小 `0` |
+
+未知字段：拒绝。
+
+## RolloverPromotion
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `sourceClassId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `sourceName` | string | 是 | 见引用模型及业务规则 |
+| `sourceGradeLevel` | integer | 是 | 最小 `1`；最大 `5` |
+| `sourceClassNumber` | integer | 是 | 最小 `1` |
+| `schoolYear` | string | 是 | 见引用模型及业务规则 |
+| `studentCount` | integer | 是 | 最小 `0` |
+| `movingCount` | integer | 是 | 最小 `0` |
+| `targetClassId` | string / null | 是 | 格式 `"uuid"` |
+| `targetName` | string | 是 | 见引用模型及业务规则 |
+| `targetGradeLevel` | integer | 是 | 最小 `2`；最大 `6` |
+| `targetClassNumber` | integer | 是 | 最小 `1` |
+| `targetYear` | string / null | 是 | 见引用模型及业务规则 |
+| `targetAction` | string | 是 | 取值 `["create","reuse","blocked"]` |
+
+未知字段：拒绝。
+
+## RolloverGraduation
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `sourceClassId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `sourceName` | string | 是 | 见引用模型及业务规则 |
+| `gradeLevel` | integer | 是 | 最小 `6`；最大 `6` |
+| `classNumber` | integer | 是 | 最小 `1` |
+| `schoolYear` | string | 是 | 见引用模型及业务规则 |
+| `studentCount` | integer | 是 | 最小 `0` |
+| `disableCount` | integer | 是 | 最小 `0` |
+
+未知字段：拒绝。
+
+## RolloverException
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `kind` | string | 是 | 见引用模型及业务规则 |
+| `classId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `className` | string | 是 | 见引用模型及业务规则 |
+| `studentId` | string / null | 是 | 格式 `"uuid"` |
+| `studentName` | string / null | 是 | 见引用模型及业务规则 |
+| `reason` | string | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## RolloverTaskWarning
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `classId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `className` | string | 是 | 见引用模型及业务规则 |
+| `gradeLevel` | integer | 是 | 最小 `1`；最大 `6` |
+| `kind` | string | 是 | 取值 `["open_tasks","graduate_open_tasks"]` |
+| `openTaskCount` | integer | 是 | 最小 `1` |
+| `message` | string | 是 | 见引用模型及业务规则 |
+| `tasks` | 数组＜[RolloverOpenTask](api-models.md#rolloveropentask)＞ | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## RolloverOpenTask
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `taskId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `title` | string | 是 | 见引用模型及业务规则 |
+| `unsubmittedCount` | integer | 是 | 最小 `1` |
+
+未知字段：拒绝。
+
+## RolloverPreviewRequest
+
+空对象。POST 预览不接受筛选，也不写入。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+
+未知字段：拒绝。
+
+## RolloverConfirmRequest
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `previewToken` | string | 是 | 最短 `64`；最长 `64`；格式规则 `"^[0-9a-f]{64}$"` |
+
+未知字段：拒绝。
+
+## RolloverPreview
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `sourceYear` | string / null | 是 | 见引用模型及业务规则 |
+| `targetYear` | string / null | 是 | 见引用模型及业务规则 |
+| `previewToken` | string | 是 | 格式规则 `"^[0-9a-f]{64}$"` |
+| `nothingChanged` | boolean | 是 | 固定 `true` |
+| `ambiguous` | boolean | 是 | 见引用模型及业务规则 |
+| `note` | string | 是 | 见引用模型及业务规则 |
+| `promotions` | 数组＜[RolloverPromotion](api-models.md#rolloverpromotion)＞ | 是 | 见引用模型及业务规则 |
+| `graduations` | 数组＜[RolloverGraduation](api-models.md#rollovergraduation)＞ | 是 | 见引用模型及业务规则 |
+| `exceptions` | 数组＜[RolloverException](api-models.md#rolloverexception)＞ | 是 | 见引用模型及业务规则 |
+| `blocking` | boolean | 是 | 见引用模型及业务规则 |
+| `blockingReasons` | 数组＜string＞ | 是 | 见引用模型及业务规则 |
+| `taskWarnings` | 数组＜[RolloverTaskWarning](api-models.md#rollovertaskwarning)＞ | 是 | 见引用模型及业务规则 |
+| `summary` | [RolloverSummary](api-models.md#rolloversummary) | 是 | 见引用模型及业务规则 |
+| `confirmAllowed` | boolean | 是 | 见引用模型及业务规则 |
+| `confirmBlockReason` | string / null | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## RolloverResult
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `operationId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `sourceYear` | string / null | 是 | 见引用模型及业务规则 |
+| `targetYear` | string / null | 是 | 见引用模型及业务规则 |
+| `summary` | [RolloverSummary](api-models.md#rolloversummary) | 是 | 见引用模型及业务规则 |
+| `nothingChanged` | boolean | 是 | 固定 `false` |
+
+未知字段：拒绝。
+
+## RolloverUndoState
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `allowed` | boolean | 是 | 见引用模型及业务规则 |
+| `reason` | string / null | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## RolloverOperation
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `id` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `createdAt` | [Timestamp](api-models.md#timestamp) | 是 | 见引用模型及业务规则 |
+| `actorId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `actorName` | string | 是 | 见引用模型及业务规则 |
+| `sourceYear` | string / null | 是 | 见引用模型及业务规则 |
+| `targetYear` | string / null | 是 | 见引用模型及业务规则 |
+| `summary` | [RolloverSummary](api-models.md#rolloversummary) | 是 | 见引用模型及业务规则 |
+| `status` | string | 是 | 取值 `["applied","undone"]` |
+| `undo` | [RolloverUndoState](api-models.md#rolloverundostate) | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## RolloverOperationPage
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `items` | 数组＜[RolloverOperation](api-models.md#rolloveroperation)＞ | 是 | 见引用模型及业务规则 |
+| `page` | integer | 是 | 最小 `1` |
+| `pageSize` | integer | 是 | 最小 `1`；最大 `100` |
+| `total` | integer | 是 | 最小 `0` |
+
+未知字段：拒绝。
+
+## RolloverUndoResult
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `operationId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `undoOperationId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `sourceYear` | string / null | 是 | 见引用模型及业务规则 |
+| `targetYear` | string / null | 是 | 见引用模型及业务规则 |
+| `summary` | [RolloverSummary](api-models.md#rolloversummary) | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## RolloverReminder
+
+本夏季升年级提醒。reminderDue 为 true 时 reason 为 not_done 且 text 为固定中文提示；否则 text 为 null，reason 为 already_done 或 outside_window。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `reminderDue` | boolean | 是 | 见引用模型及业务规则 |
+| `reason` | string | 是 | 取值 `["not_done","already_done","outside_window"]` |
+| `text` | string / null | 是 | 见引用模型及业务规则 |
+| `sourceYear` | string | 是 | 见引用模型及业务规则 |
+| `targetYear` | string | 是 | 见引用模型及业务规则 |
+| `deadline` | string | 是 | 固定 `"9 月 30 日"` |
 
 未知字段：拒绝。
 

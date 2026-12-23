@@ -13,7 +13,7 @@ import { assertPaperDetail, assertPaperSave, draftFromPaper, itemFromQuestion, n
 import type { DraftPaperItem, PaperDetail } from "./types";
 import { subjectWriteError } from "../subjects";
 
-export interface PaperInfo { title: string; subject: string; description: string }
+export interface PaperInfo { title: string; subject: string; description: string; gradeLevel?: number | null }
 
 function paperInfoErrorMessage(info: unknown) {
   if (!info || typeof info !== "object" || !("title" in info) || typeof info.title !== "string" || !info.title.trim() || Array.from(info.title.trim()).length > 200) return "试卷名称须为1–200个字符。";
@@ -21,6 +21,7 @@ function paperInfoErrorMessage(info: unknown) {
   const subjectError = subjectWriteError(subject);
   if (subjectError) return subjectError;
   if (!("description" in info) || typeof info.description !== "string" || Array.from(info.description).length > 10000) return "试卷说明不能超过10000个字符。";
+  if ("gradeLevel" in info && info.gradeLevel != null && !(typeof info.gradeLevel === "number" && Number.isInteger(info.gradeLevel) && info.gradeLevel >= 1 && info.gradeLevel <= 12)) return "试卷年级须为1–12年级，或不选。";
   return "";
 }
 
@@ -207,7 +208,7 @@ export function usePaperEditor() {
       selectedKey.value = "";
       moveTarget.value = "";
     }
-    Object.assign(draft, { title: info.title.trim(), subject, description: info.description });
+    Object.assign(draft, { title: info.title.trim(), subject, description: info.description, gradeLevel: info.gradeLevel ?? null });
   }
   async function applyPaperInfo(info: PaperInfo): Promise<boolean> {
     if (changingInfo || !canEditPaper()) return false;

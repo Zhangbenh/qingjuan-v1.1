@@ -6,10 +6,11 @@ import { studentListTarget } from "../src/live/learning/students/selection-memor
 import { analysisQuery } from "../src/live/learning/students/location";
 import type { LearningStudentClassPage, StudentKnowledgePerformance } from "../src/live/learning/students/types";
 import { filters, knowledgeResults, studentAnalysis, studentId, studentPage, submission, task, teacherAnswer, time, uuid } from "./student-learning-support";
-const ctx = vi.hoisted(() => ({ route: {} as any, session: {} as any, api: {} as any, tasks: {} as any, grading: {} as any, replace: vi.fn(), resolve: vi.fn(), push: vi.fn() }));
+const ctx = vi.hoisted(() => ({ route: {} as any, session: {} as any, api: {} as any, tasks: {} as any, grading: {} as any, roster: {} as any, replace: vi.fn(), resolve: vi.fn(), push: vi.fn() }));
 vi.mock("vue-router", () => ({ useRoute: () => ctx.route, useRouter: () => ({ replace: ctx.replace, resolve: ctx.resolve, push: ctx.push }) }));
 vi.mock("../src/live/session", () => ({ useLiveSession: () => ctx.session }));
 vi.mock("../src/live/learning/students/api", () => ({ useStudentLearningApi: () => ctx.api }));
+vi.mock("../src/live/roster/api", () => ({ useRosterApi: () => ctx.roster }));
 vi.mock("../src/live/tasks/api", () => ({ useTaskApi: () => ctx.tasks }));
 vi.mock("../src/live/grading/api", () => ({ useGradingApi: () => ctx.grading }));
 import { useStudentAnalysis } from "../src/live/learning/students/flow";
@@ -29,6 +30,7 @@ beforeEach(() => {
   scope = effectScope(); clearLearningMemory(); learningIdentity(`${uuid(1)}:teacher`);
   ctx.route = reactive({ path: `/live/teacher/learning/students/${studentId}`, params: { studentId }, query: analysisQuery({ ...filters, knowledgeView: "unit", knowledgePage: 1 }) });
   ctx.session = reactive({ principalKey: `${uuid(1)}:teacher`, user: { id: uuid(1), role: "teacher" }, checking: false, error: "", scopeEpoch: 1, workspaceEpoch: 1, state: { serverTime: time } });
+  ctx.roster = { listClasses: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 100 }) };
   ctx.api = { analysis: vi.fn().mockImplementation(async (_id, input) => response(input)), list: vi.fn().mockImplementation(async input => ({ ...classPage(), subject: input.subject ?? "科学", page: input.page, pageSize: input.pageSize })) };
   ctx.tasks = { get: vi.fn().mockImplementation(async () => task()) };
   ctx.grading = { submission: vi.fn().mockImplementation(async () => submission()), answer: vi.fn().mockImplementation(async () => ({ ...teacherAnswer(), explanation: "冻存在试卷的解析" })), draft: vi.fn(), discard: vi.fn(), confirm: vi.fn() };
