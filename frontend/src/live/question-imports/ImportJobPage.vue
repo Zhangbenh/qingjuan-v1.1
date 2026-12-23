@@ -15,6 +15,7 @@ import { freshReviewSuggestions } from "./review-model";
 import { importJobPending, importJobStatusLabel, importJobWaitingForProvider, importMatchingPaused, importMatchingPending, importMatchingStatusLabel, importQuestionState, type ImportItemStatus } from "./types";
 import { useLiveSession } from "../session";
 import { resolveReturnTo } from "../navigation/return-to";
+import TeacherBackLink from "../navigation/TeacherBackLink.vue";
 
 const route = useRoute(), router = useRouter();
 const session = useLiveSession();
@@ -164,7 +165,7 @@ async function rematch(row: ReviewRow) {
 </script>
 <template>
   <section ref="pageElement" class="import-job-page">
-    <router-link :to="importBack.to" class="back-link" data-testid="return-contextual">{{ importBack.label }}</router-link>
+    <TeacherBackLink :to="importBack.to" data-testid="return-contextual">{{ importBack.label }}</TeacherBackLink>
     <PageHeading title="导入批次校对" :description="job ? `${job.book.subject} · ${job.book.gradeLevel}年级 · ${job.book.name} · 直接看题，逐题确认` : '读取导入与匹配进度'">
       <template #actions>
         <el-tag v-if="dirtyCount" type="warning">{{ dirtyCount }}题有未保存修改</el-tag>
@@ -246,7 +247,7 @@ async function rematch(row: ReviewRow) {
   </section>
 </template>
 <style scoped>
-.import-job-page { display:grid;gap:18px;min-width:0; }.back-link { color:#0f766e; }.import-job-page :deep(.page-heading) { margin-bottom:0; }.import-job-page :deep(.heading-actions) { flex-wrap:wrap;justify-content:flex-end; }
+.import-job-page { display:grid;gap:18px;min-width:0; }.import-job-page :deep(.page-heading) { margin-bottom:0; }.import-job-page :deep(.heading-actions) { flex-wrap:wrap;justify-content:flex-end; }
 .import-job-metrics { display:flex;gap:16px 30px;flex-wrap:wrap;align-items:center;color:#738985;font-size:13px; }.import-job-metrics strong { color:#294b44;font-size:18px;margin:0 4px; }
 .review-toolbar { display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;background:white;border:1px solid #dfe9e4;border-radius:8px; }.review-search { display:flex;gap:8px;flex:0 1 340px;min-width:240px; }
 .review-question-list { display:grid;gap:24px;min-width:0; }.review-question-card { background:#fff;border:1px solid #dfe8e3;border-radius:10px;min-width:0;overflow:clip; }.review-question-card.confirmed { border-color:#bfd8cb; }.review-card-heading { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:17px 24px;border-bottom:1px solid #e8eeeb;background:#fbfcfb; }.review-card-heading h2 { margin:0;font-size:17px;color:#2d4c44; }.review-card-state { display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:#7f928a; }

@@ -7,6 +7,7 @@ import { useViewportBand } from "../layout/use-viewport";
 import AnswerDisplay from "./AnswerDisplay.vue";
 import ScorePicker from "./ScorePicker.vue";
 import { useLiveGrading } from "./flow";
+import TeacherBackLink from "../navigation/TeacherBackLink.vue";
 import { queueProgress, queueProgressCompact } from "./grading-progress";
 import { adjacentIndex, swipeDirection, swipeTargetIgnored, type SwipeSample } from "./grading-swipe";
 import type { Mode, QuestionQueueItem, ReviewStatus, StudentQueueItem } from "./types";
@@ -103,8 +104,8 @@ function openAnswerImage(event: MouseEvent) {
 <template>
   <section class="real-grading-page">
     <div class="grading-toolbar">
-      <el-button v-if="f.analysisReturn.value" :disabled="navLocked" @click="f.returnToAnalysis">返回原分析位置</el-button>
-      <el-button v-if="f.studentAnalysisReturn.value" :disabled="navLocked" @click="f.returnToStudentAnalysis">返回学生分析</el-button>
+      <TeacherBackLink v-if="f.analysisReturn.value" compact :disabled="navLocked" @click="f.returnToAnalysis">返回原分析位置</TeacherBackLink>
+      <TeacherBackLink v-if="f.studentAnalysisReturn.value" compact :disabled="navLocked" @click="f.returnToStudentAnalysis">返回学生分析</TeacherBackLink>
       <el-button :aria-expanded="queueVisible" aria-controls="grading-queue" @click="queueOverride = !queueVisible">{{ queueVisible ? '收起阅卷队列' : '展开阅卷队列' }}</el-button>
       <el-radio-group :model-value="f.location.value.mode" :disabled="navLocked" aria-label="阅卷模式" @update:model-value="(value: string | number | boolean) => f.changeContext({ mode: String(value) as Mode })">
         <el-radio-button value="student">按学生阅卷</el-radio-button><el-radio-button value="question">按题目阅卷</el-radio-button>

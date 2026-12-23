@@ -3,6 +3,7 @@ import { ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import PageHeading from "../../shared/components/PageHeading.vue";
 import { withReturnTo } from "../navigation/return-to";
+import TeacherBackLink from "../navigation/TeacherBackLink.vue";
 import { useImportJobList } from "./flow";
 import { useImportBooks } from "./books-flow";
 import { importJobLabels, importJobStatusLabel, importJobWaitingForProvider, importMatchingPaused } from "./types";
@@ -16,7 +17,7 @@ watch(filters, (value) => { bookId.value = value.bookId ?? ""; status.value = va
 void books.load();
 </script>
 <template>
-  <section class="import-jobs-page"><router-link to="/live/teacher/questions" class="back-link">← 题库</router-link>
+  <section class="import-jobs-page"><TeacherBackLink to="/live/teacher/questions">← 题库</TeacherBackLink>
     <PageHeading title="导入与知识点匹配" description="已确认结果会保留。点击继续校对，从尚未确认的题目开始。"><template #actions><router-link to="/live/teacher/questions"><el-button type="primary">回题库上传ZIP</el-button></router-link></template></PageHeading>
     <el-alert v-if="error" :title="error" type="error" :closable="false"><el-button link @click="load">重试读取</el-button></el-alert>
     <el-card shadow="never"><form class="import-job-filters" @submit.prevent="search(bookId, status)"><el-select v-model="bookId" clearable placeholder="全部册书" aria-label="导入批次册书" :disabled="paused"><el-option v-for="book in books.books.value" :key="book.id" :value="book.id" :label="`${book.subject} · ${book.gradeLevel}年级 · ${book.name}`" /></el-select><el-select v-model="status" clearable placeholder="全部状态" aria-label="导入批次状态" :disabled="paused"><el-option v-for="(label, value) in importJobLabels" :key="value" :value="value" :label="label" /></el-select><el-button native-type="submit" type="primary" :loading="loading" :disabled="paused">查询批次</el-button></form>
@@ -33,5 +34,5 @@ void books.load();
   </section>
 </template>
 <style scoped>
-.import-jobs-page { min-width: 0; display: grid; gap: 20px; }.back-link,a { color: #0f766e; }.import-job-filters { display: grid; grid-template-columns: minmax(260px, 2fr) minmax(180px, 1fr) auto; gap: 12px; margin-bottom: 24px; }.import-job-pagination { justify-content: flex-end; margin-top: 24px; }.import-job-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }.continue-review { font-weight: 600; }
+.import-jobs-page { min-width: 0; display: grid; gap: 20px; }a { color: #0f766e; }.import-job-filters { display: grid; grid-template-columns: minmax(260px, 2fr) minmax(180px, 1fr) auto; gap: 12px; margin-bottom: 24px; }.import-job-pagination { justify-content: flex-end; margin-top: 24px; }.import-job-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }.continue-review { font-weight: 600; }
 </style>

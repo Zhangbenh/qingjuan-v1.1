@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PageHeading from "../../shared/components/PageHeading.vue";
+import TeacherBackLink from "../navigation/TeacherBackLink.vue";
 import { useRecognitionWorkspace } from "./flow";
 import { recognitionLabels } from "./types";
 const flow = useRecognitionWorkspace();
@@ -10,7 +11,7 @@ async function select(event: Event) {
   if (!accepted && selected.length === input.files?.length && selected.every((file, index) => file === input.files?.[index])) input.value = "";
 }
 </script>
-<template><section class="recognition-page"><router-link to="/live/teacher/questions?status=draft" class="back-link">← 题库草稿</router-link><PageHeading title="图片识题" description="一图一题 · 批量识别后直接保存为题库草稿"><template #actions><el-button :loading="loading" @click="flow.load">刷新任务</el-button></template></PageHeading>
+<template><section class="recognition-page"><TeacherBackLink to="/live/teacher/questions?status=draft">← 题库草稿</TeacherBackLink><PageHeading title="图片识题" description="一图一题 · 批量识别后直接保存为题库草稿"><template #actions><el-button :loading="loading" @click="flow.load">刷新任务</el-button></template></PageHeading>
   <el-alert v-if="selectionError" :title="selectionError" type="error" :closable="false" /><el-alert v-if="error" :title="error" type="error" :closable="false" /><el-alert v-if="notice" :title="notice" type="info" :closable="false" />
   <el-alert v-if="service && !service.configured" title="图片识题服务待配置：需在本机后端配置百炼北京地域密钥。现有题库、草稿编辑和ZIP导入可继续使用。" type="warning" :closable="false" />
   <el-card shadow="never"><h2>创建识别任务</h2><p class="muted">请选择清晰的印刷单题图片，每次1—10张，每张不超过10 MiB，总计不超过50 MiB。支持静态PNG、JPEG、WebP，最多2500万像素。题图将发送至已配置的百炼视觉服务。</p>
@@ -20,4 +21,4 @@ async function select(event: Event) {
   </el-card>
   <el-card shadow="never"><h2>我的识别任务</h2><el-table :data="data?.items ?? []" v-loading="loading" empty-text="暂无识别任务" row-key="id"><el-table-column prop="subject" label="学科" width="90" /><el-table-column label="状态" width="130"><template #default="{ row }"><el-tag :type="row.status === 'completed' ? 'success' : row.status.includes('failed') ? 'warning' : 'info'">{{ recognitionLabels[row.status as keyof typeof recognitionLabels] }}</el-tag></template></el-table-column><el-table-column prop="totalImages" label="题图" width="70" /><el-table-column prop="succeededImages" label="已识别" width="80" /><el-table-column prop="failedImages" label="失败" width="70" /><el-table-column prop="draftCount" label="当前草稿" width="100" /><el-table-column prop="activeCount" label="已确认" width="80" /><el-table-column label="操作" min-width="110"><template #default="{ row }"><router-link :to="`/live/teacher/questions/recognitions/${row.id}`">查看任务与题目</router-link></template></el-table-column></el-table><el-pagination v-if="data" :current-page="pageNumber" :page-size="20" :total="data.total" :disabled="loading" layout="total, prev, pager, next" @current-change="flow.page" /></el-card>
 </section></template>
-<style scoped>.recognition-page { display: grid; gap: 20px; min-width: 0; }.back-link,a { color: #0f766e; }.el-select { width: min(100%,680px); }.muted { line-height: 1.8; }.actions { display: flex; gap: 10px; flex-wrap: wrap; }.file-list { padding-left: 20px; line-height: 1.9; overflow-wrap: anywhere; }.el-pagination { justify-content: flex-end; margin-top: 16px; }</style>
+<style scoped>.recognition-page { display: grid; gap: 20px; min-width: 0; }a { color: #0f766e; }.el-select { width: min(100%,680px); }.muted { line-height: 1.8; }.actions { display: flex; gap: 10px; flex-wrap: wrap; }.file-list { padding-left: 20px; line-height: 1.9; overflow-wrap: anywhere; }.el-pagination { justify-content: flex-end; margin-top: 16px; }</style>

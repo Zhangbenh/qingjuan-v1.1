@@ -4,6 +4,7 @@ import { useRoute } from "vue-router";
 import PageHeading from "../../../shared/components/PageHeading.vue";
 import SubjectSelect from "../../SubjectSelect.vue";
 import { resolveReturnTo, withReturnTo } from "../../navigation/return-to";
+import TeacherBackLink from "../../navigation/TeacherBackLink.vue";
 import { formatBeijing } from "../../tasks/timing";
 import LearningNavigation from "../LearningNavigation.vue";
 import ScoreBandBars from "../cohort/ScoreBandBars.vue";
@@ -38,7 +39,7 @@ function onClassChange(classId: string | number | boolean | undefined) {
 </script>
 <template>
   <section class="cohort-page class-analysis" data-testid="live-class-analysis">
-    <router-link v-if="contextualReturn" :to="contextualReturn.to" class="back-link" data-testid="return-contextual">{{ contextualReturn.label }}</router-link>
+    <TeacherBackLink v-if="contextualReturn" :to="contextualReturn.to" data-testid="return-contextual">{{ contextualReturn.label }}</TeacherBackLink>
     <PageHeading title="学情分析" description="先看全班共性薄弱知识点，再看变化、分层和历次任务。" />
     <LearningNavigation active="classes" />
     <form class="cohort-filters" @submit.prevent="f.search">
@@ -166,7 +167,6 @@ function onClassChange(classId: string | number | boolean | undefined) {
 </template>
 <style scoped>
 .cohort-page { min-width: 0; max-width: 100%; }
-.back-link { display: inline-block; margin-bottom: 12px; color: #0f766e; }
 .cohort-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px; align-items: end; min-width: 0; margin-bottom: 12px; }
 .cohort-filters > label { display: grid; gap: 4px; min-width: 0; color: #365955; font-size: 13px; }
 .cohort-filters :deep(.el-date-editor), .cohort-filters :deep(.el-select) { width: 100%; max-width: 100%; min-width: 0; }

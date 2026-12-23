@@ -10,6 +10,7 @@ import { learningListTarget } from "../learning/memory";
 import { analysisReturnPath } from "../grading/analysis-return";
 import { studentAnalysisReturnPath } from "../grading/student-analysis-return";
 import { keepReturnTo, resolveReturnTo } from "../navigation/return-to";
+import TeacherBackLink from "../navigation/TeacherBackLink.vue";
 const f = useTaskDetail();
 const session = useLiveSession();
 provide(taskContext, { task: f.task, load: f.load, availability: f.availability });
@@ -47,9 +48,9 @@ function manageTask(action: string) {
 </script>
 <template>
   <section class="live-task-detail" :class="{ 'task-is-grading': isGrading }">
-    <router-link v-if="isAnalysis && !f.task.value" :to="contextualReturn.to" class="task-back" data-testid="return-contextual">{{ contextualReturn.label }}</router-link>
+    <TeacherBackLink v-if="isAnalysis && !f.task.value" :to="contextualReturn.to" data-testid="return-contextual">{{ contextualReturn.label }}</TeacherBackLink>
     <div v-else-if="isGrading" class="grading-task-heading">
-      <div class="grading-task-title"><router-link v-if="showTaskBack" :to="contextualReturn.to" class="task-back" data-testid="return-contextual">{{ contextualReturn.label }}</router-link><h1 :title="f.task.value?.title">{{ f.task.value?.title || '教师阅卷' }}</h1></div>
+      <div class="grading-task-title"><TeacherBackLink v-if="showTaskBack" :to="contextualReturn.to" compact data-testid="return-contextual">{{ contextualReturn.label }}</TeacherBackLink><h1 :title="f.task.value?.title">{{ f.task.value?.title || '教师阅卷' }}</h1></div>
       <div class="grading-task-management">
         <el-tag v-if="f.task.value" :type="f.availability.value === 'active' ? 'success' : 'info'">{{ availabilityLabels[f.availability.value!] }}</el-tag>
         <el-dropdown trigger="click" placement="bottom-end" @command="manageTask">
@@ -63,7 +64,7 @@ function manageTask(action: string) {
       </div>
     </div>
     <template v-else-if="!isAnalysis">
-      <router-link :to="contextualReturn.to" class="task-back" data-testid="return-contextual">{{ contextualReturn.label }}</router-link>
+      <TeacherBackLink :to="contextualReturn.to" data-testid="return-contextual">{{ contextualReturn.label }}</TeacherBackLink>
       <PageHeading :title="f.task.value?.title || '试卷任务'" description="围绕固定试卷与接收名单跟进本次发布。" class="task-detail-heading">
         <template #actions>
           <el-tag v-if="f.task.value" :type="f.availability.value === 'active' ? 'success' : 'info'">{{ availabilityLabels[f.availability.value!] }}</el-tag>
@@ -93,7 +94,6 @@ function manageTask(action: string) {
 </template>
 <style scoped>
 .live-task-detail { min-width: 0; }
-.task-back { color: #0f766e; display: inline-block; margin-bottom: 12px; }
 .task-alert { margin: 20px 0; }
 .task-context { font-size: 13px; line-height: 1.8; }
 .task-detail-heading :deep(.heading-actions) { justify-content: flex-end; padding-top: 4px; max-width: 660px; }
@@ -104,7 +104,7 @@ function manageTask(action: string) {
 .live-task-tabs .router-link-active { color: #0f766e; border-bottom: 2px solid #0f766e; }
 .grading-task-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 40px; }
 .grading-task-title { display: flex; align-items: center; gap: 18px; min-width: 0; }
-.grading-task-title .task-back { margin: 0; font-size: 12px; white-space: nowrap; }
+.grading-task-title :deep(.teacher-back-link) { white-space: nowrap; }
 .grading-task-title h1 { font-size: 18px; line-height: 1.5; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .grading-task-management { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
 .task-close-action { color: #b45309; }
