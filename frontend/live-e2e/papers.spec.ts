@@ -754,8 +754,10 @@ async function tickScopeNode(page: Page, name: string, checked = true) {
   const checkbox = row.getByRole("checkbox");
   if (await checkbox.isChecked() !== checked) await row.locator(".el-checkbox").click();
   await expect(checkbox).toBeChecked({ checked });
+  await selector.fill("");
   await selector.press("Escape");
-  if (await selector.getAttribute("aria-expanded") === "true") await selector.press("Escape");
+  await drawer.getByText("自动组卷", { exact: true }).click();
+  await expect(page.locator(".knowledge-options:visible")).toHaveCount(0);
 }
 
 test("自动组卷勾选范围、锁定后返回再抽、更换并加入保存", async ({ page }) => {
@@ -807,6 +809,60 @@ test("自动组卷勾选范围、锁定后返回再抽、更换并加入保存",
   await save(page);
 });
 
+async function isolatedAssemblyScope(page: Page, subject: string, lessonCount: number, questionsPerLesson: number) {
+  const tag = randomBytes(3).toString("hex");
+  const directory = await page.request.get("/api/v1/teacher/knowledge-nodes");
+  expect(directory.status()).toBe(200);
+  const { items } = await directory.json() as { items: KnowledgeNode[] };
+  const book = items.find((item) => item.nodeType === "book" && item.subject === subject && item.status === "active");
+  if (!book) throw new Error("自动组卷验收缺少本学科教材");
+  const authentication = await headers(page);
+  async function node(data: Record<string, unknown>): Promise<KnowledgeNode> {
+    const response = await page.request.post("/api/v1/teacher/knowledge-nodes", { headers: authentication, data });
+    expect(response.status(), await response.text()).toBe(201);
+    return response.json();
+  }
+  const unit = await node({ nodeType: "unit", parentId: book.id, name: `组卷独立${suffix}${tag}`, sortOrder: 90 });
+  const lessons = [];
+  for (let index = 0; index < lessonCount; index++) {
+    const lesson = await node({ nodeType: "lesson", parentId: unit.id, name: `组卷独立第${index + 1}课${suffix}${tag}`, sortOrder: index + 1 });
+    const point = await node({
+      nodeType: "point", parentId: lesson.id, name: `组卷独立点${index + 1}${suffix}${tag}`,
+      contentScope: "project_extension", description: "独立临时数据库里的组卷验收。",
+    });
+    for (let q = 0; q < questionsPerLesson; q++) {
+      const created = await page.request.post("/api/v1/teacher/questions", {
+        headers: authentication,
+        data: {
+          status: "active", defaultScore: 2,
+          content: {
+            questionType: "essay", subject, stem: [{ type: "text", text: `isolated${index}-${q}${suffix}${tag}` }],
+            options: [], blankCount: 0, referenceAnswer: "说明。", rubric: "", knowledgePointIds: [point.id],
+          },
+        },
+      });
+      expect(created.status(), await created.text()).toBe(201);
+    }
+    lessons.push(lesson);
+  }
+  return { unit, lessons };
+}
+
+async function expectPlusInsideViewport(page: Page) {
+  const drawer = page.getByRole("dialog", { name: "自动组卷", exact: true });
+  const plus = drawer.locator(".lesson-count-row .el-input-number__increase").first();
+  await expect(plus).toBeVisible();
+  const box = await plus.boundingBox();
+  const viewport = page.viewportSize();
+  expect(box).toBeTruthy();
+  expect(viewport).toBeTruthy();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(viewport!.width + 0.5);
+  const panel = await drawer.boundingBox();
+  expect(panel).toBeTruthy();
+  expect(panel!.x + panel!.width).toBeGreaterThanOrEqual(viewport!.width - 1);
+}
+
 test("自动组卷在范围统计未完成时不能抽题，完成后使用当前范围", async ({ page }) => {
   test.setTimeout(180_000);
   await login(page);
@@ -832,6 +888,50 @@ test("自动组卷在范围统计未完成时不能抽题，完成后使用当�
   await expect(drawer.getByRole("button", { name: "加入试卷", exact: true })).toBeVisible({ timeout: 15_000 });
   await expect(drawer.locator(".preview-row").filter({ hasText: fixture.first.lesson.name }).first()).toBeVisible();
   await expect(drawer.locator(".preview-row").filter({ hasText: fixture.second.lesson.name }).first()).toBeVisible();
+});
+
+test("自动组卷范围统计失败后可重试，且不能按旧结果抽题", async ({ page }) => {
+  test.setTimeout(180_000);
+  await login(page);
+  const fixture = await pickerSources(page, "科学");
+  await startAuto(page, `自动组卷失败重试-${suffix}`, "科学");
+  const drawer = page.getByRole("dialog", { name: "自动组卷", exact: true });
+  await tickScopeNode(page, fixture.first.lesson.name, true);
+  await expect(drawer.getByText(/已选/)).toBeVisible({ timeout: 15_000 });
+  await expect(drawer.getByRole("button", { name: "开始抽题", exact: true })).toBeEnabled({ timeout: 15_000 });
+  await page.route("**/api/v1/teacher/papers/auto-assembly/scope", async (route) => {
+    await route.fulfill({ status: 500, json: { error: { code: "INTERNAL_ERROR", message: "scope failed" } } });
+  });
+  await tickScopeNode(page, fixture.second.lesson.name, true);
+  await expect(drawer.getByRole("alert").filter({ hasText: "可用题数没有统计成功，请重试。" })).toBeVisible({ timeout: 15_000 });
+  await expect(drawer.getByRole("button", { name: "重试", exact: true })).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "开始抽题", exact: true })).toBeDisabled();
+  await expect(drawer.getByText(/已选/)).toHaveCount(0);
+  await expect(drawer.locator(".lesson-count-row")).toHaveCount(0);
+  await page.unroute("**/api/v1/teacher/papers/auto-assembly/scope");
+  await drawer.getByRole("button", { name: "重试", exact: true }).click();
+  await expect(drawer.getByText(/已选/)).toBeVisible({ timeout: 15_000 });
+  await expect(drawer.locator(".lesson-count-row").filter({ hasText: fixture.first.lesson.name })).toBeVisible();
+  await expect(drawer.locator(".lesson-count-row").filter({ hasText: fixture.second.lesson.name })).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "开始抽题", exact: true })).toBeEnabled({ timeout: 15_000 });
+});
+
+test("自动组卷只有3道可用题时下调题目数量，加减按钮完整可见", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page);
+  const fixture = await isolatedAssemblyScope(page, "科学", 3, 1);
+  await startAuto(page, `自动组卷三题-${suffix}`, "科学");
+  const drawer = page.getByRole("dialog", { name: "自动组卷", exact: true });
+  await tickScopeNode(page, fixture.unit.name, true);
+  await expect(drawer.getByText("所选范围只有3道可用题，题目数量已调整为3。")).toBeVisible({ timeout: 15_000 });
+  await expect(drawer.getByLabel("自动组卷题目数量")).toHaveValue("3");
+  await expect(drawer.getByText(/可用 3 道题/)).toBeVisible();
+  await expect(drawer.locator(".lesson-count-row")).toHaveCount(3);
+  await expectPlusInsideViewport(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(drawer).toBeVisible();
+  await expectPlusInsideViewport(page);
 });
 
 test("真实试卷按创建者隔离，学生不显示教师试卷入口", async ({ page, browser }) => {

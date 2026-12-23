@@ -67,7 +67,7 @@ function answerText(item: AutoAssemblyDrawItem) {
   if (Array.isArray(answer)) return item.questionType === "blank" ? answer.map((value, index) => `第${index + 1}空：${value || "（留空）"}`).join("；") : answer.join("、");
   return answer || "（留空）";
 }
-const drawDisabled = computed(() => props.disabled || flow.drawing.value || flow.loading.value || !flow.selectedLessonIds.value.length);
+const drawDisabled = computed(() => props.disabled || flow.drawing.value || !!flow.drawBlockReason.value);
 </script>
 
 <template>
@@ -77,8 +77,10 @@ const drawDisabled = computed(() => props.disabled || flow.drawing.value || flow
     :size="drawerSize"
     append-to-body
     :close-on-click-modal="false"
+    :lock-scroll="false"
     aria-label="自动组卷"
     class="assembly-drawer-panel"
+    modal-class="assembly-drawer-overlay"
     @close="close"
   >
     <div class="assembly-drawer">
@@ -93,7 +95,9 @@ const drawDisabled = computed(() => props.disabled || flow.drawing.value || flow
       <el-alert v-if="flow.catalogError.value" :title="flow.catalogError.value" type="error" :closable="false" role="alert">
         <el-button link type="primary" @click="flow.loadCatalog">重试读取教材目录</el-button>
       </el-alert>
-      <el-alert v-if="flow.error.value" :title="flow.error.value" type="error" :closable="false" role="alert" />
+      <el-alert v-if="flow.error.value" :title="flow.error.value" type="error" :closable="false" role="alert">
+        <el-button v-if="flow.scopeFailed.value" link type="primary" @click="flow.retryScope">重试</el-button>
+      </el-alert>
       <el-alert v-if="flow.notice.value" :title="flow.notice.value" type="warning" :closable="false" role="status" />
       <el-alert v-if="flow.allocationHint.value" :title="flow.allocationHint.value" type="warning" :closable="false" role="status" />
 
@@ -111,7 +115,15 @@ const drawDisabled = computed(() => props.disabled || flow.drawing.value || flow
             />
           </el-form-item>
           <el-form-item label="题目数量">
-            <el-input-number :model-value="flow.totalCount.value" aria-label="自动组卷题目数量" :min="Math.max(1, flow.lockedCount.value)" :max="999" :disabled="disabled" @change="(value: number | undefined) => flow.setTotalCount(Number(value ?? 1))" />
+            <el-input-number
+              :model-value="flow.totalCount.value"
+              aria-label="自动组卷题目数量"
+              :min="flow.lockedCount.value"
+              :max="999"
+              :value-on-clear="null"
+              :disabled="disabled"
+              @change="(value: number | undefined) => flow.setTotalCount(value ?? null)"
+            />
           </el-form-item>
           <el-form-item label="每题分值">
             <el-input v-model="flow.scoreEach.value" aria-label="自动组卷每题分值" :disabled="disabled" />
@@ -119,8 +131,9 @@ const drawDisabled = computed(() => props.disabled || flow.drawing.value || flow
         </el-form>
         <p v-if="flow.loading.value" role="status">正在统计可用题目…</p>
         <p v-else-if="!flow.selectedLessonIds.value.length" class="muted">请先勾选出题范围。</p>
-        <p v-else role="status">{{ flow.summaryLine.value }}</p>
-        <div v-if="flow.scopeLessons.value.length" class="lesson-counts">
+        <p v-else-if="flow.scopeFailed.value" class="muted">当前勾选的可用题数尚未统计成功。</p>
+        <p v-else-if="flow.scopeReady.value" role="status">{{ flow.summaryLine.value }}</p>
+        <div v-if="flow.scopeReady.value && flow.scopeLessons.value.length" class="lesson-counts">
           <section v-for="group in groupedLessons" :key="group.unitId" class="lesson-group">
             <h3>{{ multiBook ? group.bookName + ' · ' : '' }}{{ group.unitName }}</h3>
             <div v-for="lesson in group.lessons" :key="lesson.lessonId" class="lesson-count-row">
@@ -131,8 +144,9 @@ const drawDisabled = computed(() => props.disabled || flow.drawing.value || flow
                 :aria-label="lesson.lessonName + '题数'"
                 :min="flow.locked.value.size ? Math.max(0, [...flow.locked.value].filter((id) => flow.drawn.value.find((row) => row.questionId === id)?.lessonId === lesson.lessonId).length) : 0"
                 :max="lesson.usableCount"
+                :value-on-clear="0"
                 :disabled="disabled || flow.loading.value"
-                @change="(value: number | undefined) => flow.setLessonCount(lesson.lessonId, Number(value ?? 0))"
+                @change="(value: number | undefined) => flow.setLessonCount(lesson.lessonId, value ?? 0)"
               />
             </div>
           </section>
@@ -176,6 +190,7 @@ const drawDisabled = computed(() => props.disabled || flow.drawing.value || flow
     </div>
     <template #footer>
       <div class="assembly-footer">
+        <p v-if="flow.step.value === 'settings' && drawDisabled && flow.drawBlockReason.value && !flow.loading.value" class="draw-block-reason" role="status">{{ flow.drawBlockReason.value }}</p>
         <el-button v-if="flow.step.value === 'settings'" type="primary" :disabled="drawDisabled" :loading="flow.drawing.value" @click="flow.startDraw">
           {{ flow.loading.value ? "正在统计可用题目…" : "开始抽题" }}
         </el-button>
@@ -201,9 +216,10 @@ const drawDisabled = computed(() => props.disabled || flow.drawing.value || flow
 .assembly-steps li.done .step-index { background: #176347; color: #fff; }
 .lesson-counts { display: flex; flex-direction: column; gap: 12px; }
 .lesson-group h3 { margin: 0 0 8px; font-size: 14px; }
-.lesson-count-row { display: grid; grid-template-columns: minmax(0, 1fr) 88px 120px; gap: 8px; align-items: center; }
-.lesson-name { min-width: 0; overflow-wrap: anywhere; }
+.lesson-count-row { display: grid; grid-template-columns: minmax(0, 1fr) 88px 132px; gap: 8px; align-items: center; }
+.lesson-name { min-width: 0; overflow-wrap: break-word; word-break: keep-all; }
 .lesson-usable { color: #536b70; font-size: 13px; text-align: right; }
+.lesson-count-row :deep(.el-input-number) { width: 132px; max-width: 100%; }
 .preview-row { border: 1px solid #dce7e8; border-radius: 7px; padding: 10px; margin-bottom: 10px; }
 .preview-row header { display: flex; flex-wrap: wrap; gap: 8px; color: #536b70; font-size: 12px; margin-bottom: 8px; }
 .preview-option { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px; border: 1px solid #e2e9eb; border-radius: 6px; padding: 10px; margin: 8px 0; }
@@ -212,10 +228,26 @@ const drawDisabled = computed(() => props.disabled || flow.drawing.value || flow
 .reference-panel { margin-top: 12px; padding: 12px; background: #f3f8f6; border-radius: 6px; }
 .reference-panel h3 { margin: 0 0 6px; font-size: 14px; }
 .reference-panel p { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.preview-actions, .assembly-footer { display: flex; flex-wrap: wrap; gap: 8px; }
+.preview-actions, .assembly-footer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.assembly-footer { justify-content: flex-end; }
+.draw-block-reason { margin: 0 auto 0 0; color: #8a5a12; font-size: 13px; line-height: 1.4; }
 .muted { color: #536b70; }
+@media (max-width: 720px) {
+  .lesson-count-row { grid-template-columns: minmax(0, 1fr) 132px; }
+  .lesson-name { grid-column: 1 / -1; }
+  .lesson-usable { text-align: left; }
+}
 </style>
 <style>
+.assembly-drawer-overlay.el-overlay {
+  left: 0;
+  right: auto;
+  width: 100vw;
+  max-width: none;
+  overflow: hidden;
+}
+.assembly-drawer-panel.el-drawer.rtl { right: 0; }
+.assembly-drawer-panel .el-drawer__header { margin-bottom: 8px; }
 .assembly-drawer-panel .el-drawer__body { display: flex; flex-direction: column; overflow: auto; }
 .assembly-drawer-panel .el-drawer__footer { border-top: 1px solid #e0e8e5; }
 </style>

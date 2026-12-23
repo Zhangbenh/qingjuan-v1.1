@@ -102,14 +102,28 @@ export function scopeSummary(lessonIds: readonly string[], nodes: ReadonlyMap<st
   return `已选 ${unitText}、${selected.size} 个课时，可用 ${usableCount} 道题`;
 }
 
-export function allocationNotice(lessons: { lessonId: string; lessonName: string; usableCount: number }[], counts: Record<string, number>, total: number) {
+export function lessonNoticeLabel(lesson: { lessonName: string; unitName?: string }) {
+  return lesson.unitName ? `${lesson.unitName}·${lesson.lessonName}` : lesson.lessonName;
+}
+
+export function listLessonLabels(lessons: { lessonName: string; unitName?: string }[], limit = 3) {
+  const labels = lessons.map(lessonNoticeLabel);
+  if (labels.length <= limit) return labels.join("、");
+  return `${labels.slice(0, limit).join("、")}等共${labels.length}个课时`;
+}
+
+export function allocationNotice(
+  lessons: { lessonId: string; lessonName: string; unitName?: string; usableCount: number }[],
+  counts: Record<string, number>,
+  total: number | null,
+) {
   const empty = lessons.filter((lesson) => lesson.usableCount <= 0);
   const eligible = lessons.filter((lesson) => lesson.usableCount > 0);
   const skipped = eligible.filter((lesson) => (counts[lesson.lessonId] ?? 0) <= 0);
   const parts: string[] = [];
-  if (empty.length) parts.push(`${empty.map((lesson) => lesson.lessonName).join("、")}暂无可用题`);
-  if (total < eligible.length && skipped.length) {
-    parts.push(`本次题量不够每个有题课时各分1道，${skipped.map((lesson) => lesson.lessonName).join("、")}这次没有分到题。每个有题课时至少1道需要 ${eligible.length} 道题`);
+  if (empty.length) parts.push(`${listLessonLabels(empty)}暂无可用题`);
+  if (total != null && total < eligible.length && skipped.length) {
+    parts.push(`本次题量不够每个有题课时各分1道，${listLessonLabels(skipped)}这次没有分到题。每个有题课时至少1道需要 ${eligible.length} 道题`);
   }
   return parts.join("。");
 }
