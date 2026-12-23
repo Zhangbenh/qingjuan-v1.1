@@ -180,6 +180,9 @@ class QuestionFilters(BaseModel):
     status: QuestionStatusFilter = "active"
     order: Literal["updated", "created"] = "updated"
     includeFace: bool = False
+    includeRecentlyUsed: bool = False
+    hideRecentlyUsed: bool = False
+    exceptPaperId: UUID | None = None
     knowledgeNodeIds: list[UUID] = Field(default_factory=list, max_length=100)
     knowledgeMatch: Literal["any", "all"] = "any"
 
@@ -190,12 +193,17 @@ class QuestionFilters(BaseModel):
             raise ValueError("integer query parameter required")
         return value
 
-    @field_validator("includeFace", mode="before")
+    @field_validator("includeFace", "includeRecentlyUsed", "hideRecentlyUsed", mode="before")
     @classmethod
     def boolean_query(cls, value):
         if isinstance(value, str) and value not in {"true", "false"}:
             raise ValueError("boolean query parameter required")
         return value
+
+    @field_validator("exceptPaperId", mode="before")
+    @classmethod
+    def empty_paper(cls, value):
+        return None if value in {None, ""} else value
 
     @field_validator("knowledgeNodeIds", mode="before")
     @classmethod

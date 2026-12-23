@@ -5,6 +5,7 @@ import BlocksView from "./BlocksView.vue";
 import { questionLabels, type QuestionSummary } from "./types";
 const props = defineProps<{ row: QuestionSummary; saving: boolean; paperNumbers?: readonly number[] }>();
 const paperLabel = computed(() => props.paperNumbers?.length ? `已入卷 · 第 ${props.paperNumbers.join("、")} 题` : "");
+const recentLabel = computed(() => props.row.recentlyUsed?.paperTitle ? `最近用过 ·《${props.row.recentlyUsed.paperTitle}》` : "");
 const emit = defineEmits<{ preview: [id: string]; edit: [id: string]; status: [row: QuestionSummary] }>();
 const faceWindow = ref<HTMLElement>(), faceContent = ref<HTMLElement>(), clipped = ref(false);
 watch(faceContent, (content, _previous, onCleanup) => {
@@ -27,6 +28,7 @@ watch(faceContent, (content, _previous, onCleanup) => {
         <el-icon aria-hidden="true"><CircleCheckFilled /></el-icon>
         <span>{{ paperLabel }}</span>
       </div>
+      <p v-if="recentLabel" class="row-recent" :title="recentLabel">{{ recentLabel }}</p>
       <template v-if="row.face && (row.face.stem.length || row.face.options.length)">
         <div ref="faceWindow" class="bank-face" :class="{ clipped }" data-testid="bank-question-face">
           <div ref="faceContent">
@@ -79,6 +81,7 @@ watch(faceContent, (content, _previous, onCleanup) => {
 .row-paper-status { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; margin-bottom: 7px; padding: 3px 8px; border-radius: 4px; background: #17634f; color: #fff; font-size: 12px; font-weight: 650; line-height: 1.5; }
 .row-paper-status .el-icon { flex: none; }
 .row-paper-status span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-recent { margin: 0 0 7px; color: #865919; font-size: 12px; }
 .row-selection :deep(.el-checkbox) { height: 22px; margin: 0; }
 .stem-preview { white-space: pre-wrap; overflow-wrap: anywhere; color: #243942; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .bank-face { max-height: 30rem; overflow: hidden; color: #243942; }

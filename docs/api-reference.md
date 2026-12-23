@@ -1,6 +1,6 @@
 # 青卷 API 请求与返回字段参考 V1
 
-日期：2026-11-17。保留**88个操作编号**，其中**83项当前可用**，**图片识题A62—A66共5项已归档**；另有班级与年级2个学情接口预留。归档接口当前只返回统一不可用错误，原请求模型用于追溯，见[归档说明](question-recognition-archive.md)。
+日期：2026-11-17。保留**90个操作编号**，其中**85项当前可用**，**图片识题A62—A66共5项已归档**；另有班级与年级2个学情接口预留。归档接口当前只返回统一不可用错误，原请求模型用于追溯，见[归档说明](question-recognition-archive.md)。
 
 - [接口清单与业务规则](api-contract.md)
 - [全部字段模型](api-models.md)
@@ -120,6 +120,8 @@
 | [A86](#a86) | GET | `/teacher/classes/rollover/operations` | 分页查询升年级操作记录 |
 | [A87](#a87) | POST | `/teacher/classes/rollover/operations/{operationId}/undo` | 撤回一次升年级 |
 | [A88](#a88) | GET | `/teacher/classes/rollover/reminder` | 查询本夏季是否提醒管理员升年级 |
+| [A89](#a89) | POST | `/teacher/papers/auto-assembly/scope` | 统计自动组卷范围并给出默认分配 |
+| [A90](#a90) | POST | `/teacher/papers/auto-assembly/draw` | 按课时随机抽取可用题 |
 
 ## A01
 
@@ -252,7 +254,7 @@
 
 **分页查询题库**　`GET /api/v1/teacher/questions`
 
-全校教师可读非草稿题，草稿仅管理员可见；knowledgeNodeIds使用节点编号、含后代点，knowledgeMatch任一/全部按题目去重，名称不再作为分类过滤依据。keyword字面包含匹配题面或目录名称。默认active、每页20、最多100，默认按更新时间和编号稳定排序。order=created 按录入或导入时间从新到旧，整批题目保持包内顺序。 includeFace=true 为每题附上有长度限制的题干、选项和填空数。
+全校教师可读非草稿题，草稿仅管理员可见；knowledgeNodeIds使用节点编号、含后代点，knowledgeMatch任一/全部按题目去重，名称不再作为分类过滤依据。keyword字面包含匹配题面或目录名称。默认active、每页20、最多100，默认按更新时间和编号稳定排序。order=created 按录入或导入时间从新到旧，整批题目保持包内顺序。 includeFace=true 为每题附上有长度限制的题干、选项和填空数。 includeRecentlyUsed=true 时为每题附上当前教师同学科其他未归档试卷中最近一次使用记录。hideRecentlyUsed=true 时隐藏这些题目，筛选和分页仍按隐藏后的结果计算。这两项都需要 subject。exceptPaperId 排除当前正在编辑的本人试卷。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -270,6 +272,9 @@
 | `knowledgeMatch` | query | string | 否 | 取值 `["any","all"]`；默认 `"any"` |
 | `order` | query | string | 否 | 取值 `["updated","created"]`；默认 `"updated"`；updated 按更新时间排序；created 按录入或导入时间从新到旧，批次内按导入包顺序。 |
 | `includeFace` | query | boolean | 否 | 默认 `false`；传 true 返回题面预览，省略或传 false 时维持原摘要。只接受 true 或 false。完整题面使用详情接口。 |
+| `includeRecentlyUsed` | query | boolean | 否 | 默认 `false`；传 true 返回最近用过标记。只接受 true 或 false。 |
+| `hideRecentlyUsed` | query | boolean | 否 | 默认 `false`；传 true 隐藏当前教师同学科其他未归档试卷用过的题目。只接受 true 或 false。 |
+| `exceptPaperId` | query | [UUID](api-models.md#uuid) | 否 | 当前正在编辑的本人试卷，不计入最近用过。 |
 
 请求头：`X-CSRF-Token` 按会话规则。
 
@@ -281,9 +286,9 @@
 | --- | --- | --- |
 | 200 | [QuestionPage](api-models.md#questionpage) | 成功，直接返回所述对象。 |
 
-本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`。
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`RESOURCE_NOT_FOUND`。
 
-声明的错误HTTP状态：401、403、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+声明的错误HTTP状态：401、403、404、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
 
 ## A07
 
@@ -2755,6 +2760,77 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 | 200 | [RolloverReminder](api-models.md#rolloverreminder) | 成功，直接返回所述对象。 |
 
 本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`。
+
+声明的错误HTTP状态：400、401、403、404、409、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A89
+
+**统计自动组卷范围并给出默认分配**　`POST /api/v1/teacher/papers/auto-assembly/scope`
+
+只读，不写试卷、题目或任务。按教材、单元或课时统计可用题；同一题关联两课只计一次。给出按各课可用题数比例的默认分配，最大余额法取整，合计等于请求总数，且不超过该课可用题数。题量不足时明确返回最多可抽数量。教师可提交各课题数进行核对。
+
+会话：须有效登录，并按对象范围检查权限。
+
+路径及查询参数：无。
+
+请求头：`X-CSRF-Token` 必填；`Origin` 按会话规则；`Referer` 按会话规则。
+
+请求体（application/json）：[AutoAssemblyScopeRequest](api-models.md#autoassemblyscoperequest)。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `bookId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `unitIds` | 数组＜[UUID](api-models.md#uuid)＞ | 否 | 默认 `[]`；最多项 `100`；项目不可重复 |
+| `lessonIds` | 数组＜[UUID](api-models.md#uuid)＞ | 否 | 默认 `[]`；最多项 `100`；项目不可重复 |
+| `excludeQuestionIds` | 数组＜[UUID](api-models.md#uuid)＞ | 否 | 默认 `[]`；最多项 `999`；项目不可重复 |
+| `exceptPaperId` | [UUID](api-models.md#uuid) 或 null | 否 | 见引用模型及业务规则 |
+| `totalCount` | integer 或 null | 否 | 见引用模型及业务规则 |
+| `lessonCounts` | 数组＜[LessonCount](api-models.md#lessoncount)＞ 或 null | 否 | 见引用模型及业务规则 |
+
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 200 | [AutoAssemblyScope](api-models.md#autoassemblyscope) | 成功，直接返回所述对象。 |
+
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`RESOURCE_NOT_FOUND`。
+
+声明的错误HTTP状态：400、401、403、404、409、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A90
+
+**按课时随机抽取可用题**　`POST /api/v1/teacher/papers/auto-assembly/draw`
+
+只读，不写试卷。只使用同学科可用题，排除本卷已有来源题。可锁定部分题目后重抽其余题目，或更换其中一题。没有可替换题目或题量不足时明确说明，不静默少给。最近用过只作为标记返回，不排除这些题。
+
+会话：须有效登录，并按对象范围检查权限。
+
+路径及查询参数：无。
+
+请求头：`X-CSRF-Token` 必填；`Origin` 按会话规则；`Referer` 按会话规则。
+
+请求体（application/json）：[AutoAssemblyDrawRequest](api-models.md#autoassemblydrawrequest)。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `bookId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `lessonCounts` | 数组＜[LessonCount](api-models.md#lessoncount)＞ | 是 | 最少项 `1`；最多项 `100` |
+| `excludeQuestionIds` | 数组＜[UUID](api-models.md#uuid)＞ | 否 | 默认 `[]`；最多项 `999`；项目不可重复 |
+| `lockedQuestions` | 数组＜[KeptQuestion](api-models.md#keptquestion)＞ | 否 | 默认 `[]`；最多项 `999` |
+| `keepQuestions` | 数组＜[KeptQuestion](api-models.md#keptquestion)＞ | 否 | 默认 `[]`；最多项 `999` |
+| `replaceQuestionId` | [UUID](api-models.md#uuid) 或 null | 否 | 见引用模型及业务规则 |
+| `replaceLessonId` | [UUID](api-models.md#uuid) 或 null | 否 | 见引用模型及业务规则 |
+| `exceptPaperId` | [UUID](api-models.md#uuid) 或 null | 否 | 见引用模型及业务规则 |
+
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 200 | [AutoAssemblyDraw](api-models.md#autoassemblydraw) | 成功，直接返回所述对象。 |
+
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`RESOURCE_NOT_FOUND`。
 
 声明的错误HTTP状态：400、401、403、404、409、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
 

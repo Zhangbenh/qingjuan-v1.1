@@ -2,6 +2,8 @@
 
 from psycopg.types.json import Jsonb
 
+from ..papers.recent import hide_recently_used_clause
+
 
 def question_scope(actor, filters):
     """School-wide bank. Drafts stay visible only to administrators."""
@@ -57,6 +59,9 @@ def list_questions(conn, actor, filters):
                 len(set(filters.knowledgeNodeIds)) if filters.knowledgeMatch == "all" else 1,
             ]
         )
+    if filters.hideRecentlyUsed:
+        conditions.append(hide_recently_used_clause())
+        values.extend([actor["id"], filters.subject, filters.exceptPaperId, filters.exceptPaperId])
     if filters.keyword:
         conditions.append("""(EXISTS(SELECT 1 FROM jsonb_array_elements(q.stem) AS blocks(value)
           WHERE value->>'type'='text' AND strpos(lower(value->>'text'),lower(%s))>0)

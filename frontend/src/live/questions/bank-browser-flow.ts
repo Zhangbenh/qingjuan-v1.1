@@ -15,7 +15,7 @@ const bookStart = (bookId: string): Position => ({ bookId, nodeId: bookId, offse
 const sectionSelector = "[data-section-id]";
 const pageSize = 20;
 
-export function useQuestionBankBrowser(paperSubject?: string) {
+export function useQuestionBankBrowser(paperSubject?: string, assembly?: { gradeLevel?: () => number | null | undefined; exceptPaperId?: () => string }) {
   const api = useQuestionApi(), knowledge = useKnowledgeApi(), session = useLiveSession();
   const storageKey = `qingjuan:question-bank:${session.principalKey}`;
   const scrollPane = ref<HTMLElement>();
@@ -26,6 +26,7 @@ export function useQuestionBankBrowser(paperSubject?: string) {
   const expanded = shallowRef(new Set<string>());
   const position = shallowRef<Position>();
   const type = ref<QuestionType | "">(""), status = ref<QuestionFilters["status"]>(paperSubject ? "active" : "all");
+  const hideRecentlyUsed = ref(false);
   const keyword = ref(""), scope = ref<SearchScope>("book");
   const searchRequest = shallowRef<{ keyword: string; nodeId?: string }>();
   const results = shallowRef<QuestionPage>();
@@ -118,7 +119,9 @@ export function useQuestionBankBrowser(paperSubject?: string) {
   }
   function filters(page: number, size: number, term: string, nodeId?: string): QuestionFilters {
     return { page, pageSize: size, keyword: term, status: status.value, order: "created", includeFace: true,
-      ...(paperSubject ? { subject: paperSubject } : {}),
+      ...(paperSubject ? { subject: paperSubject, includeRecentlyUsed: true as const } : {}),
+      ...(paperSubject && assembly?.exceptPaperId?.() ? { exceptPaperId: assembly.exceptPaperId() } : {}),
+      ...(paperSubject && hideRecentlyUsed.value ? { hideRecentlyUsed: true as const } : {}),
       ...(type.value ? { questionType: type.value } : {}),
       ...(nodeId ? { knowledgeNodeIds: [nodeId] } : {}) };
   }
@@ -244,11 +247,16 @@ export function useQuestionBankBrowser(paperSubject?: string) {
       catalogLoaded = true;
       const saved = savedPosition();
       const savedBook = books.value.find((item) => item.id === saved?.bookId);
-      const initialBook = savedBook ?? books.value.find((item) => populated.value.has(item.id));
+      const grade = assembly?.gradeLevel?.();
+      const gradeBook = paperSubject && grade
+        ? books.value.find((item) => item.gradeLevel === grade && populated.value.has(item.id))
+          ?? books.value.find((item) => item.gradeLevel === grade)
+        : undefined;
+      const initialBook = gradeBook ?? savedBook ?? books.value.find((item) => populated.value.has(item.id));
       catalogLoading.value = false;
       if (initialBook) {
         const savedPath = saved ? knowledgePath(saved.nodeId, nodes.value) : [];
-        await jump(saved && savedPath[0]?.id === initialBook.id ? saved : bookStart(initialBook.id));
+        await jump(!gradeBook && saved && savedPath[0]?.id === initialBook.id ? saved : bookStart(initialBook.id));
       }
     } catch (failure) {
       if (!controller.signal.aborted && !(failure instanceof StaleSessionError)) catalogError.value = liveErrorMessage(failure);
@@ -322,9 +330,12 @@ export function useQuestionBankBrowser(paperSubject?: string) {
     if (searchRequest.value) await loadResults(results.value?.page ?? 1);
     else if (position.value) await jump(position.value);
   }
-  watch([type, status], () => {
+  watch([type, status, hideRecentlyUsed], () => {
     if (searchRequest.value) results.value = undefined;
     void refresh();
+  });
+  watch(() => assembly?.exceptPaperId?.() ?? "", (value, previous) => {
+    if (paperSubject && catalogLoaded && value !== previous) void refresh();
   });
   watch(book, (value, previous) => { if (!value) scope.value = "all"; else if (!previous) scope.value = "book"; });
   watch([scrollPane, sections, searchRequest, lessonVersion], ([pane], _previous, onCleanup) => {
@@ -373,5 +384,5 @@ export function useQuestionBankBrowser(paperSubject?: string) {
   return { scrollPane, books, book, directoryRows, sections, populated, expanded, position, lessons,
     catalogLoading, catalogError, loadCatalog, loadLesson, onScroll, beginManualScroll, onScrollKey, toggle, selectNode, pathName,
     type, status, keyword, scope, searchRequest, results, resultPage, searchLoading, searchError, submit, loadResults,
-    clearSearch, questionPaths, openResult, refresh };
+    clearSearch, questionPaths, openResult, refresh, hideRecentlyUsed };
 }

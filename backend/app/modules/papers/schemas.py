@@ -133,6 +133,49 @@ class PaperStatusRequest(TokenModel):
     status: Literal["archived"]
 
 
+class LessonCount(StrictModel):
+    lessonId: Identifier
+    count: int = Field(ge=0, le=999)
+
+
+class KeptQuestion(StrictModel):
+    questionId: Identifier
+    lessonId: Identifier
+
+
+class AutoAssemblyScopeRequest(StrictModel):
+    subject: str = Field(min_length=1, max_length=64)
+    bookId: Identifier
+    unitIds: list[Identifier] = Field(default_factory=list, max_length=100)
+    lessonIds: list[Identifier] = Field(default_factory=list, max_length=100)
+    excludeQuestionIds: list[Identifier] = Field(default_factory=list, max_length=999)
+    exceptPaperId: Identifier | None = None
+    totalCount: int | None = Field(default=None, ge=1, le=999)
+    lessonCounts: list[LessonCount] | None = None
+
+    @field_validator("subject", mode="before")
+    @classmethod
+    def normalized_subject(cls, value):
+        return require_subject(value.strip()) if isinstance(value, str) else value
+
+
+class AutoAssemblyDrawRequest(StrictModel):
+    subject: str = Field(min_length=1, max_length=64)
+    bookId: Identifier
+    lessonCounts: list[LessonCount] = Field(min_length=1, max_length=100)
+    excludeQuestionIds: list[Identifier] = Field(default_factory=list, max_length=999)
+    lockedQuestions: list[KeptQuestion] = Field(default_factory=list, max_length=999)
+    keepQuestions: list[KeptQuestion] = Field(default_factory=list, max_length=999)
+    replaceQuestionId: Identifier | None = None
+    replaceLessonId: Identifier | None = None
+    exceptPaperId: Identifier | None = None
+
+    @field_validator("subject", mode="before")
+    @classmethod
+    def normalized_subject(cls, value):
+        return require_subject(value.strip()) if isinstance(value, str) else value
+
+
 class PaperFilters(BaseModel):
     model_config = ConfigDict(extra="forbid")
     page: int = Field(default=1, ge=1)

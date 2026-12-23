@@ -18,3 +18,22 @@ export type PaperItemInput = { sourceQuestionId: string | null; order: number; s
   ({ paperItemId: string } | { paperItemId: null; clientItemKey: string });
 export interface PaperBody { title: string; subject: string; description: string; gradeLevel?: number | null; items: PaperItemInput[] }
 export interface PaperSaveResult { paper: PaperDetail; itemIdMap: { clientItemKey: string; paperItemId: string }[] }
+export interface LessonCount { lessonId: string; count: number }
+export interface KeptQuestion { questionId: string; lessonId: string }
+export interface AutoAssemblyScopeBody {
+  subject: string; bookId: string; unitIds?: string[]; lessonIds?: string[];
+  excludeQuestionIds?: string[]; exceptPaperId?: string | null; totalCount?: number | null; lessonCounts?: LessonCount[] | null;
+}
+export interface AutoAssemblyLesson { lessonId: string; lessonName: string; unitId: string; unitName: string; usableCount: number }
+export interface AutoAssemblyScope { usableCount: number; maxCount: number; lessons: AutoAssemblyLesson[]; allocation: LessonCount[] | null }
+export interface AutoAssemblyDrawBody {
+  subject: string; bookId: string; lessonCounts: LessonCount[]; excludeQuestionIds?: string[];
+  lockedQuestions?: KeptQuestion[]; keepQuestions?: KeptQuestion[];
+  replaceQuestionId?: string | null; replaceLessonId?: string | null; exceptPaperId?: string | null;
+}
+export interface AutoAssemblyDrawItem {
+  questionId: string; lessonId: string; lessonName: string; unitId: string; unitName: string;
+  questionType: string | null; stemPreview: string; defaultScore: number | null;
+  recentlyUsed?: { paperId: string; paperTitle: string } | null;
+}
+export interface AutoAssemblyDraw { items: AutoAssemblyDrawItem[]; total: number }

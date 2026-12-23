@@ -134,3 +134,23 @@ it("我的试卷与学情列表首次进入套用任教年级，地址写明全�
   await flush();
   expect(ctx.route.query).toMatchObject({ gradeLevel: "5" });
 });
+
+it("新建试卷时读取唯一任教年级，多年级则不预填", async () => {
+  ctx.roster = { listClasses: vi.fn().mockResolvedValue(taught([5])) };
+  ctx.api = { list: vi.fn().mockResolvedValue({ items: [], page: 1, pageSize: 20, total: 0 }) };
+  ctx.route = reactive({ query: { gradeScope: "all" }, fullPath: "/live/teacher/papers?gradeScope=all" });
+  const single = scope.run(usePaperList)!;
+  await flush();
+  await single.openCreate();
+  expect(single.taughtGrades.value).toEqual([5]);
+  expect(single.createOpen.value).toBe(true);
+
+  scope.stop();
+  scope = effectScope();
+  ctx.roster = { listClasses: vi.fn().mockResolvedValue(taught([5, 6])) };
+  ctx.route = reactive({ query: { gradeScope: "all" }, fullPath: "/live/teacher/papers?gradeScope=all" });
+  const multi = scope.run(usePaperList)!;
+  await flush();
+  await multi.openCreate();
+  expect(multi.taughtGrades.value).toEqual([5, 6]);
+});

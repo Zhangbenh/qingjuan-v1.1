@@ -3,7 +3,7 @@
   "info": {
     "title": "青卷 API 契约",
     "version": "1.0.0",
-    "description": "保留A01—A88共88个操作编号，其中83项可用。图片识题A62—A66共5项已归档并返回503 RECOGNITION_ARCHIVED。A77—A81为管理员账号与操作记录。A82返回固定学科列表。A83—A87为管理员升年级、毕业与撤回。A88只读返回本夏季升年级提醒。题库对全校教师可读，写操作仅管理员。班级与年级学情2项另行预留。"
+    "description": "保留A01—A90共90个操作编号，其中85项可用。图片识题A62—A66共5项已归档并返回503 RECOGNITION_ARCHIVED。A77—A81为管理员账号与操作记录。A82返回固定学科列表。A83—A87为管理员升年级、毕业与撤回。A88只读返回本夏季升年级提醒。题库对全校教师可读，写操作仅管理员。班级与年级学情2项另行预留。A89只读统计自动组卷范围，A90只读随机抽取题目。"
   },
   "servers": [
     {
@@ -1447,72 +1447,178 @@
         "operationId": "A83",
         "summary": "预览全校升年级与毕业",
         "description": "仅管理员。不选择班级，由服务端确定仍有在籍学生的最晚学年，预览一至五年级升入下一学年、六年级毕业。班名去掉首尾空白后，接受「年级×100+班号」或同一数字加「班」。本接口全年可调用且不写入。confirmAllowed 为 false 时 confirmBlockReason 说明当前不能确认：上海时区不在 7 月 1 日至 9 月 30 日，或来源学年不是刚结束的学年。预览说明会写明尚未写入任何数据。来源班仍有未结束且未交齐的任务时，taskWarnings 列出这些任务，不阻断确认；六年级会说明停用后不能再完成。",
-        "tags": ["班级"],
+        "tags": [
+          "班级"
+        ],
         "responses": {
           "200": {
             "description": "成功，直接返回所述对象。",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/RolloverPreview" }
+                "schema": {
+                  "$ref": "#/components/schemas/RolloverPreview"
+                }
               }
             },
             "headers": {
-              "Cache-Control": { "schema": { "type": "string" }, "description": "no-store。" },
-              "X-Trace-Id": { "schema": { "$ref": "#/components/schemas/UUID" }, "description": "服务器请求追踪编号。" }
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "no-store。"
+              },
+              "X-Trace-Id": {
+                "schema": {
+                  "$ref": "#/components/schemas/UUID"
+                },
+                "description": "服务器请求追踪编号。"
+              }
             }
           },
-          "400": { "$ref": "#/components/responses/CommonError400" },
-          "401": { "$ref": "#/components/responses/CommonError401" },
-          "403": { "$ref": "#/components/responses/CommonError403" },
-          "404": { "$ref": "#/components/responses/CommonError404" },
-          "409": { "$ref": "#/components/responses/CommonError409" },
-          "413": { "$ref": "#/components/responses/CommonError413" },
-          "415": { "$ref": "#/components/responses/CommonError415" },
-          "422": { "$ref": "#/components/responses/CommonError422" },
-          "500": { "$ref": "#/components/responses/CommonError500" },
-          "503": { "$ref": "#/components/responses/CommonError503" }
+          "400": {
+            "$ref": "#/components/responses/CommonError400"
+          },
+          "401": {
+            "$ref": "#/components/responses/CommonError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/CommonError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/CommonError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/CommonError409"
+          },
+          "413": {
+            "$ref": "#/components/responses/CommonError413"
+          },
+          "415": {
+            "$ref": "#/components/responses/CommonError415"
+          },
+          "422": {
+            "$ref": "#/components/responses/CommonError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/CommonError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/CommonError503"
+          }
         },
-        "x-error-codes": ["SESSION_EXPIRED", "SESSION_REQUIRED", "SESSION_REVOKED", "ACCOUNT_DISABLED", "FORBIDDEN", "VALIDATION_ERROR", "INTERNAL_ERROR", "DEPENDENCY_UNAVAILABLE"]
+        "x-error-codes": [
+          "SESSION_EXPIRED",
+          "SESSION_REQUIRED",
+          "SESSION_REVOKED",
+          "ACCOUNT_DISABLED",
+          "FORBIDDEN",
+          "VALIDATION_ERROR",
+          "INTERNAL_ERROR",
+          "DEPENDENCY_UNAVAILABLE"
+        ]
       },
       "post": {
         "operationId": "A84",
         "summary": "以空请求体预览全校升年级与毕业",
         "description": "与 GET 预览相同，不写入。请求体必须是空对象。",
-        "tags": ["班级"],
+        "tags": [
+          "班级"
+        ],
         "parameters": [
-          { "$ref": "#/components/parameters/CsrfHeader" },
-          { "$ref": "#/components/parameters/OriginHeader" },
-          { "$ref": "#/components/parameters/RefererHeader" }
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          },
+          {
+            "$ref": "#/components/parameters/OriginHeader"
+          },
+          {
+            "$ref": "#/components/parameters/RefererHeader"
+          }
         ],
         "requestBody": {
           "required": true,
-          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RolloverPreviewRequest" } } }
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RolloverPreviewRequest"
+              }
+            }
+          }
         },
         "responses": {
           "200": {
             "description": "成功，直接返回所述对象。",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/RolloverPreview" }
+                "schema": {
+                  "$ref": "#/components/schemas/RolloverPreview"
+                }
               }
             },
             "headers": {
-              "Cache-Control": { "schema": { "type": "string" }, "description": "no-store。" },
-              "X-Trace-Id": { "schema": { "$ref": "#/components/schemas/UUID" }, "description": "服务器请求追踪编号。" }
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "no-store。"
+              },
+              "X-Trace-Id": {
+                "schema": {
+                  "$ref": "#/components/schemas/UUID"
+                },
+                "description": "服务器请求追踪编号。"
+              }
             }
           },
-          "400": { "$ref": "#/components/responses/CommonError400" },
-          "401": { "$ref": "#/components/responses/CommonError401" },
-          "403": { "$ref": "#/components/responses/CommonError403" },
-          "404": { "$ref": "#/components/responses/CommonError404" },
-          "409": { "$ref": "#/components/responses/CommonError409" },
-          "413": { "$ref": "#/components/responses/CommonError413" },
-          "415": { "$ref": "#/components/responses/CommonError415" },
-          "422": { "$ref": "#/components/responses/CommonError422" },
-          "500": { "$ref": "#/components/responses/CommonError500" },
-          "503": { "$ref": "#/components/responses/CommonError503" }
+          "400": {
+            "$ref": "#/components/responses/CommonError400"
+          },
+          "401": {
+            "$ref": "#/components/responses/CommonError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/CommonError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/CommonError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/CommonError409"
+          },
+          "413": {
+            "$ref": "#/components/responses/CommonError413"
+          },
+          "415": {
+            "$ref": "#/components/responses/CommonError415"
+          },
+          "422": {
+            "$ref": "#/components/responses/CommonError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/CommonError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/CommonError503"
+          }
         },
-        "x-error-codes": ["SESSION_EXPIRED", "SESSION_REQUIRED", "SESSION_REVOKED", "ACCOUNT_DISABLED", "CSRF_INVALID", "ORIGIN_NOT_ALLOWED", "FORBIDDEN", "VALIDATION_ERROR", "UPDATE_CONFLICT", "STATE_CONFLICT", "DUPLICATE_CLASS", "MEMBERSHIP_CONFLICT", "PAYLOAD_TOO_LARGE", "UNSUPPORTED_MEDIA_TYPE", "INTERNAL_ERROR", "DEPENDENCY_UNAVAILABLE"]
+        "x-error-codes": [
+          "SESSION_EXPIRED",
+          "SESSION_REQUIRED",
+          "SESSION_REVOKED",
+          "ACCOUNT_DISABLED",
+          "CSRF_INVALID",
+          "ORIGIN_NOT_ALLOWED",
+          "FORBIDDEN",
+          "VALIDATION_ERROR",
+          "UPDATE_CONFLICT",
+          "STATE_CONFLICT",
+          "DUPLICATE_CLASS",
+          "MEMBERSHIP_CONFLICT",
+          "PAYLOAD_TOO_LARGE",
+          "UNSUPPORTED_MEDIA_TYPE",
+          "INTERNAL_ERROR",
+          "DEPENDENCY_UNAVAILABLE"
+        ]
       }
     },
     "/teacher/classes/rollover/reminder": {
@@ -1520,32 +1626,75 @@
         "operationId": "A88",
         "summary": "查询本夏季是否提醒管理员升年级",
         "description": "仅管理员，只读，不写班级、名单或审计。上海时区日期在 7 月 1 日至 9 月 30 日，且 admin_audit_log 中没有本季来源学年到目标学年、尚未被 class.rollover.undo 抵消的 class.rollover 时，reminderDue 为 true，text 为「今年还没有升年级，建议尽快处理」。来源学年与确认窗口使用同一套规则：当前公历年 Y 的来源学年是 (Y-1)-Y，目标学年是 Y-(Y+1)。窗口外 reason 为 outside_window；已有未撤回记录时 reason 为 already_done，text 为 null。普通教师和学生返回 FORBIDDEN。",
-        "tags": ["班级"],
+        "tags": [
+          "班级"
+        ],
         "responses": {
           "200": {
             "description": "成功，直接返回所述对象。",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/RolloverReminder" }
+                "schema": {
+                  "$ref": "#/components/schemas/RolloverReminder"
+                }
               }
             },
             "headers": {
-              "Cache-Control": { "schema": { "type": "string" }, "description": "no-store。" },
-              "X-Trace-Id": { "schema": { "$ref": "#/components/schemas/UUID" }, "description": "服务器请求追踪编号。" }
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "no-store。"
+              },
+              "X-Trace-Id": {
+                "schema": {
+                  "$ref": "#/components/schemas/UUID"
+                },
+                "description": "服务器请求追踪编号。"
+              }
             }
           },
-          "400": { "$ref": "#/components/responses/CommonError400" },
-          "401": { "$ref": "#/components/responses/CommonError401" },
-          "403": { "$ref": "#/components/responses/CommonError403" },
-          "404": { "$ref": "#/components/responses/CommonError404" },
-          "409": { "$ref": "#/components/responses/CommonError409" },
-          "413": { "$ref": "#/components/responses/CommonError413" },
-          "415": { "$ref": "#/components/responses/CommonError415" },
-          "422": { "$ref": "#/components/responses/CommonError422" },
-          "500": { "$ref": "#/components/responses/CommonError500" },
-          "503": { "$ref": "#/components/responses/CommonError503" }
+          "400": {
+            "$ref": "#/components/responses/CommonError400"
+          },
+          "401": {
+            "$ref": "#/components/responses/CommonError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/CommonError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/CommonError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/CommonError409"
+          },
+          "413": {
+            "$ref": "#/components/responses/CommonError413"
+          },
+          "415": {
+            "$ref": "#/components/responses/CommonError415"
+          },
+          "422": {
+            "$ref": "#/components/responses/CommonError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/CommonError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/CommonError503"
+          }
         },
-        "x-error-codes": ["SESSION_EXPIRED", "SESSION_REQUIRED", "SESSION_REVOKED", "ACCOUNT_DISABLED", "FORBIDDEN", "VALIDATION_ERROR", "INTERNAL_ERROR", "DEPENDENCY_UNAVAILABLE"]
+        "x-error-codes": [
+          "SESSION_EXPIRED",
+          "SESSION_REQUIRED",
+          "SESSION_REVOKED",
+          "ACCOUNT_DISABLED",
+          "FORBIDDEN",
+          "VALIDATION_ERROR",
+          "INTERNAL_ERROR",
+          "DEPENDENCY_UNAVAILABLE"
+        ]
       }
     },
     "/teacher/classes/rollover": {
@@ -1553,41 +1702,106 @@
         "operationId": "A85",
         "summary": "确认执行升年级与毕业",
         "description": "仅管理员。在一个事务中按预览令牌执行。服务器时钟按 Asia/Shanghai 计算：只允许 7 月 1 日至 9 月 30 日，且来源学年 YYYY-(YYYY+1) 的当前公历年必须等于 YYYY+1，否则分别返回 ROLLOVER_OUTSIDE_WINDOW 或 ROLLOVER_YEAR_MISMATCH，不写入。撤回不受该窗口限制。令牌与当前数据不一致、来源学年已有未撤回的升年级，或目标状态不安全时拒绝，不部分写入。新建目标班沿用原班有无「班」字；已有同年级同班号则沿用，两种班名都可。一至五年级沿用续班规则进入目标班，不复制任教；六年级结束在班关系、停用学生账号并归档班级。历史任务、作答和分析仍留在原班。",
-        "tags": ["班级"],
+        "tags": [
+          "班级"
+        ],
         "parameters": [
-          { "$ref": "#/components/parameters/CsrfHeader" },
-          { "$ref": "#/components/parameters/OriginHeader" },
-          { "$ref": "#/components/parameters/RefererHeader" }
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          },
+          {
+            "$ref": "#/components/parameters/OriginHeader"
+          },
+          {
+            "$ref": "#/components/parameters/RefererHeader"
+          }
         ],
         "requestBody": {
           "required": true,
-          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RolloverConfirmRequest" } } }
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RolloverConfirmRequest"
+              }
+            }
+          }
         },
         "responses": {
           "200": {
             "description": "成功，直接返回所述对象。",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/RolloverResult" }
+                "schema": {
+                  "$ref": "#/components/schemas/RolloverResult"
+                }
               }
             },
             "headers": {
-              "Cache-Control": { "schema": { "type": "string" }, "description": "no-store。" },
-              "X-Trace-Id": { "schema": { "$ref": "#/components/schemas/UUID" }, "description": "服务器请求追踪编号。" }
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "no-store。"
+              },
+              "X-Trace-Id": {
+                "schema": {
+                  "$ref": "#/components/schemas/UUID"
+                },
+                "description": "服务器请求追踪编号。"
+              }
             }
           },
-          "400": { "$ref": "#/components/responses/CommonError400" },
-          "401": { "$ref": "#/components/responses/CommonError401" },
-          "403": { "$ref": "#/components/responses/CommonError403" },
-          "404": { "$ref": "#/components/responses/CommonError404" },
-          "409": { "$ref": "#/components/responses/CommonError409" },
-          "413": { "$ref": "#/components/responses/CommonError413" },
-          "415": { "$ref": "#/components/responses/CommonError415" },
-          "422": { "$ref": "#/components/responses/CommonError422" },
-          "500": { "$ref": "#/components/responses/CommonError500" },
-          "503": { "$ref": "#/components/responses/CommonError503" }
+          "400": {
+            "$ref": "#/components/responses/CommonError400"
+          },
+          "401": {
+            "$ref": "#/components/responses/CommonError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/CommonError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/CommonError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/CommonError409"
+          },
+          "413": {
+            "$ref": "#/components/responses/CommonError413"
+          },
+          "415": {
+            "$ref": "#/components/responses/CommonError415"
+          },
+          "422": {
+            "$ref": "#/components/responses/CommonError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/CommonError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/CommonError503"
+          }
         },
-        "x-error-codes": ["SESSION_EXPIRED", "SESSION_REQUIRED", "SESSION_REVOKED", "ACCOUNT_DISABLED", "CSRF_INVALID", "ORIGIN_NOT_ALLOWED", "FORBIDDEN", "VALIDATION_ERROR", "UPDATE_CONFLICT", "STATE_CONFLICT", "ROLLOVER_OUTSIDE_WINDOW", "ROLLOVER_YEAR_MISMATCH", "DUPLICATE_CLASS", "MEMBERSHIP_CONFLICT", "PAYLOAD_TOO_LARGE", "UNSUPPORTED_MEDIA_TYPE", "INTERNAL_ERROR", "DEPENDENCY_UNAVAILABLE"]
+        "x-error-codes": [
+          "SESSION_EXPIRED",
+          "SESSION_REQUIRED",
+          "SESSION_REVOKED",
+          "ACCOUNT_DISABLED",
+          "CSRF_INVALID",
+          "ORIGIN_NOT_ALLOWED",
+          "FORBIDDEN",
+          "VALIDATION_ERROR",
+          "UPDATE_CONFLICT",
+          "STATE_CONFLICT",
+          "ROLLOVER_OUTSIDE_WINDOW",
+          "ROLLOVER_YEAR_MISMATCH",
+          "DUPLICATE_CLASS",
+          "MEMBERSHIP_CONFLICT",
+          "PAYLOAD_TOO_LARGE",
+          "UNSUPPORTED_MEDIA_TYPE",
+          "INTERNAL_ERROR",
+          "DEPENDENCY_UNAVAILABLE"
+        ]
       }
     },
     "/teacher/classes/rollover/operations": {
@@ -1595,36 +1809,98 @@
         "operationId": "A86",
         "summary": "分页查询升年级操作记录",
         "description": "仅管理员。按时间倒序返回升年级记录的时间、操作者、数量摘要和是否可以撤回。不返回完整变更明细。",
-        "tags": ["班级"],
+        "tags": [
+          "班级"
+        ],
         "parameters": [
-          { "name": "page", "in": "query", "required": false, "schema": { "type": "integer", "minimum": 1, "default": 1 } },
-          { "name": "pageSize", "in": "query", "required": false, "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } }
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
         ],
         "responses": {
           "200": {
             "description": "成功，直接返回所述对象。",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/RolloverOperationPage" }
+                "schema": {
+                  "$ref": "#/components/schemas/RolloverOperationPage"
+                }
               }
             },
             "headers": {
-              "Cache-Control": { "schema": { "type": "string" }, "description": "no-store。" },
-              "X-Trace-Id": { "schema": { "$ref": "#/components/schemas/UUID" }, "description": "服务器请求追踪编号。" }
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "no-store。"
+              },
+              "X-Trace-Id": {
+                "schema": {
+                  "$ref": "#/components/schemas/UUID"
+                },
+                "description": "服务器请求追踪编号。"
+              }
             }
           },
-          "400": { "$ref": "#/components/responses/CommonError400" },
-          "401": { "$ref": "#/components/responses/CommonError401" },
-          "403": { "$ref": "#/components/responses/CommonError403" },
-          "404": { "$ref": "#/components/responses/CommonError404" },
-          "409": { "$ref": "#/components/responses/CommonError409" },
-          "413": { "$ref": "#/components/responses/CommonError413" },
-          "415": { "$ref": "#/components/responses/CommonError415" },
-          "422": { "$ref": "#/components/responses/CommonError422" },
-          "500": { "$ref": "#/components/responses/CommonError500" },
-          "503": { "$ref": "#/components/responses/CommonError503" }
+          "400": {
+            "$ref": "#/components/responses/CommonError400"
+          },
+          "401": {
+            "$ref": "#/components/responses/CommonError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/CommonError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/CommonError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/CommonError409"
+          },
+          "413": {
+            "$ref": "#/components/responses/CommonError413"
+          },
+          "415": {
+            "$ref": "#/components/responses/CommonError415"
+          },
+          "422": {
+            "$ref": "#/components/responses/CommonError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/CommonError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/CommonError503"
+          }
         },
-        "x-error-codes": ["SESSION_EXPIRED", "SESSION_REQUIRED", "SESSION_REVOKED", "ACCOUNT_DISABLED", "FORBIDDEN", "VALIDATION_ERROR", "INTERNAL_ERROR", "DEPENDENCY_UNAVAILABLE"]
+        "x-error-codes": [
+          "SESSION_EXPIRED",
+          "SESSION_REQUIRED",
+          "SESSION_REVOKED",
+          "ACCOUNT_DISABLED",
+          "FORBIDDEN",
+          "VALIDATION_ERROR",
+          "INTERNAL_ERROR",
+          "DEPENDENCY_UNAVAILABLE"
+        ]
       }
     },
     "/teacher/classes/rollover/operations/{operationId}/undo": {
@@ -1632,16 +1908,26 @@
         "operationId": "A87",
         "summary": "撤回一次升年级",
         "description": "仅管理员，无请求体。操作起 30 日内，且新班没有此后的任务或作答、相关班级和学生没有事后变更时，在一个事务中按当时的变更明细恢复。否则返回 STATE_CONFLICT，字段说明给出不能撤回的原因。",
-        "tags": ["班级"],
+        "tags": [
+          "班级"
+        ],
         "parameters": [
-          { "$ref": "#/components/parameters/CsrfHeader" },
-          { "$ref": "#/components/parameters/OriginHeader" },
-          { "$ref": "#/components/parameters/RefererHeader" },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          },
+          {
+            "$ref": "#/components/parameters/OriginHeader"
+          },
+          {
+            "$ref": "#/components/parameters/RefererHeader"
+          },
           {
             "name": "operationId",
             "in": "path",
             "required": true,
-            "schema": { "$ref": "#/components/schemas/UUID" },
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            },
             "description": "升年级操作记录编号。"
           }
         ],
@@ -1650,26 +1936,76 @@
             "description": "成功，直接返回所述对象。",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/RolloverUndoResult" }
+                "schema": {
+                  "$ref": "#/components/schemas/RolloverUndoResult"
+                }
               }
             },
             "headers": {
-              "Cache-Control": { "schema": { "type": "string" }, "description": "no-store。" },
-              "X-Trace-Id": { "schema": { "$ref": "#/components/schemas/UUID" }, "description": "服务器请求追踪编号。" }
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "no-store。"
+              },
+              "X-Trace-Id": {
+                "schema": {
+                  "$ref": "#/components/schemas/UUID"
+                },
+                "description": "服务器请求追踪编号。"
+              }
             }
           },
-          "400": { "$ref": "#/components/responses/CommonError400" },
-          "401": { "$ref": "#/components/responses/CommonError401" },
-          "403": { "$ref": "#/components/responses/CommonError403" },
-          "404": { "$ref": "#/components/responses/CommonError404" },
-          "409": { "$ref": "#/components/responses/CommonError409" },
-          "413": { "$ref": "#/components/responses/CommonError413" },
-          "415": { "$ref": "#/components/responses/CommonError415" },
-          "422": { "$ref": "#/components/responses/CommonError422" },
-          "500": { "$ref": "#/components/responses/CommonError500" },
-          "503": { "$ref": "#/components/responses/CommonError503" }
+          "400": {
+            "$ref": "#/components/responses/CommonError400"
+          },
+          "401": {
+            "$ref": "#/components/responses/CommonError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/CommonError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/CommonError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/CommonError409"
+          },
+          "413": {
+            "$ref": "#/components/responses/CommonError413"
+          },
+          "415": {
+            "$ref": "#/components/responses/CommonError415"
+          },
+          "422": {
+            "$ref": "#/components/responses/CommonError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/CommonError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/CommonError503"
+          }
         },
-        "x-error-codes": ["SESSION_EXPIRED", "SESSION_REQUIRED", "SESSION_REVOKED", "ACCOUNT_DISABLED", "CSRF_INVALID", "ORIGIN_NOT_ALLOWED", "FORBIDDEN", "VALIDATION_ERROR", "RESOURCE_NOT_FOUND", "UPDATE_CONFLICT", "STATE_CONFLICT", "DUPLICATE_CLASS", "MEMBERSHIP_CONFLICT", "PAYLOAD_TOO_LARGE", "UNSUPPORTED_MEDIA_TYPE", "INTERNAL_ERROR", "DEPENDENCY_UNAVAILABLE"]
+        "x-error-codes": [
+          "SESSION_EXPIRED",
+          "SESSION_REQUIRED",
+          "SESSION_REVOKED",
+          "ACCOUNT_DISABLED",
+          "CSRF_INVALID",
+          "ORIGIN_NOT_ALLOWED",
+          "FORBIDDEN",
+          "VALIDATION_ERROR",
+          "RESOURCE_NOT_FOUND",
+          "UPDATE_CONFLICT",
+          "STATE_CONFLICT",
+          "DUPLICATE_CLASS",
+          "MEMBERSHIP_CONFLICT",
+          "PAYLOAD_TOO_LARGE",
+          "UNSUPPORTED_MEDIA_TYPE",
+          "INTERNAL_ERROR",
+          "DEPENDENCY_UNAVAILABLE"
+        ]
       }
     },
     "/teacher/classes/{classId}": {
@@ -3162,30 +3498,46 @@
         "operationId": "A82",
         "summary": "读取固定学科列表",
         "description": "教师录入和筛选使用的学科，顺序即界面顺序。列表写在服务代码中；需要新增学科时改代码后重新部署。筛选接口仍接受列表之外的历史字符串，写入接口不接受。",
-        "tags": ["题库"],
+        "tags": [
+          "题库"
+        ],
         "responses": {
           "200": {
             "description": "成功",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/SubjectCatalog" }
+                "schema": {
+                  "$ref": "#/components/schemas/SubjectCatalog"
+                }
               }
             },
             "headers": {
               "Cache-Control": {
-                "schema": { "type": "string" },
+                "schema": {
+                  "type": "string"
+                },
                 "description": "no-store。"
               },
               "X-Trace-Id": {
-                "schema": { "$ref": "#/components/schemas/UUID" },
+                "schema": {
+                  "$ref": "#/components/schemas/UUID"
+                },
                 "description": "服务器请求追踪编号。"
               }
             }
           },
-          "401": { "$ref": "#/components/responses/CommonError401" },
-          "403": { "$ref": "#/components/responses/CommonError403" },
-          "500": { "$ref": "#/components/responses/CommonError500" },
-          "503": { "$ref": "#/components/responses/CommonError503" }
+          "401": {
+            "$ref": "#/components/responses/CommonError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/CommonError403"
+          },
+          "500": {
+            "$ref": "#/components/responses/CommonError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/CommonError503"
+          }
         },
         "x-error-codes": [
           "SESSION_EXPIRED",
@@ -3651,6 +4003,210 @@
             }
           }
         }
+      }
+    },
+    "/teacher/papers/auto-assembly/scope": {
+      "post": {
+        "operationId": "A89",
+        "summary": "统计自动组卷范围并给出默认分配",
+        "description": "只读，不写试卷、题目或任务。按教材、单元或课时统计可用题；同一题关联两课只计一次。给出按各课可用题数比例的默认分配，最大余额法取整，合计等于请求总数，且不超过该课可用题数。题量不足时明确返回最多可抽数量。教师可提交各课题数进行核对。",
+        "tags": [
+          "试卷"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          },
+          {
+            "$ref": "#/components/parameters/OriginHeader"
+          },
+          {
+            "$ref": "#/components/parameters/RefererHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoAssemblyScopeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功，直接返回所述对象。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoAssemblyScope"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "no-store。"
+              },
+              "X-Trace-Id": {
+                "schema": {
+                  "$ref": "#/components/schemas/UUID"
+                },
+                "description": "服务器请求追踪编号。"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/CommonError400"
+          },
+          "401": {
+            "$ref": "#/components/responses/CommonError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/CommonError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/CommonError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/CommonError409"
+          },
+          "413": {
+            "$ref": "#/components/responses/CommonError413"
+          },
+          "415": {
+            "$ref": "#/components/responses/CommonError415"
+          },
+          "422": {
+            "$ref": "#/components/responses/CommonError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/CommonError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/CommonError503"
+          }
+        },
+        "x-error-codes": [
+          "SESSION_EXPIRED",
+          "SESSION_REQUIRED",
+          "SESSION_REVOKED",
+          "ACCOUNT_DISABLED",
+          "CSRF_INVALID",
+          "ORIGIN_NOT_ALLOWED",
+          "FORBIDDEN",
+          "VALIDATION_ERROR",
+          "RESOURCE_NOT_FOUND",
+          "PAYLOAD_TOO_LARGE",
+          "UNSUPPORTED_MEDIA_TYPE",
+          "INTERNAL_ERROR",
+          "DEPENDENCY_UNAVAILABLE"
+        ]
+      }
+    },
+    "/teacher/papers/auto-assembly/draw": {
+      "post": {
+        "operationId": "A90",
+        "summary": "按课时随机抽取可用题",
+        "description": "只读，不写试卷。只使用同学科可用题，排除本卷已有来源题。可锁定部分题目后重抽其余题目，或更换其中一题。没有可替换题目或题量不足时明确说明，不静默少给。最近用过只作为标记返回，不排除这些题。",
+        "tags": [
+          "试卷"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          },
+          {
+            "$ref": "#/components/parameters/OriginHeader"
+          },
+          {
+            "$ref": "#/components/parameters/RefererHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoAssemblyDrawRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功，直接返回所述对象。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoAssemblyDraw"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "no-store。"
+              },
+              "X-Trace-Id": {
+                "schema": {
+                  "$ref": "#/components/schemas/UUID"
+                },
+                "description": "服务器请求追踪编号。"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/CommonError400"
+          },
+          "401": {
+            "$ref": "#/components/responses/CommonError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/CommonError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/CommonError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/CommonError409"
+          },
+          "413": {
+            "$ref": "#/components/responses/CommonError413"
+          },
+          "415": {
+            "$ref": "#/components/responses/CommonError415"
+          },
+          "422": {
+            "$ref": "#/components/responses/CommonError422"
+          },
+          "500": {
+            "$ref": "#/components/responses/CommonError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/CommonError503"
+          }
+        },
+        "x-error-codes": [
+          "SESSION_EXPIRED",
+          "SESSION_REQUIRED",
+          "SESSION_REVOKED",
+          "ACCOUNT_DISABLED",
+          "CSRF_INVALID",
+          "ORIGIN_NOT_ALLOWED",
+          "FORBIDDEN",
+          "VALIDATION_ERROR",
+          "RESOURCE_NOT_FOUND",
+          "PAYLOAD_TOO_LARGE",
+          "UNSUPPORTED_MEDIA_TYPE",
+          "INTERNAL_ERROR",
+          "DEPENDENCY_UNAVAILABLE"
+        ]
       }
     },
     "/teacher/papers/{paperId}": {
@@ -4174,7 +4730,7 @@
       "get": {
         "operationId": "A06",
         "summary": "分页查询题库",
-        "description": "全校教师可读非草稿题，草稿仅管理员可见；knowledgeNodeIds使用节点编号、含后代点，knowledgeMatch任一/全部按题目去重，名称不再作为分类过滤依据。keyword字面包含匹配题面或目录名称。默认active、每页20、最多100，默认按更新时间和编号稳定排序。order=created 按录入或导入时间从新到旧，整批题目保持包内顺序。 includeFace=true 为每题附上有长度限制的题干、选项和填空数。",
+        "description": "全校教师可读非草稿题，草稿仅管理员可见；knowledgeNodeIds使用节点编号、含后代点，knowledgeMatch任一/全部按题目去重，名称不再作为分类过滤依据。keyword字面包含匹配题面或目录名称。默认active、每页20、最多100，默认按更新时间和编号稳定排序。order=created 按录入或导入时间从新到旧，整批题目保持包内顺序。 includeFace=true 为每题附上有长度限制的题干、选项和填空数。 includeRecentlyUsed=true 时为每题附上当前教师同学科其他未归档试卷中最近一次使用记录。hideRecentlyUsed=true 时隐藏这些题目，筛选和分页仍按隐藏后的结果计算。这两项都需要 subject。exceptPaperId 排除当前正在编辑的本人试卷。",
         "tags": [
           "题库"
         ],
@@ -4303,6 +4859,35 @@
               "maxLength": 43
             },
             "description": "新版网页用于绑定本标签页已确认的会话。缺省兼容旧客户端，提供时须与当前Cookie会话一致。"
+          },
+          {
+            "name": "includeRecentlyUsed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "传 true 返回最近用过标记。只接受 true 或 false。"
+          },
+          {
+            "name": "hideRecentlyUsed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "传 true 隐藏当前教师同学科其他未归档试卷用过的题目。只接受 true 或 false。"
+          },
+          {
+            "name": "exceptPaperId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            },
+            "description": "当前正在编辑的本人试卷，不计入最近用过。"
           }
         ],
         "responses": {
@@ -4344,6 +4929,9 @@
           },
           "503": {
             "$ref": "#/components/responses/CommonError503"
+          },
+          "404": {
+            "$ref": "#/components/responses/CommonError404"
           }
         },
         "x-error-codes": [
@@ -4355,7 +4943,8 @@
           "FORBIDDEN",
           "VALIDATION_ERROR",
           "INTERNAL_ERROR",
-          "DEPENDENCY_UNAVAILABLE"
+          "DEPENDENCY_UNAVAILABLE",
+          "RESOURCE_NOT_FOUND"
         ]
       },
       "post": {
@@ -10676,6 +11265,17 @@
           "knowledgeGroups": {
             "$ref": "#/components/schemas/KnowledgeGroups",
             "readOnly": true
+          },
+          "recentlyUsed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecentlyUsedPaper"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "仅在 includeRecentlyUsed=true 时返回。没有最近用过记录时为 null。"
           }
         },
         "required": [
@@ -12933,7 +13533,9 @@
       "SubjectCatalog": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["subjects"],
+        "required": [
+          "subjects"
+        ],
         "properties": {
           "subjects": {
             "type": "array",
@@ -12943,7 +13545,17 @@
             "description": "固定顺序：语文、数学、英语、科学、生物、地理、物理、化学、信息科技。",
             "items": {
               "type": "string",
-              "enum": ["语文", "数学", "英语", "科学", "生物", "地理", "物理", "化学", "信息科技"]
+              "enum": [
+                "语文",
+                "数学",
+                "英语",
+                "科学",
+                "生物",
+                "地理",
+                "物理",
+                "化学",
+                "信息科技"
+              ]
             }
           }
         }
@@ -22550,91 +23162,281 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "promotedClasses": { "type": "integer", "minimum": 0 },
-          "graduatedClasses": { "type": "integer", "minimum": 0 },
-          "createdClasses": { "type": "integer", "minimum": 0 },
-          "reusedClasses": { "type": "integer", "minimum": 0 },
-          "archivedClasses": { "type": "integer", "minimum": 0 },
-          "movingStudents": { "type": "integer", "minimum": 0 },
-          "membershipsEnded": { "type": "integer", "minimum": 0 },
-          "accountsDisabled": { "type": "integer", "minimum": 0 },
-          "skipped": { "type": "integer", "minimum": 0 }
+          "promotedClasses": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "graduatedClasses": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "createdClasses": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reusedClasses": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "archivedClasses": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "movingStudents": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "membershipsEnded": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "accountsDisabled": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": 0
+          }
         },
-        "required": ["promotedClasses", "graduatedClasses", "createdClasses", "reusedClasses", "archivedClasses", "movingStudents", "membershipsEnded", "accountsDisabled", "skipped"]
+        "required": [
+          "promotedClasses",
+          "graduatedClasses",
+          "createdClasses",
+          "reusedClasses",
+          "archivedClasses",
+          "movingStudents",
+          "membershipsEnded",
+          "accountsDisabled",
+          "skipped"
+        ]
       },
       "RolloverPromotion": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "sourceClassId": { "$ref": "#/components/schemas/UUID" },
-          "sourceName": { "type": "string" },
-          "sourceGradeLevel": { "type": "integer", "minimum": 1, "maximum": 5 },
-          "sourceClassNumber": { "type": "integer", "minimum": 1 },
-          "schoolYear": { "type": "string" },
-          "studentCount": { "type": "integer", "minimum": 0 },
-          "movingCount": { "type": "integer", "minimum": 0 },
-          "targetClassId": { "type": ["string", "null"], "format": "uuid" },
-          "targetName": { "type": "string" },
-          "targetGradeLevel": { "type": "integer", "minimum": 2, "maximum": 6 },
-          "targetClassNumber": { "type": "integer", "minimum": 1 },
-          "targetYear": { "type": ["string", "null"] },
-          "targetAction": { "type": "string", "enum": ["create", "reuse", "blocked"] }
+          "sourceClassId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "sourceName": {
+            "type": "string"
+          },
+          "sourceGradeLevel": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "sourceClassNumber": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "schoolYear": {
+            "type": "string"
+          },
+          "studentCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "movingCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "targetClassId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "targetName": {
+            "type": "string"
+          },
+          "targetGradeLevel": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 6
+          },
+          "targetClassNumber": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "targetYear": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "targetAction": {
+            "type": "string",
+            "enum": [
+              "create",
+              "reuse",
+              "blocked"
+            ]
+          }
         },
-        "required": ["sourceClassId", "sourceName", "sourceGradeLevel", "sourceClassNumber", "schoolYear", "studentCount", "movingCount", "targetClassId", "targetName", "targetGradeLevel", "targetClassNumber", "targetYear", "targetAction"]
+        "required": [
+          "sourceClassId",
+          "sourceName",
+          "sourceGradeLevel",
+          "sourceClassNumber",
+          "schoolYear",
+          "studentCount",
+          "movingCount",
+          "targetClassId",
+          "targetName",
+          "targetGradeLevel",
+          "targetClassNumber",
+          "targetYear",
+          "targetAction"
+        ]
       },
       "RolloverGraduation": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "sourceClassId": { "$ref": "#/components/schemas/UUID" },
-          "sourceName": { "type": "string" },
-          "gradeLevel": { "type": "integer", "minimum": 6, "maximum": 6 },
-          "classNumber": { "type": "integer", "minimum": 1 },
-          "schoolYear": { "type": "string" },
-          "studentCount": { "type": "integer", "minimum": 0 },
-          "disableCount": { "type": "integer", "minimum": 0 }
+          "sourceClassId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "sourceName": {
+            "type": "string"
+          },
+          "gradeLevel": {
+            "type": "integer",
+            "minimum": 6,
+            "maximum": 6
+          },
+          "classNumber": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "schoolYear": {
+            "type": "string"
+          },
+          "studentCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "disableCount": {
+            "type": "integer",
+            "minimum": 0
+          }
         },
-        "required": ["sourceClassId", "sourceName", "gradeLevel", "classNumber", "schoolYear", "studentCount", "disableCount"]
+        "required": [
+          "sourceClassId",
+          "sourceName",
+          "gradeLevel",
+          "classNumber",
+          "schoolYear",
+          "studentCount",
+          "disableCount"
+        ]
       },
       "RolloverException": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "kind": { "type": "string" },
-          "classId": { "$ref": "#/components/schemas/UUID" },
-          "className": { "type": "string" },
-          "studentId": { "type": ["string", "null"], "format": "uuid" },
-          "studentName": { "type": ["string", "null"] },
-          "reason": { "type": "string" }
+          "kind": {
+            "type": "string"
+          },
+          "classId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "className": {
+            "type": "string"
+          },
+          "studentId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "studentName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
         },
-        "required": ["kind", "classId", "className", "studentId", "studentName", "reason"]
+        "required": [
+          "kind",
+          "classId",
+          "className",
+          "studentId",
+          "studentName",
+          "reason"
+        ]
       },
       "RolloverTaskWarning": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "classId": { "$ref": "#/components/schemas/UUID" },
-          "className": { "type": "string" },
-          "gradeLevel": { "type": "integer", "minimum": 1, "maximum": 6 },
-          "kind": { "type": "string", "enum": ["open_tasks", "graduate_open_tasks"] },
-          "openTaskCount": { "type": "integer", "minimum": 1 },
-          "message": { "type": "string" },
+          "classId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "className": {
+            "type": "string"
+          },
+          "gradeLevel": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "open_tasks",
+              "graduate_open_tasks"
+            ]
+          },
+          "openTaskCount": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "message": {
+            "type": "string"
+          },
           "tasks": {
             "type": "array",
-            "items": { "$ref": "#/components/schemas/RolloverOpenTask" }
+            "items": {
+              "$ref": "#/components/schemas/RolloverOpenTask"
+            }
           }
         },
-        "required": ["classId", "className", "gradeLevel", "kind", "openTaskCount", "message", "tasks"]
+        "required": [
+          "classId",
+          "className",
+          "gradeLevel",
+          "kind",
+          "openTaskCount",
+          "message",
+          "tasks"
+        ]
       },
       "RolloverOpenTask": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "taskId": { "$ref": "#/components/schemas/UUID" },
-          "title": { "type": "string" },
-          "unsubmittedCount": { "type": "integer", "minimum": 1 }
+          "taskId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "title": {
+            "type": "string"
+          },
+          "unsubmittedCount": {
+            "type": "integer",
+            "minimum": 1
+          }
         },
-        "required": ["taskId", "title", "unsubmittedCount"]
+        "required": [
+          "taskId",
+          "title",
+          "unsubmittedCount"
+        ]
       },
       "RolloverPreviewRequest": {
         "type": "object",
@@ -22646,105 +23448,698 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "previewToken": { "type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64 }
+          "previewToken": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          }
         },
-        "required": ["previewToken"]
+        "required": [
+          "previewToken"
+        ]
       },
       "RolloverPreview": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "sourceYear": { "type": ["string", "null"] },
-          "targetYear": { "type": ["string", "null"] },
-          "previewToken": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-          "nothingChanged": { "type": "boolean", "const": true },
-          "ambiguous": { "type": "boolean" },
-          "note": { "type": "string" },
-          "promotions": { "type": "array", "items": { "$ref": "#/components/schemas/RolloverPromotion" } },
-          "graduations": { "type": "array", "items": { "$ref": "#/components/schemas/RolloverGraduation" } },
-          "exceptions": { "type": "array", "items": { "$ref": "#/components/schemas/RolloverException" } },
-          "blocking": { "type": "boolean" },
-          "blockingReasons": { "type": "array", "items": { "type": "string" } },
-          "taskWarnings": { "type": "array", "items": { "$ref": "#/components/schemas/RolloverTaskWarning" } },
-          "summary": { "$ref": "#/components/schemas/RolloverSummary" },
-          "confirmAllowed": { "type": "boolean" },
-          "confirmBlockReason": { "type": ["string", "null"] }
+          "sourceYear": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "targetYear": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "previewToken": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "nothingChanged": {
+            "type": "boolean",
+            "const": true
+          },
+          "ambiguous": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          },
+          "promotions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RolloverPromotion"
+            }
+          },
+          "graduations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RolloverGraduation"
+            }
+          },
+          "exceptions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RolloverException"
+            }
+          },
+          "blocking": {
+            "type": "boolean"
+          },
+          "blockingReasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "taskWarnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RolloverTaskWarning"
+            }
+          },
+          "summary": {
+            "$ref": "#/components/schemas/RolloverSummary"
+          },
+          "confirmAllowed": {
+            "type": "boolean"
+          },
+          "confirmBlockReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
         },
-        "required": ["sourceYear", "targetYear", "previewToken", "nothingChanged", "ambiguous", "note", "promotions", "graduations", "exceptions", "blocking", "blockingReasons", "taskWarnings", "summary", "confirmAllowed", "confirmBlockReason"]
+        "required": [
+          "sourceYear",
+          "targetYear",
+          "previewToken",
+          "nothingChanged",
+          "ambiguous",
+          "note",
+          "promotions",
+          "graduations",
+          "exceptions",
+          "blocking",
+          "blockingReasons",
+          "taskWarnings",
+          "summary",
+          "confirmAllowed",
+          "confirmBlockReason"
+        ]
       },
       "RolloverResult": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "operationId": { "$ref": "#/components/schemas/UUID" },
-          "sourceYear": { "type": ["string", "null"] },
-          "targetYear": { "type": ["string", "null"] },
-          "summary": { "$ref": "#/components/schemas/RolloverSummary" },
-          "nothingChanged": { "type": "boolean", "const": false }
+          "operationId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "sourceYear": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "targetYear": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "$ref": "#/components/schemas/RolloverSummary"
+          },
+          "nothingChanged": {
+            "type": "boolean",
+            "const": false
+          }
         },
-        "required": ["operationId", "sourceYear", "targetYear", "summary", "nothingChanged"]
+        "required": [
+          "operationId",
+          "sourceYear",
+          "targetYear",
+          "summary",
+          "nothingChanged"
+        ]
       },
       "RolloverUndoState": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "allowed": { "type": "boolean" },
-          "reason": { "type": ["string", "null"] }
+          "allowed": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
         },
-        "required": ["allowed", "reason"]
+        "required": [
+          "allowed",
+          "reason"
+        ]
       },
       "RolloverOperation": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "id": { "$ref": "#/components/schemas/UUID" },
-          "createdAt": { "$ref": "#/components/schemas/Timestamp" },
-          "actorId": { "$ref": "#/components/schemas/UUID" },
-          "actorName": { "type": "string" },
-          "sourceYear": { "type": ["string", "null"] },
-          "targetYear": { "type": ["string", "null"] },
-          "summary": { "$ref": "#/components/schemas/RolloverSummary" },
-          "status": { "type": "string", "enum": ["applied", "undone"] },
-          "undo": { "$ref": "#/components/schemas/RolloverUndoState" }
+          "id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "actorId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "actorName": {
+            "type": "string"
+          },
+          "sourceYear": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "targetYear": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "$ref": "#/components/schemas/RolloverSummary"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "applied",
+              "undone"
+            ]
+          },
+          "undo": {
+            "$ref": "#/components/schemas/RolloverUndoState"
+          }
         },
-        "required": ["id", "createdAt", "actorId", "actorName", "sourceYear", "targetYear", "summary", "status", "undo"]
+        "required": [
+          "id",
+          "createdAt",
+          "actorId",
+          "actorName",
+          "sourceYear",
+          "targetYear",
+          "summary",
+          "status",
+          "undo"
+        ]
       },
       "RolloverOperationPage": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "items": { "type": "array", "items": { "$ref": "#/components/schemas/RolloverOperation" } },
-          "page": { "type": "integer", "minimum": 1 },
-          "pageSize": { "type": "integer", "minimum": 1, "maximum": 100 },
-          "total": { "type": "integer", "minimum": 0 }
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RolloverOperation"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
         },
-        "required": ["items", "page", "pageSize", "total"]
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ]
       },
       "RolloverUndoResult": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "operationId": { "$ref": "#/components/schemas/UUID" },
-          "undoOperationId": { "$ref": "#/components/schemas/UUID" },
-          "sourceYear": { "type": ["string", "null"] },
-          "targetYear": { "type": ["string", "null"] },
-          "summary": { "$ref": "#/components/schemas/RolloverSummary" }
+          "operationId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "undoOperationId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "sourceYear": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "targetYear": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "$ref": "#/components/schemas/RolloverSummary"
+          }
         },
-        "required": ["operationId", "undoOperationId", "sourceYear", "targetYear", "summary"]
+        "required": [
+          "operationId",
+          "undoOperationId",
+          "sourceYear",
+          "targetYear",
+          "summary"
+        ]
       },
       "RolloverReminder": {
         "type": "object",
         "additionalProperties": false,
         "description": "本夏季升年级提醒。reminderDue 为 true 时 reason 为 not_done 且 text 为固定中文提示；否则 text 为 null，reason 为 already_done 或 outside_window。",
         "properties": {
-          "reminderDue": { "type": "boolean" },
-          "reason": { "type": "string", "enum": ["not_done", "already_done", "outside_window"] },
-          "text": { "type": ["string", "null"] },
-          "sourceYear": { "type": "string" },
-          "targetYear": { "type": "string" },
-          "deadline": { "type": "string", "const": "9 月 30 日" }
+          "reminderDue": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "not_done",
+              "already_done",
+              "outside_window"
+            ]
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceYear": {
+            "type": "string"
+          },
+          "targetYear": {
+            "type": "string"
+          },
+          "deadline": {
+            "type": "string",
+            "const": "9 月 30 日"
+          }
         },
-        "required": ["reminderDue", "reason", "text", "sourceYear", "targetYear", "deadline"]
+        "required": [
+          "reminderDue",
+          "reason",
+          "text",
+          "sourceYear",
+          "targetYear",
+          "deadline"
+        ]
+      },
+      "RecentlyUsedPaper": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "paperId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "paperTitle": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "paperId",
+          "paperTitle"
+        ]
+      },
+      "LessonCount": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "lessonId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 999
+          }
+        },
+        "required": [
+          "lessonId",
+          "count"
+        ]
+      },
+      "KeptQuestion": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "questionId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "lessonId": {
+            "$ref": "#/components/schemas/UUID"
+          }
+        },
+        "required": [
+          "questionId",
+          "lessonId"
+        ]
+      },
+      "AutoAssemblyScopeRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "bookId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "unitIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UUID"
+            },
+            "uniqueItems": true,
+            "maxItems": 100,
+            "default": []
+          },
+          "lessonIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UUID"
+            },
+            "uniqueItems": true,
+            "maxItems": 100,
+            "default": []
+          },
+          "excludeQuestionIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UUID"
+            },
+            "uniqueItems": true,
+            "maxItems": 999,
+            "default": []
+          },
+          "exceptPaperId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UUID"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "totalCount": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 999
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lessonCounts": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/LessonCount"
+                },
+                "maxItems": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "subject",
+          "bookId"
+        ]
+      },
+      "AutoAssemblyLesson": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "lessonId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "lessonName": {
+            "type": "string"
+          },
+          "unitId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "unitName": {
+            "type": "string"
+          },
+          "usableCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "lessonId",
+          "lessonName",
+          "unitId",
+          "unitName",
+          "usableCount"
+        ]
+      },
+      "AutoAssemblyScope": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "usableCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "maxCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lessons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutoAssemblyLesson"
+            }
+          },
+          "allocation": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/LessonCount"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "usableCount",
+          "maxCount",
+          "lessons",
+          "allocation"
+        ]
+      },
+      "AutoAssemblyDrawRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "bookId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "lessonCounts": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/LessonCount"
+            }
+          },
+          "excludeQuestionIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UUID"
+            },
+            "uniqueItems": true,
+            "maxItems": 999,
+            "default": []
+          },
+          "lockedQuestions": {
+            "type": "array",
+            "maxItems": 999,
+            "items": {
+              "$ref": "#/components/schemas/KeptQuestion"
+            },
+            "default": []
+          },
+          "keepQuestions": {
+            "type": "array",
+            "maxItems": 999,
+            "items": {
+              "$ref": "#/components/schemas/KeptQuestion"
+            },
+            "default": []
+          },
+          "replaceQuestionId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UUID"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "replaceLessonId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UUID"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "exceptPaperId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UUID"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "subject",
+          "bookId",
+          "lessonCounts"
+        ]
+      },
+      "AutoAssemblyDrawItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "questionId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "lessonId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "lessonName": {
+            "type": "string"
+          },
+          "unitId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "unitName": {
+            "type": "string"
+          },
+          "questionType": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuestionType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stemPreview": {
+            "type": "string",
+            "maxLength": 240
+          },
+          "face": {
+            "$ref": "#/components/schemas/QuestionFace"
+          },
+          "defaultScore": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PositiveScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recentlyUsed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecentlyUsedPaper"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "questionId",
+          "lessonId",
+          "lessonName",
+          "unitId",
+          "unitName",
+          "questionType",
+          "stemPreview",
+          "face",
+          "defaultScore",
+          "recentlyUsed"
+        ]
+      },
+      "AutoAssemblyDraw": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutoAssemblyDrawItem"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ]
       }
     }
   },
@@ -23086,10 +24481,10 @@
   "x-implementation-prerequisites": [
     "002已建立auth.sessions技术会话表并赋予应用最小会话权限，应用不读取infra迁移记录。",
     "002已保证updated_at严格递增，相关服务在同一事务维护子项变化对应的父记录更新时间及旧令牌比较。",
-    "当前83项业务操作执行适用的身份、对象权限、CSRF、状态和事务规则。A62—A66已归档并返回不可用错误。A82只读返回固定学科列表。A83—A87为管理员升年级。A88只读返回本夏季升年级提醒。"
+    "当前85项业务操作执行适用的身份、对象权限、CSRF、状态和事务规则。A62—A66已归档并返回不可用错误。A82只读返回固定学科列表。A83—A87为管理员升年级。A88只读返回本夏季升年级提醒。"
   ],
   "x-runtime-inventory": {
-    "available": 83,
+    "available": 85,
     "archivedOperationIds": [
       "A62",
       "A63",

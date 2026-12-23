@@ -84,7 +84,7 @@ function paperField(dialog: Locator, label: "试卷名称" | "试卷学科" | "�
   return label === "试卷学科" ? subjectField(dialog, label) : dialog.getByRole("textbox", { name: label, exact: true });
 }
 async function beginPaper(page: Page, dialog: Locator) {
-  await dialog.getByRole("button", { name: "开始组卷", exact: true }).click();
+  await dialog.getByRole("button", { name: "手动选题", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId("paper-picker")).toBeVisible();
 }

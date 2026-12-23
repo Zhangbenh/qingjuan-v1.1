@@ -10,7 +10,7 @@ import { validateImageFile } from "../questions/image-validation";
 import type { DraftBlock, ImageChoice, MediaAsset, MediaUpload, QuestionDetail, QuestionSummary, QuestionType } from "../questions/types";
 import { usePaperApi } from "./api";
 import { assertPaperDetail, assertPaperSave, draftFromPaper, itemFromQuestion, newPaper, paperFilters, paperQuery, paperTotal, serializePaper, validId, validatePaper, validatePaperItemExplanation } from "./model";
-import type { DraftPaperItem, PaperDetail } from "./types";
+import type { AutoAssemblyDrawItem, DraftPaperItem, PaperDetail } from "./types";
 import { subjectWriteError } from "../subjects";
 
 export interface PaperInfo { title: string; subject: string; description: string; gradeLevel?: number | null }
@@ -51,6 +51,7 @@ export function usePaperEditor() {
   const editingItem = ref<DraftPaperItem | null>(null), itemBlankPage = ref(1);
   let editTarget: { item: DraftPaperItem; paperId: string; routeId: string } | null = null;
   const pickerAdding = ref(false), pickerError = ref(""), pickerNotice = ref("");
+  const openAutoAssembly = ref(false);
   const pickerSelected = ref<QuestionSummary[]>([]);
   const pickerPreview = shallowRef<QuestionDetail | null>(null), pickerPreviewLoading = ref(false), pickerPreviewError = ref("");
   const inPaperQuestionNumbers = computed(() => {
@@ -158,7 +159,10 @@ export function usePaperEditor() {
         loadedId = "new";
         const history = router.options.history.state;
         const info: unknown = history.qingjuanNewPaper;
-        if (route.path === "/live/teacher/papers/new" && owner && history.qingjuanNewPaperOwner === owner && !paperInfoErrorMessage(info)) setPaperInfo(info as PaperInfo);
+        if (route.path === "/live/teacher/papers/new" && owner && history.qingjuanNewPaperOwner === owner && !paperInfoErrorMessage(info)) {
+          setPaperInfo(info as PaperInfo);
+          openAutoAssembly.value = history.qingjuanNewPaperAuto === true;
+        }
       }
       return;
     }
@@ -510,6 +514,56 @@ export function usePaperEditor() {
       if (pickerAddController === abort) stopPickerAdd();
     }
   }
+  async function addAssembled(rows: AutoAssemblyDrawItem[], scoreEach: string) {
+    if (!canUsePicker() || pickerAdding.value || !rows.length) return;
+    const scoreError = validateScoreText(scoreEach).replace("默认分值", "每题分值");
+    if (scoreError) { pickerError.value = scoreError; return; }
+    const wanted = rows.filter((row) => !inPaperQuestionNumbers.value.has(row.questionId));
+    if (!wanted.length) { pickerError.value = "抽出的题目已经在本卷中，没有加入新题。"; return; }
+    const subject = draft.subject, abort = new AbortController();
+    const current = () => pickerAddController === abort && canUsePicker() && draft.subject === subject;
+    pickerAddController = abort;
+    pickerAdding.value = true;
+    pickerError.value = "";
+    pickerNotice.value = "";
+    try {
+      if (wanted.length + draft.items.length > 999) { pickerError.value = "整卷最多999题，请减少本次选择。"; return; }
+      const records = await Promise.all(wanted.map(async (row, index) => {
+        try {
+          const record = await questions.get(row.questionId, abort.signal);
+          if (record?.id !== row.questionId) throw new Error("返回的题目编号有误，请重新读取。");
+          if (record.status !== "active") throw new Error("题目当前不可用于组卷，请重新查询核对。");
+          if (record.content?.subject !== subject) throw new Error("题目学科与试卷不一致，请重新查询核对。");
+          const problem = validateQuestion(record);
+          if (problem) throw new Error(problem);
+          return record;
+        } catch (failure) {
+          if (failure instanceof StaleSessionError) throw failure;
+          const name = Array.from((row.stemPreview || "").trim()).slice(0, 48).join("") || "图片题";
+          const reason = failure instanceof TypeError ? "题目内容格式有误，请重新查询核对。" : liveErrorMessage(failure);
+          throw new Error(`抽出的第${index + 1}题「${name}」未能读取或校验。${reason}本次没有加入任何题目。`);
+        }
+      }));
+      if (!current()) return;
+      const firstNumber = draft.items.length + 1;
+      const items = records.map((record) => {
+        const item = itemFromQuestion(record, `new-item-${Date.now()}-${++itemNumber}`);
+        item.scoreInput = scoreEach;
+        item.question.defaultScore = Number(scoreEach);
+        return item;
+      });
+      draft.items.push(...items);
+      const numbers = items.length === 1 ? `第${firstNumber}题` : `第${firstNumber}–${draft.items.length}题`;
+      pickerNotice.value = `已加入本卷${numbers}。`;
+      notice.value = `已将${items.length}道题目副本加入本卷。整卷保存后生效。`;
+      stopPickerAdd();
+      await selectItem(items[0]!);
+    } catch (failure) {
+      if (current() && !(failure instanceof StaleSessionError)) pickerError.value = liveErrorMessage(failure);
+    } finally {
+      if (pickerAddController === abort) stopPickerAdd();
+    }
+  }
   async function previewQuestion(row: QuestionSummary) {
     if (!canUsePicker() || pickerAdding.value) return;
     closePickerPreview();
@@ -539,5 +593,5 @@ export function usePaperEditor() {
     if (pickerPreviewLoading.value) closePickerPreview();
   }, { flush: "sync" });
   onUnmounted(() => { alive = false; sequence++; controller?.abort(); resetPicker(); if (canonicalTimer) clearTimeout(canonicalTimer); clearAssets(); });
-  return { publishPaper, route, draft, detail, assets, applyPaperInfo, paperInfoError, editingItem, itemEditError, openItemEditor, finishItemEdit, cancelItemEdit, selected, selectedKey, moveTarget, moveTo, total, choices, dirty, showDraft, readonly, disabled, isNew, effectiveId, loading, saving, error, errorCode, notice, readFailed, uncertain, uncertainAction, blankPage, blankIndices, blankControlKey, previewMode, previewPage, setPreviewPage, listLocation, guard, load, save, reload, allowWriteAgain, action, selectItem, moveItem, removeItem, addFiles, retryAsset, changeType, changeBlankCount, addOption, removeOption, moveOption, blankGroup, setPreview, pickerAdding, pickerError, pickerNotice, pickerSelected, pickerPreview, pickerPreviewLoading, pickerPreviewError, inPaperQuestionNumbers, togglePicker, addChosen, previewQuestion, closePickerPreview };
+  return { publishPaper, route, draft, detail, assets, applyPaperInfo, paperInfoError, editingItem, itemEditError, openItemEditor, finishItemEdit, cancelItemEdit, selected, selectedKey, moveTarget, moveTo, total, choices, dirty, showDraft, readonly, disabled, isNew, effectiveId, loading, saving, error, errorCode, notice, readFailed, uncertain, uncertainAction, blankPage, blankIndices, blankControlKey, previewMode, previewPage, setPreviewPage, listLocation, guard, load, save, reload, allowWriteAgain, action, selectItem, moveItem, removeItem, addFiles, retryAsset, changeType, changeBlankCount, addOption, removeOption, moveOption, blankGroup, setPreview, pickerAdding, pickerError, pickerNotice, pickerSelected, pickerPreview, pickerPreviewLoading, pickerPreviewError, inPaperQuestionNumbers, togglePicker, addChosen, addAssembled, previewQuestion, closePickerPreview, openAutoAssembly };
 }

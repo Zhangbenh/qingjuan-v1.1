@@ -6,7 +6,7 @@ import { useQuestionBankBrowser } from "./bank-browser-flow";
 import { questionLabels, type QuestionSummary } from "./types";
 import QuestionBankRow from "./QuestionBankRow.vue";
 
-const props = defineProps<{ saving: boolean; paperSubject?: string; paperQuestionNumbers?: ReadonlyMap<string, readonly number[]> }>();
+const props = defineProps<{ saving: boolean; paperSubject?: string; paperGrade?: number | null; exceptPaperId?: string; paperQuestionNumbers?: ReadonlyMap<string, readonly number[]> }>();
 const session = useLiveSession();
 defineSlots<{
   selection?(props: { row: QuestionSummary }): unknown;
@@ -19,8 +19,8 @@ const {
   scrollPane, books, book, directoryRows, sections, populated, expanded, position, lessons,
   catalogLoading, catalogError, loadCatalog, loadLesson, onScroll, beginManualScroll, onScrollKey, toggle, selectNode, pathName,
   type, status, keyword, scope, searchRequest, results, resultPage, searchLoading, searchError, submit, loadResults,
-  clearSearch, questionPaths, openResult, refresh,
-} = useQuestionBankBrowser(props.paperSubject);
+  clearSearch, questionPaths, openResult, refresh, hideRecentlyUsed,
+} = useQuestionBankBrowser(props.paperSubject, { gradeLevel: () => props.paperGrade, exceptPaperId: () => props.exceptPaperId ?? "" });
 defineExpose({ refresh });
 const headingTags = { book: "h2", unit: "h3", lesson: "h4", point: "h5" };
 const searchPlaceholder = computed(() => ({ book: "搜索本册题目", directory: "搜索当前目录题目", all: props.paperSubject ? "搜索本学科题库" : "搜索全部题库" })[scope.value]);
@@ -64,6 +64,7 @@ const searchPlaceholder = computed(() => ({ book: "搜索本册题目", director
         <select v-model="type" aria-label="题型筛选"><option value="">全部题型</option><option v-for="(label, value) in questionLabels" :key="value" :value="value">{{ label }}</option></select>
         <select v-if="!paperSubject" v-model="status" aria-label="题目状态筛选"><option value="all">全部状态</option><option value="active">可用题目</option><option v-if="session.user?.isAdmin === true" value="draft">待校对草稿</option><option value="archived">已归档</option></select>
         <el-button native-type="submit" type="primary" :loading="searchLoading" :disabled="!book && scope !== 'all'">查询题目</el-button>
+        <el-checkbox v-if="paperSubject" v-model="hideRecentlyUsed" aria-label="隐藏最近用过的题目">隐藏最近用过</el-checkbox>
       </form>
 
       <el-alert v-if="catalogError" class="bank-alert" :title="catalogError" type="error" :closable="false">

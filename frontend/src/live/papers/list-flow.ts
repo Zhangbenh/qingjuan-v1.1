@@ -68,11 +68,12 @@ export function usePaperList() {
   function openPreview(id: string) { return router.replace({ query: { ...route.query, previewId: id } }); }
   function closePreview() { previewSequence++; previewController?.abort(); preview.value = null; return router.replace({ query: { ...route.query, previewId: undefined } }); }
   function edit(id: string) { return router.push({ path: `/live/teacher/papers/${id}/edit`, query: paperQuery(filters.value) }); }
-  function openCreate() {
+  async function openCreate() {
     createError.value = "";
+    await ensureTaught();
     createOpen.value = true;
   }
-  async function startNewPaper(info: Pick<PaperDraft, "title" | "subject" | "description" | "gradeLevel">) {
+  async function startNewPaper(info: Pick<PaperDraft, "title" | "subject" | "description" | "gradeLevel">, createMode: "manual" | "auto" = "manual") {
     if (!createOpen.value || createBusy.value) return;
     createBusy.value = true;
     createError.value = "";
@@ -80,7 +81,7 @@ export function usePaperList() {
       const failure = await router.push({
         path: "/live/teacher/papers/new",
         query: paperQuery(filters.value),
-        state: { qingjuanNewPaper: { ...info }, qingjuanNewPaperOwner: session.principalKey },
+        state: { qingjuanNewPaper: { ...info }, qingjuanNewPaperOwner: session.principalKey, qingjuanNewPaperAuto: createMode === "auto" },
       });
       if (failure) createError.value = "未能进入组卷页，请重试。";
       else createOpen.value = false;

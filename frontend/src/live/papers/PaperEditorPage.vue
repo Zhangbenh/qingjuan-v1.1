@@ -1,17 +1,22 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { usePaperEditor } from "./editor-flow";
 import { paperStatusLabels } from "./types";
+import { paperKnowledgeCounts, paperStepState } from "./counts";
 import { questionLabels } from "../questions/types";
+import { loadTaughtScope } from "../taught-scope";
 import QuestionFields from "../questions/QuestionFields.vue";
 import QuestionPreview from "../questions/QuestionPreview.vue";
 import QuestionBankBrowser from "../questions/QuestionBankBrowser.vue";
+import AutoAssemblyDrawer from "./AutoAssemblyDrawer.vue";
 import PaperColumnGrip from "./PaperColumnGrip.vue";
 import PaperInfoDialog from "./PaperInfoDialog.vue";
 import PaperPreview from "./PaperPreview.vue";
 import DraftDecision from "../roster/DraftDecision.vue";
 import TeacherBackLink from "../navigation/TeacherBackLink.vue";
+import type { AutoAssemblyDrawItem } from "./types";
+import type { PaperCreateMode } from "./PaperInfoDialog.vue";
 
 const router = useRouter();
 const {
@@ -21,13 +26,33 @@ const {
   moveItem, removeItem, addFiles, retryAsset, changeType, changeBlankCount, addOption, removeOption, moveOption, blankGroup, setPreview, previewPage, setPreviewPage,
   paperInfoError, applyPaperInfo, editingItem, itemEditError, openItemEditor, finishItemEdit, cancelItemEdit,
   pickerAdding, pickerError, pickerNotice, pickerSelected, pickerPreview, pickerPreviewLoading, pickerPreviewError,
-  inPaperQuestionNumbers, togglePicker, addChosen, previewQuestion, closePickerPreview,
+  inPaperQuestionNumbers, togglePicker, addChosen, addAssembled, previewQuestion, closePickerPreview, openAutoAssembly,
 } = usePaperEditor();
 
 const showPickerSelection = ref(false);
 const queueContent = ref<HTMLElement>();
 const editInfoOpen = ref(false), infoBusy = ref(false);
 const starting = computed(() => isNew.value && (!draft.title.trim() || !draft.subject));
+const taughtGrades = ref<number[]>([]);
+const countsOpen = ref(true);
+onMounted(() => {
+  void loadTaughtScope().then((scope) => { taughtGrades.value = scope.grades; }).catch(() => { taughtGrades.value = []; });
+});
+const knowledgeCounts = computed(() => paperKnowledgeCounts(draft.items));
+const steps = computed(() => paperStepState({
+  itemCount: draft.items.length,
+  dirty: dirty.value,
+  isNew: isNew.value,
+  saved: !isNew.value && !!detail.value,
+  published: detail.value?.status === "locked",
+}));
+const infoInitial = computed(() => {
+  if (starting.value && taughtGrades.value.length === 1 && draft.gradeLevel == null) {
+    return { title: draft.title, subject: draft.subject, description: draft.description, gradeLevel: taughtGrades.value[0] };
+  }
+  return draft;
+});
+const excludeQuestionIds = computed(() => [...inPaperQuestionNumbers.value.keys()]);
 function questionOwnsExplanation(item: { explanationFromQuestion?: boolean; question: { content: { explanation?: string } } }) {
   return Boolean(item.explanationFromQuestion || item.question.content.explanation?.trim());
 }
@@ -45,7 +70,7 @@ const pickerPreviewOpen = computed(() => pickerPreviewLoading.value || !!pickerP
 const itemNumber = computed(() => draft.items.findIndex((item) => item.key === editingItem.value?.key) + 1);
 const saveStatus = computed(() => saving.value ? "正在保存…" : uncertain.value ? "操作结果尚未确认"
   : loading.value && showDraft.value ? "正在读取试卷…"
-  : dirty.value ? "整卷有未保存修改" : notice.value || (isNew.value ? "新试卷尚未保存" : "当前内容已读取"));
+  : dirty.value || isNew.value ? "尚未保存" : notice.value || "当前内容已读取");
 
 const workspace = ref<HTMLElement>();
 const workspaceWidth = ref(0), viewportWidth = ref(0);
@@ -117,14 +142,24 @@ function closeInfo(open: boolean) {
   if (starting.value) void router.push(listLocation.value);
   else editInfoOpen.value = false;
 }
-async function confirmInfo(info: { title: string; subject: string; description: string; gradeLevel?: number | null }) {
+async function confirmInfo(info: { title: string; subject: string; description: string; gradeLevel?: number | null }, createMode?: PaperCreateMode) {
   if (infoBusy.value) return;
   infoBusy.value = true;
   try {
-    if (await applyPaperInfo(info)) editInfoOpen.value = false;
+    if (await applyPaperInfo(info)) {
+      editInfoOpen.value = false;
+      if (createMode === "auto") openAutoAssembly.value = true;
+    }
   } finally {
     infoBusy.value = false;
   }
+}
+async function addDrawn(items: AutoAssemblyDrawItem[], scoreEach: string) {
+  await addAssembled(items, scoreEach);
+}
+function showAutoAssembly() {
+  openAutoAssembly.value = false;
+  void Promise.resolve().then(() => { openAutoAssembly.value = true; });
 }
 function paperMenu(command: "reload" | "copy" | "archive" | "delete") {
   if (command === "reload") void reload();
@@ -146,7 +181,8 @@ function paperMenu(command: "reload" | "copy" | "archive" | "delete") {
         </div>
       </div>
       <div v-if="!starting" class="paper-actions">
-        <span class="save-status" :class="{ unsaved: dirty || uncertain }" :title="saveStatus" role="status">{{ saveStatus }}</span>
+        <span class="save-status" :class="{ unsaved: dirty || uncertain || isNew }" :title="saveStatus" role="status">{{ saveStatus }}</span>
+        <el-button v-if="showDraft && !readonly" size="small" :disabled="disabled || pickerAdding" @click="showAutoAssembly">自动组卷</el-button>
         <el-button v-if="showDraft && !readonly" size="small" :disabled="disabled || pickerAdding" @click="showInfo">修改试卷信息</el-button>
         <el-button v-if="showDraft && !readonly" size="small" :disabled="loading || saving" @click="setPreview(!previewMode)">
           {{ previewMode ? '返回编排' : '整卷预览' }}
@@ -182,6 +218,10 @@ function paperMenu(command: "reload" | "copy" | "archive" | "delete") {
       type="info" :closable="false" class="paper-alert" />
     <div v-if="loading && !showDraft" role="status" class="paper-alert muted">正在读取试卷…</div>
 
+    <ol v-if="showDraft && !starting" class="paper-steps" aria-label="组卷步骤">
+      <li v-for="(step, index) in steps" :key="step.key" :class="{ current: step.current, done: step.done }">{{ step.label }}<span v-if="index < steps.length - 1" aria-hidden="true"> → </span></li>
+    </ol>
+
     <template v-if="showDraft && !starting">
       <el-card v-if="previewVisible || previewedPaper === effectiveId" v-show="previewVisible" shadow="never" class="paper-preview-card">
         <PaperPreview class="paper-preview-scroll" tabindex="0" aria-label="整卷预览内容"
@@ -191,7 +231,7 @@ function paperMenu(command: "reload" | "copy" | "archive" | "delete") {
         <section class="paper-picker" data-testid="paper-picker" aria-label="从题库选题">
           <el-alert v-if="pickerError" :title="pickerError" type="error" :closable="false" class="picker-feedback" role="alert" />
           <QuestionBankBrowser :key="draft.subject" v-model:directory-collapsed="directoryCollapsed" :paper-subject="draft.subject"
-            :paper-question-numbers="inPaperQuestionNumbers" :saving="pickerAdding">
+            :paper-grade="draft.gradeLevel" :except-paper-id="effectiveId" :paper-question-numbers="inPaperQuestionNumbers" :saving="pickerAdding">
             <template #directory-divider>
               <PaperColumnGrip class="directory-divider" label="调整知识目录宽度" controls="paper-knowledge-directory"
                 :width="columns.directory" :minimum="directoryMinimum" :maximum="columns.directoryMaximum" :direction="1"
@@ -244,6 +284,21 @@ function paperMenu(command: "reload" | "copy" | "archive" | "delete") {
             <h2>试卷缩略</h2>
             <span>{{ draft.items.length }} 题 · {{ total ?? '分值待核对' }}{{ total === null ? '' : ' 分' }}</span>
           </header>
+          <section class="paper-counts" aria-label="本卷知识点统计">
+            <button type="button" class="counts-toggle" :aria-expanded="countsOpen" aria-controls="paper-knowledge-counts" @click="countsOpen = !countsOpen">
+              {{ countsOpen ? '收起单元课时统计' : '展开单元课时统计' }}
+            </button>
+            <div v-if="countsOpen" id="paper-knowledge-counts">
+              <p>共 {{ knowledgeCounts.totalQuestions }} 题 · {{ total ?? '分值待核对' }}{{ total === null ? '' : ' 分' }}</p>
+              <p v-if="!knowledgeCounts.units.length && !knowledgeCounts.lessons.length" class="muted">加入题目后，这里会按单元和课时统计题量。</p>
+              <ul v-if="knowledgeCounts.units.length">
+                <li v-for="unit in knowledgeCounts.units" :key="unit.id">{{ unit.name }} {{ unit.count }} 题</li>
+              </ul>
+              <ul v-if="knowledgeCounts.lessons.length">
+                <li v-for="lesson in knowledgeCounts.lessons" :key="lesson.id">{{ lesson.name }} {{ lesson.count }} 题</li>
+              </ul>
+            </div>
+          </section>
           <div ref="queueContent" class="paper-queue-content">
             <p v-if="!draft.items.length" class="queue-empty">从题库加入题目后，可在这里调整题序和分值。</p>
             <article v-for="(item, index) in draft.items" :key="item.key" class="paper-queue-row" :class="{ selected: selectedKey === item.key }">
@@ -275,8 +330,10 @@ function paperMenu(command: "reload" | "copy" | "archive" | "delete") {
       </div>
     </template>
 
-    <PaperInfoDialog :model-value="starting || editInfoOpen" :mode="starting ? 'create' : 'edit'" :initial="draft"
+    <PaperInfoDialog :model-value="starting || editInfoOpen" :mode="starting ? 'create' : 'edit'" :initial="infoInitial"
       :busy="infoBusy" :error="paperInfoError" @update:model-value="closeInfo" @apply="confirmInfo" />
+    <AutoAssemblyDrawer v-model="openAutoAssembly" :subject="draft.subject" :grade-level="draft.gradeLevel" :paper-id="effectiveId"
+      :exclude-ids="excludeQuestionIds" :disabled="disabled || pickerAdding" @add="addDrawn" />
 
     <el-dialog :model-value="!!editingItem" :title="'编辑第 ' + itemNumber + ' 题'" width="min(840px, calc(100vw - 40px))" top="6vh"
       append-to-body :close-on-click-modal="false" @close="cancelItemEdit">
@@ -330,14 +387,21 @@ function paperMenu(command: "reload" | "copy" | "archive" | "delete") {
 .paper-stats span { white-space: nowrap; }
 .paper-actions { flex-wrap: wrap; justify-content: flex-end; gap: 6px 8px; }
 .paper-actions .el-button { margin: 0; }
-.save-status { flex: 0 0 132px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.save-status.unsaved { color: #865919; }
+.save-status { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.save-status.unsaved { color: #7a4b00; font-size: 14px; font-weight: 800; background: #ffe8a3; border: 1px solid #d4a017; border-radius: 6px; padding: 5px 10px; }
+.paper-steps { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0 0; padding: 8px 12px; list-style: none; border: 1px solid #dce7e8; border-radius: 8px; background: #fff; color: #536b70; font-size: 13px; }
+.paper-steps li.current { color: #0f766e; font-weight: 750; }
+.paper-steps li.done { color: #176347; }
+.paper-counts { padding: 8px 12px; border-bottom: 1px solid #e9eeef; background: #f7fbfa; }
+.counts-toggle { border: 0; background: transparent; color: #0f766e; font: inherit; font-size: 13px; cursor: pointer; padding: 0; }
+.paper-counts p, .paper-counts ul { margin: 6px 0 0; color: #536b70; font-size: 12px; }
+.paper-counts ul { padding-left: 18px; }
 .paper-menu-pending { visibility: hidden; }
 .paper-alert { margin: 10px 0; }
 .paper-item-explanation { margin-top: 20px; }
 .frozen-explanation { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
 .paper-item-explanation :deep(.el-form-item) { margin-bottom: 0; }
-.paper-workspace, .paper-preview-card { margin-top: 12px; height: max(445px, calc(100dvh - 188px)); }
+.paper-workspace, .paper-preview-card { margin-top: 12px; height: max(445px, calc(100dvh - 228px)); }
 .paper-workspace { display: grid; grid-template-columns: minmax(0, 1fr) var(--paper-gutter) var(--paper-width, 52%); }
 .paper-preview-card :deep(.el-card__body) { height: 100%; padding: 0; }
 .paper-preview-scroll { height: 100%; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: var(--el-card-padding); }

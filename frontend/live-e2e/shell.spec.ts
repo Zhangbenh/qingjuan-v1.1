@@ -174,7 +174,7 @@ test("题库与非空试卷编辑三尺寸展开折叠，保存栏属于工作�
   await page.getByTestId("paper-picker").evaluate((element) => element.setAttribute("data-shell-instance", "kept"));
   await checkBreakpoints("paper", paperBar, async () => {
     await expect(page.getByTestId("paper-picker")).toHaveAttribute("data-shell-instance", "kept");
-    await expect(paperBar.getByRole("status")).toHaveText("整卷有未保存修改");
+    await expect(paperBar.getByRole("status")).toHaveText("尚未保存");
     await editInfo.click();
     await expect(description).toHaveValue(paperDraft);
     await info.getByRole("button", { name: "取消", exact: true }).click();
