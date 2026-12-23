@@ -28,6 +28,9 @@ function studentLink(studentId: string) {
 function taskLink(taskId: string) {
   return `/live/teacher/tasks/${taskId}/analysis?classId=${f.location.value.classId}`;
 }
+function onClassChange(classId: string | number | boolean | undefined) {
+  if (typeof classId === "string" && classId) void f.chooseClass(classId);
+}
 </script>
 <template>
   <section class="cohort-page class-analysis" data-testid="live-class-analysis">
@@ -35,11 +38,11 @@ function taskLink(taskId: string) {
     <LearningNavigation active="classes" />
     <form class="cohort-filters" @submit.prevent="f.search">
       <label>班级
-        <select :value="f.location.value.classId" aria-label="分析班级" @change="f.chooseClass(($event.target as HTMLSelectElement).value)">
-          <option v-if="!f.classes.value.length" value="" disabled>正在读取班级</option>
-          <option v-for="item in f.classes.value" :key="item.id" :value="item.id">{{ item.schoolYear }} {{ item.name }}{{ item.status === "archived" ? "（已归档）" : "" }}</option>
-          <option v-if="f.location.value.classId && !f.classes.value.some(item => item.id === f.location.value.classId)" :value="f.location.value.classId">{{ f.data.value?.classroom.name || "当前班级" }}</option>
-        </select>
+        <el-select :model-value="f.location.value.classId" aria-label="分析班级" @change="onClassChange">
+          <el-option v-if="!f.classes.value.length" value="" disabled label="正在读取班级" />
+          <el-option v-for="item in f.classes.value" :key="item.id" :value="item.id" :label="`${item.schoolYear} ${item.name}${item.status === 'archived' ? '（已归档）' : ''}`" />
+          <el-option v-if="f.location.value.classId && !f.classes.value.some(item => item.id === f.location.value.classId)" :value="f.location.value.classId" :label="f.data.value?.classroom.name || '当前班级'" />
+        </el-select>
       </label>
       <label class="subject-label">学科
         <SubjectSelect v-model="f.form.subject" mode="entry" aria-label="分析学科" />
@@ -50,7 +53,9 @@ function taskLink(taskId: string) {
       <label>结束日期
         <el-date-picker v-model="f.form.toDay" aria-label="分析结束日期" type="date" value-format="YYYY-MM-DD" format="YYYY-MM-DD" />
       </label>
-      <label v-if="f.isAdmin.value" class="archive-toggle"><input v-model="f.form.includeArchived" type="checkbox" /> 包含已归档班级</label>
+      <div v-if="f.isAdmin.value" class="archive-toggle">
+        <el-checkbox v-model="f.form.includeArchived" aria-label="包含已归档班级">包含已归档班级</el-checkbox>
+      </div>
       <div class="filter-actions">
         <el-button native-type="submit" type="primary" :loading="f.loading.value">查询</el-button>
         <el-button :loading="f.loading.value" @click="f.load">刷新</el-button>
@@ -157,9 +162,11 @@ function taskLink(taskId: string) {
 <style scoped>
 .cohort-page { min-width: 0; max-width: 100%; }
 .cohort-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px; align-items: end; min-width: 0; margin-bottom: 12px; }
-.cohort-filters label { display: grid; gap: 4px; min-width: 0; color: #365955; font-size: 13px; }
-.cohort-filters select, .cohort-filters :deep(.el-date-editor), .cohort-filters :deep(.el-select) { width: 100%; max-width: 100%; min-width: 0; }
-.archive-toggle { display: flex; align-items: center; gap: 6px; min-height: 32px; }
+.cohort-filters > label { display: grid; gap: 4px; min-width: 0; color: #365955; font-size: 13px; }
+.cohort-filters :deep(.el-date-editor), .cohort-filters :deep(.el-select) { width: 100%; max-width: 100%; min-width: 0; }
+.cohort-filters .archive-toggle { display: flex; flex-flow: row nowrap; align-items: center; gap: 8px; min-height: 32px; width: max-content; max-width: 100%; justify-self: start; align-self: end; }
+.cohort-filters .archive-toggle :deep(.el-checkbox) { display: inline-flex; flex-flow: row nowrap; align-items: center; gap: 0; height: 32px; margin: 0; white-space: nowrap; }
+.cohort-filters .archive-toggle :deep(.el-checkbox__label) { line-height: 32px; padding-left: 8px; }
 .filter-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .range-note, .block-note, .as-of { color: #5d7478; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
 .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 8px; margin: 12px 0; }

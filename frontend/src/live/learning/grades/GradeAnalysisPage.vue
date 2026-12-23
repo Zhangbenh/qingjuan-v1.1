@@ -30,16 +30,16 @@ function classLink(classId: string) {
     <LearningNavigation active="grades" />
     <form class="cohort-filters" @submit.prevent="f.search">
       <label>学年
-        <select v-model="f.form.schoolYear" aria-label="分析学年">
-          <option v-if="!years.length" :value="f.form.schoolYear">{{ f.form.schoolYear || "正在读取学年" }}</option>
-          <option v-for="year in years" :key="year" :value="year">{{ year }}</option>
-        </select>
+        <el-select v-model="f.form.schoolYear" aria-label="分析学年">
+          <el-option v-if="!years.length" :value="f.form.schoolYear" :label="f.form.schoolYear || '正在读取学年'" />
+          <el-option v-for="year in years" :key="year" :value="year" :label="year" />
+        </el-select>
       </label>
       <label>年级
-        <select v-model.number="f.form.gradeLevel" aria-label="分析年级">
-          <option v-if="!grades.length" :value="0" disabled>正在读取年级</option>
-          <option v-for="grade in grades" :key="grade" :value="grade">{{ grade }} 年级</option>
-        </select>
+        <el-select v-model="f.form.gradeLevel" aria-label="分析年级">
+          <el-option v-if="!grades.length" :value="0" disabled label="正在读取年级" />
+          <el-option v-for="grade in grades" :key="grade" :value="grade" :label="`${grade} 年级`" />
+        </el-select>
       </label>
       <label class="subject-label">学科
         <SubjectSelect v-model="f.form.subject" mode="entry" aria-label="分析学科" />
@@ -50,7 +50,9 @@ function classLink(classId: string) {
       <label>结束日期
         <el-date-picker v-model="f.form.toDay" aria-label="分析结束日期" type="date" value-format="YYYY-MM-DD" format="YYYY-MM-DD" />
       </label>
-      <label class="archive-toggle"><input v-model="f.form.commonPapersOnly" type="checkbox" /><span>仅对比同卷任务</span></label>
+      <div class="archive-toggle">
+        <el-checkbox v-model="f.form.commonPapersOnly" aria-label="仅对比同卷任务">仅对比同卷任务</el-checkbox>
+      </div>
       <div class="filter-actions">
         <el-button native-type="submit" type="primary" :loading="f.loading.value">查询</el-button>
         <el-button :loading="f.loading.value" @click="f.load">刷新</el-button>
@@ -116,10 +118,11 @@ function classLink(classId: string) {
 <style scoped>
 .cohort-page { min-width: 0; max-width: 100%; }
 .cohort-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px; align-items: end; min-width: 0; margin-bottom: 12px; }
-.cohort-filters label { display: grid; gap: 4px; min-width: 0; color: #365955; font-size: 13px; }
-.cohort-filters select, .cohort-filters :deep(.el-date-editor), .cohort-filters :deep(.el-select) { width: 100%; max-width: 100%; min-width: 0; }
-.cohort-filters label.archive-toggle { display: flex; flex-flow: row nowrap; align-items: center; gap: 8px; min-height: 32px; width: max-content; max-width: 100%; justify-self: start; }
-.cohort-filters label.archive-toggle input { margin: 0; flex: none; width: 16px; height: 16px; }
+.cohort-filters > label { display: grid; gap: 4px; min-width: 0; color: #365955; font-size: 13px; }
+.cohort-filters :deep(.el-date-editor), .cohort-filters :deep(.el-select) { width: 100%; max-width: 100%; min-width: 0; }
+.cohort-filters .archive-toggle { display: flex; flex-flow: row nowrap; align-items: center; gap: 8px; min-height: 32px; width: max-content; max-width: 100%; justify-self: start; align-self: end; }
+.cohort-filters .archive-toggle :deep(.el-checkbox) { display: inline-flex; flex-flow: row nowrap; align-items: center; gap: 0; height: 32px; margin: 0; white-space: nowrap; }
+.cohort-filters .archive-toggle :deep(.el-checkbox__label) { line-height: 32px; padding-left: 8px; }
 .filter-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .range-note, .block-note, .as-of, .coverage-banner { color: #5d7478; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
 .coverage-banner { margin: 0; padding: 10px 12px; border: 1px solid #d7e6e2; border-radius: 10px; background: #f4faf8; color: #134e4a; }

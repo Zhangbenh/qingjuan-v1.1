@@ -87,6 +87,20 @@ describe("教师后进榜展示", () => {
     expect(page).toContain("studentLink(row.studentId)");
   });
 
+  it("筛选栏范围、班级、年级和时间范围使用 Element Plus 下拉", () => {
+    const page = read("../src/live/learning/leaderboards/TeacherLeaderboardsPage.vue");
+    expect(page).toContain('aria-label="榜单范围"');
+    expect(page).toContain('aria-label="榜单班级"');
+    expect(page).toContain('aria-label="榜单年级"');
+    expect(page).toContain('aria-label="榜单时间范围"');
+    expect(page).toContain("<el-select v-model=\"f.form.scope\"");
+    expect(page).toContain("<el-select v-model=\"f.form.classId\"");
+    expect(page).toContain("<el-select v-model=\"f.form.gradeLevel\"");
+    expect(page).toContain("<el-select v-model=\"f.form.days\"");
+    expect(page).not.toContain("<select");
+    expect(page).toContain(".cohort-filters :deep(.el-select__wrapper) { min-height: 44px; }");
+  });
+
   it("学生端班级榜单不出现后进榜", () => {
     const panel = read("../src/live/student/StudentLeaderboardPanel.vue");
     const types = read("../src/live/learning/leaderboards/types.ts");

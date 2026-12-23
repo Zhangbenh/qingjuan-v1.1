@@ -32,31 +32,29 @@ function studentLink(studentId: string) {
         <SubjectSelect v-model="f.form.subject" mode="filter" aria-label="榜单学科" />
       </label>
       <label>范围
-        <select v-model="f.form.scope" aria-label="榜单范围">
-          <option value="class">按班级</option>
-          <option value="grade">按年级</option>
-        </select>
+        <el-select v-model="f.form.scope" aria-label="榜单范围">
+          <el-option value="class" label="按班级" />
+          <el-option value="grade" label="按年级" />
+        </el-select>
       </label>
       <label v-if="f.form.scope === 'class'">班级
-        <select v-model="f.form.classId" aria-label="榜单班级">
-          <option value="">默认班级</option>
-          <option v-for="item in f.data.value?.options.classes ?? []" :key="item.classId" :value="item.classId">
-            {{ item.schoolYear }} {{ item.name }}
-          </option>
-        </select>
+        <el-select v-model="f.form.classId" aria-label="榜单班级">
+          <el-option value="" label="默认班级" />
+          <el-option v-for="item in f.data.value?.options.classes ?? []" :key="item.classId" :value="item.classId" :label="`${item.schoolYear} ${item.name}`" />
+        </el-select>
       </label>
       <label v-else>年级
-        <select v-model.number="f.form.gradeLevel" aria-label="榜单年级">
-          <option :value="0">默认年级</option>
-          <option v-for="grade in f.data.value?.options.grades ?? []" :key="grade" :value="grade">{{ grade }} 年级</option>
-        </select>
+        <el-select v-model="f.form.gradeLevel" aria-label="榜单年级">
+          <el-option :value="0" label="默认年级" />
+          <el-option v-for="grade in f.data.value?.options.grades ?? []" :key="grade" :value="grade" :label="`${grade} 年级`" />
+        </el-select>
       </label>
       <label>时间范围
-        <select v-model="f.form.days" aria-label="榜单时间范围">
-          <option value="30">近30天</option>
-          <option value="90">近90天</option>
-          <option value="all">全部</option>
-        </select>
+        <el-select v-model="f.form.days" aria-label="榜单时间范围">
+          <el-option value="30" label="近30天" />
+          <el-option value="90" label="近90天" />
+          <el-option value="all" label="全部" />
+        </el-select>
       </label>
       <div class="filter-actions">
         <el-button native-type="submit" type="primary" :loading="f.loading.value">查询</el-button>
@@ -93,7 +91,7 @@ function studentLink(studentId: string) {
 .cohort-page { min-width: 0; max-width: 100%; }
 .cohort-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px; align-items: end; min-width: 0; margin-bottom: 12px; }
 .cohort-filters label { display: grid; gap: 4px; min-width: 0; color: #365955; font-size: 13px; }
-.cohort-filters select, .cohort-filters :deep(.el-select) { width: 100%; max-width: 100%; min-width: 0; }
+.cohort-filters :deep(.el-select) { width: 100%; max-width: 100%; min-width: 0; }
 .filter-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .range-note, .block-note, .as-of { color: #5d7478; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
 .board-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; min-width: 0; }
@@ -109,6 +107,6 @@ function studentLink(studentId: string) {
 .board-empty { color: #6b8286; }
 @media (max-width: 1023px) {
   .board-grid { grid-template-columns: 1fr; }
-  .cohort-filters select { min-height: 44px; }
+  .cohort-filters :deep(.el-select__wrapper) { min-height: 44px; }
 }
 </style>

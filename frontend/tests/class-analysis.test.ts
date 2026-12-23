@@ -53,6 +53,23 @@ describe("班级分析筛选与排序", () => {
     expect(source).not.toContain("overflow-x: auto");
     expect(source).not.toContain("max-height:");
   });
+
+  it("筛选栏班级和归档开关使用 Element Plus，并与其他控件同一行对齐", () => {
+    const source = readFileSync(new URL("../src/live/learning/classes/ClassAnalysisPage.vue", import.meta.url), "utf8");
+    expect(source).toContain('aria-label="分析班级"');
+    expect(source).toContain("<el-select :model-value=\"f.location.value.classId\"");
+    expect(source).toContain("@change=\"onClassChange\"");
+    expect(source).toContain("正在读取班级");
+    expect(source).toContain("（已归档）");
+    expect(source).toContain("当前班级");
+    expect(source).toContain("<el-checkbox v-model=\"f.form.includeArchived\"");
+    expect(source).toContain('aria-label="包含已归档班级"');
+    expect(source).toContain(".cohort-filters > label { display: grid;");
+    expect(source).toContain(".cohort-filters .archive-toggle { display: flex; flex-flow: row nowrap; align-items: center;");
+    expect(source).toContain(".cohort-filters .archive-toggle :deep(.el-checkbox) { display: inline-flex; flex-flow: row nowrap; align-items: center;");
+    expect(source).not.toContain("<select");
+    expect(source).not.toContain('type="checkbox"');
+  });
 });
 
 describe("班级分析响应校验", () => {
