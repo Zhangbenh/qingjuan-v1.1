@@ -145,13 +145,12 @@ class KeptQuestion(StrictModel):
 
 class AutoAssemblyScopeRequest(StrictModel):
     subject: str = Field(min_length=1, max_length=64)
-    bookId: Identifier
-    unitIds: list[Identifier] = Field(default_factory=list, max_length=100)
-    lessonIds: list[Identifier] = Field(default_factory=list, max_length=100)
+    lessonIds: list[Identifier] = Field(min_length=1, max_length=100)
     excludeQuestionIds: list[Identifier] = Field(default_factory=list, max_length=999)
     exceptPaperId: Identifier | None = None
     totalCount: int | None = Field(default=None, ge=1, le=999)
     lessonCounts: list[LessonCount] | None = None
+    lockedQuestions: list[KeptQuestion] = Field(default_factory=list, max_length=999)
 
     @field_validator("subject", mode="before")
     @classmethod
@@ -161,7 +160,6 @@ class AutoAssemblyScopeRequest(StrictModel):
 
 class AutoAssemblyDrawRequest(StrictModel):
     subject: str = Field(min_length=1, max_length=64)
-    bookId: Identifier
     lessonCounts: list[LessonCount] = Field(min_length=1, max_length=100)
     excludeQuestionIds: list[Identifier] = Field(default_factory=list, max_length=999)
     lockedQuestions: list[KeptQuestion] = Field(default_factory=list, max_length=999)

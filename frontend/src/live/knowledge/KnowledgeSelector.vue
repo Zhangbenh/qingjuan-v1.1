@@ -6,6 +6,7 @@ import { useKnowledgeApi } from "./api";
 import { knowledgePath, compareKnowledgeIds } from "./ordering";
 import { canAddKnowledgeNode, canChangeKnowledgeSelection, sameKnowledgeSelection } from "./picker-model";
 import { displayKnowledgeTag, emptyKnowledgeGroups, groupsForPoints, knowledgeGroupLabels, nodeContext, orderedKnowledgeGroups, orderedKnowledgeIds, type KnowledgeGroups, type KnowledgeList, type KnowledgeNode } from "./types";
+import "./knowledge-tree.css";
 const props = withDefaults(defineProps<{ modelValue: string[]; groups?: KnowledgeGroups; legacyTags?: string[]; subject?: string; bookId?: string; disabled?: boolean; filterMode?: boolean; label?: string; compact?: boolean; selectedLabels?: { id: string; name: string }[]; loadCatalog?: () => Promise<KnowledgeList> }>(), { disabled: false, filterMode: false, label: "题目知识点" });
 const emit = defineEmits<{ 'update:modelValue': [ids: string[]]; 'groupsChange': [groups: KnowledgeGroups] }>();
 const api = useKnowledgeApi(), session = useLiveSession();
@@ -133,12 +134,4 @@ onUnmounted(() => { sequence++; controller?.abort(); });
 .knowledge-option-name { overflow-wrap: anywhere; }
 .knowledge-option small { flex-shrink: 0; }
 .knowledge-inactive { color: #9a7450; }
-:global(.knowledge-options) { max-width: min(760px, calc(100vw - 40px)); }
-:global(.knowledge-options .el-tree-node__content) { min-height: 44px; height: auto; padding-top: 0; padding-bottom: 0; line-height: 1.5; }
-:global(.knowledge-options .el-select-dropdown__item) { display: flex; align-items: center; align-self: stretch; height: auto; min-height: 44px; flex: 1; min-width: 0; padding: 0 14px 0 0; line-height: 1.5; white-space: normal; overflow-wrap: anywhere; }
-:global(.knowledge-options .el-tree-node__expand-icon) { width: 32px; height: 32px; padding: 6px; box-sizing: border-box; flex-shrink: 0; }
-:global(.knowledge-options .el-tree-node__expand-icon.is-leaf) { pointer-events: none; }
-:global(.knowledge-options .el-tree-node__content > .el-checkbox) { display: inline-flex; justify-content: center; width: 32px; height: 44px; margin-right: 4px; flex-shrink: 0; }
-:global(.knowledge-options .knowledge-directory-node > .el-tree-node__content > .el-checkbox) { display: none; }
-:global(.knowledge-options .knowledge-directory-node[aria-disabled="false"] > .el-tree-node__content > .el-select-dropdown__item) { color: var(--el-text-color-regular); font-weight: 500; cursor: pointer; }
 </style>

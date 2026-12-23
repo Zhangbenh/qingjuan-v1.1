@@ -4009,7 +4009,7 @@
       "post": {
         "operationId": "A89",
         "summary": "统计自动组卷范围并给出默认分配",
-        "description": "只读，不写试卷、题目或任务。按教材、单元或课时统计可用题；同一题关联两课只计一次。给出按各课可用题数比例的默认分配，最大余额法取整，合计等于请求总数，且不超过该课可用题数。题量不足时明确返回最多可抽数量。教师可提交各课题数进行核对。",
+        "description": "只读，不写试卷、题目或任务。按已选课时统计可用题；课时须属于本学科教材中的有效路径，可跨册。同一题关联两课只计一次。默认分配先给每个有可用题的课时至少1道，再按可用题数比例分配剩余题量，合计等于请求总数且不超过该课时可用题数。总数少于有题课时数时，把1道分给可用题最多的课时。题量不足时明确返回最多可抽数量。教师可提交各课时题数进行核对。锁定题目所占课时的分配不得低于锁定题数。",
         "tags": [
           "试卷"
         ],
@@ -4111,7 +4111,7 @@
       "post": {
         "operationId": "A90",
         "summary": "按课时随机抽取可用题",
-        "description": "只读，不写试卷。只使用同学科可用题，排除本卷已有来源题。可锁定部分题目后重抽其余题目，或更换其中一题。没有可替换题目或题量不足时明确说明，不静默少给。最近用过只作为标记返回，不排除这些题。",
+        "description": "只读，不写试卷。只使用同学科可用题，排除本卷已有来源题。可锁定部分题目后重抽其余题目，或更换其中一题。没有可替换题目或题量不足时明确说明，不静默少给。最近用过只作为标记返回，不排除这些题。返回完整题干、选项、参考答案和解析，供预览。",
         "tags": [
           "试卷"
         ],
@@ -23829,26 +23829,14 @@
             "minLength": 1,
             "maxLength": 64
           },
-          "bookId": {
-            "$ref": "#/components/schemas/UUID"
-          },
-          "unitIds": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/UUID"
-            },
-            "uniqueItems": true,
-            "maxItems": 100,
-            "default": []
-          },
           "lessonIds": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/UUID"
             },
             "uniqueItems": true,
-            "maxItems": 100,
-            "default": []
+            "minItems": 1,
+            "maxItems": 100
           },
           "excludeQuestionIds": {
             "type": "array",
@@ -23894,11 +23882,19 @@
                 "type": "null"
               }
             ]
+          },
+          "lockedQuestions": {
+            "type": "array",
+            "maxItems": 999,
+            "items": {
+              "$ref": "#/components/schemas/KeptQuestion"
+            },
+            "default": []
           }
         },
         "required": [
           "subject",
-          "bookId"
+          "lessonIds"
         ]
       },
       "AutoAssemblyLesson": {
@@ -23917,6 +23913,12 @@
           "unitName": {
             "type": "string"
           },
+          "bookId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "bookName": {
+            "type": "string"
+          },
           "usableCount": {
             "type": "integer",
             "minimum": 0
@@ -23927,6 +23929,8 @@
           "lessonName",
           "unitId",
           "unitName",
+          "bookId",
+          "bookName",
           "usableCount"
         ]
       },
@@ -23977,9 +23981,6 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64
-          },
-          "bookId": {
-            "$ref": "#/components/schemas/UUID"
           },
           "lessonCounts": {
             "type": "array",
@@ -24047,7 +24048,6 @@
         },
         "required": [
           "subject",
-          "bookId",
           "lessonCounts"
         ]
       },
@@ -24106,6 +24106,41 @@
                 "type": "null"
               }
             ]
+          },
+          "stem": {
+            "$ref": "#/components/schemas/ContentBlocks"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Option"
+            }
+          },
+          "blankCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 999
+          },
+          "referenceAnswer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "rubric": {
+            "type": "string",
+            "maxLength": 10000
+          },
+          "explanation": {
+            "type": "string",
+            "maxLength": 10000
           }
         },
         "required": [
@@ -24117,6 +24152,12 @@
           "questionType",
           "stemPreview",
           "face",
+          "stem",
+          "options",
+          "blankCount",
+          "referenceAnswer",
+          "rubric",
+          "explanation",
           "defaultScore",
           "recentlyUsed"
         ]

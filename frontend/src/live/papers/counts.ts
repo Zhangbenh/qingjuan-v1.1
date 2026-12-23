@@ -1,3 +1,5 @@
+import { compareKnowledgeIds } from "../knowledge/ordering";
+import type { KnowledgeNode } from "../knowledge/types";
 import type { DraftPaperItem } from "./types";
 
 export interface CountRow { id: string; name: string; count: number }
@@ -5,8 +7,10 @@ export interface CountRow { id: string; name: string; count: number }
 export function paperKnowledgeCounts(items: DraftPaperItem[]) {
   const units = new Map<string, CountRow>();
   const lessons = new Map<string, CountRow>();
+  const nodes = new Map<string, KnowledgeNode>();
   for (const item of items) {
     const groups = item.question.content.knowledgeGroups;
+    for (const node of [...(groups?.books ?? []), ...(groups?.units ?? []), ...(groups?.lessons ?? [])]) nodes.set(node.id, node);
     const seenUnits = new Set<string>();
     const seenLessons = new Set<string>();
     for (const unit of groups?.units ?? []) {
@@ -24,10 +28,11 @@ export function paperKnowledgeCounts(items: DraftPaperItem[]) {
       lessons.set(lesson.id, row);
     }
   }
+  const ordered = (rows: CountRow[]) => [...rows].sort((a, b) => compareKnowledgeIds(a.id, b.id, nodes));
   return {
     totalQuestions: items.length,
-    units: [...units.values()],
-    lessons: [...lessons.values()],
+    units: ordered([...units.values()]),
+    lessons: ordered([...lessons.values()]),
   };
 }
 

@@ -4762,13 +4762,12 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
 | `subject` | string | 是 | 最短 `1`；最长 `64` |
-| `bookId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
-| `unitIds` | 数组＜[UUID](api-models.md#uuid)＞ | 否 | 默认 `[]`；最多项 `100`；项目不可重复 |
-| `lessonIds` | 数组＜[UUID](api-models.md#uuid)＞ | 否 | 默认 `[]`；最多项 `100`；项目不可重复 |
+| `lessonIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `100`；项目不可重复 |
 | `excludeQuestionIds` | 数组＜[UUID](api-models.md#uuid)＞ | 否 | 默认 `[]`；最多项 `999`；项目不可重复 |
 | `exceptPaperId` | [UUID](api-models.md#uuid) 或 null | 否 | 见引用模型及业务规则 |
 | `totalCount` | integer 或 null | 否 | 见引用模型及业务规则 |
 | `lessonCounts` | 数组＜[LessonCount](api-models.md#lessoncount)＞ 或 null | 否 | 见引用模型及业务规则 |
+| `lockedQuestions` | 数组＜[KeptQuestion](api-models.md#keptquestion)＞ | 否 | 默认 `[]`；最多项 `999` |
 
 未知字段：拒绝。
 
@@ -4780,6 +4779,8 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | `lessonName` | string | 是 | 见引用模型及业务规则 |
 | `unitId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
 | `unitName` | string | 是 | 见引用模型及业务规则 |
+| `bookId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `bookName` | string | 是 | 见引用模型及业务规则 |
 | `usableCount` | integer | 是 | 最小 `0` |
 
 未知字段：拒绝。
@@ -4800,7 +4801,6 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
 | `subject` | string | 是 | 最短 `1`；最长 `64` |
-| `bookId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
 | `lessonCounts` | 数组＜[LessonCount](api-models.md#lessoncount)＞ | 是 | 最少项 `1`；最多项 `100` |
 | `excludeQuestionIds` | 数组＜[UUID](api-models.md#uuid)＞ | 否 | 默认 `[]`；最多项 `999`；项目不可重复 |
 | `lockedQuestions` | 数组＜[KeptQuestion](api-models.md#keptquestion)＞ | 否 | 默认 `[]`；最多项 `999` |
@@ -4825,6 +4825,12 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | `face` | [QuestionFace](api-models.md#questionface) | 是 | 见引用模型及业务规则 |
 | `defaultScore` | [PositiveScore](api-models.md#positivescore) 或 null | 是 | 见引用模型及业务规则 |
 | `recentlyUsed` | [RecentlyUsedPaper](api-models.md#recentlyusedpaper) 或 null | 是 | 见引用模型及业务规则 |
+| `stem` | [ContentBlocks](api-models.md#contentblocks) | 是 | 见引用模型及业务规则 |
+| `options` | 数组＜[Option](api-models.md#option)＞ | 是 | 见引用模型及业务规则 |
+| `blankCount` | integer | 是 | 最小 `0`；最大 `999` |
+| `referenceAnswer` | string 或 数组＜string＞ | 是 | 见引用模型及业务规则 |
+| `rubric` | string | 是 | 最长 `10000` |
+| `explanation` | string | 是 | 最长 `10000` |
 
 未知字段：拒绝。
 

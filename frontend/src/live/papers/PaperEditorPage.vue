@@ -219,7 +219,7 @@ function paperMenu(command: "reload" | "copy" | "archive" | "delete") {
     <div v-if="loading && !showDraft" role="status" class="paper-alert muted">正在读取试卷…</div>
 
     <ol v-if="showDraft && !starting" class="paper-steps" aria-label="组卷步骤">
-      <li v-for="(step, index) in steps" :key="step.key" :class="{ current: step.current, done: step.done }">{{ step.label }}<span v-if="index < steps.length - 1" aria-hidden="true"> → </span></li>
+      <li v-for="(step, index) in steps" :key="step.key" :class="{ current: step.current, done: step.done }" :aria-current="step.current ? 'step' : undefined"><span class="step-index">{{ index + 1 }}</span>{{ step.label }}<span v-if="index < steps.length - 1" aria-hidden="true"> → </span></li>
     </ol>
 
     <template v-if="showDraft && !starting">
@@ -390,8 +390,12 @@ function paperMenu(command: "reload" | "copy" | "archive" | "delete") {
 .save-status { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .save-status.unsaved { color: #7a4b00; font-size: 14px; font-weight: 800; background: #ffe8a3; border: 1px solid #d4a017; border-radius: 6px; padding: 5px 10px; }
 .paper-steps { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0 0; padding: 8px 12px; list-style: none; border: 1px solid #dce7e8; border-radius: 8px; background: #fff; color: #536b70; font-size: 13px; }
-.paper-steps li.current { color: #0f766e; font-weight: 750; }
-.paper-steps li.done { color: #176347; }
+.paper-steps li { display: inline-flex; align-items: center; gap: 6px; padding: 2px 6px; border-radius: 999px; }
+.paper-steps li.current { background: #0f766e; color: #fff; font-weight: 750; }
+.paper-steps li.done { background: #e7f4ef; color: #176347; }
+.paper-steps .step-index { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: #dce7e8; color: #31555c; font-size: 12px; }
+.paper-steps li.current .step-index { background: #fff; color: #0f766e; }
+.paper-steps li.done .step-index { background: #176347; color: #fff; }
 .paper-counts { padding: 8px 12px; border-bottom: 1px solid #e9eeef; background: #f7fbfa; }
 .counts-toggle { border: 0; background: transparent; color: #0f766e; font: inherit; font-size: 13px; cursor: pointer; padding: 0; }
 .paper-counts p, .paper-counts ul { margin: 6px 0 0; color: #536b70; font-size: 12px; }

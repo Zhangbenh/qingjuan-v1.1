@@ -2767,7 +2767,7 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 
 **统计自动组卷范围并给出默认分配**　`POST /api/v1/teacher/papers/auto-assembly/scope`
 
-只读，不写试卷、题目或任务。按教材、单元或课时统计可用题；同一题关联两课只计一次。给出按各课可用题数比例的默认分配，最大余额法取整，合计等于请求总数，且不超过该课可用题数。题量不足时明确返回最多可抽数量。教师可提交各课题数进行核对。
+只读，不写试卷、题目或任务。按已选课时统计可用题；课时须属于本学科教材中的有效路径，可跨册。同一题关联两课只计一次。默认分配先给每个有可用题的课时至少1道，再按可用题数比例分配剩余题量，合计等于请求总数且不超过该课时可用题数。总数少于有题课时数时，把1道分给可用题最多的课时。题量不足时明确返回最多可抽数量。教师可提交各课时题数进行核对。锁定题目所占课时的分配不得低于锁定题数。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -2780,13 +2780,12 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
 | `subject` | string | 是 | 最短 `1`；最长 `64` |
-| `bookId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
-| `unitIds` | 数组＜[UUID](api-models.md#uuid)＞ | 否 | 默认 `[]`；最多项 `100`；项目不可重复 |
-| `lessonIds` | 数组＜[UUID](api-models.md#uuid)＞ | 否 | 默认 `[]`；最多项 `100`；项目不可重复 |
+| `lessonIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `100`；项目不可重复 |
 | `excludeQuestionIds` | 数组＜[UUID](api-models.md#uuid)＞ | 否 | 默认 `[]`；最多项 `999`；项目不可重复 |
 | `exceptPaperId` | [UUID](api-models.md#uuid) 或 null | 否 | 见引用模型及业务规则 |
 | `totalCount` | integer 或 null | 否 | 见引用模型及业务规则 |
 | `lessonCounts` | 数组＜[LessonCount](api-models.md#lessoncount)＞ 或 null | 否 | 见引用模型及业务规则 |
+| `lockedQuestions` | 数组＜[KeptQuestion](api-models.md#keptquestion)＞ | 否 | 默认 `[]`；最多项 `999` |
 
 成功返回：
 
@@ -2802,7 +2801,7 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 
 **按课时随机抽取可用题**　`POST /api/v1/teacher/papers/auto-assembly/draw`
 
-只读，不写试卷。只使用同学科可用题，排除本卷已有来源题。可锁定部分题目后重抽其余题目，或更换其中一题。没有可替换题目或题量不足时明确说明，不静默少给。最近用过只作为标记返回，不排除这些题。
+只读，不写试卷。只使用同学科可用题，排除本卷已有来源题。可锁定部分题目后重抽其余题目，或更换其中一题。没有可替换题目或题量不足时明确说明，不静默少给。最近用过只作为标记返回，不排除这些题。返回完整题干、选项、参考答案和解析，供预览。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -2815,7 +2814,6 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
 | `subject` | string | 是 | 最短 `1`；最长 `64` |
-| `bookId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
 | `lessonCounts` | 数组＜[LessonCount](api-models.md#lessoncount)＞ | 是 | 最少项 `1`；最多项 `100` |
 | `excludeQuestionIds` | 数组＜[UUID](api-models.md#uuid)＞ | 否 | 默认 `[]`；最多项 `999`；项目不可重复 |
 | `lockedQuestions` | 数组＜[KeptQuestion](api-models.md#keptquestion)＞ | 否 | 默认 `[]`；最多项 `999` |

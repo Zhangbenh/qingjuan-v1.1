@@ -28,7 +28,8 @@ async function sources(page: Page, subject: string, types = ["single", "multiple
   return result;
 }
 async function pickerSources(page: Page, subject: string) {
-  const firstPoint = await pointFor(page, subject, `组卷首支${suffix}`);
+  const tag = randomBytes(3).toString("hex");
+  const firstPoint = await pointFor(page, subject, `组卷首支${suffix}${tag}`);
   const directory = await page.request.get("/api/v1/teacher/knowledge-nodes");
   expect(directory.status()).toBe(200);
   const { items } = await directory.json() as { items: KnowledgeNode[] };
@@ -41,13 +42,13 @@ async function pickerSources(page: Page, subject: string) {
     expect(response.status(), await response.text()).toBe(201);
     return response.json();
   }
-  const secondLesson = await node({ nodeType: "lesson", parentId: unit.id, name: `组卷第二课${suffix}`, sortOrder: 2 });
+  const secondLesson = await node({ nodeType: "lesson", parentId: unit.id, name: `组卷第二课${suffix}${tag}`, sortOrder: 2 });
   const secondPoint = await node({
-    nodeType: "point", parentId: secondLesson.id, name: `组卷次支${suffix}`,
+    nodeType: "point", parentId: secondLesson.id, name: `组卷次支${suffix}${tag}`,
     contentScope: "project_extension", description: "独立临时数据库里的组卷验收。",
   });
   async function question(label: string, point: KnowledgeNode, status: "active" | "draft" = "active") {
-    const stem = `选题清单${label}${suffix}`;
+    const stem = `选题清单${label}${suffix}${tag}`;
     const response = await page.request.post("/api/v1/teacher/questions", {
       headers: authentication,
       data: {
@@ -733,6 +734,104 @@ test("guard新建保存后注销失败保正式ID，坏映射不重复新建且�
   const subject = "化学"; await sources(page, subject, ["essay"]); await start(page, `映射损坏-${suffix}`, subject); await addAll(page, 1);
   await page.route((url) => isList(url), async (route) => { if (route.request().method() !== "POST") return route.continue(); const response = await route.fetch(); const body = await response.json(); await route.fulfill({ response, json: { ...body, itemIdMap: [] } }); });
   await page.getByRole("button", { name: "保存整卷", exact: true }).click(); await expect(page.getByText(/整卷保存结果尚未确认/)).toBeVisible(); await expect(page.getByRole("heading", { name: `映射损坏-${suffix}`, exact: true })).toBeVisible(); await expect(page.getByRole("button", { name: "修改试卷信息", exact: true })).toBeDisabled(); await expect(page.getByRole("button", { name: "保存整卷", exact: true })).toBeDisabled(); expect(posts).toBe(2); await page.getByRole("button", { name: "读取最新试卷", exact: true }).click(); await confirm(page, "读取最新试卷"); await expect(page).toHaveURL(/\/papers\/[0-9a-f-]+\/edit/); await expect(page.getByRole("button", { name: "保存整卷", exact: true })).toBeEnabled(); expect(posts).toBe(2);
+});
+
+async function startAuto(page: Page, title: string, subject: string) {
+  await page.goto("/live/teacher/papers/new?subject=不应预填");
+  const dialog = page.getByRole("dialog", { name: "新建试卷", exact: true });
+  await paperField(dialog, "试卷名称").fill(title);
+  await chooseSubject(paperField(dialog, "试卷学科"), subject);
+  await dialog.getByRole("button", { name: "自动组卷", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("dialog", { name: "自动组卷", exact: true })).toBeVisible();
+}
+async function tickScopeNode(page: Page, name: string, checked = true) {
+  const drawer = page.getByRole("dialog", { name: "自动组卷", exact: true });
+  const selector = drawer.getByRole("combobox", { name: "出题范围", exact: true });
+  await drawer.locator(".assembly-scope-picker .el-select").click();
+  await selector.fill(name);
+  const row = page.locator(".knowledge-options:visible .el-tree-node__content").filter({ hasText: name }).first();
+  const checkbox = row.getByRole("checkbox");
+  if (await checkbox.isChecked() !== checked) await row.locator(".el-checkbox").click();
+  await expect(checkbox).toBeChecked({ checked });
+  await selector.press("Escape");
+  if (await selector.getAttribute("aria-expanded") === "true") await selector.press("Escape");
+}
+
+test("自动组卷勾选范围、锁定后返回再抽、更换并加入保存", async ({ page }) => {
+  test.setTimeout(180_000);
+  await login(page);
+  const fixture = await pickerSources(page, "科学");
+  const authentication = await headers(page);
+  for (const [index, point] of [fixture.first.point, fixture.first.point, fixture.second.point].entries()) {
+    const created = await page.request.post("/api/v1/teacher/questions", {
+      headers: authentication,
+      data: {
+        status: "active", defaultScore: 2,
+        content: {
+          questionType: "single", subject: "科学",
+          stem: [{ type: "text", text: `自动组卷题${index}${suffix}` }],
+          options: ["A", "B"].map((id) => ({ id, content: [{ type: "text", text: `选项${id}` }] })),
+          blankCount: 0, referenceAnswer: "A", rubric: "按选项给分",
+          knowledgePointIds: [point.id],
+        },
+      },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+  }
+  await startAuto(page, `自动组卷-${suffix}`, "科学");
+  const drawer = page.getByRole("dialog", { name: "自动组卷", exact: true });
+  await tickScopeNode(page, fixture.unit.name, true);
+  await tickScopeNode(page, fixture.second.lesson.name, false);
+  await expect(drawer.getByText(/已选/)).toBeVisible();
+  await drawer.getByLabel("自动组卷题目数量").fill("2");
+  await drawer.getByLabel("自动组卷题目数量").blur();
+  await expect(drawer.getByRole("button", { name: "开始抽题", exact: true })).toBeEnabled({ timeout: 15_000 });
+  await drawer.getByRole("button", { name: "开始抽题", exact: true }).click();
+  await expect(drawer.getByRole("button", { name: "加入试卷", exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(drawer.getByText("参考答案").first()).toBeVisible();
+  await expect(drawer.getByText("正确答案").first()).toBeVisible();
+  const lock = drawer.getByRole("button", { name: /^锁定/ }).first();
+  const lockedLabel = await lock.getAttribute("aria-label");
+  await lock.click();
+  await drawer.getByRole("button", { name: "返回设置", exact: true }).click();
+  await expect(drawer.getByRole("button", { name: "开始抽题", exact: true })).toBeEnabled({ timeout: 15_000 });
+  await drawer.getByRole("button", { name: "开始抽题", exact: true }).click();
+  await expect(drawer.getByText("已锁定")).toBeVisible();
+  await expect(drawer.getByRole("button", { name: lockedLabel!.replace("锁定", "取消锁定"), exact: true })).toBeVisible();
+  const swap = drawer.getByRole("button", { name: /^更换/ }).first();
+  if (await swap.isEnabled()) await swap.click();
+  await drawer.getByRole("button", { name: "加入试卷", exact: true }).click();
+  await expect(drawer).toBeHidden();
+  await expect(page.locator(".paper-queue-row")).toHaveCount(2);
+  await save(page);
+});
+
+test("自动组卷在范围统计未完成时不能抽题，完成后使用当前范围", async ({ page }) => {
+  test.setTimeout(180_000);
+  await login(page);
+  const fixture = await pickerSources(page, "科学");
+  await startAuto(page, `自动组卷延迟-${suffix}`, "科学");
+  const drawer = page.getByRole("dialog", { name: "自动组卷", exact: true });
+  await page.route("**/api/v1/teacher/papers/auto-assembly/scope", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    await route.continue();
+  });
+  await tickScopeNode(page, fixture.first.lesson.name, true);
+  await expect(drawer.getByRole("button", { name: "正在统计可用题目…", exact: true })).toBeDisabled();
+  await tickScopeNode(page, fixture.second.lesson.name, true);
+  await expect(drawer.getByText(/已选/)).toBeVisible({ timeout: 15_000 });
+  await expect(drawer.getByRole("button", { name: "开始抽题", exact: true })).toBeEnabled({ timeout: 15_000 });
+  await expect(drawer.getByText(/可用 [1-9]\d* 道题/)).toBeVisible();
+  await expect(drawer.locator(".lesson-count-row").filter({ hasText: fixture.first.lesson.name })).toBeVisible();
+  await expect(drawer.locator(".lesson-count-row").filter({ hasText: fixture.second.lesson.name })).toBeVisible();
+  await drawer.getByLabel("自动组卷题目数量").fill("2");
+  await drawer.getByLabel("自动组卷题目数量").blur();
+  await expect(drawer.getByRole("button", { name: "开始抽题", exact: true })).toBeEnabled({ timeout: 15_000 });
+  await drawer.getByRole("button", { name: "开始抽题", exact: true }).click();
+  await expect(drawer.getByRole("button", { name: "加入试卷", exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(drawer.locator(".preview-row").filter({ hasText: fixture.first.lesson.name }).first()).toBeVisible();
+  await expect(drawer.locator(".preview-row").filter({ hasText: fixture.second.lesson.name }).first()).toBeVisible();
 });
 
 test("真实试卷按创建者隔离，学生不显示教师试卷入口", async ({ page, browser }) => {

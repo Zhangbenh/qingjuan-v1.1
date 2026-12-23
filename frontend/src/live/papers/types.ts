@@ -1,4 +1,4 @@
-import type { DraftQuestion, QuestionContent, QuestionInputContent } from "../questions/types";
+import type { ContentBlock, DraftQuestion, QuestionContent, QuestionInputContent, QuestionFace, QuestionOption } from "../questions/types";
 export type PaperStatus = "draft" | "locked" | "archived";
 export type PaperAction = "read" | "edit" | "copy" | "archive" | "delete";
 export const paperStatusLabels: Record<PaperStatus, string> = { draft: "草稿", locked: "已锁定", archived: "已归档" };
@@ -21,19 +21,22 @@ export interface PaperSaveResult { paper: PaperDetail; itemIdMap: { clientItemKe
 export interface LessonCount { lessonId: string; count: number }
 export interface KeptQuestion { questionId: string; lessonId: string }
 export interface AutoAssemblyScopeBody {
-  subject: string; bookId: string; unitIds?: string[]; lessonIds?: string[];
+  subject: string; lessonIds: string[];
   excludeQuestionIds?: string[]; exceptPaperId?: string | null; totalCount?: number | null; lessonCounts?: LessonCount[] | null;
+  lockedQuestions?: KeptQuestion[];
 }
-export interface AutoAssemblyLesson { lessonId: string; lessonName: string; unitId: string; unitName: string; usableCount: number }
+export interface AutoAssemblyLesson { lessonId: string; lessonName: string; unitId: string; unitName: string; bookId: string; bookName: string; usableCount: number }
 export interface AutoAssemblyScope { usableCount: number; maxCount: number; lessons: AutoAssemblyLesson[]; allocation: LessonCount[] | null }
 export interface AutoAssemblyDrawBody {
-  subject: string; bookId: string; lessonCounts: LessonCount[]; excludeQuestionIds?: string[];
+  subject: string; lessonCounts: LessonCount[]; excludeQuestionIds?: string[];
   lockedQuestions?: KeptQuestion[]; keepQuestions?: KeptQuestion[];
   replaceQuestionId?: string | null; replaceLessonId?: string | null; exceptPaperId?: string | null;
 }
 export interface AutoAssemblyDrawItem {
   questionId: string; lessonId: string; lessonName: string; unitId: string; unitName: string;
   questionType: string | null; stemPreview: string; defaultScore: number | null;
+  face: QuestionFace; stem: ContentBlock[]; options: QuestionOption[]; blankCount: number;
+  referenceAnswer: string | string[]; rubric: string; explanation: string;
   recentlyUsed?: { paperId: string; paperTitle: string } | null;
 }
 export interface AutoAssemblyDraw { items: AutoAssemblyDrawItem[]; total: number }

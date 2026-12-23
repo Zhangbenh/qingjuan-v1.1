@@ -8,7 +8,7 @@ from collections import defaultdict
 from uuid import UUID
 
 from ...errors import ApiError
-from ..questions.content import compact_face
+from ..questions.content import _api_blocks, compact_face
 from .recent import recently_used_map, require_own_paper
 
 MAX_SCOPE_NODES = 100
@@ -23,32 +23,76 @@ def field_error(field, code, message):
     )
 
 
-def allocate_counts(weights, total, caps):
-    """Largest-remainder allocation that never exceeds each lesson cap."""
+def _largest_remainder(weights, total, caps, floors):
+    keys = list(weights)
+    result = {key: min(caps.get(key, 0), max(0, floors.get(key, 0))) for key in keys}
+    remaining = total - sum(result.values())
+    if remaining <= 0:
+        return result
+    usable = [key for key in keys if caps.get(key, 0) > result[key] and weights.get(key, 0) > 0]
+    weight_sum = sum(weights[key] for key in usable)
+    if not usable or weight_sum <= 0:
+        return result
+    raw = {key: remaining * weights[key] / weight_sum for key in usable}
+    for key in usable:
+        extra = min(caps[key] - result[key], math.floor(raw[key]))
+        result[key] += extra
+    leftover = total - sum(result.values())
+    order = sorted(usable, key=lambda key: (-(raw[key] - math.floor(raw[key])), str(key)))
+    progressed = True
+    while leftover > 0 and progressed:
+        progressed = False
+        for key in order:
+            if leftover <= 0:
+                break
+            if result[key] < caps[key]:
+                result[key] += 1
+                leftover -= 1
+                progressed = True
+    return result
+
+
+def allocate_counts(weights, total, caps, floors=None):
+    """Give every usable lesson one question first, then split the rest by usable counts."""
     keys = list(weights)
     result = {key: 0 for key in keys}
     if total <= 0:
         return result
-    usable = [key for key in keys if caps.get(key, 0) > 0 and weights.get(key, 0) > 0]
-    weight_sum = sum(weights[key] for key in usable)
-    if not usable or weight_sum <= 0:
+    reserved = {
+        key: min(caps.get(key, 0), max(0, (floors or {}).get(key, 0)))
+        for key in keys
+    }
+    usable = [key for key in keys if caps.get(key, 0) > 0]
+    if not usable:
         return result
-    raw = {key: total * weights[key] / weight_sum for key in usable}
-    for key in usable:
-        result[key] = min(caps[key], math.floor(raw[key]))
-    remaining = total - sum(result.values())
-    order = sorted(usable, key=lambda key: (-(raw[key] - math.floor(raw[key])), str(key)))
-    progressed = True
-    while remaining > 0 and progressed:
-        progressed = False
-        for key in order:
-            if remaining <= 0:
-                break
-            if result[key] < caps[key]:
-                result[key] += 1
-                remaining -= 1
-                progressed = True
-    return result
+    locked_total = sum(reserved.values())
+    if locked_total >= total:
+        leftover = total
+        for key in sorted(usable, key=lambda item: (-reserved[item], -caps[item], str(item))):
+            take = min(reserved[key], leftover)
+            result[key] = take
+            leftover -= take
+        return result
+    if total < len(usable):
+        chosen = set(sorted(usable, key=lambda key: (-caps[key], str(key)))[:total])
+        for key in usable:
+            result[key] = 1 if key in chosen else 0
+        for key, floor in reserved.items():
+            if floor > result.get(key, 0):
+                result[key] = min(caps[key], floor)
+        overflow = sum(result.values()) - total
+        if overflow > 0:
+            donors = sorted(
+                [key for key in keys if result[key] > reserved.get(key, 0)],
+                key=lambda key: (caps[key], str(key)),
+            )
+            for key in donors:
+                while overflow > 0 and result[key] > reserved.get(key, 0):
+                    result[key] -= 1
+                    overflow -= 1
+        return result
+    floors_now = {key: max(1, reserved[key]) if key in usable else 0 for key in keys}
+    return _largest_remainder(weights, total, caps, floors_now)
 
 
 def _max_flow_assign(pools, counts):
@@ -135,18 +179,34 @@ def assign_questions(pools, counts, rng):
     return [(question_for_slot[index], slots[index]) for index in range(len(slots))]
 
 
-def repair_allocation(pools, allocation, caps, total):
+def repair_allocation(pools, allocation, caps, total, floors=None):
     current = dict(allocation)
-    if feasible_counts(pools, current) and sum(current.values()) == total:
-        return current
+    floors = {key: max(0, (floors or {}).get(key, 0)) for key in caps}
     keys = list(caps)
-    # Drop infeasible extras, then fill remaining slots on lessons that still fit.
-    while sum(current.values()) > 0 and not feasible_counts(pools, current):
-        donors = [key for key in keys if current.get(key, 0) > 0]
+    if not (feasible_counts(pools, current) and sum(current.values()) == total):
+        current = _repair_infeasible(pools, current, caps, total, floors, keys)
+    return _restore_floors(pools, current, caps, total, floors, keys)
+
+
+def _repair_infeasible(pools, current, caps, total, floors, keys):
+    current = dict(current)
+
+    def drop_one(prefer_above_floor):
+        donors = [
+            key
+            for key in keys
+            if current.get(key, 0) > (floors.get(key, 0) if prefer_above_floor else 0)
+        ]
         if not donors:
-            break
+            return False
         donor = max(donors, key=lambda key: (current[key], str(key)))
         current[donor] -= 1
+        return True
+
+    # Drop extras above the reserved minimum first, then drop a minimum only if needed.
+    while sum(current.values()) > 0 and not feasible_counts(pools, current):
+        if not drop_one(True) and not drop_one(False):
+            break
     remaining = total - sum(current.values())
     order = sorted(keys, key=lambda key: (-caps.get(key, 0), str(key)))
     progressed = True
@@ -166,6 +226,37 @@ def repair_allocation(pools, allocation, caps, total):
     return current
 
 
+def _restore_floors(pools, allocation, caps, total, floors, keys):
+    current = dict(allocation)
+    eligible = [key for key in keys if caps.get(key, 0) > 0]
+    prefer_one = total >= len(eligible)
+    wanted = [
+        key
+        for key in keys
+        if caps.get(key, 0) > 0
+        and current.get(key, 0) < max(floors.get(key, 0), 1 if prefer_one else 0)
+    ]
+    for key in sorted(wanted, key=lambda item: (-caps.get(item, 0), str(item))):
+        need = max(floors.get(key, 0), 1 if prefer_one else 0)
+        while current.get(key, 0) < need:
+            donors = [
+                other
+                for other in keys
+                if other != key and current.get(other, 0) > max(floors.get(other, 0), 1 if prefer_one and caps.get(other, 0) > 0 else 0)
+            ]
+            if not donors:
+                break
+            donor = max(donors, key=lambda item: (current[item], str(item)))
+            trial = dict(current)
+            trial[donor] -= 1
+            trial[key] = trial.get(key, 0) + 1
+            if sum(trial.values()) == total and feasible_counts(pools, trial):
+                current = trial
+            else:
+                break
+    return current
+
+
 def unique_ids(values, field, limit):
     result = []
     seen = set()
@@ -180,55 +271,35 @@ def unique_ids(values, field, limit):
     return result
 
 
-def load_book(conn, book_id, subject):
-    book = conn.execute(
-        """SELECT id, subject, status FROM public.knowledge_nodes
-           WHERE id=%s AND node_type='book'""",
-        (book_id,),
-    ).fetchone()
-    if book is None or book["subject"] != subject:
-        raise ApiError("RESOURCE_NOT_FOUND")
-    return book
-
-
-def resolve_lessons(conn, book_id, unit_ids, lesson_ids):
-    units = unique_ids(unit_ids, "unitIds", MAX_SCOPE_NODES)
+def resolve_lessons(conn, subject, lesson_ids):
     lessons = unique_ids(lesson_ids, "lessonIds", MAX_SCOPE_NODES)
-    if not units and not lessons:
-        field_error("lessonIds", "required", "请选择至少一个单元或课时。")
-    selected = {}
-    if units:
-        rows = conn.execute(
-            """SELECT lesson.id, lesson.name, unit.id AS unit_id, unit.name AS unit_name
-               FROM public.knowledge_nodes lesson
-               JOIN public.knowledge_nodes unit ON unit.id=lesson.parent_id
-               WHERE lesson.node_type='lesson' AND unit.node_type='unit'
-                 AND unit.parent_id=%s AND unit.id=ANY(%s)
-               ORDER BY unit.sort_order, unit.id, lesson.sort_order, lesson.id""",
-            (book_id, units),
-        ).fetchall()
-        found_units = {row["unit_id"] for row in rows}
-        if found_units != set(units):
-            raise ApiError("RESOURCE_NOT_FOUND")
-        for row in rows:
-            selected[row["id"]] = row
-    if lessons:
-        rows = conn.execute(
-            """SELECT lesson.id, lesson.name, unit.id AS unit_id, unit.name AS unit_name
-               FROM public.knowledge_nodes lesson
-               JOIN public.knowledge_nodes unit ON unit.id=lesson.parent_id
-               WHERE lesson.node_type='lesson' AND unit.node_type='unit'
-                 AND unit.parent_id=%s AND lesson.id=ANY(%s)
-               ORDER BY unit.sort_order, unit.id, lesson.sort_order, lesson.id""",
-            (book_id, lessons),
-        ).fetchall()
-        if {row["id"] for row in rows} != set(lessons):
-            raise ApiError("RESOURCE_NOT_FOUND")
-        for row in rows:
-            selected[row["id"]] = row
-    if not selected:
-        field_error("lessonIds", "empty", "所选范围里没有课时。")
-    return list(selected.values())
+    if not lessons:
+        field_error("lessonIds", "required", "请选择至少一个课时。")
+    rows = conn.execute(
+        """SELECT lesson.id, lesson.name, lesson.status AS lesson_status,
+                  unit.id AS unit_id, unit.name AS unit_name, unit.status AS unit_status,
+                  book.id AS book_id, book.name AS book_name, book.subject, book.status AS book_status
+           FROM public.knowledge_nodes lesson
+           JOIN public.knowledge_nodes unit ON unit.id=lesson.parent_id
+           JOIN public.knowledge_nodes book ON book.id=unit.parent_id
+           WHERE lesson.node_type='lesson' AND unit.node_type='unit' AND book.node_type='book'
+             AND lesson.id=ANY(%s)
+           ORDER BY book.sort_order, book.id, unit.sort_order, unit.id, lesson.sort_order, lesson.id""",
+        (lessons,),
+    ).fetchall()
+    found = {row["id"]: row for row in rows}
+    if set(found) != set(lessons):
+        raise ApiError("RESOURCE_NOT_FOUND")
+    for row in rows:
+        if row["subject"] != subject:
+            field_error("lessonIds", "wrong_subject", "课时不属于本试卷学科。")
+        if (
+            row["lesson_status"] != "active"
+            or row["unit_status"] != "active"
+            or row["book_status"] != "active"
+        ):
+            field_error("lessonIds", "inactive", "停用的课时不能用于自动组卷。")
+    return rows
 
 
 def lesson_question_pools(conn, subject, lesson_rows, exclude_ids):
@@ -279,8 +350,7 @@ class AssemblyService:
     def scope(self, raw, csrf, model):
         with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (conn, user, _):
             require_own_paper(conn, user["id"], model.exceptPaperId)
-            load_book(conn, model.bookId, model.subject)
-            lessons = resolve_lessons(conn, model.bookId, model.unitIds, model.lessonIds)
+            lessons = resolve_lessons(conn, model.subject, model.lessonIds)
             exclude = unique_ids(model.excludeQuestionIds, "excludeQuestionIds", MAX_EXCLUDE)
             pools, question_lessons = lesson_question_pools(conn, model.subject, lessons, exclude)
             unique_total = len(question_lessons)
@@ -290,6 +360,8 @@ class AssemblyService:
                     "lessonName": row["name"],
                     "unitId": str(row["unit_id"]),
                     "unitName": row["unit_name"],
+                    "bookId": str(row["book_id"]),
+                    "bookName": row["book_name"],
                     "usableCount": len(pools[row["id"]]),
                 }
                 for row in lessons
@@ -297,9 +369,12 @@ class AssemblyService:
             caps = {str(row["id"]): len(pools[row["id"]]) for row in lessons}
             weights = dict(caps)
             pool_by_text = {str(lesson): {str(qid) for qid in ids} for lesson, ids in pools.items()}
+            locked_floors = self._locked_floors(model.lockedQuestions, pools, caps)
             allocation = None
             if model.lessonCounts is not None:
-                allocation = self._validated_manual(model, caps, pool_by_text, unique_total)
+                allocation = self._validated_manual(
+                    model, caps, pool_by_text, unique_total, locked_floors
+                )
             elif model.totalCount is not None:
                 if model.totalCount > unique_total:
                     field_error(
@@ -307,8 +382,16 @@ class AssemblyService:
                         "too_few",
                         f"所选范围目前只有{unique_total}道可用题，最多抽取{unique_total}道。",
                     )
-                proposed = allocate_counts(weights, model.totalCount, caps)
-                allocation = repair_allocation(pool_by_text, proposed, caps, model.totalCount)
+                if sum(locked_floors.values()) > model.totalCount:
+                    field_error(
+                        "totalCount",
+                        "below_locked",
+                        "题目数量不能少于已锁定的题目数。",
+                    )
+                proposed = allocate_counts(weights, model.totalCount, caps, locked_floors)
+                allocation = repair_allocation(
+                    pool_by_text, proposed, caps, model.totalCount, locked_floors
+                )
                 if sum(allocation.values()) != model.totalCount:
                     field_error(
                         "totalCount",
@@ -327,40 +410,62 @@ class AssemblyService:
                 ],
             }
 
-    def _validated_manual(self, model, caps, pools, unique_total):
+    def _locked_floors(self, locked_questions, pools, caps):
+        floors = {lesson_id: 0 for lesson_id in caps}
+        seen = set()
+        for item in locked_questions or []:
+            question_id = item.questionId
+            lesson_id = item.lessonId
+            if question_id in seen:
+                field_error("lockedQuestions", "duplicate", "锁定的题目不能重复。")
+            seen.add(question_id)
+            key = str(lesson_id)
+            if key not in caps or question_id not in pools.get(lesson_id, ()):
+                field_error("lockedQuestions", "unavailable", "有锁定题目已不在当前出题范围。")
+            floors[key] += 1
+            if floors[key] > caps[key]:
+                field_error("lockedQuestions", "exceeds_lesson", "锁定题目超过该课时可用题数。")
+        return floors
+
+    def _validated_manual(self, model, caps, pools, unique_total, locked_floors):
         counts = {}
         for item in model.lessonCounts:
             lesson_id = str(item.lessonId)
             if lesson_id not in caps:
                 field_error("lessonCounts", "unknown_lesson", "课时不在本次选择范围内。")
             if item.count < 0:
-                field_error("lessonCounts", "negative", "每课题数不能为负数。")
+                field_error("lessonCounts", "negative", "每课时题数不能为负数。")
             if item.count > caps[lesson_id]:
                 field_error(
                     "lessonCounts",
                     "exceeds_lesson",
-                    f"该课目前只有{caps[lesson_id]}道可用题。",
+                    f"该课时目前只有{caps[lesson_id]}道可用题。",
+                )
+            if item.count < locked_floors.get(lesson_id, 0):
+                field_error(
+                    "lessonCounts",
+                    "below_locked",
+                    "该课时题数不能少于已锁定的题目数。",
                 )
             counts[lesson_id] = item.count
         if set(counts) != set(caps):
             field_error("lessonCounts", "incomplete", "请为每个已选课时填写题数。")
         total = sum(counts.values())
         if model.totalCount is not None and total != model.totalCount:
-            field_error("lessonCounts", "sum_mismatch", "各课题数之和须等于本次抽题总数。")
+            field_error("lessonCounts", "sum_mismatch", "各课时题数之和须等于本次抽题总数。")
         if total > unique_total or not feasible_counts(pools, counts):
             field_error(
                 "lessonCounts",
                 "too_few",
-                f"按当前各课题数，去掉重复题目后最多只能抽出{unique_total}道。",
+                f"按当前各课时题数，去掉重复题目后最多只能抽出{unique_total}道。",
             )
         return counts
 
     def draw(self, raw, csrf, model):
         with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (conn, user, _):
             require_own_paper(conn, user["id"], model.exceptPaperId)
-            load_book(conn, model.bookId, model.subject)
             lesson_ids = [item.lessonId for item in model.lessonCounts]
-            lessons = resolve_lessons(conn, model.bookId, [], lesson_ids)
+            lessons = resolve_lessons(conn, model.subject, lesson_ids)
             lesson_by_id = {row["id"]: row for row in lessons}
             exclude = set(unique_ids(model.excludeQuestionIds, "excludeQuestionIds", MAX_EXCLUDE))
             replace_id = model.replaceQuestionId
@@ -375,11 +480,17 @@ class AssemblyService:
                     field_error(
                         "lessonCounts",
                         "exceeds_lesson",
-                        f"该课目前只有{caps[item.lessonId]}道可用题。",
+                        f"该课时目前只有{caps[item.lessonId]}道可用题。",
                     )
                 counts[item.lessonId] = item.count
             if set(counts) != set(caps):
                 field_error("lessonCounts", "incomplete", "请为每个已选课时填写题数。")
+            locked_needed = defaultdict(int)
+            for item in model.lockedQuestions:
+                locked_needed[item.lessonId] += 1
+            for lesson_id, needed in locked_needed.items():
+                if counts.get(lesson_id, 0) < needed:
+                    field_error("lockedQuestions", "below_locked", "该课时题数不能少于已锁定的题目数。")
             requested = sum(counts.values())
             if requested < 1:
                 field_error("lessonCounts", "empty", "请至少抽取1道题。")
@@ -437,7 +548,7 @@ class AssemblyService:
                 for lesson_id, count in counts.items():
                     left = count - locked_by_lesson[lesson_id]
                     if left < 0:
-                        field_error("lockedQuestions", "exceeds_lesson", "锁定题目超过该课题数。")
+                        field_error("lockedQuestions", "exceeds_lesson", "锁定题目超过该课时题数。")
                     remaining_counts[lesson_id] = left
                 remaining_pools = {
                     lesson_id: {qid for qid in pool if qid not in used}
@@ -481,6 +592,15 @@ class AssemblyService:
                         "questionType": record["question_type"],
                         "stemPreview": stem_preview(record),
                         "face": compact_face(record),
+                        "stem": _api_blocks(record["stem"]),
+                        "options": [
+                            {"id": option["id"], "content": _api_blocks(option["content"])}
+                            for option in record["options"]
+                        ],
+                        "blankCount": record["blank_count"],
+                        "referenceAnswer": record["reference_answer"],
+                        "rubric": record["rubric"] or "",
+                        "explanation": record.get("explanation") or "",
                         "defaultScore": None
                         if record["default_score"] is None
                         else float(record["default_score"]),
