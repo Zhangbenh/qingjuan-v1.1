@@ -30,11 +30,74 @@ const viewportWidth = ref(typeof window === "undefined" ? 1440 : window.innerWid
 const drawerSize = computed(() => viewportWidth.value <= 720 ? "100%" : "600px");
 function measure() { viewportWidth.value = window.innerWidth; }
 onMounted(() => window.addEventListener("resize", measure));
-onBeforeUnmount(() => window.removeEventListener("resize", measure));
+onBeforeUnmount(() => {
+  window.removeEventListener("resize", measure);
+  unbindScrollGuard();
+});
+
+let lastTouchY = 0;
+let scrollGuardBound = false;
+function scrollableFrom(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) return null;
+  const panel = document.querySelector(".assembly-drawer-panel");
+  const popper = target.closest(".el-popper, .knowledge-options");
+  const root = popper ?? (panel?.contains(target) ? panel : null);
+  if (!root) return null;
+  let node: HTMLElement | null = target;
+  while (node && root.contains(node)) {
+    const style = window.getComputedStyle(node);
+    if (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1) return node;
+    node = node.parentElement;
+  }
+  return null;
+}
+function canScrollFurther(element: HTMLElement, deltaY: number) {
+  if (deltaY < 0) return element.scrollTop > 0;
+  return element.scrollTop + element.clientHeight < element.scrollHeight - 1;
+}
+function guardPageScroll(event: WheelEvent | TouchEvent, deltaY: number) {
+  if (!props.modelValue) return;
+  const target = event.target;
+  if (!(target instanceof Node)) return;
+  const overlay = document.querySelector(".assembly-drawer-overlay");
+  const panel = document.querySelector(".assembly-drawer-panel");
+  const inScope = !!(overlay?.contains(target)) || !!(panel?.contains(target)) || !!(target instanceof Element && target.closest(".el-popper, .knowledge-options"));
+  if (!inScope) return;
+  const scrollable = scrollableFrom(target);
+  if (scrollable && canScrollFurther(scrollable, deltaY)) return;
+  event.preventDefault();
+}
+function onWheel(event: WheelEvent) { guardPageScroll(event, event.deltaY); }
+function onTouchStart(event: TouchEvent) { lastTouchY = event.touches[0]?.clientY ?? 0; }
+function onTouchMove(event: TouchEvent) {
+  const current = event.touches[0]?.clientY ?? lastTouchY;
+  const deltaY = lastTouchY - current;
+  lastTouchY = current;
+  guardPageScroll(event, deltaY);
+}
+function bindScrollGuard() {
+  if (scrollGuardBound) return;
+  scrollGuardBound = true;
+  document.addEventListener("wheel", onWheel, { passive: false, capture: true });
+  document.addEventListener("touchstart", onTouchStart, { passive: true, capture: true });
+  document.addEventListener("touchmove", onTouchMove, { passive: false, capture: true });
+}
+function unbindScrollGuard() {
+  if (!scrollGuardBound) return;
+  scrollGuardBound = false;
+  document.removeEventListener("wheel", onWheel, true);
+  document.removeEventListener("touchstart", onTouchStart, true);
+  document.removeEventListener("touchmove", onTouchMove, true);
+}
 
 watch(() => props.modelValue, (open) => {
-  if (open) void flow.openDrawer();
-  else if (flow.open.value) flow.close();
+  if (open) {
+    void flow.openDrawer();
+    bindScrollGuard();
+  } else {
+    unbindScrollGuard();
+    if (flow.open.value) flow.close();
+  }
 }, { immediate: true });
 watch(flow.open, (open) => emit("update:modelValue", open));
 watch(() => props.excludeIds.join(), () => {
@@ -99,6 +162,7 @@ const drawDisabled = computed(() => props.disabled || flow.drawing.value || !!fl
         <el-button v-if="flow.scopeFailed.value" link type="primary" @click="flow.retryScope">重试</el-button>
       </el-alert>
       <el-alert v-if="flow.notice.value" :title="flow.notice.value" type="warning" :closable="false" role="status" />
+      <el-alert v-if="flow.clampHint.value" :title="flow.clampHint.value" type="warning" :closable="false" role="status" />
       <el-alert v-if="flow.allocationHint.value" :title="flow.allocationHint.value" type="warning" :closable="false" role="status" />
 
       <section v-if="flow.step.value === 'settings'" class="assembly-body" aria-label="自动组卷设置">
@@ -118,7 +182,7 @@ const drawDisabled = computed(() => props.disabled || flow.drawing.value || !!fl
             <el-input-number
               :model-value="flow.totalCount.value"
               aria-label="自动组卷题目数量"
-              :min="flow.lockedCount.value"
+              :min="0"
               :max="999"
               :value-on-clear="null"
               :disabled="disabled"
@@ -245,9 +309,15 @@ const drawDisabled = computed(() => props.disabled || flow.drawing.value || !!fl
   width: 100vw;
   max-width: none;
   overflow: hidden;
+  overscroll-behavior: none;
 }
 .assembly-drawer-panel.el-drawer.rtl { right: 0; }
 .assembly-drawer-panel .el-drawer__header { margin-bottom: 8px; }
-.assembly-drawer-panel .el-drawer__body { display: flex; flex-direction: column; overflow: auto; }
+.assembly-drawer-panel .el-drawer__body {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
 .assembly-drawer-panel .el-drawer__footer { border-top: 1px solid #e0e8e5; }
 </style>

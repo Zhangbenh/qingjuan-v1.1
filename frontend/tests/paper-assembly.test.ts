@@ -168,7 +168,7 @@ describe("组卷统计、步骤和自动组卷", () => {
     }))!;
     await flow.openDrawer();
     flow.setLessonIds([lesson1.id]);
-    flow.totalCount.value = 2;
+    flow.setTotalCount(2);
     await flow.refreshScope();
     await flush();
     await flow.startDraw();
@@ -248,11 +248,12 @@ describe("组卷统计、步骤和自动组卷", () => {
     const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => 5, paperId: () => "", excludeIds: () => [] }))!;
     await flow.openDrawer();
     flow.setLessonIds([lesson1.id]);
-    flow.totalCount.value = 4;
+    flow.setTotalCount(4);
     await flow.refreshScope();
     expect(flow.loading.value).toBe(false);
+    expect(flow.wantedTotal.value).toBe(4);
     expect(flow.totalCount.value).toBe(1);
-    expect(flow.notice.value).toContain("题目数量已调整为1");
+    expect(flow.clampHint.value).toContain("题目数量已调整为1");
     expect(flow.lessonCounts.value[lesson1.id]).toBe(1);
     expect(flow.countSum.value).toBe(flow.totalCount.value);
     ctx.api.assemblyDraw.mockRejectedValue(new LiveApiError(422, "VALIDATION_ERROR", "invalid", undefined, [{ field: "lessonCounts", code: "too_few", message: "所选范围目前最多可抽取1道题。" }]));
@@ -367,13 +368,14 @@ describe("组卷统计、步骤和自动组卷", () => {
     }));
     const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => 5, paperId: () => "", excludeIds: () => [] }))!;
     await flow.openDrawer();
-    flow.totalCount.value = 10;
     flow.setLessonIds([lesson1.id, lesson2.id, lesson3.id]);
     await flow.refreshScope();
+    expect(flow.wantedTotal.value).toBe(10);
     expect(flow.totalCount.value).toBe(3);
-    expect(flow.notice.value).toBe("所选范围只有3道可用题，题目数量已调整为3。");
+    expect(flow.clampHint.value).toBe("所选范围只有3道可用题，题目数量已调整为3。");
     expect(flow.countSum.value).toBe(3);
     flow.setTotalCount(9);
+    expect(flow.wantedTotal.value).toBe(9);
     expect(flow.totalCount.value).toBe(3);
     ctx.api.assemblyScope.mockImplementation(async (body: { lessonIds: string[] }) => ({
       usableCount: 0, maxCount: 0,
@@ -385,5 +387,146 @@ describe("组卷统计、步骤和自动组卷", () => {
     expect(flow.drawBlockReason.value).toBe("所选范围暂无可用题。");
     await flow.startDraw();
     expect(ctx.api.assemblyDraw).not.toHaveBeenCalled();
+  });
+
+  it("范围变大后按教师原来的题目数量恢复，提示只在仍被上限限制时显示", async () => {
+    ctx.knowledge.list.mockResolvedValue({ items: catalog, permissions: { canManage: false } });
+    const extra = [uuid(31), uuid(32), uuid(33), uuid(34), uuid(35), uuid(36), uuid(37), uuid(38), uuid(39)];
+    ctx.api.assemblyScope.mockImplementation(async (body: { lessonIds: string[]; totalCount?: number | null }) => {
+      const max = body.lessonIds.length;
+      const requested = body.totalCount ?? 0;
+      const counts = body.lessonIds.map(() => 0);
+      for (let index = 0; index < Math.min(requested, max); index++) counts[index % Math.max(counts.length, 1)] += 1;
+      return {
+        usableCount: max, maxCount: max,
+        lessons: body.lessonIds.map((lessonId) => ({ lessonId, lessonName: lessonId, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 })),
+        allocation: body.totalCount ? body.lessonIds.map((lessonId, index) => ({ lessonId, count: counts[index] ?? 0 })) : null,
+      };
+    });
+    const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => 5, paperId: () => "", excludeIds: () => [] }))!;
+    await flow.openDrawer();
+    flow.setLessonIds([lesson1.id]);
+    await flow.refreshScope();
+    expect(flow.wantedTotal.value).toBe(10);
+    expect(flow.totalCount.value).toBe(1);
+    expect(flow.clampHint.value).toBe("所选范围只有1道可用题，题目数量已调整为1。");
+    flow.setLessonIds([lesson1.id, lesson2.id]);
+    await flow.refreshScope();
+    expect(flow.totalCount.value).toBe(2);
+    flow.setLessonIds([lesson1.id, lesson2.id, lesson3.id]);
+    await flow.refreshScope();
+    expect(flow.totalCount.value).toBe(3);
+    expect(flow.countSum.value).toBe(3);
+    flow.setLessonIds([lesson1.id, lesson2.id, lesson3.id, ...extra]);
+    await flow.refreshScope();
+    expect(flow.wantedTotal.value).toBe(10);
+    expect(flow.totalCount.value).toBe(10);
+    expect(flow.clampHint.value).toBe("");
+    flow.setLessonIds([lesson1.id, lesson2.id, lesson3.id]);
+    await flow.refreshScope();
+    flow.setTotalCount(50);
+    expect(flow.wantedTotal.value).toBe(50);
+    expect(flow.totalCount.value).toBe(3);
+    await flow.refreshScope();
+    expect(flow.clampHint.value).toBe("所选范围只有3道可用题，题目数量已调整为3。");
+    flow.setTotalCount(2);
+    expect(flow.wantedTotal.value).toBe(2);
+    expect(flow.totalCount.value).toBe(2);
+    await flow.refreshScope();
+    expect(flow.clampHint.value).toBe("");
+    flow.setTotalCount(null);
+    expect(flow.wantedTotal.value).toBeNull();
+    expect(flow.totalCount.value).toBeNull();
+    flow.setLessonIds([lesson1.id, lesson2.id]);
+    await flow.refreshScope();
+    expect(flow.wantedTotal.value).toBeNull();
+    expect(flow.totalCount.value).toBeNull();
+    flow.close();
+    expect(flow.wantedTotal.value).toBeNull();
+    await flow.openDrawer();
+    flow.setTotalCount(10);
+    flow.setLessonIds([lesson1.id]);
+    await flow.refreshScope();
+    expect(flow.totalCount.value).toBe(1);
+    flow.close();
+    expect(flow.wantedTotal.value).toBe(10);
+    expect(flow.totalCount.value).toBe(10);
+    await flow.openDrawer();
+    expect(flow.totalCount.value).toBe(10);
+  });
+
+  it("有锁定题时清空或低于锁定数量会说明原因，失败重试仍保留教师题数", async () => {
+    ctx.knowledge.list.mockResolvedValue({ items: catalog, permissions: { canManage: false } });
+    ctx.api.assemblyScope.mockImplementation(async (body: { totalCount?: number | null; lessonCounts?: { lessonId: string; count: number }[] }) => ({
+      usableCount: 5, maxCount: 5,
+      lessons: [{ lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 5 }],
+      allocation: body.lessonCounts ?? (body.totalCount ? [{ lessonId: lesson1.id, count: Math.min(body.totalCount, 5) }] : null),
+    }));
+    const drawn = [drawnItem(1, lesson1, unit1, "来源题1"), drawnItem(2, lesson1, unit1, "来源题2"), drawnItem(3, lesson1, unit1, "来源题3")];
+    ctx.api.assemblyDraw.mockResolvedValue({ items: drawn, total: 3 });
+    const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => 5, paperId: () => "", excludeIds: () => [] }))!;
+    await flow.openDrawer();
+    flow.setLessonIds([lesson1.id]);
+    flow.setTotalCount(3);
+    await flow.refreshScope();
+    await flow.startDraw();
+    flow.toggleLock(uuid(1));
+    flow.toggleLock(uuid(2));
+    flow.backToSettings();
+    flow.setTotalCount(null);
+    expect(flow.totalCount.value).toBe(2);
+    expect(flow.wantedTotal.value).toBe(2);
+    expect(flow.notice.value).toBe("已锁定2道题，题目数量不能少于2。");
+    flow.setTotalCount(1);
+    expect(flow.totalCount.value).toBe(2);
+    expect(flow.notice.value).toBe("已锁定2道题，题目数量不能少于2。");
+    expect(flow.clampHint.value).toBe("");
+    flow.setTotalCount(4);
+    expect(flow.wantedTotal.value).toBe(4);
+    expect(flow.notice.value).toBe("");
+    await flow.refreshScope();
+    vi.useFakeTimers();
+    flow.setLessonCount(lesson1.id, 3);
+    expect(flow.wantedTotal.value).toBe(3);
+    ctx.api.assemblyScope.mockRejectedValue(new LiveApiError(500, "INTERNAL_ERROR", "boom"));
+    vi.runAllTimers();
+    await flush();
+    await flow.refreshScope(true);
+    expect(flow.scopeFailed.value).toBe(true);
+    ctx.api.assemblyScope.mockImplementation(async (body: { totalCount?: number | null; lessonCounts?: { lessonId: string; count: number }[] }) => ({
+      usableCount: 5, maxCount: 5,
+      lessons: [{ lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 5 }],
+      allocation: body.lessonCounts ?? (body.totalCount ? [{ lessonId: lesson1.id, count: body.totalCount }] : null),
+    }));
+    await flow.retryScope();
+    expect(flow.lessonCounts.value[lesson1.id]).toBe(3);
+    expect(flow.totalCount.value).toBe(3);
+    expect(flow.wantedTotal.value).toBe(3);
+  });
+
+  it("更换没有其他可用题时说明原因并保持原题", async () => {
+    ctx.knowledge.list.mockResolvedValue({ items: catalog, permissions: { canManage: false } });
+    ctx.api.assemblyScope.mockImplementation(async (body: { totalCount?: number | null }) => ({
+      usableCount: 1, maxCount: 1,
+      lessons: [{ lessonId: lesson2.id, lessonName: "第6课制作“月球小车”", unitId: unit1.id, unitName: "运动和力", bookId: book.id, bookName: book.name, usableCount: 1 }],
+      allocation: body.totalCount ? [{ lessonId: lesson2.id, count: 1 }] : null,
+    }));
+    const only = { ...drawnItem(6, lesson2, unit1, "月球小车"), lessonName: "第6课制作“月球小车”" };
+    ctx.api.assemblyDraw.mockResolvedValueOnce({ items: [only], total: 1 });
+    const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => 5, paperId: () => "", excludeIds: () => [] }))!;
+    await flow.openDrawer();
+    flow.setLessonIds([lesson2.id]);
+    flow.setTotalCount(1);
+    await flow.refreshScope();
+    await flow.startDraw();
+    const before = flow.drawn.value.map((item) => item.questionId);
+    ctx.api.assemblyDraw.mockRejectedValueOnce(new LiveApiError(422, "VALIDATION_ERROR", "invalid", undefined, [{ field: "replaceQuestionId", code: "no_alternative", message: "这道题暂时没有别的题目可以替换。" }]));
+    await flow.swap(flow.drawn.value[0]!);
+    expect(flow.error.value).toBe("第6课制作“月球小车”没有其他可用题了，这道题保持不变。");
+    expect(flow.drawn.value.map((item) => item.questionId)).toEqual(before);
+    ctx.api.assemblyDraw.mockResolvedValueOnce({ items: [only], total: 1 });
+    await flow.swap(flow.drawn.value[0]!);
+    expect(flow.error.value).toBe("第6课制作“月球小车”没有其他可用题了，这道题保持不变。");
+    expect(flow.drawn.value.map((item) => item.questionId)).toEqual(before);
   });
 });

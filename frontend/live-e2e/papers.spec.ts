@@ -916,6 +916,63 @@ test("自动组卷范围统计失败后可重试，且不能按旧结果抽题",
   await expect(drawer.getByRole("button", { name: "开始抽题", exact: true })).toBeEnabled({ timeout: 15_000 });
 });
 
+test("自动组卷逐课勾选时题目数量随可用题恢复，加入更多范围后回到原来的总数", async ({ page }) => {
+  test.setTimeout(180_000);
+  await login(page);
+  const first = await isolatedAssemblyScope(page, "科学", 3, 1);
+  const second = await isolatedAssemblyScope(page, "科学", 1, 10);
+  await startAuto(page, `自动组卷恢复总数-${suffix}`, "科学");
+  const drawer = page.getByRole("dialog", { name: "自动组卷", exact: true });
+  await tickScopeNode(page, first.lessons[0]!.name, true);
+  await expect(drawer.getByLabel("自动组卷题目数量")).toHaveValue("1", { timeout: 15_000 });
+  await expect(drawer.getByText("所选范围只有1道可用题，题目数量已调整为1。")).toBeVisible();
+  await tickScopeNode(page, first.lessons[1]!.name, true);
+  await expect(drawer.getByLabel("自动组卷题目数量")).toHaveValue("2", { timeout: 15_000 });
+  await tickScopeNode(page, first.lessons[2]!.name, true);
+  await expect(drawer.getByLabel("自动组卷题目数量")).toHaveValue("3", { timeout: 15_000 });
+  await expect(drawer.locator(".lesson-count-row")).toHaveCount(3);
+  await tickScopeNode(page, second.unit.name, true);
+  await expect(drawer.getByLabel("自动组卷题目数量")).toHaveValue("10", { timeout: 15_000 });
+  await expect(drawer.getByText(/题目数量已调整为/)).toHaveCount(0);
+  await expect(drawer.getByRole("button", { name: "开始抽题", exact: true })).toBeEnabled({ timeout: 15_000 });
+});
+
+test("自动组卷抽屉打开时页面不跟着滚动", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 520 });
+  await login(page);
+  const fixture = await isolatedAssemblyScope(page, "科学", 8, 2);
+  await startAuto(page, `自动组卷滚动-${suffix}`, "科学");
+  const drawer = page.getByRole("dialog", { name: "自动组卷", exact: true });
+  await page.evaluate(() => { document.body.style.minHeight = "2400px"; window.scrollTo(0, 0); });
+  const shortBefore = await page.evaluate(() => window.scrollY);
+  await drawer.hover();
+  await page.mouse.wheel(0, 500);
+  expect(await page.evaluate(() => window.scrollY)).toBe(shortBefore);
+  await page.locator(".assembly-drawer-overlay").hover({ position: { x: 20, y: 80 } });
+  await page.mouse.wheel(0, 500);
+  expect(await page.evaluate(() => window.scrollY)).toBe(shortBefore);
+  await tickScopeNode(page, fixture.unit.name, true);
+  await expect(drawer.locator(".lesson-count-row")).toHaveCount(8, { timeout: 15_000 });
+  const body = drawer.locator(".el-drawer__body");
+  await body.hover();
+  const drawerBefore = await body.evaluate((element) => element.scrollTop);
+  await page.mouse.wheel(0, 400);
+  await expect.poll(() => body.evaluate((element) => element.scrollTop)).toBeGreaterThan(drawerBefore);
+  expect(await page.evaluate(() => window.scrollY)).toBe(shortBefore);
+  await body.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  await page.mouse.wheel(0, 400);
+  expect(await page.evaluate(() => window.scrollY)).toBe(shortBefore);
+  await page.setViewportSize({ width: 390, height: 520 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await drawer.hover();
+  await page.mouse.wheel(0, 500);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  const panel = await drawer.boundingBox();
+  expect(panel).toBeTruthy();
+  expect(panel!.x + panel!.width).toBeGreaterThanOrEqual(389);
+});
+
 test("自动组卷只有3道可用题时下调题目数量，加减按钮完整可见", async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });
