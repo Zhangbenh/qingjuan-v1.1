@@ -376,7 +376,7 @@ export function useAnalytics() {
   function gradingTarget(question?: QuestionAnalysis) {
     const current = task.value!;
     const analysisReturn = router.resolve({ path: `/live/teacher/tasks/${current.taskId}/analysis`, query: analysisQuery(location.value) }).fullPath;
-    return { path: `/live/teacher/tasks/${current.taskId}/grading`, query: { ...(location.value.classId ? { classId: location.value.classId } : {}), mode: question ? "question" : "student", reviewStatus: "all", ...(question ? { paperItemId: question.paperItemId } : answer.value ? { taskStudentId: answer.value.taskStudentId, paperItemId: answer.value.paperItemId, answerId: answer.value.answerId } : {}), analysisReturn } };
+    return { path: `/live/teacher/tasks/${current.taskId}/grading`, query: { ...(location.value.classId ? { classId: location.value.classId } : {}), mode: question ? "question" : "student", reviewStatus: "all", ...(question ? { paperItemId: question.paperItemId } : answer.value ? { taskStudentId: answer.value.taskStudentId, paperItemId: answer.value.paperItemId, answerId: answer.value.answerId } : {}), analysisReturn, ...(location.value.returnTo ? { returnTo: location.value.returnTo } : {}) } };
   }
   watch([() => session.workspaceEpoch, () => task.value?.taskId], clear, { flush: "sync" });
   watch([overviewKey, ...sessionState], () => void overviewRead.load(), { immediate: true });

@@ -12,6 +12,7 @@ import StudentClassSwitcher from "./StudentClassSwitcher.vue";
 import StudentPointAnswerDrawer from "./StudentPointAnswerDrawer.vue";
 import { ancestorNames } from "./knowledge-performance";
 import SubjectSelect from "../../SubjectSelect.vue";
+import TeacherBackLink from "../../navigation/TeacherBackLink.vue";
 import { sourceTaskId } from "../../analytics/student-link";
 import type { LearningClass, StudentLearningTask, StudentPointAnswerMode, StudentPointAnswerTarget } from "./types";
 const f = useStudentAnalysis();
@@ -78,10 +79,11 @@ watch(
 </script>
 <template>
   <section class="student-analysis" data-testid="live-student-analysis">
-    <router-link v-if="f.paperReturn.value" :to="f.paperReturn.value" class="paper-return" data-testid="return-paper-analysis">← 返回《{{ f.paperTitle.value || '试卷' }}》分析</router-link>
+    <TeacherBackLink v-if="f.paperReturn.value" :to="f.paperReturn.value" data-testid="return-paper-analysis">← 返回《{{ f.paperTitle.value || '试卷' }}》分析</TeacherBackLink>
+    <TeacherBackLink v-else-if="f.contextualReturn.value && f.location.value.returnTo" :to="f.contextualReturn.value.to" data-testid="return-contextual">{{ f.contextualReturn.value.label }}</TeacherBackLink>
+    <TeacherBackLink v-if="!f.paperReturn.value && !f.location.value.returnTo" :to="f.listTarget.value">← 返回学生选择</TeacherBackLink>
     <header class="profile-bar" data-testid="student-profile-header">
       <div class="profile-identity">
-        <router-link :to="f.listTarget.value" class="back-link">← 返回学生选择</router-link>
         <h1>{{ student?.name ?? '学生个人分析' }}</h1>
         <span v-if="classroom" class="profile-class">{{ classroom.name }}{{ student?.identitySource === 'history' ? '（历史）' : '' }}</span>
       </div>
@@ -317,24 +319,6 @@ watch(
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
-.paper-return {
-  display: flex;
-  align-items: center;
-  width: fit-content;
-  max-width: 100%;
-  margin: 0 0 12px;
-  padding: 8px 12px;
-  border: 1px solid #c7dfd9;
-  border-radius: 6px;
-  background: #f3faf7;
-  color: #0f766e;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
-.paper-return:hover { background: #e7f5f0; }
-.paper-return:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
 .source-paper-note { margin: 4px 0 0; color: #8a5a00; font-size: 12px; }
 .source-paper-tag {
   display: inline-block;
@@ -350,11 +334,6 @@ watch(
 }
 .task-table :deep(.is-source-paper) { --el-table-tr-bg-color: #fff8e8; }
 .task-table :deep(.is-source-paper td) { background: #fff8e8; }
-.back-link {
-  color: #0f766e;
-  font-size: 13px;
-  margin-right: 4px;
-}
 .profile-class,
 .profile-range {
   color: #526a72;

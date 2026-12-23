@@ -1,9 +1,13 @@
 <script setup lang="ts">
+import { useRoute } from "vue-router";
 import PageHeading from "../../shared/components/PageHeading.vue";
+import { withReturnTo } from "../navigation/return-to";
 import { formatBeijing } from "../tasks/timing";
 import WorkbenchTaskCard from "./WorkbenchTaskCard.vue";
 import { useWorkbench } from "./flow";
 const f = useWorkbench();
+const route = useRoute();
+const publishTarget = withReturnTo("/live/teacher/tasks/new", route);
 const shortcuts = [
   { title: "题库", note: "查看全校题目，管理员维护题干与配图", path: "/live/teacher/questions" },
   { title: "我的试卷", note: "选题组卷与试卷编排", path: "/live/teacher/papers" },
@@ -14,7 +18,7 @@ const shortcuts = [
 <template>
   <section class="live-workbench" data-testid="live-workbench" :aria-busy="f.loading.value">
     <PageHeading title="教师工作台" :description="f.teacherName.value ? `${f.teacherName.value}，从待阅答卷开始，继续跟进本人的发布任务。` : '查看本人的待阅工作、收卷概况和最近发布任务。'">
-      <template #actions><el-button :loading="f.loading.value" @click="f.load">刷新工作台</el-button><router-link to="/live/teacher/tasks/new" class="el-button el-button--primary">发布任务</router-link></template>
+      <template #actions><el-button :loading="f.loading.value" @click="f.load">刷新工作台</el-button><router-link :to="publishTarget" class="el-button el-button--primary">发布任务</router-link></template>
     </PageHeading>
     <div class="workbench-scope"><span>本人全部发布任务 · 按正式评分统计</span><span v-if="f.data.value">统计于 {{ formatBeijing(f.data.value.asOf) }}</span></div>
     <el-alert v-if="f.error.value" type="error" :title="f.error.value" :closable="false" class="workbench-error"><span v-if="f.data.value">保留上次结果，请留意统计时间。</span><el-button link type="primary" @click="f.load">重试读取工作台</el-button></el-alert>
@@ -27,7 +31,7 @@ const shortcuts = [
       </div>
       <div class="workbench-task-columns">
         <el-card shadow="never" class="pending-section" data-testid="workbench-pending"><div class="section-heading"><div><h2>优先待阅任务</h2><p>按发布时间由早到晚，最多显示5项</p></div><router-link to="/live/teacher/tasks">全部任务</router-link></div><div v-if="f.data.value.pendingTasks.length" class="task-stack"><WorkbenchTaskCard v-for="task in f.data.value.pendingTasks" :key="task.taskId" :task="task" :availability="f.availability(task)" priority /></div><div v-else class="workbench-empty"><strong>暂无待阅答卷</strong><p>已提交但尚未整卷阅完的答卷，会在这里显示对应任务。</p></div></el-card>
-        <el-card shadow="never" data-testid="workbench-recent"><div class="section-heading"><div><h2>最近发布任务</h2><p>按发布时间由新到旧，最多显示5项</p></div><router-link to="/live/teacher/tasks">全部任务</router-link></div><div v-if="f.data.value.recentTasks.length" class="task-stack"><WorkbenchTaskCard v-for="task in f.data.value.recentTasks" :key="task.taskId" :task="task" :availability="f.availability(task)" /></div><div v-else class="workbench-empty"><strong>还没有发布任务</strong><p>准备好试卷后，发布给任教班级即可开始收卷。</p><router-link to="/live/teacher/tasks/new">发布任务</router-link></div></el-card>
+        <el-card shadow="never" data-testid="workbench-recent"><div class="section-heading"><div><h2>最近发布任务</h2><p>按发布时间由新到旧，最多显示5项</p></div><router-link to="/live/teacher/tasks">全部任务</router-link></div><div v-if="f.data.value.recentTasks.length" class="task-stack"><WorkbenchTaskCard v-for="task in f.data.value.recentTasks" :key="task.taskId" :task="task" :availability="f.availability(task)" /></div><div v-else class="workbench-empty"><strong>还没有发布任务</strong><p>准备好试卷后，发布给任教班级即可开始收卷。</p><router-link :to="publishTarget">发布任务</router-link></div></el-card>
       </div>
     </template>
     <el-skeleton v-else-if="f.loading.value" class="workbench-skeleton" :rows="8" animated aria-label="正在读取工作台" />

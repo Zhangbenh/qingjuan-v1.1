@@ -8,6 +8,7 @@ import { useUnsavedDecision } from "../../shared/composables/useUnsavedDecision"
 import { useGradingApi } from "./api";
 import { analysisReturnPath } from "./analysis-return";
 import { studentAnalysisReturnPath } from "./student-analysis-return";
+import { readReturnTo } from "../navigation/return-to";
 import { assertGradeResult, assertQueue, assertSubmission, assertTeacherAnswer, clone, equal, locationFromQuery, mutationMatches, parseScore, queryFromLocation, scopeKey } from "./model";
 import { forgetGradingRecovery, gradingGeneration, readGradingRecovery, retainGradingRecovery } from "./memory";
 import type { GradingLocation, GradingQueue, Mutation, QuestionQueueItem, QueueFilters, StudentQueueItem, Submission, TeacherAnswer } from "./types";
@@ -25,7 +26,7 @@ export function useLiveGrading() {
   const location=computed(()=>locationFromQuery(route.query)),task=context.task;
   const analysisReturn=computed(()=>analysisReturnPath(taskId,route.query));
   const studentAnalysisReturn=computed(()=>analysisReturn.value?null:studentAnalysisReturnPath(taskId,route.query));
-  function navigationQuery(next:GradingLocation){return{...queryFromLocation(next),...(analysisReturn.value?{analysisReturn:analysisReturn.value}:{}),...(studentAnalysisReturn.value?{studentAnalysisReturn:studentAnalysisReturn.value}:{})};}
+  function navigationQuery(next:GradingLocation){const returnTo=readReturnTo(route.query);return{...queryFromLocation(next),...(analysisReturn.value?{analysisReturn:analysisReturn.value}:{}),...(studentAnalysisReturn.value?{studentAnalysisReturn:studentAnalysisReturn.value}:{}),...(returnTo?{returnTo}:{})};}
   const queue=shallowRef<GradingQueue|null>(null),submission=shallowRef<Submission|null>(null),current=shallowRef<TeacherAnswer|null>(null);
   const scoreInput=ref(""),comment=ref(""),revision=ref(0),savedRevision=ref(0),unknown=shallowRef<Mutation|null>(null),conflict=shallowRef<TeacherAnswer|null>(null);
   const queueLoading=ref(false),detailLoading=ref(false),writing=ref(false),confirming=ref(false),switching=ref(false),error=ref(""),queueError=ref(""),notice=ref("");

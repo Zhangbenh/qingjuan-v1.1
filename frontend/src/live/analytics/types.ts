@@ -3,7 +3,7 @@ import type { AnswerStatus, GradingStatus } from "../tasks/types";
 import type { StudentSnapshot } from "../grading/types";
 export type StudentResultSort = "number" | "score_asc" | "score_desc";
 export type QuestionResultSort = "paper" | "rate_asc" | "rate_desc";
-export interface AnalysisLocation { view?: "overview" | "matrix"; matrixDisplay?: "table"; classId?: string; page: number; pageSize: number; questionPage: number; answerId?: string; detailPage?: number; scoreSort?: StudentResultSort; detailSort?: StudentResultSort; questionSort?: QuestionResultSort; taskStudentId?: string; paperItemId?: string }
+export interface AnalysisLocation { view?: "overview" | "matrix"; matrixDisplay?: "table"; classId?: string; page: number; pageSize: number; questionPage: number; answerId?: string; detailPage?: number; scoreSort?: StudentResultSort; detailSort?: StudentResultSort; questionSort?: QuestionResultSort; taskStudentId?: string; paperItemId?: string; returnTo?: string }
 export type StudentResultsFilters = Pick<AnalysisLocation, "classId" | "page" | "pageSize"> & { sort?: StudentResultSort };
 export interface AnalysisStats { expected: number; submitted: number; pending: number; graded: number; average: number | null; max: number | null; min: number | null; fullScore: number }
 export interface QuestionAnalysis { paperItemId: string; order: number; questionType: QuestionType; stem: ContentBlock[]; fullScore: number; gradedCount: number; average: number | null; rate: number | null; correctRate: number | null; unanswered: number; optionCounts: Record<string, number> }

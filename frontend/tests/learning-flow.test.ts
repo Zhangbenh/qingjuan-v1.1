@@ -36,7 +36,7 @@ describe("真实学情入口复用任务读取及应用范围", () => {
     const f = await ready({ classId: uuid(30) });
     expect(ctx.api.list).toHaveBeenCalledTimes(1); expect(ctx.api.list.mock.calls[0]![0]).toMatchObject({ page: 1, pageSize: 20, classId: uuid(30) });
     f.form.classId = uuid(31);
-    expect(f.analysisTarget(first)).toEqual({ path: `/live/teacher/tasks/${first.taskId}/analysis`, query: { classId: uuid(30) } });
+    expect(f.analysisTarget(first)).toEqual({ path: `/live/teacher/tasks/${first.taskId}/analysis`, query: { classId: uuid(30), returnTo: "/live/teacher/learning/tasks" } });
     expect(f.analysisTarget(second).path).toContain(uuid(21));
     expect(first.paperId).toBe(second.paperId); expect(f.data.value!.items[0]!.progress.expected).toBe(4);
     expect(learningListTarget(owner).query.classId).toBe(uuid(30));
@@ -45,7 +45,7 @@ describe("真实学情入口复用任务读取及应用范围", () => {
     const closed = { ...groupTask(), status: "closed" as const, availability: "closed" as const, closedAt: time };
     ctx.api.list.mockImplementation(async (filters: TaskFilters) => packet(filters, [closed]));
     const f = await ready(); expect(f.data.value!.items[0]!.progress.submitted).toBe(0);
-    expect(f.analysisTarget(closed)).toEqual({ path: `/live/teacher/tasks/${closed.taskId}/analysis`, query: {} });
+    expect(f.analysisTarget(closed)).toEqual({ path: `/live/teacher/tasks/${closed.taskId}/analysis`, query: { returnTo: "/live/teacher/learning/tasks" } });
   });
   it("相同范围刷新失败保留上次结果与未查询表单，新范围失败清空旧结果", async () => {
     const f = await ready(); const original = f.data.value;

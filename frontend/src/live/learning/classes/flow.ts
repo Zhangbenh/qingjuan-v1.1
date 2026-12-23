@@ -97,7 +97,7 @@ export function useClassAnalysis() {
     }
     if (invalid) { data.value = null; loadedKey = ""; error.value = invalid; loading.value = false; return; }
     const canonical = classQuery(current);
-    if (["subject", "from", "to", "knowledgeView", "archived", "pointId"].some(key => (route.query[key] ?? undefined) !== canonical[key as keyof typeof canonical])) {
+    if (["subject", "from", "to", "knowledgeView", "archived", "pointId", "returnTo"].some(key => (route.query[key] ?? undefined) !== canonical[key as keyof typeof canonical])) {
       await router.replace({ query: canonical });
       return;
     }

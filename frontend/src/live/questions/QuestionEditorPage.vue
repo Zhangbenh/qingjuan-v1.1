@@ -4,12 +4,13 @@ import QuestionFields from "./QuestionFields.vue";
 import QuestionPreview from "./QuestionPreview.vue";
 import DraftDecision from "../roster/DraftDecision.vue";
 import PageHeading from "../../shared/components/PageHeading.vue";
+import TeacherBackLink from "../navigation/TeacherBackLink.vue";
 import MatchingSuggestions from "../question-imports/MatchingSuggestions.vue";
 const { draft, detail, matchingStale, matchingBookId, matchingReview, applyMatchingSuggestions, manualMatching, assets, choices, scoreInput, effectiveId, dirty, loading, saving, error, errorCode, notice, readFailed, uncertain, isNew, readonly, disabled, blankPage, blankIndices, blankControlKey, listLocation, listLabel, guard, save, reload, allowCreateAgain, setStatus, activate, deleteDraft, changeType, changeBlankCount, addOption, removeOption, moveOption, blankGroup, addFiles, retryAsset } = useQuestionEditor();
 </script>
 <template>
   <section class="question-editor-page">
-    <router-link :to="listLocation" class="back-link">← {{ listLabel }}</router-link>
+    <TeacherBackLink :to="listLocation">← {{ listLabel }}</TeacherBackLink>
     <PageHeading class="question-editor-heading" :title="isNew ? '新增题目' : '编辑题目'" description="五类题型 · 题干与选项图文 · 每题最多四张不同图片"><template v-if="detail" #actions><el-tag :type="detail.status === 'active' ? 'success' : detail.status === 'draft' ? 'warning' : 'info'">{{ detail.status === 'active' ? '可用' : detail.status === 'draft' ? '待校对草稿' : '已归档' }}</el-tag><el-button v-if="detail.allowedActions.includes('archive') || detail.allowedActions.includes('restore')" :disabled="saving || loading || readFailed" @click="setStatus">{{ detail.status === 'active' ? '归档题目' : '恢复题目' }}</el-button></template></PageHeading>
     <el-alert v-if="notice" :title="notice" type="success" :closable="true" class="question-editor-alert" @close="notice = ''" />
     <el-alert v-if="error" :title="error" type="error" :closable="false" class="question-editor-alert" role="alert"><el-button v-if="!isNew && (readFailed || uncertain || errorCode === 'UPDATE_CONFLICT' || errorCode === 'STATE_CONFLICT' || errorCode === 'QUALITY_REVIEW_CONFLICT' || errorCode === 'QUESTION_REVIEW_REQUIRED')" link type="primary" :disabled="saving" @click="reload">读取最新题目</el-button><template v-if="uncertain && isNew"><router-link :to="listLocation" target="_blank" rel="noopener" class="verify-link">另开题库核对</router-link><el-button link type="primary" @click="allowCreateAgain">已核对，允许再次新建</el-button></template></el-alert>
@@ -29,8 +30,7 @@ const { draft, detail, matchingStale, matchingBookId, matchingReview, applyMatch
 .question-editor-heading { flex-wrap: wrap; }
 .question-editor-heading :deep(.heading-actions) { padding-top: 4px; justify-content: flex-end; }
 .question-editor-heading .el-tag { margin-right: 12px; }
-.back-link, .verify-link { color: #0f766e; }
-.back-link { display: inline-block; margin-bottom: 20px; }
+.verify-link { color: #0f766e; }
 .question-editor-alert { margin: 16px 0; }
 .question-editor-layout { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 24px; align-items: start; }
 .question-editor-form { min-width: 0; }

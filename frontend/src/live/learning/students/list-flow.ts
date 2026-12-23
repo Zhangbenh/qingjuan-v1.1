@@ -6,6 +6,7 @@ import { learningGeneration } from "../memory";
 import { defaultGradeChoice, explicitGradeChoice, gradeChoiceQuery, gradeChoiceValue, loadTaughtScope, type GradeChoice } from "../../taught-scope";
 import { useStudentLearningApi } from "./api";
 import { defaultRange, listQuery, studentFilters, studentListPath } from "./location";
+import { withReturnTo } from "../../navigation/return-to";
 import { rememberStudentQuery } from "./selection-memory";
 import { assertStudentClassPage } from "./model";
 import type { LearningClassOption, LearningStudent, LearningStudentClassPage } from "./types";
@@ -71,7 +72,7 @@ export function useStudentList() {
   function target(student: LearningStudent) {
     const selectedSubject = subject.value || student.lastSubject || "";
     const range = defaultRange(data.value?.asOf ?? session.state?.serverTime ?? new Date().toISOString());
-    return { path: `${studentListPath}/${student.studentId}`, query: { ...(selectedSubject ? { subject: selectedSubject } : {}), ...range, page: "1", pageSize: "20", knowledgeView: "unit", knowledgePage: "1" } };
+    return withReturnTo({ path: `${studentListPath}/${student.studentId}`, query: { ...(selectedSubject ? { subject: selectedSubject } : {}), ...range, page: "1", pageSize: "20", knowledgeView: "unit", knowledgePage: "1" } }, route);
   }
   function clear() { sequence++; controller?.abort(); data.value = null; error.value = ""; classes.value = []; subjects.value = []; loading.value = false; loadedKey = ""; }
   watch(() => JSON.stringify([session.principalKey, session.workspaceEpoch]), () => { if (session.principalKey !== owner || session.workspaceEpoch !== workspace) clear(); });

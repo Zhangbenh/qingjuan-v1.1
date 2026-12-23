@@ -403,7 +403,7 @@ export function usePaperEditor() {
       // Save/discard decides the complete workspace first; publishing always uses the confirmed server paper.
       const record = detail.value;
       if (!record || !effectiveId.value || record.id !== effectiveId.value || !record.questionCount || record.status === "archived") { error.value = "请先保存一份非空且未归档的试卷，再发布任务。"; return; }
-      await router.push({ path: "/live/teacher/tasks/new", query: { paperId: record.id } });
+      await router.push({ path: "/live/teacher/tasks/new", query: { paperId: record.id, returnTo: route.fullPath } });
     } finally { leavingToPublish.value = false; }
   }
   async function changeType(value: QuestionType) {

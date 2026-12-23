@@ -11,6 +11,7 @@ describe("阅卷返回仅接受同任务的分析位置", () => {
     expect(analysisReturnPath(taskId, { analysisReturn: `${path}?answerId=${uuid(30)}&matrixDisplay=table` })).toBe(`${path}?matrixDisplay=table&answerId=${uuid(30)}`);
     expect(analysisReturnPath(taskId, { analysisReturn: `${path}?view=overview&matrixDisplay=table&answerId=${uuid(30)}` })).toBe(`${path}?view=overview&matrixDisplay=table&answerId=${uuid(30)}`);
     expect(analysisReturnPath(taskId, { analysisReturn: path })).toBe(path);
+    expect(analysisReturnPath(taskId, { analysisReturn: `${path}?returnTo=${encodeURIComponent("/live/teacher/learning/classes/" + uuid(20) + "?subject=科学")}` })).toContain("returnTo=");
   });
   it("保留明细核查所属批次和得分率学生页", () => {
     const result = analysisReturnPath(taskId, {
@@ -40,7 +41,7 @@ describe("阅卷返回仅接受同任务的分析位置", () => {
   it.each([
     "https://example.com/", "//example.com/", `${path}/other`, `${path}#outside`,
     `${path}?view=matrix&view=overview`, `${path}?score=3`, `${path}?comment=hello`,
-    `${path}?returnTo=https://example.com`, `${path}?pageSize=101`, `${path}?page=0`,
+    `${path}?returnTo=https://example.com`, `${path}?returnTo=//evil.example`, `${path}?pageSize=101`, `${path}?page=0`,
     `${path}?questionPage=51`, `${path}?page=9007199254740992`, `${path}?answerId=bad`,
     `${path}?classId=bad`, `${path}?view=unknown`, `${path}?page=1.2`,
     `${path}?view=matrix&matrixDisplay=unknown`,

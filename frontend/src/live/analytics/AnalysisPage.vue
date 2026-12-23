@@ -7,6 +7,8 @@ import { useTaskContext } from "../tasks/detail-flow";
 import TaskOverviewPage from "../tasks/TaskOverviewPage.vue";
 import { useLiveSession } from "../session";
 import { learningListTarget } from "../learning/memory";
+import { resolveReturnTo, withReturnTo } from "../navigation/return-to";
+import TeacherBackLink from "../navigation/TeacherBackLink.vue";
 import StudentAnswerDetail from "../learning/students/StudentAnswerDetail.vue";
 import QuestionPerformanceChart from "./QuestionPerformanceChart.vue";
 import QuestionPerformanceDialog from "./QuestionPerformanceDialog.vue";
@@ -57,7 +59,7 @@ provide(analysisStudentLinkKey, {
   to(studentId) {
     const current = task.value;
     if (!current) return "/live/teacher/learning/students";
-    return studentAnalysisTarget({
+    return withReturnTo(studentAnalysisTarget({
       studentId,
       subject: current.subject,
       publishedAt: current.publishedAt,
@@ -65,7 +67,7 @@ provide(analysisStudentLinkKey, {
       taskId: current.taskId,
       taskTitle: current.title,
       location: f.location.value,
-    });
+    }), route);
   },
   remember: rememberStudent,
 });
@@ -152,6 +154,11 @@ const questionIndex = computed(() => questions.value.findIndex(question => quest
 const selectedQuestion = computed(() => questions.value[questionIndex.value]);
 const questionContent = computed(() => f.paper.value?.items.find(item => item.paperItemId === selectedQuestionId.value)?.content);
 const showingInspector = computed(() => !!f.location.value.answerId);
+const analysisBack = computed(() => {
+  const fallback = learningListTarget(session.principalKey);
+  const fallbackPath = `${fallback.path}${Object.keys(fallback.query).length ? `?${new URLSearchParams(fallback.query)}` : ""}`;
+  return resolveReturnTo(route.query, { to: fallbackPath, label: "← 返回任务选择" }, route.path);
+});
 
 function openQuestion(id: string) {
   selectedQuestionId.value = id;
@@ -174,7 +181,7 @@ watch([() => session.workspaceEpoch, () => task.value?.taskId, () => f.location.
     <header v-if="task" class="analysis-header" data-testid="live-analysis-heading">
       <div class="analysis-header-row">
         <div class="analysis-title">
-          <router-link :to="learningListTarget(session.principalKey)" class="analysis-link">← 返回任务选择</router-link>
+          <TeacherBackLink :to="analysisBack.to" compact data-testid="return-contextual">{{ analysisBack.label }}</TeacherBackLink>
           <h1 :title="task.title">{{ task.title }}</h1>
         </div>
         <div class="analysis-header-actions">
@@ -292,7 +299,7 @@ watch([() => session.workspaceEpoch, () => task.value?.taskId, () => f.location.
 .analysis-title h1 { margin: 0; font-size: 19px; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .analysis-header-actions { flex-shrink: 0; }
 .analysis-header-actions .el-select { width: 152px; }
-.analysis-header .analysis-link { white-space: nowrap; font-size: 13px; }
+.analysis-header :deep(.teacher-back-link) { white-space: nowrap; }
 .analysis-progress { color: #546c74; font-size: 13px; font-variant-numeric: tabular-nums; }
 .analysis-progress strong { color: #315c57; }
 .analysis-menu-note { max-width: 270px; border-top: 1px solid #dfe7e5; padding: 8px 12px; font-size: 12px; line-height: 1.6; color: #546c74; }

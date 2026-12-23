@@ -55,10 +55,16 @@ describe("学生分析阅卷返回地址的白名单", () => {
     expect(studentAnalysisReturnPath(taskId, { studentAnalysisReturn: `${path}?${p}` })).toBeNull();
   });
   it("拒绝外部地址、未知或重复参数、片段以及非学生详情路径", () => {
-    for (const value of ["https://example.com", `//example.com${target()}`, `${target()}#other`, `${target()}&page=2`, `${target()}&score=3`, `${target()}&returnTo=outside`, `/live/teacher/learning/students?${params()}`, `/live/teacher/learning/classes/${studentId}?${params()}`, `/live/teacher/learning/students/invalid?${params()}`]) {
+    for (const value of ["https://example.com", `//example.com${target()}`, `${target()}#other`, `${target()}&page=2`, `${target()}&score=3`, `${target()}&returnTo=outside`, `${target()}&returnTo=https://example.com`, `/live/teacher/learning/students?${params()}`, `/live/teacher/learning/classes/${studentId}?${params()}`, `/live/teacher/learning/students/invalid?${params()}`]) {
       expect(studentAnalysisReturnPath(taskId, { studentAnalysisReturn: value })).toBeNull();
     }
     expect(studentAnalysisReturnPath(taskId, { studentAnalysisReturn: [target(), target()] })).toBeNull();
     expect(studentAnalysisReturnPath("invalid", { studentAnalysisReturn: target() })).toBeNull();
+  });
+  it("阅卷往返保留合法 returnTo，学生分析回到阅卷后再回来不丢来源页", () => {
+    const returnTo = "/live/teacher/learning/leaderboards?days=30&scope=class";
+    const p = params(); p.set("returnTo", returnTo);
+    const result = studentAnalysisReturnPath(taskId, { studentAnalysisReturn: `${path}?${p}` });
+    expect(new URL(result!, "http://local").searchParams.get("returnTo")).toBe(returnTo);
   });
 });

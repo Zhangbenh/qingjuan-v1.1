@@ -11,6 +11,7 @@ import PaperColumnGrip from "./PaperColumnGrip.vue";
 import PaperInfoDialog from "./PaperInfoDialog.vue";
 import PaperPreview from "./PaperPreview.vue";
 import DraftDecision from "../roster/DraftDecision.vue";
+import TeacherBackLink from "../navigation/TeacherBackLink.vue";
 
 const router = useRouter();
 const {
@@ -135,7 +136,7 @@ function paperMenu(command: "reload" | "copy" | "archive" | "delete") {
   <section class="paper-editor-page">
     <header class="paper-bar" aria-label="试卷信息">
       <div class="paper-identification">
-        <router-link :to="listLocation" class="back-link">← 我的试卷</router-link>
+        <TeacherBackLink :to="listLocation" compact>← 我的试卷</TeacherBackLink>
         <h1 :title="draft.title">{{ draft.title || (isNew ? '新建试卷' : '试卷') }}</h1>
         <div v-if="showDraft && !starting" class="paper-stats">
           <span>{{ draft.subject }}</span>

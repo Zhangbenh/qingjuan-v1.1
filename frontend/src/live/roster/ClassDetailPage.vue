@@ -1,14 +1,20 @@
 <script setup lang="ts">
+import { computed } from "vue";
+import { useRoute } from "vue-router";
+import { resolveReturnTo } from "../navigation/return-to";
+import TeacherBackLink from "../navigation/TeacherBackLink.vue";
 import { useClassWorkspace } from "./flows";
 import DraftDecision from "./DraftDecision.vue";
 import PageHeading from "../../shared/components/PageHeading.vue";
 import SubjectSelect from "../SubjectSelect.vue";
 const { router, loading, error, notice, classroom, session, can, saving, begin, archive, tab, changeTab, search, searchStudents, students, openStudent, rosterFilters, updateQuery, teachers, editor, editorError, editorErrorCode, reloadEditor, teacherDraft, candidateError, candidateId, candidateOptions, candidateSubject, candidateLoading, searchCandidates, onCandidateEnd, addTeacher, guard, save, student, studentLoading, closeStudent, canManageStudent, canResetStudent, toggleStudent, leaveStudent, title, form, moveModeChanged, targetKeyword, loadTargets, targetError, targets, classId, targetPage, load, detailRefreshNeededId } = useClassWorkspace();
+const route = useRoute();
+const classBack = computed(() => resolveReturnTo(route.query, { to: "/live/teacher/classes", label: "← 班级" }, route.path));
 </script>
 
 <template>
   <section class="roster-workspace" v-loading="loading">
-    <router-link to="/live/teacher/classes" class="back-link">← 班级</router-link>
+    <TeacherBackLink :to="classBack.to" data-testid="return-contextual">{{ classBack.label }}</TeacherBackLink>
     <el-alert v-if="notice" :title="notice" type="success" :closable="true" @close="notice = ''" class="roster-alert" />
     <el-alert v-if="error" :title="error" type="error" :closable="false" class="roster-alert"><el-button link type="primary" @click="load">重试读取</el-button></el-alert>
     <template v-if="classroom">
@@ -53,7 +59,6 @@ const { router, loading, error, notice, classroom, session, can, saving, begin, 
 
 <style scoped>
 .roster-workspace { min-width: 0; }
-.back-link { display: inline-block; color: #0f766e; margin-bottom: 20px; }
 .roster-heading { flex-wrap: wrap; }
 .roster-heading :deep(.heading-actions) { padding-top: 4px; }
 .roster-heading > :deep(div:first-child) { min-width: 0; flex: 1; }

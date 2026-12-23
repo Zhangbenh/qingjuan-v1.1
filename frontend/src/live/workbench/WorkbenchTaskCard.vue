@@ -1,19 +1,23 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { useRoute } from "vue-router";
+import { withReturnTo } from "../navigation/return-to";
 import { gradingEntry } from "../tasks/grading-entry";
 import { availabilityLabels, formatBeijing } from "../tasks/timing";
 import type { TaskAvailability, TaskSummary } from "../tasks/types";
 const props = defineProps<{ task: TaskSummary; availability: TaskAvailability; priority?: boolean }>();
-const grading = computed(() => gradingEntry(props.task));
+const route = useRoute();
+const grading = computed(() => ({ ...gradingEntry(props.task), target: withReturnTo(gradingEntry(props.task).target, route) }));
+function taskPath(tab: string) { return withReturnTo(`/live/teacher/tasks/${props.task.taskId}/${tab}`, route); }
 </script>
 <template>
   <article class="workbench-task" :class="{ priority }" :data-task-id="task.taskId">
-    <div class="task-top"><router-link class="task-title" :to="`/live/teacher/tasks/${task.taskId}/overview`">{{ task.title }}</router-link><el-tag :type="availability === 'active' ? 'success' : 'info'" size="small">{{ availabilityLabels[availability] }}</el-tag></div>
+    <div class="task-top"><router-link class="task-title" :to="taskPath('overview')">{{ task.title }}</router-link><el-tag :type="availability === 'active' ? 'success' : 'info'" size="small">{{ availabilityLabels[availability] }}</el-tag></div>
     <p class="task-paper">{{ task.paperTitle }} · {{ task.subject }}</p>
     <p class="task-classes">{{ task.classes.map(group => group.name).join('、') }}<span>（发布快照）</span></p>
     <div class="task-progress"><span>收卷 <strong>{{ task.progress.submitted }} / {{ task.progress.expected }}</strong></span><span :class="{ 'pending-count': task.progress.pending > 0 }">待阅 <strong>{{ task.progress.pending }}</strong> 份</span><span>已阅 <strong>{{ task.progress.graded }}</strong> 份</span></div>
     <p class="task-published">发布于 {{ formatBeijing(task.publishedAt) }}</p>
-    <div class="task-actions"><router-link v-if="grading.available" :to="grading.target" class="el-button" :class="priority || task.progress.pending > 0 ? 'el-button--primary' : ''">{{ task.progress.pending > 0 ? '开始阅卷' : '查看与复核' }}</router-link><el-button v-else disabled>暂无可阅答卷</el-button><div class="task-secondary-actions"><router-link :to="`/live/teacher/tasks/${task.taskId}/overview`">任务详情</router-link><router-link :to="`/live/teacher/tasks/${task.taskId}/collection`">查看收卷</router-link><router-link :to="`/live/teacher/tasks/${task.taskId}/analysis`">统计分析</router-link></div></div>
+    <div class="task-actions"><router-link v-if="grading.available" :to="grading.target" class="el-button" :class="priority || task.progress.pending > 0 ? 'el-button--primary' : ''">{{ task.progress.pending > 0 ? '开始阅卷' : '查看与复核' }}</router-link><el-button v-else disabled>暂无可阅答卷</el-button><div class="task-secondary-actions"><router-link :to="taskPath('overview')">任务详情</router-link><router-link :to="taskPath('collection')">查看收卷</router-link><router-link :to="taskPath('analysis')">统计分析</router-link></div></div>
   </article>
 </template>
 <style scoped>

@@ -7,13 +7,39 @@ import { availabilityLabels, formatBeijing } from "./timing";
 import { gradingEntry } from "./grading-entry";
 import { useLiveSession } from "../session";
 import { learningListTarget } from "../learning/memory";
+import { analysisReturnPath } from "../grading/analysis-return";
+import { studentAnalysisReturnPath } from "../grading/student-analysis-return";
+import { keepReturnTo, resolveReturnTo } from "../navigation/return-to";
+import TeacherBackLink from "../navigation/TeacherBackLink.vue";
 const f = useTaskDetail();
 const session = useLiveSession();
 provide(taskContext, { task: f.task, load: f.load, availability: f.availability });
 const isGrading = computed(() => f.route.meta.liveGrading === true);
 const isAnalysis = computed(() => f.route.meta.liveAnalysis === true);
 watch(isAnalysis, (active) => { if (active) f.preview.value = false; }, { immediate: true });
-const entry = computed(() => f.task.value ? gradingEntry(f.task.value) : null);
+const entry = computed(() => {
+  if (!f.task.value) return null;
+  const item = gradingEntry(f.task.value);
+  return { ...item, target: { ...item.target, query: keepReturnTo({ ...(item.target.query as Record<string, string>) }, f.route.query) } };
+});
+const taskId = computed(() => String(f.route.params.taskId ?? ""));
+const hasAnalysisReturn = computed(() => !!analysisReturnPath(taskId.value, f.route.query));
+const hasStudentAnalysisReturn = computed(() => !hasAnalysisReturn.value && !!studentAnalysisReturnPath(taskId.value, f.route.query));
+const contextualReturn = computed(() => {
+  if (isAnalysis.value) {
+    const fallback = learningListTarget(session.principalKey);
+    const fallbackPath = `${fallback.path}${Object.keys(fallback.query).length ? `?${new URLSearchParams(fallback.query)}` : ""}`;
+    return resolveReturnTo(f.route.query, { to: fallbackPath, label: "← 返回任务选择" }, f.route.path);
+  }
+  return resolveReturnTo(f.route.query, { to: "/live/teacher/tasks", label: isGrading.value ? "← 全部任务" : "← 全部试卷任务" }, f.route.path);
+});
+const showTaskBack = computed(() => {
+  if (isGrading.value && (hasAnalysisReturn.value || hasStudentAnalysisReturn.value)) return false;
+  return true;
+});
+function tabQuery() {
+  return keepReturnTo(f.route.query.classId ? { classId: String(f.route.query.classId) } : {}, f.route.query);
+}
 function manageTask(action: string) {
   if (action === "refresh") void f.load();
   if (action === "preview") f.preview.value = true;
@@ -22,9 +48,9 @@ function manageTask(action: string) {
 </script>
 <template>
   <section class="live-task-detail" :class="{ 'task-is-grading': isGrading }">
-    <router-link v-if="isAnalysis && !f.task.value" :to="learningListTarget(session.principalKey)" class="task-back">← 返回任务选择</router-link>
+    <TeacherBackLink v-if="isAnalysis && !f.task.value" :to="contextualReturn.to" data-testid="return-contextual">{{ contextualReturn.label }}</TeacherBackLink>
     <div v-else-if="isGrading" class="grading-task-heading">
-      <div class="grading-task-title"><router-link to="/live/teacher/tasks" class="task-back">← 全部任务</router-link><h1 :title="f.task.value?.title">{{ f.task.value?.title || '教师阅卷' }}</h1></div>
+      <div class="grading-task-title"><TeacherBackLink v-if="showTaskBack" :to="contextualReturn.to" compact data-testid="return-contextual">{{ contextualReturn.label }}</TeacherBackLink><h1 :title="f.task.value?.title">{{ f.task.value?.title || '教师阅卷' }}</h1></div>
       <div class="grading-task-management">
         <el-tag v-if="f.task.value" :type="f.availability.value === 'active' ? 'success' : 'info'">{{ availabilityLabels[f.availability.value!] }}</el-tag>
         <el-dropdown trigger="click" placement="bottom-end" @command="manageTask">
@@ -38,7 +64,7 @@ function manageTask(action: string) {
       </div>
     </div>
     <template v-else-if="!isAnalysis">
-      <router-link to="/live/teacher/tasks" class="task-back">← 全部试卷任务</router-link>
+      <TeacherBackLink :to="contextualReturn.to" data-testid="return-contextual">{{ contextualReturn.label }}</TeacherBackLink>
       <PageHeading :title="f.task.value?.title || '试卷任务'" description="围绕固定试卷与接收名单跟进本次发布。" class="task-detail-heading">
         <template #actions>
           <el-tag v-if="f.task.value" :type="f.availability.value === 'active' ? 'success' : 'info'">{{ availabilityLabels[f.availability.value!] }}</el-tag>
@@ -56,10 +82,10 @@ function manageTask(action: string) {
     <template v-if="f.task.value">
       <p v-if="!isGrading && !isAnalysis" class="muted task-context">{{ f.task.value.paperTitle }} · {{ f.task.value.subject }} · {{ f.task.value.progress.questionCount }}题 · {{ f.task.value.paper.fullScore }}分 · {{ formatBeijing(f.task.value.publishedAt) }}发布</p>
       <nav v-if="!isAnalysis" class="live-task-tabs" aria-label="本次任务页面">
-        <router-link :to="{ path: `/live/teacher/tasks/${f.task.value.taskId}/overview`, query: f.route.query.classId ? { classId: f.route.query.classId } : {} }">任务概览</router-link>
-        <router-link :to="{ path: `/live/teacher/tasks/${f.task.value.taskId}/collection`, query: f.route.query.classId ? { classId: f.route.query.classId } : {} }">收卷名单</router-link>
-        <router-link :to="{ path: `/live/teacher/tasks/${f.task.value.taskId}/grading`, query: f.route.query.classId ? { classId: f.route.query.classId } : {} }">教师阅卷</router-link>
-        <router-link :to="{ path: `/live/teacher/tasks/${f.task.value.taskId}/analysis`, query: f.route.query.classId ? { classId: f.route.query.classId } : {} }">分析</router-link>
+        <router-link :to="{ path: `/live/teacher/tasks/${f.task.value.taskId}/overview`, query: tabQuery() }">任务概览</router-link>
+        <router-link :to="{ path: `/live/teacher/tasks/${f.task.value.taskId}/collection`, query: tabQuery() }">收卷名单</router-link>
+        <router-link :to="{ path: `/live/teacher/tasks/${f.task.value.taskId}/grading`, query: tabQuery() }">教师阅卷</router-link>
+        <router-link :to="{ path: `/live/teacher/tasks/${f.task.value.taskId}/analysis`, query: tabQuery() }">分析</router-link>
       </nav>
       <router-view v-slot="{ Component }"><component :is="Component" :key="String(f.route.params.taskId)" /></router-view>
     </template>
@@ -68,7 +94,6 @@ function manageTask(action: string) {
 </template>
 <style scoped>
 .live-task-detail { min-width: 0; }
-.task-back { color: #0f766e; display: inline-block; margin-bottom: 12px; }
 .task-alert { margin: 20px 0; }
 .task-context { font-size: 13px; line-height: 1.8; }
 .task-detail-heading :deep(.heading-actions) { justify-content: flex-end; padding-top: 4px; max-width: 660px; }
@@ -79,7 +104,7 @@ function manageTask(action: string) {
 .live-task-tabs .router-link-active { color: #0f766e; border-bottom: 2px solid #0f766e; }
 .grading-task-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 40px; }
 .grading-task-title { display: flex; align-items: center; gap: 18px; min-width: 0; }
-.grading-task-title .task-back { margin: 0; font-size: 12px; white-space: nowrap; }
+.grading-task-title :deep(.teacher-back-link) { white-space: nowrap; }
 .grading-task-title h1 { font-size: 18px; line-height: 1.5; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .grading-task-management { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
 .task-close-action { color: #b45309; }

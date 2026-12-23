@@ -26,6 +26,8 @@ describe("班级分析筛选与排序", () => {
     expect(scopeError({ ...location, subject: "科学" })).toBe("");
     expect(classRequest({ ...location, subject: "科学", pointId })).toEqual({ subject: "科学", from: location.from, to: location.to, pointId });
     expect(classQuery({ ...location, subject: "科学", includeArchived: true })).toMatchObject({ archived: "1", knowledgeView: "point" });
+    expect(classAnalysisLocation(classId, { returnTo: "/live/teacher/learning/grades?grade=5" }, time).returnTo).toBe("/live/teacher/learning/grades?grade=5");
+    expect(classQuery({ ...location, subject: "科学", returnTo: "/live/teacher/learning/grades?grade=5" }).returnTo).toBe("/live/teacher/learning/grades?grade=5");
   });
 
   it("单元课时知识点按得分率从低到高，未归类不混进列表", () => {

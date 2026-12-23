@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PageHeading from "../../shared/components/PageHeading.vue";
+import TeacherBackLink from "../navigation/TeacherBackLink.vue";
 import { useRecognitionWorkspace } from "./flow";
 import { recognitionLabels, recognitionItemLabels, answerSourceLabels } from "./types";
 import RecognitionImage from "./RecognitionImage.vue";
@@ -7,7 +8,7 @@ import { openQualityIssues, qualityLabels } from "./quality";
 const flow = useRecognitionWorkspace();
 const { job, loading, submitting, error, notice, paused, service } = flow;
 </script>
-<template><section class="recognition-detail"><router-link to="/live/teacher/questions/recognitions" class="back-link">← 图片识题任务</router-link><PageHeading title="识别任务" description="识别进度与原始建议；题目校对直接在题库草稿中完成"><template #actions><el-button :loading="loading" @click="flow.load">刷新任务</el-button><el-button v-if="job?.failedImages" :disabled="paused || submitting || !service?.configured || ['queued','running'].includes(job.status)" :loading="submitting" @click="flow.run('retry_failed')">重试失败图片</el-button></template></PageHeading>
+<template><section class="recognition-detail"><TeacherBackLink to="/live/teacher/questions/recognitions">← 图片识题任务</TeacherBackLink><PageHeading title="识别任务" description="识别进度与原始建议；题目校对直接在题库草稿中完成"><template #actions><el-button :loading="loading" @click="flow.load">刷新任务</el-button><el-button v-if="job?.failedImages" :disabled="paused || submitting || !service?.configured || ['queued','running'].includes(job.status)" :loading="submitting" @click="flow.run('retry_failed')">重试失败图片</el-button></template></PageHeading>
   <el-alert v-if="error" :title="error" type="error" :closable="false" /><el-alert v-if="notice" :title="notice" type="info" :closable="false" /><p v-if="loading && !job" role="status">正在读取识别任务…</p>
   <template v-if="job"><el-card shadow="never"><div class="summary"><el-tag>{{ recognitionLabels[job.status] }}</el-tag><span>题图{{ job.totalImages }}张</span><span>识别成功{{ job.succeededImages }}张</span><span>失败{{ job.failedImages }}张</span><span>当前草稿{{ job.draftCount }}题</span><span>已确认{{ job.activeCount }}题</span></div><p class="muted">任务编号：{{ job.id }}。处理中的任务会自动更新；识别重试不会覆盖现有人工输入。</p></el-card>
     <el-card v-for="item in job.items" :key="item.itemKey" shadow="never" class="item-card">
@@ -22,4 +23,4 @@ const { job, loading, submitting, error, notice, paused, service } = flow;
     </el-card>
   </template>
 </section></template>
-<style scoped>.recognition-detail { display: grid; gap: 20px; min-width: 0; }.back-link,a { color: #0f766e; }.summary,.item-heading,.item-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }.item-heading { justify-content: space-between; margin-bottom: 16px; }.item-heading h2 { margin: 0; overflow-wrap: anywhere; }.item-layout { display: grid; grid-template-columns: minmax(220px,35%) minmax(0,1fr); gap: 24px; }.muted,.suggestions { line-height: 1.8; overflow-wrap: anywhere; }.suggestions { padding-left: 20px; }.suggestions p { margin: 6px 0; }.el-alert { margin: 10px 0; }@media(max-width:1100px) { .item-layout { grid-template-columns: 1fr; } }</style>
+<style scoped>.recognition-detail { display: grid; gap: 20px; min-width: 0; }a { color: #0f766e; }.summary,.item-heading,.item-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }.item-heading { justify-content: space-between; margin-bottom: 16px; }.item-heading h2 { margin: 0; overflow-wrap: anywhere; }.item-layout { display: grid; grid-template-columns: minmax(220px,35%) minmax(0,1fr); gap: 24px; }.muted,.suggestions { line-height: 1.8; overflow-wrap: anywhere; }.suggestions { padding-left: 20px; }.suggestions p { margin: 6px 0; }.el-alert { margin: 10px 0; }@media(max-width:1100px) { .item-layout { grid-template-columns: 1fr; } }</style>

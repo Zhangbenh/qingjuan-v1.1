@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { useRoute } from "vue-router";
+import { keepReturnTo } from "../navigation/return-to";
 import { useCollection } from "./collection-flow";
 import { answerLabels, gradingLabels } from "./model";
 import type { CollectionRow } from "./types";
 import { formatBeijing } from "./timing";
 const f = useCollection();
-const gradingTarget = (row: CollectionRow) => ({ path: `/live/teacher/tasks/${f.task.value!.taskId}/grading`, query: { mode: "student", reviewStatus: row.gradingStatus === "graded" ? "all" : "pending", taskStudentId: row.taskStudentId, classId: row.student.classId } });
+const route = useRoute();
+const gradingTarget = (row: CollectionRow) => ({ path: `/live/teacher/tasks/${f.task.value!.taskId}/grading`, query: keepReturnTo({ mode: "student", reviewStatus: row.gradingStatus === "graded" ? "all" : "pending", taskStudentId: row.taskStudentId, classId: row.student.classId }, route.query) });
 const date = (value: string | null) => value ? formatBeijing(value) : "—";
 </script>
 <template>

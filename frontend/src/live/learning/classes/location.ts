@@ -1,4 +1,5 @@
 import type { LocationQuery } from "vue-router";
+import { readReturnTo } from "../../navigation/return-to";
 import { validId } from "../../papers/model";
 import { timeToken } from "../../tasks/model";
 import { compareInstants } from "../../tasks/timing";
@@ -20,6 +21,7 @@ export function classAnalysisLocation(classId: unknown, query: LocationQuery, se
     knowledgeView: view,
     includeArchived: query.archived === "1",
     ...(validId(query.pointId) ? { pointId: String(query.pointId).toLowerCase() } : {}),
+    ...(readReturnTo(query) ? { returnTo: readReturnTo(query) } : {}),
   };
 }
 
@@ -31,6 +33,7 @@ export function classQuery(location: ClassAnalysisLocation) {
     knowledgeView: location.knowledgeView,
     ...(location.includeArchived ? { archived: "1" } : {}),
     ...(location.pointId ? { pointId: location.pointId } : {}),
+    ...(location.returnTo ? { returnTo: location.returnTo } : {}),
   };
 }
 

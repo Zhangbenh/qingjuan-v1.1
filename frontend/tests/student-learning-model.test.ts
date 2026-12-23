@@ -43,6 +43,8 @@ describe("学生分析的时间与网址契约", () => {
     expect(analysisRequest(location)).toEqual(filters);
     expect(analysisQuery(location).paperReturn).toBe(location.paperReturn);
     expect(analysisLocation({ paperReturn: "https://example.com/live/teacher/tasks/" + taskId + "/analysis", paperTitle: "卷" }, time).paperReturn).toBeUndefined();
+    expect(analysisLocation({ returnTo: "/live/teacher/learning/leaderboards?days=30" }, time).returnTo).toBe("/live/teacher/learning/leaderboards?days=30");
+    expect(analysisLocation({ returnTo: "https://evil.example" }, time).returnTo).toBeUndefined();
     expect(paperTitleParam("")).toBeUndefined();
     expect(paperTitleParam("题".repeat(201))).toBeUndefined();
     const widened = rangeCoveringPublication("2026-01-15T02:00:00Z", "2026-11-16T16:00:00.000Z");

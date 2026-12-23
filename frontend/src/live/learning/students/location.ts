@@ -1,5 +1,6 @@
 import type { LocationQuery } from "vue-router";
 import { canonicalAnalysisPath } from "../../grading/analysis-return";
+import { readReturnTo } from "../../navigation/return-to";
 import { parseGradeChoice } from "../../taught-scope";
 import { validId } from "../../papers/model";
 import { timeToken } from "../../tasks/model";
@@ -60,6 +61,7 @@ export function analysisLocation(query: LocationQuery, serverTime: string): Stud
   const defaults = defaultRange(serverTime);
   const paperReturn = canonicalAnalysisPath(text(query.paperReturn));
   const paperTitle = paperTitleParam(query.paperTitle);
+  const returnTo = readReturnTo(query);
   return {
     subject: text(query.subject).trim(),
     from: query.from === undefined ? defaults.from : text(query.from),
@@ -73,6 +75,7 @@ export function analysisLocation(query: LocationQuery, serverTime: string): Stud
     ...(validId(query.answerId) ? { answerId: query.answerId.toLowerCase() } : {}),
     ...(paperReturn ? { paperReturn } : {}),
     ...(paperTitle ? { paperTitle } : {}),
+    ...(returnTo ? { returnTo } : {}),
   };
 }
 export function scopeError(value: StudentAnalysisLocation): string {
