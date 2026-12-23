@@ -1,6 +1,6 @@
 # 青卷 API 请求与返回字段参考 V1
 
-日期：2026-11-17。保留**88个操作编号**，其中**83项当前可用**，**图片识题A62—A66共5项已归档**；班级学情R02和年级学情R03已实现。A82返回固定学科列表。A83—A87为管理员升年级、毕业与撤回。A88只读返回本夏季升年级提醒。归档接口当前只返回统一不可用错误，原请求模型用于追溯，见[归档说明](question-recognition-archive.md)。
+日期：2026-11-17。保留**88个操作编号**，其中**83项当前可用**，**图片识题A62—A66共5项已归档**；另有班级与年级2个学情接口预留。归档接口当前只返回统一不可用错误，原请求模型用于追溯，见[归档说明](question-recognition-archive.md)。
 
 - [接口清单与业务规则](api-contract.md)
 - [全部字段模型](api-models.md)
@@ -454,7 +454,7 @@
 
 **分页查询试卷**　`GET /api/v1/teacher/papers`
 
-普通教师只看到自己创建的试卷。管理员默认看到全部试卷，owner=mine 时只看自己的；他人试卷只读，名称关键词按字面包含匹配，学科去首尾空格后精确匹配；status默认all，包含归档。按updatedAt倒序、id稳定排序；列表不返回完整题目内容。
+普通教师只看到自己创建的试卷。管理员默认看到全部试卷，owner=mine 时只看自己的；他人试卷只读，名称关键词按字面包含匹配，学科去首尾空格后精确匹配；status默认all，包含归档。按updatedAt倒序、id稳定排序；列表不返回完整题目内容。可按gradeLevel或gradeScope=teaching筛选；teaching时包含本人尚未标注年级的草稿。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -468,6 +468,8 @@
 | `subject` | query | string | 否 | 最短 `1`；最长 `64`；规范化的学科名称；去首尾空格，不接受仅空白。 |
 | `status` | query | string | 否 | 取值 `["draft","locked","archived","all"]`；默认 `"all"` |
 | `owner` | query | string | 否 | 取值 `["all","mine"]`；默认 `"all"`；管理员可按全部或只看自己筛选；普通教师忽略该参数，只看到自己的记录。 |
+| `gradeLevel` | query | integer | 否 | 最小 `1`；最大 `12`；按单一适用年级筛选，1—12。与gradeScope同时出现时以gradeLevel为准。 |
+| `gradeScope` | query | string | 否 | 取值 `["teaching","all"]`；teaching表示当前教师在任且班级为active的任教年级；all表示不按任教年级收窄。无任教班级时teaching回退为不筛选。 |
 
 请求体：无。
 
@@ -526,6 +528,7 @@
 | `title` | string | 是 | 最短 `1`；最长 `200` |
 | `subject` | string | 是 | 最短 `1`；最长 `64`；规范化的学科名称；去首尾空格，不接受仅空白。 |
 | `description` | string | 否 | 默认 `""`；最短 `0`；最长 `10000` |
+| `gradeLevel` | integer / null | 否 | 最小 `1`；最大 `12`；可选适用年级，1—12；空表示尚未标注。 |
 | `items` | 数组＜[NewPaperItemInput](api-models.md#newpaperiteminput)＞ | 否 | 默认 `[]`；最少项 `0`；最多项 `999` |
 
 成功返回：
@@ -561,6 +564,7 @@
 | `title` | string | 是 | 最短 `1`；最长 `200` |
 | `subject` | string | 是 | 最短 `1`；最长 `64`；规范化的学科名称；去首尾空格，不接受仅空白。 |
 | `description` | string | 是 | 最短 `0`；最长 `10000` |
+| `gradeLevel` | integer / null | 否 | 最小 `1`；最大 `12`；可选适用年级，1—12；空表示尚未标注。 |
 | `items` | 数组＜[PaperItemInput](api-models.md#paperiteminput)＞ | 是 | 最少项 `0`；最多项 `999` |
 | `expectedUpdatedAt` | [Timestamp](api-models.md#timestamp) | 是 | 原样提交服务器最近返回的updatedAt；禁止浏览器生成或截断精度。 |
 
@@ -1178,7 +1182,7 @@
 
 **任务列表**　`GET /api/v1/teacher/tasks`
 
-普通教师只看到自己发布的任务。管理员默认看到全部任务，owner=mine 时只看自己的；他人任务只读。名称关键词按字面包含匹配。
+普通教师只看到自己发布的任务。管理员默认看到全部任务，owner=mine 时只看自己的；他人任务只读。名称关键词按字面包含匹配。status=active只返回当前开放中任务。可按gradeLevel或gradeScope=teaching筛选任务快照年级。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -1189,10 +1193,11 @@
 | `page` | query | integer | 否 | 默认 `1`；最小 `1` |
 | `pageSize` | query | integer | 否 | 默认 `20`；最小 `1`；最大 `100` |
 | `keyword` | query | string | 否 | 最短 `0`；最长 `100`；按任务名称匹配，长度不超过100。 |
-| `status` | query | string | 否 | 取值 `["open","closed"]` |
+| `status` | query | string | 否 | 取值 `["open","closed","active"]`；open为未结束（含待开始/已截止），closed为已结束，active为当前开放中。 |
 | `subject` | query | string | 否 | 最短 `1`；最长 `64` |
 | `schoolYear` | query | string | 否 | 最短 `9`；最长 `9`；格式规则 `"^\\d{4}-\\d{4}$"` |
 | `gradeLevel` | query | integer | 否 | 最小 `1`；最大 `12` |
+| `gradeScope` | query | string | 否 | 取值 `["teaching","all"]`；teaching表示当前教师在任且班级为active的任教年级；all表示不按任教年级收窄。无任教班级时teaching回退为不筛选。 |
 | `classId` | query | [UUID](api-models.md#uuid) | 否 | 见引用类型 |
 | `from` | query | [Timestamp](api-models.md#timestamp) | 否 | 发布时间下界，包含；与to组成[from,to)。 |
 | `to` | query | [Timestamp](api-models.md#timestamp) | 否 | 发布时间上界，不包含；必须晚于from。 |
@@ -2124,7 +2129,7 @@
 
 **学生分析选择列表**　`GET /api/v1/teacher/learning/students`
 
-仅教师。候选为当前有权查看的在籍学生与本人历史发布任务接收者的并集，按studentId去重；班级筛选匹配当前可见关系或本人历史快照。历史身份不能授予当前其他班级或其他发布教师成绩权限。关键词按展示姓名和学号字面包含匹配。未知/重复参数和非法分页拒绝。 view=classes 按展示班级分页，同一班级和同一学生各显示一次。近90个北京时间自然日内，按所选学科最近三份完整已阅试卷的得分率等权计算。省略 subject 使用本人最近发布任务的学科。
+仅教师。候选为当前有权查看的在籍学生与本人历史发布任务接收者的并集，按studentId去重；班级筛选匹配当前可见关系或本人历史快照。历史身份不能授予当前其他班级或其他发布教师成绩权限。关键词按展示姓名和学号字面包含匹配。未知/重复参数和非法分页拒绝。 view=classes 按展示班级分页，同一班级和同一学生各显示一次。近90个北京时间自然日内，按所选学科最近三份完整已阅试卷的得分率等权计算。省略 subject 使用本人最近发布任务的学科。可按gradeLevel或gradeScope=teaching同时收窄学生/班级分组与classes选项。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -2138,6 +2143,8 @@
 | `pageSize` | query | integer | 否 | 默认 `20`；最小 `1`；最大 `100` |
 | `view` | query | string | 否 | 取值 `["classes"]`；指定 classes 时返回班级色块；省略时返回按学生分页的列表。 |
 | `subject` | query | string | 否 | 最短 `1`；最长 `64`；班级色块使用的统计学科。 |
+| `gradeLevel` | query | integer | 否 | 最小 `1`；最大 `12`；按展示班级年级筛选，1—12。 |
+| `gradeScope` | query | string | 否 | 取值 `["teaching","all"]`；teaching表示当前教师在任且班级为active的任教年级；all表示不按任教年级收窄。无任教班级时teaching回退为不筛选。 |
 
 请求体：无。
 
@@ -2582,39 +2589,41 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 
 **读取固定学科列表**　`GET /api/v1/teacher/subjects`
 
-教师录入和筛选下拉使用这份列表，顺序即界面顺序。列表写在服务代码中。筛选接口仍接受列表之外的历史字符串，写入接口不接受。
+教师录入和筛选使用的学科，顺序即界面顺序。列表写在服务代码中；需要新增学科时改代码后重新部署。筛选接口仍接受列表之外的历史字符串，写入接口不接受。
 
 会话：须有效登录，并按对象范围检查权限。
 
-参数：无。请求体：无。
+路径及查询参数：无。
+
+请求体：无。
 
 成功返回：
 
 | HTTP | 模型或内容 | 说明 |
 | --- | --- | --- |
-| 200 | [SubjectCatalog](api-models.md#subjectcatalog) | 成功，直接返回所述对象。 |
+| 200 | [SubjectCatalog](api-models.md#subjectcatalog) | 成功 |
 
-本接口业务错误：无额外业务错误。
+本接口业务错误：`FORBIDDEN`。
 
-声明的错误HTTP状态：401、403、500、503；相应通用会话、来源及服务错误见 [错误码](api-errors.md)。
+声明的错误HTTP状态：401、403、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
 
 ## A83
 
 **预览全校升年级与毕业**　`GET /api/v1/teacher/classes/rollover/preview`
 
-仅管理员。不接收班级选择。服务端取仍有在籍学生的最晚学年；没有这样的学年时，取最晚的在用班级学年。一至五年级准备升入下一学年，六年级准备毕业。班名去掉首尾空白后接受「年级×100+班号」或同一数字加「班」，两种都不符合的班级列入跳过项，原因写明两种合法名称。`note` 写明来源学年，并说明尚未写入任何数据。`nothingChanged` 固定为 `true`。`confirmAllowed` 为 false 时，`confirmBlockReason` 写明当前不能确认：不在每年 7 月 1 日至 9 月 30 日（Asia/Shanghai），或来源学年不是刚结束的学年。预览本身全年可看，不写入。来源班若仍有未结束且有人未交的任务，`taskWarnings` 列出「还有 N 个未结束的任务」，不因此拒绝确认。一至五年级的说明写明原班归档后学生仍可完成；六年级的说明写明毕业停用后不能再完成。确认不会修改 `task_students` 或 `answer_records`。
+仅管理员。不选择班级，由服务端确定仍有在籍学生的最晚学年，预览一至五年级升入下一学年、六年级毕业。班名去掉首尾空白后，接受「年级×100+班号」或同一数字加「班」。本接口全年可调用且不写入。confirmAllowed 为 false 时 confirmBlockReason 说明当前不能确认：上海时区不在 7 月 1 日至 9 月 30 日，或来源学年不是刚结束的学年。预览说明会写明尚未写入任何数据。来源班仍有未结束且未交齐的任务时，taskWarnings 列出这些任务，不阻断确认；六年级会说明停用后不能再完成。
 
 会话：须有效登录，并按对象范围检查权限。
 
-参数：无。请求体：无。
+路径及查询参数：无。
+
+请求体：无。
 
 成功返回：
 
 | HTTP | 模型或内容 | 说明 |
 | --- | --- | --- |
-| 200 | 升年级预览 | `sourceYear`、`targetYear`、`previewToken`、`nothingChanged`、`ambiguous`、`note`、`promotions`、`graduations`、`exceptions`、`blocking`、`blockingReasons`、`taskWarnings`、`summary`、`confirmAllowed`、`confirmBlockReason`。 |
-
-`promotions` 每行含原班、在籍人数、将升入人数、目标班名称，以及 `targetAction`：`create` 新建、`reuse` 沿用、`blocked` 目标已归档。`graduations` 含在籍人数和将停用账号数。`summary` 含 `promotedClasses`、`graduatedClasses`、`createdClasses`、`reusedClasses`、`archivedClasses`、`movingStudents`、`membershipsEnded`、`accountsDisabled`、`skipped`。
+| 200 | [RolloverPreview](api-models.md#rolloverpreview) | 成功，直接返回所述对象。 |
 
 本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`。
 
@@ -2624,17 +2633,21 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 
 **以空请求体预览全校升年级与毕业**　`POST /api/v1/teacher/classes/rollover/preview`
 
-与 A83 返回同一份预览，不写入。请求体必须是空对象。
+与 GET 预览相同，不写入。请求体必须是空对象。
 
 会话：须有效登录，并按对象范围检查权限。
 
-参数：无。
+路径及查询参数：无。
 
 请求头：`X-CSRF-Token` 必填；`Origin` 按会话规则；`Referer` 按会话规则。
 
-请求体（application/json）：空对象，不接受额外字段。
+请求体（application/json）：[RolloverPreviewRequest](api-models.md#rolloverpreviewrequest)。
 
-成功返回与 A83 相同。
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 200 | [RolloverPreview](api-models.md#rolloverpreview) | 成功，直接返回所述对象。 |
 
 本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`UPDATE_CONFLICT`、`STATE_CONFLICT`、`DUPLICATE_CLASS`、`MEMBERSHIP_CONFLICT`。
 
@@ -2644,25 +2657,25 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 
 **确认执行升年级与毕业**　`POST /api/v1/teacher/classes/rollover`
 
-仅管理员。请求体只含 A83 返回的 `previewToken`。服务器按 Asia/Shanghai 判断：不在 7 月 1 日至 9 月 30 日返回 `ROLLOVER_OUTSIDE_WINDOW`；来源学年 `YYYY-(YYYY+1)` 只有在当前公历年等于 `YYYY+1` 时才能确认，否则返回 `ROLLOVER_YEAR_MISMATCH`。两种情况都不写入。服务端重新计算计划，令牌不一致时返回 `UPDATE_CONFLICT`，字段说明为「预览之后数据已变化，请重新预览。」来源学年已有未撤回的升年级，或存在不能安全处理的学生和目标班时，返回 `STATE_CONFLICT` 且不写入。成功时在一个事务内结束原在班关系、建立新关系或停用毕业账号、归档原班，并写一条 `class.rollover`。新建班级沿用原班有无「班」字。升入的学生账号、登录名和密码不变。新班不复制任教。历史任务仍挂在原班。撤回不受这个日期窗口限制。
+仅管理员。在一个事务中按预览令牌执行。服务器时钟按 Asia/Shanghai 计算：只允许 7 月 1 日至 9 月 30 日，且来源学年 YYYY-(YYYY+1) 的当前公历年必须等于 YYYY+1，否则分别返回 ROLLOVER_OUTSIDE_WINDOW 或 ROLLOVER_YEAR_MISMATCH，不写入。撤回不受该窗口限制。令牌与当前数据不一致、来源学年已有未撤回的升年级，或目标状态不安全时拒绝，不部分写入。新建目标班沿用原班有无「班」字；已有同年级同班号则沿用，两种班名都可。一至五年级沿用续班规则进入目标班，不复制任教；六年级结束在班关系、停用学生账号并归档班级。历史任务、作答和分析仍留在原班。
 
 会话：须有效登录，并按对象范围检查权限。
 
-参数：无。
+路径及查询参数：无。
 
 请求头：`X-CSRF-Token` 必填；`Origin` 按会话规则；`Referer` 按会话规则。
 
-请求体（application/json）：
+请求体（application/json）：[RolloverConfirmRequest](api-models.md#rolloverconfirmrequest)。
 
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
-| `previewToken` | string | 是 | 64 位小写十六进制，必须等于刚才的预览令牌 |
+| `previewToken` | string | 是 | 最短 `64`；最长 `64`；格式规则 `"^[0-9a-f]{64}$"` |
 
 成功返回：
 
 | HTTP | 模型或内容 | 说明 |
 | --- | --- | --- |
-| 200 | 升年级结果 | `operationId`、`sourceYear`、`targetYear`、`summary`，`nothingChanged` 为 `false`。 |
+| 200 | [RolloverResult](api-models.md#rolloverresult) | 成功，直接返回所述对象。 |
 
 本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`UPDATE_CONFLICT`、`STATE_CONFLICT`、`ROLLOVER_OUTSIDE_WINDOW`、`ROLLOVER_YEAR_MISMATCH`、`DUPLICATE_CLASS`、`MEMBERSHIP_CONFLICT`。
 
@@ -2672,7 +2685,7 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 
 **分页查询升年级操作记录**　`GET /api/v1/teacher/classes/rollover/operations`
 
-仅管理员。只列出 `class.rollover`，按时间倒序。每条含时间、操作者、学年和数量摘要、`applied` 或 `undone`，以及 `undo.allowed` 和不能撤回时的中文 `undo.reason`。完整变更明细不在此接口返回。
+仅管理员。按时间倒序返回升年级记录的时间、操作者、数量摘要和是否可以撤回。不返回完整变更明细。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -2689,7 +2702,7 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 
 | HTTP | 模型或内容 | 说明 |
 | --- | --- | --- |
-| 200 | 升年级记录页 | `items`、`page`、`pageSize`、`total`。 |
+| 200 | [RolloverOperationPage](api-models.md#rolloveroperationpage) | 成功，直接返回所述对象。 |
 
 本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`。
 
@@ -2699,7 +2712,7 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 
 **撤回一次升年级**　`POST /api/v1/teacher/classes/rollover/operations/{operationId}/undo`
 
-仅管理员，无请求体。操作超过 30 天、已经撤回、新班此后有任务或作答、或者相关班级和学生又被改过时，返回 `STATE_CONFLICT`，`fieldErrors` 给出中文原因。9 月 30 日之后仍可撤回，不另受确认窗口限制。允许时在一个事务中删除本次新建的在班关系、恢复原在班关系、恢复被本次停用的毕业账号、取消原班归档，并删除本次新建且已经清空的班级。另写一条 `class.rollover.undo`。
+仅管理员，无请求体。操作起 30 日内，且新班没有此后的任务或作答、相关班级和学生没有事后变更时，在一个事务中按当时的变更明细恢复。否则返回 STATE_CONFLICT，字段说明给出不能撤回的原因。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -2707,7 +2720,7 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 
 | 名称 | 位置 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- | --- |
-| `operationId` | path | [UUID](api-models.md#uuid) | 是 | `class.rollover` 记录编号。 |
+| `operationId` | path | [UUID](api-models.md#uuid) | 是 | 升年级操作记录编号。 |
 
 请求头：`X-CSRF-Token` 必填；`Origin` 按会话规则；`Referer` 按会话规则。
 
@@ -2717,7 +2730,7 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 
 | HTTP | 模型或内容 | 说明 |
 | --- | --- | --- |
-| 200 | 撤回结果 | `operationId`、`undoOperationId`、`sourceYear`、`targetYear`、`summary`。 |
+| 200 | [RolloverUndoResult](api-models.md#rolloverundoresult) | 成功，直接返回所述对象。 |
 
 本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`RESOURCE_NOT_FOUND`、`UPDATE_CONFLICT`、`STATE_CONFLICT`、`DUPLICATE_CLASS`、`MEMBERSHIP_CONFLICT`。
 
@@ -2727,17 +2740,19 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 
 **查询本夏季是否提醒管理员升年级**　`GET /api/v1/teacher/classes/rollover/reminder`
 
-仅管理员。只读，不写班级、名单或 `admin_audit_log`，不新增表。服务器按 Asia/Shanghai 的 `rollover_now` 判断，与确认使用同一套窗口和学年：当前公历年 Y 的来源学年是 (Y-1)-Y，目标学年是 Y-(Y+1)。日期在 7 月 1 日至 9 月 30 日，且没有一条 `class.rollover` 对应该学年对、又尚未被 `class.rollover.undo` 抵消时，`reminderDue` 为 true，`reason` 为 `not_done`，`text` 为「今年还没有升年级，建议尽快处理」。窗口外 `reason` 为 `outside_window`。已有未撤回记录时 `reason` 为 `already_done`。这两种情况下 `reminderDue` 为 false，`text` 为 null。`deadline` 固定为「9 月 30 日」。普通教师和学生返回 `FORBIDDEN`，响应里不给出提醒字段。
+仅管理员，只读，不写班级、名单或审计。上海时区日期在 7 月 1 日至 9 月 30 日，且 admin_audit_log 中没有本季来源学年到目标学年、尚未被 class.rollover.undo 抵消的 class.rollover 时，reminderDue 为 true，text 为「今年还没有升年级，建议尽快处理」。来源学年与确认窗口使用同一套规则：当前公历年 Y 的来源学年是 (Y-1)-Y，目标学年是 Y-(Y+1)。窗口外 reason 为 outside_window；已有未撤回记录时 reason 为 already_done，text 为 null。普通教师和学生返回 FORBIDDEN。
 
 会话：须有效登录，并按对象范围检查权限。
 
-参数：无。请求体：无。
+路径及查询参数：无。
+
+请求体：无。
 
 成功返回：
 
 | HTTP | 模型或内容 | 说明 |
 | --- | --- | --- |
-| 200 | [RolloverReminder](openapi.json) | `reminderDue`、`reason`、`text`、`sourceYear`、`targetYear`、`deadline`。 |
+| 200 | [RolloverReminder](api-models.md#rolloverreminder) | 成功，直接返回所述对象。 |
 
 本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`。
 
@@ -2745,12 +2760,14 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 
 ## 后续预留接口
 
-以下学情接口已经按现有表只读实现，不计入 A01—A88 的 83 项业务编号。
+以下仅保留方向，不生成空响应接口，也不计入已实现业务验收。
 
 | 编号 | 路径 | 已知必填筛选 | 状态 |
 | --- | --- | --- | --- |
-| R02 | `/teacher/learning/classes/{classId}` | `subject`, `from`, `to`；可选 `pointId` | 已实现，见班级与年级分析说明 |
-| R03 | `/teacher/learning/grades/{gradeLevel}` | `schoolYear`, `subject`, `from`, `to`；可选 `commonPapersOnly` | 已实现，见班级与年级分析说明 |
+| R02 | `/teacher/learning/classes/{classId}` | `subject`, `from`, `to` | 指标及返回模型另行确定 |
+| R03 | `/teacher/learning/grades/{gradeLevel}` | `schoolYear`, `subject`, `from`, `to` | 指标及返回模型另行确定 |
+| R04 | `/teacher/learning/leaderboards` |  | 指标及返回模型另行确定 |
+| R05 | `/student/leaderboards` |  | 指标及返回模型另行确定 |
 
 ## 第一阶段校验范围
 

@@ -6,6 +6,7 @@ import { DEFAULT_SUBJECT, subjects } from "../../subjects";
 import { useSubjectCatalog } from "../../subject-catalog";
 import { sameInstant } from "../../tasks/timing";
 import type { GradeAnalysis, KnowledgeView } from "../cohort/types";
+import { loadTaughtScope, preferredTaughtGrade } from "../../taught-scope";
 import { useGradeAnalysisApi } from "./api";
 import { dateRange, gradeAnalysisLocation, gradeQuery, gradeRequest, rangeDays, scopeError } from "./location";
 import { assertGradeAnalysis } from "./model";
@@ -86,7 +87,10 @@ export function useGradeAnalysis() {
       if (ticket !== sequence || epoch !== session.scopeEpoch || !sameOwner()) return;
       if (!explicitGrade) {
         const grades = result.options.gradesByYear[current.schoolYear] ?? [];
-        const preferred = grades[0] ?? probe;
+        let taught: number[] = [];
+        try { taught = (await loadTaughtScope()).grades; } catch { taught = []; }
+        if (ticket !== sequence || !sameOwner()) return;
+        const preferred = preferredTaughtGrade(taught, grades) ?? probe;
         await router.replace({ query: gradeQuery({ ...current, gradeLevel: preferred }) });
         return;
       }

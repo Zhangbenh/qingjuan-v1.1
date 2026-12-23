@@ -1,5 +1,6 @@
 import type { LocationQuery } from "vue-router";
 import { canonicalAnalysisPath } from "../../grading/analysis-return";
+import { parseGradeChoice } from "../../taught-scope";
 import { validId } from "../../papers/model";
 import { timeToken } from "../../tasks/model";
 import { compareInstants } from "../../tasks/timing";
@@ -15,6 +16,7 @@ export function studentFilters(query: LocationQuery): StudentFilters {
     keyword: text(query.keyword).slice(0, 100),
     ...(validId(query.classId) ? { classId: query.classId.toLowerCase() } : {}),
     ...(subject ? { subject } : {}),
+    ...parseGradeChoice(query),
     page: integer(query.page, 1),
     pageSize: integer(query.pageSize, 20, 100),
   };

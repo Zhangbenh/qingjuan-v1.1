@@ -116,7 +116,7 @@ function closeInfo(open: boolean) {
   if (starting.value) void router.push(listLocation.value);
   else editInfoOpen.value = false;
 }
-async function confirmInfo(info: { title: string; subject: string; description: string }) {
+async function confirmInfo(info: { title: string; subject: string; description: string; gradeLevel?: number | null }) {
   if (infoBusy.value) return;
   infoBusy.value = true;
   try {

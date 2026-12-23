@@ -134,6 +134,7 @@
 | `subject` | text | 学科 |
 | `description` | text | 试卷说明 |
 | `created_by` | uuid | 创建教师，关联 `users.id` |
+| `grade_level` | smallint | 可空；适用年级 1—12。空表示尚未标注 |
 | `status` | text | `draft` 草稿、`locked` 已锁定、`archived` 已归档 |
 
 首次发布前锁定整份试卷。锁定后不能直接修改名称、说明、学科或卷内内容；修改时复制为新试卷及新的卷内题目编号。归档不能把它重新变成可编辑草稿。

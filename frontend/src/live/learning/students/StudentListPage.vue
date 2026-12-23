@@ -21,6 +21,10 @@ const f = useStudentList();
           <el-select :model-value="f.subject.value" aria-label="学科" placeholder="选择学科" @change="f.changeSubject">
             <el-option v-for="subject in f.subjects.value" :key="subject" :value="subject" :label="subject" />
           </el-select>
+          <el-select :model-value="f.form.gradeChoice" aria-label="学生年级筛选" placeholder="全部年级" clearable @change="f.changeGrade">
+            <el-option v-if="f.taughtGrades.value.length" value="teaching" label="任教年级" />
+            <el-option v-for="n in 12" :key="n" :value="n" :label="`${n}年级`" />
+          </el-select>
           <el-select v-model="f.form.classId" aria-label="关联班级" placeholder="全部班级" clearable>
             <el-option v-for="group in f.classes.value" :key="group.classId" :value="group.classId" :label="`${group.name} · ${group.schoolYear}${group.current ? '' : '（历史）'}`" />
           </el-select>
@@ -90,7 +94,7 @@ const f = useStudentList();
 }
 .student-filters {
   display: grid;
-  grid-template-columns: minmax(120px, 150px) minmax(140px, 220px) minmax(140px, 240px) auto;
+  grid-template-columns: minmax(120px, 150px) minmax(120px, 150px) minmax(140px, 220px) minmax(140px, 240px) auto;
   justify-content: start;
   gap: 10px;
 }

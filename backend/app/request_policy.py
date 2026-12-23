@@ -63,7 +63,7 @@ POLICIES = (
         "A67",
         "GET",
         "/teacher/learning/students",
-        query="keyword classId page pageSize view subject",
+        query="keyword classId page pageSize view subject gradeLevel gradeScope",
     ),
     policy(
         "A68",
@@ -184,7 +184,12 @@ POLICIES = (
     policy("A66", "GET", "/teacher/question-recognitions/{jobId}/files/{fileId}"),
     policy("A11", "POST", "/teacher/media", body="multipart"),
     policy("A12", "GET", "/media/{mediaId}/content"),
-    policy("A13", "GET", "/teacher/papers", query="page pageSize keyword subject status owner"),
+    policy(
+        "A13",
+        "GET",
+        "/teacher/papers",
+        query="page pageSize keyword subject status owner gradeLevel gradeScope",
+    ),
     policy("A14", "GET", "/teacher/papers/{paperId}"),
     policy("A15", "POST", "/teacher/papers", body=True),
     policy("A16", "PUT", "/teacher/papers/{paperId}", body=True),
@@ -233,7 +238,7 @@ POLICIES = (
         "A36",
         "GET",
         "/teacher/tasks",
-        query="page pageSize keyword status subject schoolYear gradeLevel classId from to owner",
+        query="page pageSize keyword status subject schoolYear gradeLevel gradeScope classId from to owner",
     ),
     policy(
         "A77",

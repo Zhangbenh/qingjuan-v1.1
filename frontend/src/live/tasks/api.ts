@@ -6,7 +6,7 @@ export function taskQuery(values: object) {
 export function useTaskApi() {
   const session = useLiveSession(), path = (id: string) => `/teacher/tasks/${encodeURIComponent(id)}`;
   return {
-    list: (filters: TaskFilters, signal?: AbortSignal) => session.authorizedRequest<TaskPage>(`/teacher/tasks?${taskQuery(filters)}`, { signal }),
+    list: (filters: TaskFilters, signal?: AbortSignal) => session.authorizedRequest<TaskPage>(`/teacher/tasks?${taskQuery({ ...filters, status: filters.status === "all" ? undefined : filters.status, gradeScope: filters.gradeLevel || filters.gradeScope !== "teaching" ? undefined : filters.gradeScope })}`, { signal }),
     get: (id: string, signal?: AbortSignal) => session.authorizedRequest<TaskDetail>(path(id), { signal }),
     publish: (body: PublishBody) => session.authorizedRequest<PublishResult>("/teacher/tasks", { method: "POST", body }),
     close: (id: string) => session.authorizedRequest<CloseResult>(`${path(id)}/close`, { method: "POST" }),

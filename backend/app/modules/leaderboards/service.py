@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta, timezone
 from ...access import is_admin
 from ...errors import ApiError
 from ...subjects import SUBJECTS
+from ...taught_scope import taught_grade_levels
 from ..auth.repository import current_class
 from ..auth.service import timestamp
 from . import repository
@@ -94,7 +95,12 @@ class LeaderboardService:
                     class_ids = [classroom["id"]]
             else:
                 if grade_level is None:
-                    grade_level = grades[0] if grades else None
+                    taught = [
+                        grade
+                        for grade in taught_grade_levels(conn, actor["id"])
+                        if grade in grades
+                    ]
+                    grade_level = taught[0] if taught else (grades[0] if grades else None)
                 if grade_level is not None:
                     class_ids = [row["id"] for row in repository.active_classes_for_grade(conn, grade_level)]
             packet = (
@@ -222,8 +228,16 @@ class LeaderboardService:
 
     def _resolve_class(self, conn, actor, admin, classes, class_id):
         if class_id is None:
+            taught = next(
+                (
+                    row
+                    for row in classes
+                    if row["status"] == "active" and row["is_teaching"]
+                ),
+                None,
+            )
             preferred = next((row for row in classes if row["status"] == "active"), None)
-            return preferred or (classes[0] if classes else None)
+            return taught or preferred or (classes[0] if classes else None)
         classroom = repository.class_access(conn, actor["id"], class_id)
         if classroom is None or not (admin or classroom["is_teaching"]):
             raise ApiError("RESOURCE_NOT_FOUND")

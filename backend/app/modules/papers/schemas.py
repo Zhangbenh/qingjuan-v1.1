@@ -59,6 +59,7 @@ class Metadata(StrictModel):
     title: str = Field(min_length=1, max_length=200)
     subject: str = Field(min_length=1, max_length=64)
     description: str = Field(max_length=10000)
+    gradeLevel: int | None = Field(default=None, ge=1, le=12)
 
     @field_validator("title", "subject", mode="before")
     @classmethod
@@ -140,6 +141,8 @@ class PaperFilters(BaseModel):
     subject: str | None = Field(default=None, min_length=1, max_length=64)
     status: Literal["draft", "locked", "archived", "all"] = "all"
     owner: Literal["all", "mine"] = "all"
+    gradeLevel: int | None = Field(default=None, ge=1, le=12)
+    gradeScope: Literal["teaching", "all"] | None = None
 
     @field_validator("page", "pageSize", mode="before")
     @classmethod
@@ -152,3 +155,12 @@ class PaperFilters(BaseModel):
     @classmethod
     def normalized_subject(cls, value):
         return value.strip() if isinstance(value, str) else value
+
+    @field_validator("gradeLevel", mode="before")
+    @classmethod
+    def integer_grade(cls, value):
+        if value is None or value == "":
+            return None
+        if isinstance(value, str) and not re.fullmatch(r"[0-9]+", value):
+            raise ValueError("integer query parameter required")
+        return value

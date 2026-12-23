@@ -3,7 +3,7 @@ import { LiveApiError } from "../http";
 import { validId } from "../papers/model";
 import type { CollectionFilters, CollectionPage, PendingPublish, PublishBody, PublishResult, TaskDetail, TaskFilters, TaskPage, TaskProgress, TaskSummary, CloseResult } from "./types";
 import { availabilityAt, compareInstants, MAX_TIME_LIMIT, sameInstant } from "./timing";
-export const taskLabels = { open: "未结束（含待开始/已截止）", closed: "已结束" };
+export const taskLabels = { active: "开放中", open: "未结束（含待开始/已截止）", closed: "已结束", all: "全部状态" };
 export const answerLabels = { not_started: "未开始", draft: "答题中", submitted: "已提交" };
 export const gradingLabels = { not_submitted: "未提交", pending: "待阅", graded: "已阅" };
 const text = (value: unknown) => typeof value === "string" ? value : "";
@@ -99,7 +99,10 @@ export function assertCollection(value: unknown, task: TaskDetail, filters: Coll
 }
 export function assertClosed(value: unknown, id: string): asserts value is CloseResult { const v = value as CloseResult; if (!v || v.taskId !== id || v.status !== "closed" || !timeToken(v.closedAt)) invalidTask(); }
 export function taskFilters(query: LocationQuery): TaskFilters {
-  return { page: positive(query.page, 1), pageSize: positive(query.pageSize, 20, 100), keyword: text(query.keyword).slice(0, 100), owner: query.owner === "mine" ? "mine" : "all", ...(query.status === "open" || query.status === "closed" ? { status: query.status } : {}), ...(text(query.subject).trim() ? { subject: text(query.subject).trim().slice(0, 64) } : {}), ...(year(query.schoolYear) ? { schoolYear: text(query.schoolYear) } : {}), ...(positive(query.gradeLevel, 0, 12) ? { gradeLevel: positive(query.gradeLevel, 0, 12) } : {}), ...(validId(query.classId) ? { classId: query.classId } : {}), ...(timeToken(query.from) ? { from: query.from } : {}), ...(timeToken(query.to) ? { to: query.to } : {}) };
+  const gradeLevel = positive(query.gradeLevel, 0, 12);
+  const gradeScope = query.gradeScope === "teaching" || query.gradeScope === "all" ? query.gradeScope : undefined;
+  const status = query.status === "open" || query.status === "closed" || query.status === "active" || query.status === "all" ? query.status : undefined;
+  return { page: positive(query.page, 1), pageSize: positive(query.pageSize, 20, 100), keyword: text(query.keyword).slice(0, 100), owner: query.owner === "mine" ? "mine" : "all", ...(status ? { status } : {}), ...(text(query.subject).trim() ? { subject: text(query.subject).trim().slice(0, 64) } : {}), ...(year(query.schoolYear) ? { schoolYear: text(query.schoolYear) } : {}), ...(gradeLevel ? { gradeLevel } : gradeScope ? { gradeScope } : {}), ...(validId(query.classId) ? { classId: query.classId } : {}), ...(timeToken(query.from) ? { from: query.from } : {}), ...(timeToken(query.to) ? { to: query.to } : {}) };
 }
 export function collectionFilters(query: LocationQuery): CollectionFilters {
   return { page: positive(query.page, 1), pageSize: positive(query.pageSize, 20, 100), keyword: text(query.keyword).slice(0, 100), ...(validId(query.classId) ? { classId: query.classId } : {}), ...(Object.keys(answerLabels).includes(text(query.answerStatus)) ? { answerStatus: query.answerStatus as CollectionFilters["answerStatus"] } : {}), ...(Object.keys(gradingLabels).includes(text(query.gradingStatus)) ? { gradingStatus: query.gradingStatus as CollectionFilters["gradingStatus"] } : {}) };

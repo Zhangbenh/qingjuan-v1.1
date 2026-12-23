@@ -12,8 +12,8 @@ const fromDate = computed({ get: () => f.form.from ? new Date(f.form.from) : nul
 const toDate = computed({ get: () => f.form.to ? new Date(f.form.to) : null, set: (value: Date | null) => { f.form.to = value ? value.toISOString() : ""; } });
 const showAdvanced = ref(false);
 const advancedCount = computed(() => {
-  const { status, subject, schoolYear, gradeLevel, from, to } = f.filters.value;
-  return [status, subject, schoolYear, gradeLevel, from, to].filter(Boolean).length;
+  const { status, subject, schoolYear, from, to } = f.filters.value;
+  return [status, subject, schoolYear, from, to].filter(Boolean).length;
 });
 const filtered = computed(() => !!(f.filters.value.keyword || f.filters.value.classId || advancedCount.value));
 const refreshTitle = computed(() => f.data.value ? `列表更新于 ${formatBeijing(f.data.value.serverNow)}` : "刷新任务列表");
@@ -32,6 +32,10 @@ const refreshTitle = computed(() => f.data.value ? `列表更新于 ${formatBeij
               <el-option v-for="group in f.classes.value" :key="group.classId" :value="group.classId" :label="`${group.schoolYear} ${group.name}`" />
               <el-option v-if="f.form.classId && !f.classes.value.some(group => group.classId === f.form.classId)" :value="f.form.classId" label="已选历史班级" />
             </el-select>
+            <el-select v-model="f.form.gradeChoice" class="task-grade" aria-label="任务年级筛选" placeholder="全部年级" clearable>
+              <el-option v-if="f.taughtGrades.value.length" value="teaching" label="任教年级" />
+              <el-option v-for="n in 12" :key="n" :value="n" :label="`${n}年级`" />
+            </el-select>
             <el-button :aria-expanded="showAdvanced" aria-controls="learning-advanced-filters" aria-label="更多筛选"
               :aria-description="advancedCount ? `已应用 ${advancedCount} 项筛选` : undefined" @click="showAdvanced = !showAdvanced">
               更多筛选<span v-if="advancedCount" class="filter-count" aria-hidden="true">{{ advancedCount }}</span>
@@ -45,9 +49,6 @@ const refreshTitle = computed(() => f.data.value ? `列表更新于 ${formatBeij
             </el-select>
             <SubjectSelect v-model="f.form.subject" mode="filter" aria-label="任务学科筛选" />
             <el-input v-model="f.form.schoolYear" aria-label="任务学年筛选" placeholder="学年，如2026-2027" clearable />
-            <el-select v-model="f.form.gradeLevel" aria-label="任务年级筛选" placeholder="全部年级" clearable>
-              <el-option v-for="n in 12" :key="n" :value="n" :label="`${n}年级`" />
-            </el-select>
             <el-date-picker v-model="fromDate" type="datetime" aria-label="任务发布时间起点" placeholder="发布时间起点（含）" clearable />
             <el-date-picker v-model="toDate" type="datetime" aria-label="任务发布时间终点" placeholder="发布时间终点（不含）" clearable />
           </div>
@@ -106,6 +107,7 @@ const refreshTitle = computed(() => f.data.value ? `列表更新于 ${formatBeij
 .filter-bar { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
 .filter-bar .task-search { flex: 1 1 160px; min-width: 105px; max-width: 250px; }
 .filter-bar .task-class { flex: 0 1 170px; min-width: 105px; }
+.filter-bar .task-grade { flex: 0 1 140px; min-width: 105px; }
 .filter-bar .el-button { flex-shrink: 0; margin: 0; }
 .filter-count { margin-left: 5px; padding: 1px 5px; border-radius: 4px; background: #e5f4ef; color: #0f665b; font-size: 11px; }
 .advanced-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; padding: 10px; border-radius: 6px; background: #f4f8f7; }

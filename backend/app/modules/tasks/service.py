@@ -59,6 +59,7 @@ def detail(record, now, *, viewer_id=None):
                 "title": record["paper_title"],
                 "subject": record["paper_subject"],
                 "description": record["paper_description"],
+                "grade_level": record.get("paper_grade_level"),
                 "status": record["paper_status"],
                 "created_at": record["paper_created_at"],
                 "updated_at": record["paper_updated_at"],

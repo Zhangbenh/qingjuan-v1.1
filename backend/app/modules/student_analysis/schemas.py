@@ -29,11 +29,24 @@ class StudentFilters(Pagination):
     classId: UUID | None = None
     view: Literal["classes"] | None = None
     subject: str | None = Field(default=None, min_length=1, max_length=64)
+    gradeLevel: int | None = Field(default=None, ge=1, le=12)
+    gradeScope: Literal["teaching", "all"] | None = None
 
     @field_validator("subject", mode="before")
     @classmethod
     def normalized_subject(cls, value):
         return value.strip() if isinstance(value, str) else value
+
+    @field_validator("gradeLevel", mode="before")
+    @classmethod
+    def integer_grade(cls, value):
+        if value is None or value == "":
+            return None
+        if isinstance(value, bool) or (
+            isinstance(value, str) and not re.fullmatch(r"[0-9]+", value)
+        ):
+            raise ValueError("integer query parameter required")
+        return value
 
 
 class AnalysisScope(Pagination):

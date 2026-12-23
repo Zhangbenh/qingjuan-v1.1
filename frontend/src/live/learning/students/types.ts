@@ -3,7 +3,7 @@ import type { AnswerStatus, GradingStatus } from "../../tasks/types";
 export interface LearningClass { classId: string; name: string; schoolYear: string; gradeLevel: number }
 export interface LearningClassOption extends LearningClass { current: boolean; historical: boolean }
 export interface LearningStudent { studentId: string; name: string; number: string; identitySource: "current" | "history"; currentClass: LearningClass | null; historicalClass: LearningClass | null; lastTaskAt: string | null; lastSubject: string | null }
-export interface StudentFilters { keyword: string; classId?: string; subject?: string; page: number; pageSize: number }
+export interface StudentFilters { keyword: string; classId?: string; subject?: string; gradeLevel?: number; gradeScope?: "teaching" | "all"; page: number; pageSize: number }
 export interface LearningStudentPage { items: LearningStudent[]; classes: LearningClassOption[]; subjects: string[]; page: number; pageSize: number; total: number; asOf: string }
 export type RecentScoreStatus = "graded" | "pending" | "unsubmitted" | "no_task";
 export interface RecentScore {

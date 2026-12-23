@@ -26,7 +26,7 @@ beforeEach(() => { setActivePinia(createPinia()); fetchMock = vi.fn(); vi.stubGl
 afterEach(() => vi.unstubAllGlobals());
 describe("试卷副本、分值与整卷请求", () => {
   it("空草稿合法；新建不继承筛选学科，列表默认全部状态", () => {
-    const p = newPaper(); expect(p.subject).toBe(""); p.title = "空草稿"; p.subject = "科学"; expect(validatePaper(p)).toBe(""); expect(serializePaper(p).items).toEqual([]);
+    const p = newPaper(); expect(p.subject).toBe(""); p.title = "空草稿"; p.subject = "科学"; expect(validatePaper(p)).toBe(""); expect(serializePaper(p).items).toEqual([]); expect(serializePaper(p).gradeLevel).toBeNull();
     expect(paperFilters({})).toEqual({ page: 1, pageSize: 20, keyword: "", status: "all", owner: "all" });
   });
   it("同来源加入两次是深拷贝，彼此和题库都独立", () => {

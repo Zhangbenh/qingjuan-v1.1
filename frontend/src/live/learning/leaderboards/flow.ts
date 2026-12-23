@@ -86,6 +86,19 @@ export function useTeacherLeaderboards() {
             days: readQuery().days,
           },
         });
+      } else if (
+        result.scope.scope === "grade" &&
+        !route.query.gradeLevel &&
+        result.scope.gradeLevel
+      ) {
+        await router.replace({
+          query: {
+            ...route.query,
+            scope: "grade",
+            gradeLevel: String(result.scope.gradeLevel),
+            days: readQuery().days,
+          },
+        });
       }
     } catch (failure) {
       if (ticket === sequence && sameOwner() && !abort.signal.aborted && !(failure instanceof StaleSessionError)) {

@@ -2,6 +2,8 @@
 
 from psycopg.types.json import Jsonb
 
+from ...taught_scope import taught_grade_levels
+
 
 def list_papers(conn, actor_id, filters, *, include_others=False):
     conditions, values = [], []
@@ -17,6 +19,16 @@ def list_papers(conn, actor_id, filters, *, include_others=False):
     if filters.keyword:
         conditions.append("strpos(lower(p.title),lower(%s))>0")
         values.append(filters.keyword)
+    if filters.gradeLevel is not None:
+        conditions.append("p.grade_level=%s")
+        values.append(filters.gradeLevel)
+    elif filters.gradeScope == "teaching":
+        grades = taught_grade_levels(conn, actor_id)
+        if grades:
+            conditions.append(
+                "(p.grade_level=ANY(%s) OR (p.grade_level IS NULL AND p.created_by=%s))"
+            )
+            values.extend([grades, actor_id])
     if not conditions:
         conditions.append("true")
     rows = conn.execute(
@@ -57,19 +69,19 @@ def list_items(conn, paper_id, *, lock=False):
     ).fetchall()
 
 
-def create_paper(conn, title, subject, description, actor_id):
+def create_paper(conn, title, subject, description, actor_id, grade_level=None):
     return conn.execute(
-        """INSERT INTO public.papers(title,subject,description,created_by)
-        VALUES(%s,%s,%s,%s) RETURNING *""",
-        (title, subject, description, actor_id),
+        """INSERT INTO public.papers(title,subject,description,created_by,grade_level)
+        VALUES(%s,%s,%s,%s,%s) RETURNING *""",
+        (title, subject, description, actor_id, grade_level),
     ).fetchone()
 
 
-def update_paper(conn, paper_id, title, subject, description):
+def update_paper(conn, paper_id, title, subject, description, grade_level):
     return conn.execute(
-        """UPDATE public.papers SET title=%s,subject=%s,description=%s
+        """UPDATE public.papers SET title=%s,subject=%s,description=%s,grade_level=%s
         WHERE id=%s RETURNING *""",
-        (title, subject, description, paper_id),
+        (title, subject, description, grade_level, paper_id),
     ).fetchone()
 
 

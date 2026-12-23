@@ -2,8 +2,11 @@
 
 import hashlib
 
+from ...taught_scope import taught_grade_levels
+
 VISIBLE = """SELECT t.*,p.title AS paper_title,p.subject AS paper_subject,
     p.description AS paper_description,p.status AS paper_status,
+    p.grade_level AS paper_grade_level,
     p.created_at AS paper_created_at,p.updated_at AS paper_updated_at,
     publisher.name AS published_by_name
     FROM public.tasks t JOIN public.papers p ON p.id=t.paper_id
@@ -63,7 +66,11 @@ def list_tasks(conn, actor_id, filters, *, include_others=False):
     if filters.keyword:
         conditions.append("strpos(lower(t.title),lower(%s))>0")
         parameters.append(filters.keyword)
-    if filters.status:
+    if filters.status == "active":
+        conditions.append("t.status='open'")
+        conditions.append("(t.opens_at IS NULL OR t.opens_at<=statement_timestamp())")
+        conditions.append("(t.closes_at IS NULL OR t.closes_at>statement_timestamp())")
+    elif filters.status:
         conditions.append("t.status=%s")
         parameters.append(filters.status)
     if filters.subject:
@@ -84,6 +91,11 @@ def list_tasks(conn, actor_id, filters, *, include_others=False):
         if value is not None:
             scope.append(column + "=%s")
             parameters.append(value)
+    if filters.gradeLevel is None and filters.gradeScope == "teaching":
+        grades = taught_grade_levels(conn, actor_id)
+        if grades:
+            scope.append("s.grade_level_snapshot=ANY(%s)")
+            parameters.append(grades)
     if len(scope) > 1:
         conditions.append(
             "EXISTS(SELECT 1 FROM public.task_students s WHERE " + " AND ".join(scope) + ")"

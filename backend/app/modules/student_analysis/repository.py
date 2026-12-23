@@ -1,5 +1,6 @@
 """One business statement per response: authorization scope and results share a snapshot."""
 
+from ...taught_scope import taught_grade_levels
 from ..analytics.repository import UNANSWERED
 from ..tasks.repository import page_offset
 
@@ -31,6 +32,7 @@ visible_classes AS (
 ), candidates AS (
  SELECT coalesce(c.student_id,h.student_id) AS student_id,
  coalesce(c.class_id,h.class_id) AS display_class_id,
+ coalesce(c.grade_level,h.grade_level_snapshot) AS display_grade_level,
  coalesce(c.name,h.student_name_snapshot) AS display_name,
  coalesce(c.identity_number,h.student_number_snapshot) AS display_number,
  jsonb_build_object(
@@ -70,12 +72,22 @@ CLASS_CHOICES = """
 
 FILTER_OPTIONS = """
 coalesce((SELECT jsonb_agg(class_view ORDER BY school_year DESC,grade_level,name COLLATE "C",id)
-  FROM classes),'[]'::jsonb) AS classes,
+  FROM classes WHERE (%s::smallint[] IS NULL OR grade_level=ANY(%s))),'[]'::jsonb) AS classes,
 ARRAY(SELECT DISTINCT subject COLLATE "C" FROM history ORDER BY subject COLLATE "C") AS subjects
 """
 
 
+def grade_filter(conn, actor_id, filters):
+    if filters.gradeLevel is not None:
+        return [filters.gradeLevel]
+    if filters.gradeScope == "teaching":
+        grades = taught_grade_levels(conn, actor_id)
+        return grades or None
+    return None
+
+
 def students(conn, actor_id, filters, *, is_admin=False):
+    grades = grade_filter(conn, actor_id, filters)
     return conn.execute(
         CANDIDATES
         + CLASS_CHOICES
@@ -85,6 +97,7 @@ def students(conn, actor_id, filters, *, is_admin=False):
           AND (%s::uuid IS NULL OR EXISTS(
             SELECT 1 FROM current_members m WHERE m.student_id=c.student_id AND m.class_id=%s)
             OR EXISTS(SELECT 1 FROM history h WHERE h.student_id=c.student_id AND h.class_id=%s))
+          AND (%s::smallint[] IS NULL OR c.display_grade_level=ANY(%s))
         )
         SELECT (SELECT now FROM actor) AS as_of,(SELECT count(*) FROM filtered) AS total,
         coalesce((SELECT jsonb_agg(student ORDER BY display_number COLLATE "C",student_id)
@@ -101,14 +114,19 @@ def students(conn, actor_id, filters, *, is_admin=False):
             filters.classId,
             filters.classId,
             filters.classId,
+            grades,
+            grades,
             filters.pageSize,
             page_offset(filters),
+            grades,
+            grades,
         ),
     ).fetchone()
 
 
 def class_cards(conn, actor_id, filters, *, is_admin=False):
     keyword = filters.keyword or ""
+    grades = grade_filter(conn, actor_id, filters)
     return conn.execute(
         CANDIDATES
         + CLASS_CHOICES
@@ -134,10 +152,12 @@ def class_cards(conn, actor_id, filters, *, is_admin=False):
           SELECT c.* FROM candidates c WHERE
           (%s='' OR strpos(lower(c.display_name),lower(%s))>0 OR strpos(c.display_number,%s)>0)
           AND (%s::uuid IS NULL OR c.display_class_id=%s)
+          AND (%s::smallint[] IS NULL OR c.display_grade_level=ANY(%s))
         ), matching_classes AS (
           SELECT c.*,coalesce(a.submitted_count,0) AS submitted_count
           FROM classes c LEFT JOIN class_activity a ON a.display_class_id=c.id
           WHERE EXISTS(SELECT 1 FROM filtered f WHERE f.display_class_id=c.id)
+            AND (%s::smallint[] IS NULL OR c.grade_level=ANY(%s))
         ), class_page AS (
           SELECT * FROM matching_classes
           ORDER BY submitted_count DESC,school_year DESC,grade_level,name COLLATE "C",id
@@ -194,8 +214,14 @@ def class_cards(conn, actor_id, filters, *, is_admin=False):
             keyword,
             filters.classId,
             filters.classId,
+            grades,
+            grades,
+            grades,
+            grades,
             filters.pageSize,
             page_offset(filters),
+            grades,
+            grades,
         ),
     ).fetchone()
 

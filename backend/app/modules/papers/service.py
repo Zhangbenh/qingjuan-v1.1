@@ -31,6 +31,7 @@ def summary(record, *, count=None, total=None, task_refs=None, viewer_id=None):
         "title": record["title"],
         "subject": record["subject"],
         "description": record["description"],
+        "gradeLevel": record.get("grade_level"),
         "status": record["status"],
         "questionCount": record["question_count"] if count is None else count,
         "fullScore": float(record["full_score"] if total is None else total),
@@ -272,7 +273,12 @@ class PaperService:
             validate_items(model.items, model.subject, {})
             snapshots = authorize_inputs(conn, user["id"], model.subject, model.items, [])
             paper = repository.create_paper(
-                conn, model.title, model.subject, model.description, user["id"]
+                conn,
+                model.title,
+                model.subject,
+                model.description,
+                user["id"],
+                model.gradeLevel,
             )
             rows, mapping = [], []
             for item in sorted(model.items, key=lambda value: value.order):
@@ -299,10 +305,21 @@ class PaperService:
             old_by_id = {row["id"]: row for row in old_items}
             validate_items(model.items, model.subject, old_by_id)
             snapshots = authorize_inputs(conn, user["id"], model.subject, model.items, old_items)
-            metadata_same = (paper["title"], paper["subject"], paper["description"]) == (
+            next_grade = (
+                model.gradeLevel
+                if "gradeLevel" in model.model_fields_set
+                else paper.get("grade_level")
+            )
+            metadata_same = (
+                paper["title"],
+                paper["subject"],
+                paper["description"],
+                paper.get("grade_level"),
+            ) == (
                 model.title,
                 model.subject,
                 model.description,
+                next_grade,
             )
             if (
                 metadata_same
@@ -359,7 +376,7 @@ class PaperService:
                 elif not same_item(item, old_by_id[item.paperItemId], content):
                     repository.update_item(conn, item.paperItemId, item.order, item.score, content)
             paper = repository.update_paper(
-                conn, paper_id, model.title, model.subject, model.description
+                conn, paper_id, model.title, model.subject, model.description, next_grade
             )
             return {
                 "paper": render(
@@ -378,7 +395,12 @@ class PaperService:
             old_items = repository.list_items(conn, paper_id)
             title = model.title if model.title is not None else source["title"][:196] + "（副本）"
             paper = repository.create_paper(
-                conn, title, source["subject"], source["description"], user["id"]
+                conn,
+                title,
+                source["subject"],
+                source["description"],
+                user["id"],
+                source.get("grade_level"),
             )
             rows = [
                 repository.create_item(
