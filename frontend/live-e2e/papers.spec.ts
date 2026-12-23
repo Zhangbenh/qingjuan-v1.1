@@ -973,6 +973,108 @@ test("自动组卷抽屉打开时页面不跟着滚动", async ({ page }) => {
   expect(panel!.x + panel!.width).toBeGreaterThanOrEqual(389);
 });
 
+async function closeAndReopenAssembly(page: Page) {
+  const drawer = page.getByRole("dialog", { name: "自动组卷", exact: true });
+  await drawer.getByRole("button", { name: "关闭此对话框", exact: true }).click();
+  await expect(drawer).toBeHidden();
+  await page.getByRole("button", { name: "自动组卷", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "自动组卷", exact: true })).toBeVisible();
+}
+
+test("自动组卷关闭再打开后会重新统计并可直接抽题", async ({ page }) => {
+  test.setTimeout(180_000);
+  await login(page);
+  const fixture = await isolatedAssemblyScope(page, "科学", 2, 2);
+  for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    await startAuto(page, `自动组卷重开-${size.width}-${suffix}`, "科学");
+    const drawer = page.getByRole("dialog", { name: "自动组卷", exact: true });
+    await tickScopeNode(page, fixture.unit.name, true);
+    await expect(drawer.locator(".lesson-count-row")).toHaveCount(2, { timeout: 15_000 });
+    await expect(drawer.getByRole("button", { name: "开始抽题", exact: true })).toBeEnabled({ timeout: 15_000 });
+    await closeAndReopenAssembly(page);
+    const reopened = page.getByRole("dialog", { name: "自动组卷", exact: true });
+    await expect(reopened.getByText(/已选/)).toBeVisible({ timeout: 15_000 });
+    await expect(reopened.locator(".lesson-count-row")).toHaveCount(2);
+    await expect(reopened.getByText("正在统计可用题目…")).toHaveCount(0);
+    await expect(reopened.getByRole("button", { name: "开始抽题", exact: true })).toBeEnabled({ timeout: 15_000 });
+    await reopened.getByRole("button", { name: "开始抽题", exact: true }).click();
+    await expect(reopened.getByRole("button", { name: "加入试卷", exact: true })).toBeVisible({ timeout: 15_000 });
+  }
+});
+
+test("手机宽度下出题范围目录可以滚动到后面的单元并勾选", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  const authentication = await headers(page);
+  const directory = await page.request.get("/api/v1/teacher/knowledge-nodes");
+  expect(directory.status()).toBe(200);
+  const { items } = await directory.json() as { items: KnowledgeNode[] };
+  const book = items.find((item) => item.nodeType === "book" && item.subject === "科学" && item.name === "五年级上册" && item.status === "active");
+  if (!book) throw new Error("自动组卷验收缺少五年级上册");
+  async function node(data: Record<string, unknown>): Promise<KnowledgeNode> {
+    const response = await page.request.post("/api/v1/teacher/knowledge-nodes", { headers: authentication, data });
+    expect(response.status(), await response.text()).toBe(201);
+    return response.json();
+  }
+  const tag = randomBytes(3).toString("hex");
+  const units = [];
+  for (const [index, name] of ["微小世界", "工具与技术", "运动和力", "地球表面的变化"].entries()) {
+    const unit = await node({ nodeType: "unit", parentId: book.id, name: `${name}${suffix}${tag}`, sortOrder: 40 + index });
+    for (let lessonIndex = 0; lessonIndex < 3; lessonIndex++) {
+      await node({ nodeType: "lesson", parentId: unit.id, name: `第${lessonIndex + 1}课${name}${suffix}${tag}`, sortOrder: lessonIndex + 1 });
+    }
+    units.push(unit);
+  }
+  const laterBook = await node({ nodeType: "book", parentId: null, name: `六年级上册${suffix}${tag}`, subject: "科学", publisher: "验证出版社", edition: "验证版", gradeLevel: 6, volume: "上册", sortOrder: 80 });
+  await node({ nodeType: "unit", parentId: laterBook.id, name: `六年级单元${suffix}${tag}`, sortOrder: 1 });
+  await startAuto(page, `自动组卷目录滚动-${suffix}`, "科学");
+  const drawer = page.getByRole("dialog", { name: "自动组卷", exact: true });
+  await page.evaluate(() => { document.body.style.minHeight = "2000px"; window.scrollTo(0, 0); });
+  await drawer.locator(".assembly-scope-picker .el-select").click();
+  const popper = page.locator(".assembly-scope-options.el-select__popper:visible");
+  await expect(popper).toBeVisible();
+  async function expand(name: string) {
+    const row = popper.locator(".el-tree-node__content").filter({ hasText: name }).first();
+    for (let step = 0; step < 12; step++) {
+      const box = await row.boundingBox();
+      if (box && box.y >= 0 && box.y + Math.min(box.height, 20) <= 844) break;
+      await wrap.hover();
+      await page.mouse.wheel(0, 240);
+    }
+    await expect(row).toBeInViewport();
+    const treeNode = row.locator("xpath=ancestor::*[contains(@class,'el-tree-node')][1]");
+    if (!(await treeNode.evaluate((element) => element.classList.contains("is-expanded")))) {
+      await row.locator(".el-tree-node__expand-icon").click();
+    }
+  }
+  const wrap = popper.locator(".el-select-dropdown__wrap");
+  await expand("五年级上册");
+  for (const unit of units) await expand(unit.name);
+  const target = units[units.length - 1]!;
+  const targetRow = popper.locator(".el-tree-node__content").filter({ hasText: target.name }).first();
+  await wrap.hover();
+  for (let step = 0; step < 12; step++) {
+    const box = await targetRow.boundingBox();
+    const viewport = page.viewportSize();
+    if (box && viewport && box.y >= 0 && box.y + box.height <= viewport.height) break;
+    await page.mouse.wheel(0, 240);
+  }
+  await expect(targetRow).toBeInViewport();
+  const popperBox = await popper.boundingBox();
+  expect(popperBox).toBeTruthy();
+  expect(popperBox!.y).toBeGreaterThanOrEqual(0);
+  expect(popperBox!.y + popperBox!.height).toBeLessThanOrEqual(844);
+  const pageBefore = await page.evaluate(() => window.scrollY);
+  await targetRow.locator(".el-checkbox").click();
+  await expect(targetRow.getByRole("checkbox")).toBeChecked();
+  expect(await page.evaluate(() => window.scrollY)).toBe(pageBefore);
+  await wrap.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  await page.mouse.wheel(0, 400);
+  expect(await page.evaluate(() => window.scrollY)).toBe(pageBefore);
+});
+
 test("自动组卷只有3道可用题时下调题目数量，加减按钮完整可见", async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });

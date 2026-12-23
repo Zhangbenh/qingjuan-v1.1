@@ -46,7 +46,9 @@ function scrollableFrom(target: EventTarget | null) {
   let node: HTMLElement | null = target;
   while (node && root.contains(node)) {
     const style = window.getComputedStyle(node);
-    if (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1) return node;
+    const overflowY = style.overflowY;
+    const marked = node.classList.contains("el-select-dropdown__wrap") || node.classList.contains("el-scrollbar__wrap");
+    if ((/(auto|scroll)/.test(overflowY) || marked) && node.scrollHeight > node.clientHeight + 1) return node;
     node = node.parentElement;
   }
   return null;

@@ -105,3 +105,32 @@ function removeTag(tag: ScopeTag) {
 .knowledge-option small { flex-shrink: 0; color: #6b7f85; font-size: 12px; }
 .knowledge-inactive { color: #9a7450; }
 </style>
+<style>
+.assembly-scope-options.el-select__popper,
+.assembly-scope-options.el-popper {
+  max-height: calc(100dvh - 16px);
+}
+.assembly-scope-options .el-select-dropdown__wrap,
+.assembly-scope-options .el-scrollbar__wrap {
+  max-height: min(274px, calc(100dvh - 120px));
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+@media (max-width: 1023px) {
+  body.qj-compact .assembly-scope-options .el-scrollbar,
+  body.qj-compact .assembly-scope-options .el-select-dropdown__wrap,
+  body.qj-compact .assembly-scope-options .el-scrollbar__wrap {
+    width: 100% !important;
+    max-width: 100%;
+    max-height: min(274px, calc(100dvh - 120px)) !important;
+    overflow: auto !important;
+    height: auto !important;
+  }
+  body.qj-compact .assembly-scope-options .el-scrollbar__view {
+    width: 100% !important;
+    max-width: 100%;
+    height: auto !important;
+    overflow: visible !important;
+  }
+}
+</style>

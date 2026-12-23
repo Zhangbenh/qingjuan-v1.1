@@ -134,7 +134,6 @@ export function useAutoAssembly(options: {
   function close() {
     sequence++;
     scopeQueued = null;
-    scopeTask = null;
     scopeController?.abort();
     drawController?.abort();
     scopeController = undefined;
@@ -149,6 +148,7 @@ export function useAutoAssembly(options: {
     scopeFailed.value = false;
     clearScopeResult();
     totalCount.value = wantedTotal.value;
+    lessonCounts.value = {};
   }
   async function loadCatalog() {
     catalogError.value = "";
@@ -166,6 +166,13 @@ export function useAutoAssembly(options: {
     notice.value = "";
     totalCount.value = wantedTotal.value;
     if (!catalog.value.length) await loadCatalog();
+    if (!open.value) return;
+    if (selectedLessonIds.value.length) await refreshScope();
+    else {
+      loading.value = false;
+      clearScopeResult();
+      lessonCounts.value = {};
+    }
   }
   function applyAllocation(allocation: LessonCount[] | null | undefined) {
     if (!allocation) return;
@@ -204,6 +211,7 @@ export function useAutoAssembly(options: {
       clearScopeResult();
       lessonCounts.value = {};
       scopeFailed.value = false;
+      totalCount.value = wantedTotal.value;
       if (!scopeRunning) loading.value = false;
       return;
     }
@@ -220,7 +228,7 @@ export function useAutoAssembly(options: {
     scopeController?.abort();
     if (scopeRunning) {
       scopeQueued = manual;
-      await scopeTask;
+      if (scopeTask) await scopeTask;
       return;
     }
     scopeTask = drainScope(manual).finally(() => { scopeTask = null; });
