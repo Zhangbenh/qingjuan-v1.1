@@ -53,6 +53,7 @@ export function useAutoAssembly(options: {
   const locked = ref(new Set<string>());
   const loading = ref(false), drawing = ref(false), error = ref(""), catalogError = ref(""), notice = ref("");
   const scopeReady = ref(false), scopeFailed = ref(false);
+  const drawSnapshot = ref<{ lessonIds: string[]; totalCount: number | null; lessonCounts: Record<string, number> } | null>(null);
   let sequence = 0, scopeController: AbortController | undefined, drawController: AbortController | undefined;
   let countTimer: ReturnType<typeof setTimeout> | undefined;
   let pendingManual = false;
@@ -113,8 +114,28 @@ export function useAutoAssembly(options: {
   function resetPreview() {
     drawn.value = [];
     locked.value = new Set();
+    drawSnapshot.value = null;
     step.value = "settings";
   }
+  function captureDrawSnapshot() {
+    drawSnapshot.value = {
+      lessonIds: selectedLessonIds.value.slice(),
+      totalCount: totalCount.value,
+      lessonCounts: { ...lessonCounts.value },
+    };
+  }
+  function sameDrawSettings() {
+    const snapshot = drawSnapshot.value;
+    if (!snapshot || snapshot.totalCount !== totalCount.value) return false;
+    if (snapshot.lessonIds.length !== selectedLessonIds.value.length) return false;
+    if (snapshot.lessonIds.some((lessonId, index) => lessonId !== selectedLessonIds.value[index])) return false;
+    const lessonIdsNow = new Set([...snapshot.lessonIds, ...Object.keys(snapshot.lessonCounts), ...Object.keys(lessonCounts.value)]);
+    for (const lessonId of lessonIdsNow) {
+      if ((snapshot.lessonCounts[lessonId] ?? 0) !== (lessonCounts.value[lessonId] ?? 0)) return false;
+    }
+    return true;
+  }
+  const canReturnToPreview = computed(() => drawn.value.length > 0 && !drawing.value && sameDrawSettings());
   function clearScopeResult() {
     scopeReady.value = false;
     scopeLessons.value = [];
@@ -438,7 +459,17 @@ export function useAutoAssembly(options: {
       lessonCounts: selectedLessonIds.value.map((lessonId) => ({ lessonId, count: lessonCounts.value[lessonId] ?? 0 })),
       lockedQuestions: lockedPayload(),
     });
-    if (!error.value) step.value = "preview";
+    if (!error.value) {
+      captureDrawSnapshot();
+      step.value = "preview";
+    }
+  }
+  function byTextbook(items: AutoAssemblyDrawItem[]) {
+    const rank = new Map(scopeLessons.value.map((lesson, index) => [lesson.lessonId, index]));
+    return items
+      .map((item, index) => ({ item, index }))
+      .sort((left, right) => (rank.get(left.item.lessonId) ?? Number.MAX_SAFE_INTEGER) - (rank.get(right.item.lessonId) ?? Number.MAX_SAFE_INTEGER) || left.index - right.index)
+      .map((entry) => entry.item);
   }
   function keepPreviewOrder(previous: AutoAssemblyDrawItem[], next: AutoAssemblyDrawItem[], replaceId?: string) {
     const remaining = new Map(next.map((row) => [row.questionId, row]));
@@ -485,7 +516,7 @@ export function useAutoAssembly(options: {
         ...extra,
       }, abort.signal);
       if (ticket !== sequence) return;
-      drawn.value = previous.length ? keepPreviewOrder(previous, result.items, extra.replaceQuestionId) : result.items;
+      drawn.value = byTextbook(previous.length ? keepPreviewOrder(previous, result.items, extra.replaceQuestionId) : result.items);
     } catch (failure) {
       if (ticket === sequence && !abort.signal.aborted && !(failure instanceof StaleSessionError)) error.value = assemblyErrorMessage(failure);
     } finally {
@@ -550,12 +581,17 @@ export function useAutoAssembly(options: {
     step.value = "settings";
     error.value = "";
   }
+  function showPreview() {
+    if (step.value !== "settings" || drawing.value || !canReturnToPreview.value) return;
+    step.value = "preview";
+    error.value = "";
+  }
 
   return {
     open, step, catalog, books, lessonIds, wantedTotal, totalCount, scoreEach,
     scopeLessons, usableCount, maxCount, lessonCounts, drawn, locked, loading, drawing, error, catalogError, notice,
-    scopeReady, scopeFailed, hasDisplayedScope, selectedLessonIds, countSum, lockedCount, totalFilled, summaryLine, allocationHint, clampHint, drawBlockReason,
+    scopeReady, scopeFailed, hasDisplayedScope, selectedLessonIds, countSum, lockedCount, totalFilled, summaryLine, allocationHint, clampHint, drawBlockReason, canReturnToPreview,
     applyingAllocation: () => applyingAllocation,
-    openDrawer, close, loadCatalog, refreshScope, retryScope, setLessonIds, setTotalCount, setLessonCount, startDraw, toggleLock, swap, redraw, backToSettings, resetPreview,
+    openDrawer, close, loadCatalog, refreshScope, retryScope, setLessonIds, setTotalCount, setLessonCount, startDraw, toggleLock, swap, redraw, backToSettings, showPreview, resetPreview,
   };
 }

@@ -27,7 +27,9 @@ const flow = useAutoAssembly({
 });
 
 const viewportWidth = ref(typeof window === "undefined" ? 1440 : window.innerWidth);
-const drawerSize = computed(() => viewportWidth.value <= 720 ? "100%" : "600px");
+const assemblyPanelWidth = "min(1120px, 88vw)";
+const drawerSize = computed(() => viewportWidth.value <= 720 ? "100%" : assemblyPanelWidth);
+const widePanel = computed(() => viewportWidth.value > 960);
 const noticeMeasure = ref<HTMLElement>();
 function drawerPanel() { return document.querySelector(".assembly-drawer-panel") as HTMLElement | null; }
 function syncDrawerChrome() {
@@ -56,10 +58,53 @@ onMounted(() => window.addEventListener("resize", measure));
 onBeforeUnmount(() => {
   window.removeEventListener("resize", measure);
   unbindScrollGuard();
+  unlockPageScroll();
 });
 
 let lastTouchY = 0;
 let scrollGuardBound = false;
+let pageScrollLocked = false;
+let lockedScrollX = 0;
+let lockedScrollY = 0;
+let htmlOverflow = "";
+let bodyOverflow = "";
+let bodyPosition = "";
+let bodyTop = "";
+let bodyLeft = "";
+let bodyRight = "";
+let bodyWidth = "";
+function lockPageScroll() {
+  if (pageScrollLocked) return;
+  pageScrollLocked = true;
+  lockedScrollX = window.scrollX;
+  lockedScrollY = window.scrollY;
+  htmlOverflow = document.documentElement.style.overflow;
+  bodyOverflow = document.body.style.overflow;
+  bodyPosition = document.body.style.position;
+  bodyTop = document.body.style.top;
+  bodyLeft = document.body.style.left;
+  bodyRight = document.body.style.right;
+  bodyWidth = document.body.style.width;
+  document.documentElement.style.overflow = "hidden";
+  document.body.style.overflow = "hidden";
+  document.body.style.position = "fixed";
+  document.body.style.top = `-${lockedScrollY}px`;
+  document.body.style.left = `-${lockedScrollX}px`;
+  document.body.style.right = "0";
+  document.body.style.width = "100%";
+}
+function unlockPageScroll() {
+  if (!pageScrollLocked) return;
+  pageScrollLocked = false;
+  document.documentElement.style.overflow = htmlOverflow;
+  document.body.style.overflow = bodyOverflow;
+  document.body.style.position = bodyPosition;
+  document.body.style.top = bodyTop;
+  document.body.style.left = bodyLeft;
+  document.body.style.right = bodyRight;
+  document.body.style.width = bodyWidth;
+  window.scrollTo(lockedScrollX, lockedScrollY);
+}
 function scrollableFrom(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return null;
   const panel = document.querySelector(".assembly-drawer-panel");
@@ -119,8 +164,10 @@ watch(() => props.modelValue, (open) => {
   if (open) {
     void flow.openDrawer();
     bindScrollGuard();
+    lockPageScroll();
   } else {
     unbindScrollGuard();
+    unlockPageScroll();
     if (flow.open.value) flow.close();
   }
 }, { immediate: true });
@@ -144,6 +191,22 @@ const groupedLessons = computed(() => {
   return groups;
 });
 const multiBook = computed(() => new Set(flow.scopeLessons.value.map((lesson) => lesson.bookId)).size > 1);
+const previewGroups = computed(() => {
+  const groups: { key: string; bookName: string; unitName: string; items: { item: AutoAssemblyDrawItem; number: number }[] }[] = [];
+  flow.drawn.value.forEach((item, index) => {
+    const lesson = flow.scopeLessons.value.find((row) => row.lessonId === item.lessonId);
+    const bookName = lesson?.bookName ?? "";
+    const unitName = lesson?.unitName ?? item.unitName;
+    const unitKey = `${lesson?.bookId ?? ""}:${lesson?.unitId ?? item.unitId}`;
+    const last = groups[groups.length - 1];
+    if (!last || last.key !== unitKey) groups.push({ key: unitKey, bookName, unitName, items: [] });
+    groups[groups.length - 1]!.items.push({ item, number: index + 1 });
+  });
+  return groups;
+});
+function shortOptions(item: AutoAssemblyDrawItem) {
+  return item.options.length > 1 && item.options.every((option) => option.content.length > 0 && option.content.every((block) => block.type === "text" && Array.from(block.text.trim()).length <= 36));
+}
 function isCorrect(item: AutoAssemblyDrawItem, optionId: string) {
   const answer = item.referenceAnswer;
   if (item.questionType === "multiple" && Array.isArray(answer)) return answer.includes(optionId);
@@ -198,10 +261,14 @@ watch(
     <div class="assembly-drawer">
       <ol class="assembly-steps" aria-label="自动组卷步骤">
         <li :class="{ current: flow.step.value === 'settings', done: flow.step.value === 'preview' }" :aria-current="flow.step.value === 'settings' ? 'step' : undefined">
-          <span class="step-index">1</span>设置
+          <button type="button" :disabled="flow.step.value !== 'preview' || flow.drawing.value" aria-label="返回设置" @click="flow.backToSettings">
+            <span class="step-index">1</span>设置
+          </button>
         </li>
-        <li :class="{ current: flow.step.value === 'preview' }" :aria-current="flow.step.value === 'preview' ? 'step' : undefined">
-          <span class="step-index">2</span>预览
+        <li :class="{ current: flow.step.value === 'preview', done: flow.step.value === 'settings' && flow.canReturnToPreview.value }" :aria-current="flow.step.value === 'preview' ? 'step' : undefined">
+          <button type="button" :disabled="flow.step.value !== 'settings' || !flow.canReturnToPreview.value" aria-label="查看预览" @click="flow.showPreview">
+            <span class="step-index">2</span>预览
+          </button>
         </li>
       </ol>
       <el-alert v-if="flow.catalogError.value" class="assembly-alert" :title="flow.catalogError.value" type="error" :closable="false" role="alert">
@@ -263,36 +330,44 @@ watch(
         <el-alert v-if="flow.error.value" class="assembly-alert" :title="flow.error.value" type="error" :closable="false" role="alert" />
         <p v-if="flow.drawing.value" role="status">正在抽题…</p>
         <p v-else-if="!flow.drawn.value.length" class="muted">还没有抽出题目。</p>
-        <article v-for="item in flow.drawn.value" :key="item.questionId" class="preview-row">
-          <header>
-            <strong>{{ item.unitName }} · {{ item.lessonName }}</strong>
-            <span>{{ item.questionType ? questionLabels[item.questionType as QuestionType] : "题型待确定" }}</span>
-            <span v-if="item.recentlyUsed">最近用过 ·《{{ item.recentlyUsed.paperTitle }}》</span>
-            <span v-if="flow.locked.value.has(item.questionId)">已锁定</span>
-          </header>
-          <BlocksView :blocks="item.stem" lazy-images />
-          <div v-for="option in item.options" :key="option.id" class="preview-option" :class="{ correct: isCorrect(item, option.id) }">
-            <strong>{{ option.id }}.</strong>
-            <BlocksView :blocks="option.content" lazy-images />
-            <span v-if="isCorrect(item, option.id)" class="correct-mark">正确答案</span>
-          </div>
-          <p v-if="item.questionType === 'judge'" class="muted">判断题</p>
-          <p v-if="item.questionType === 'blank'" class="muted">共 {{ item.blankCount }} 个空位</p>
-          <section class="reference-panel">
-            <h3>参考答案</h3>
-            <p>{{ answerText(item) }}</p>
-            <template v-if="item.explanation?.trim()">
-              <h3>解题解析</h3>
-              <p>{{ item.explanation }}</p>
-            </template>
-          </section>
-          <div class="preview-actions">
-            <el-button size="small" :aria-pressed="flow.locked.value.has(item.questionId)" :aria-label="(flow.locked.value.has(item.questionId) ? '取消锁定' : '锁定') + (item.stemPreview || '图片题干')" @click="flow.toggleLock(item.questionId)">
-              {{ flow.locked.value.has(item.questionId) ? "取消锁定" : "锁定" }}
-            </el-button>
-            <el-button size="small" :disabled="flow.locked.value.has(item.questionId) || flow.drawing.value" :aria-label="'更换' + (item.stemPreview || '图片题干')" @click="flow.swap(item)">更换这题</el-button>
-          </div>
-        </article>
+        <section v-for="group in previewGroups" :key="group.key" class="preview-group">
+          <h2>{{ multiBook ? group.bookName + ' · ' : '' }}{{ group.unitName }}（{{ group.items.length }}题）</h2>
+          <article v-for="entry in group.items" :key="entry.item.questionId" class="preview-row">
+            <header>
+              <span class="preview-number">{{ entry.number }}</span>
+              <p class="preview-scope">
+                <span class="preview-unit">{{ entry.item.unitName }}</span><span class="preview-scope-sep"> · </span><strong class="preview-lesson">{{ entry.item.lessonName }}</strong>
+              </p>
+              <span class="preview-meta">{{ entry.item.questionType ? questionLabels[entry.item.questionType as QuestionType] : "题型待确定" }}</span>
+              <span v-if="entry.item.recentlyUsed" class="preview-meta">最近用过 ·《{{ entry.item.recentlyUsed.paperTitle }}》</span>
+              <span v-if="flow.locked.value.has(entry.item.questionId)" class="preview-meta">已锁定</span>
+            </header>
+            <BlocksView :blocks="entry.item.stem" lazy-images />
+            <div class="preview-options" :class="{ short: widePanel && shortOptions(entry.item) }">
+              <div v-for="option in entry.item.options" :key="option.id" class="preview-option" :class="{ correct: isCorrect(entry.item, option.id) }">
+                <strong>{{ option.id }}.</strong>
+                <BlocksView :blocks="option.content" lazy-images />
+                <span v-if="isCorrect(entry.item, option.id)" class="correct-mark">正确答案</span>
+              </div>
+            </div>
+            <p v-if="entry.item.questionType === 'judge'" class="muted">判断题</p>
+            <p v-if="entry.item.questionType === 'blank'" class="muted">共 {{ entry.item.blankCount }} 个空位</p>
+            <section class="reference-panel">
+              <h3>参考答案</h3>
+              <p>{{ answerText(entry.item) }}</p>
+              <template v-if="entry.item.explanation?.trim()">
+                <h3>解题解析</h3>
+                <p>{{ entry.item.explanation }}</p>
+              </template>
+            </section>
+            <div class="preview-actions">
+              <el-button size="small" :aria-pressed="flow.locked.value.has(entry.item.questionId)" :aria-label="(flow.locked.value.has(entry.item.questionId) ? '取消锁定' : '锁定') + (entry.item.stemPreview || '图片题干')" @click="flow.toggleLock(entry.item.questionId)">
+                {{ flow.locked.value.has(entry.item.questionId) ? "取消锁定" : "锁定" }}
+              </el-button>
+              <el-button size="small" :disabled="flow.locked.value.has(entry.item.questionId) || flow.drawing.value" :aria-label="'更换' + (entry.item.stemPreview || '图片题干')" @click="flow.swap(entry.item)">更换这题</el-button>
+            </div>
+          </article>
+        </section>
       </section>
     </div>
     <template #footer>
@@ -310,7 +385,6 @@ watch(
           {{ flow.loading.value && !flow.hasDisplayedScope.value ? "正在统计可用题目…" : "开始抽题" }}
         </el-button>
         <template v-else>
-          <el-button @click="flow.backToSettings">返回设置</el-button>
           <el-button :disabled="flow.drawing.value" @click="flow.redraw">重抽未锁定题</el-button>
           <el-button type="primary" :disabled="!flow.drawn.value.length || flow.drawing.value" @click="add">加入试卷</el-button>
         </template>
@@ -318,7 +392,7 @@ watch(
     </template>
   </el-drawer>
   <Teleport to="body">
-    <div v-if="modelValue && reserveNotice" ref="noticeMeasure" class="assembly-notice-measure" aria-hidden="true">
+    <div v-if="modelValue && reserveNotice" ref="noticeMeasure" class="assembly-notice-measure" :style="{ width: drawerSize }" aria-hidden="true">
       <el-alert class="assembly-alert" :title="reserveNotice" type="warning" :closable="false" />
     </div>
   </Teleport>
@@ -335,21 +409,39 @@ watch(
 .assembly-alert :deep(.el-alert__title) { overflow: visible; white-space: normal; line-height: 1.45; }
 .assembly-body { min-width: 0; }
 .assembly-steps { display: flex; gap: 12px; margin: 0; padding: 0; list-style: none; color: #536b70; }
-.assembly-steps li { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 999px; }
-.assembly-steps li.current { background: #0f766e; color: #fff; font-weight: 700; }
-.assembly-steps li.done { background: #e7f4ef; color: #176347; }
+.assembly-steps li { display: flex; }
+.assembly-steps button { display: flex; align-items: center; gap: 6px; min-height: 32px; margin: 0; padding: 4px 8px; border: 0; border-radius: 999px; background: transparent; color: #536b70; font: inherit; cursor: default; }
+.assembly-steps button:not(:disabled) { cursor: pointer; }
+.assembly-steps button:not(:disabled):hover { background: #e7f4ef; color: #176347; }
+.assembly-steps button:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
+.assembly-steps li.current button { background: #0f766e; color: #fff; font-weight: 700; }
+.assembly-steps li.done button:not(:disabled) { background: #e7f4ef; color: #176347; }
 .step-index { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: #dce7e8; color: #31555c; font-size: 12px; }
 .assembly-steps li.current .step-index { background: #fff; color: #0f766e; }
-.assembly-steps li.done .step-index { background: #176347; color: #fff; }
-.lesson-counts { display: flex; flex-direction: column; gap: 12px; }
+.assembly-steps li.done button:not(:disabled) .step-index { background: #176347; color: #fff; }
+.lesson-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 12px; align-items: start; }
+.lesson-group { min-width: 0; border: 1px solid #dce7e8; border-radius: 7px; padding: 10px; }
 .lesson-group h3 { margin: 0 0 8px; font-size: 14px; }
 .lesson-count-row { display: grid; grid-template-columns: minmax(0, 1fr) 88px 132px; gap: 8px; align-items: center; }
 .lesson-name { min-width: 0; overflow-wrap: break-word; word-break: keep-all; }
 .lesson-usable { color: #536b70; font-size: 13px; text-align: right; }
 .lesson-count-row :deep(.el-input-number) { width: 132px; max-width: 100%; }
-.preview-row { border: 1px solid #dce7e8; border-radius: 7px; padding: 10px; margin-bottom: 10px; }
-.preview-row header { display: flex; flex-wrap: wrap; gap: 8px; color: #536b70; font-size: 12px; margin-bottom: 8px; }
-.preview-option { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px; border: 1px solid #e2e9eb; border-radius: 6px; padding: 10px; margin: 8px 0; }
+.preview-group { min-width: 0; margin-bottom: 14px; }
+.preview-group h2 { margin: 0 0 8px; color: #174940; font-size: 15px; font-weight: 650; line-height: 1.4; overflow-wrap: anywhere; }
+.preview-row { border: 1px solid #dce7e8; border-radius: 7px; padding: 10px; margin-bottom: 10px; min-width: 0; }
+.preview-row header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; min-width: 0; }
+.preview-number { flex: 0 0 auto; color: #075d53; font-size: 16px; font-weight: 700; line-height: 1.45; }
+.preview-scope { flex: 1 1 12em; min-width: 0; margin: 0; padding: 8px 10px; border-radius: 6px; background: #e7f4ef; color: #0f766e; font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
+.preview-unit { font-weight: 600; color: #0f766e; }
+.preview-scope-sep { font-weight: 600; color: #0f766e; }
+.preview-lesson { font-weight: 700; color: #075d53; }
+.preview-meta { color: #536b70; font-size: 12px; font-weight: 400; }
+.preview-options { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.preview-option { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px; border: 1px solid #e2e9eb; border-radius: 6px; padding: 6px 8px; margin: 0; min-width: 0; }
+.preview-option :deep(.block-text) { margin-bottom: 0; line-height: 1.45; }
+@media (min-width: 961px) {
+  .preview-options.short { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .preview-option.correct { border-color: #0f766e; background: #f3f8f6; }
 .correct-mark { color: #0f766e; font-size: 12px; font-weight: 700; }
 .reference-panel { margin-top: 12px; padding: 12px; background: #f3f8f6; border-radius: 6px; }
@@ -365,6 +457,7 @@ watch(
   .lesson-count-row { grid-template-columns: minmax(0, 1fr) 132px; }
   .lesson-name { grid-column: 1 / -1; }
   .lesson-usable { text-align: left; }
+  .assembly-steps button { min-height: 40px; }
 }
 </style>
 <style>
@@ -380,7 +473,7 @@ watch(
   position: fixed;
   left: 0;
   top: 0;
-  width: min(600px, 100vw);
+  width: min(1120px, 88vw);
   padding: 0 20px;
   visibility: hidden;
   pointer-events: none;
@@ -408,6 +501,12 @@ watch(
 .assembly-drawer-panel .el-drawer__footer {
   border-top: 1px solid #e0e8e5;
   padding: 10px calc(var(--assembly-body-pad-x) + var(--assembly-scrollbar-gutter)) 10px var(--assembly-body-pad-x);
+}
+@media (min-width: 721px) and (max-width: 767px) {
+  body.qj-compact .assembly-drawer-panel.el-drawer.rtl {
+    width: min(1120px, 88vw) !important;
+    max-width: min(1120px, 88vw) !important;
+  }
 }
 @media (max-width: 720px) {
   .assembly-drawer-panel.el-drawer.rtl { --assembly-body-pad-x: 16px; }
