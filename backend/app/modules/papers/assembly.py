@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 import secrets
-from collections import defaultdict
+from collections import defaultdict, deque
 from uuid import UUID
 
 from ...errors import ApiError
@@ -95,57 +95,75 @@ def allocate_counts(weights, total, caps, floors=None):
     return _largest_remainder(weights, total, caps, floors_now)
 
 
-def _max_flow_assign(pools, counts):
-    lessons = [lesson for lesson, count in counts.items() if count > 0]
-    questions = sorted({qid for lesson in lessons for qid in pools.get(lesson, ())})
-    source, sink = ("s",), ("t",)
-    graph = defaultdict(dict)
+class _CountMatcher:
+    """Keep one lesson-question matching while requested counts change."""
 
-    def add(left, right, capacity):
-        graph[left][right] = graph[left].get(right, 0) + capacity
-        graph[right].setdefault(left, 0)
+    def __init__(self, pools):
+        self.pools = {lesson: tuple(questions) for lesson, questions in pools.items()}
+        self.owner = {}
+        self.matched = defaultdict(set)
+        self.held = defaultdict(int)
+        self.edge_visits = 0
 
-    for lesson in lessons:
-        add(source, ("l", lesson), counts[lesson])
-        for question in pools.get(lesson, ()):
-            add(("l", lesson), ("q", question), 1)
-    for question in questions:
-        add(("q", question), sink, 1)
+    def feasible(self, counts):
+        target = {lesson: count for lesson, count in counts.items() if count > 0}
+        for lesson in list(self.held):
+            want = target.get(lesson, 0)
+            while self.held[lesson] > want:
+                self._release(lesson)
+        for lesson, want in target.items():
+            while self.held[lesson] < want:
+                if not self._augment(lesson):
+                    return False
+        return True
 
-    flow = 0
-    needed = sum(counts[lesson] for lesson in lessons)
-    while True:
-        parent = {source: None}
-        queue = [source]
-        for node in queue:
-            for nxt, capacity in graph[node].items():
-                if capacity > 0 and nxt not in parent:
-                    parent[nxt] = node
-                    queue.append(nxt)
-                    if nxt == sink:
-                        break
-            if sink in parent:
-                break
-        if sink not in parent:
-            break
-        increment = needed - flow
-        node = sink
-        while parent[node] is not None:
-            increment = min(increment, graph[parent[node]][node])
-            node = parent[node]
-        node = sink
-        while parent[node] is not None:
-            graph[parent[node]][node] -= increment
-            graph[node][parent[node]] += increment
-            node = parent[node]
-        flow += increment
-        if flow >= needed:
-            return True
-    return flow >= needed
+    def _release(self, lesson):
+        question = next(iter(self.matched[lesson]))
+        self.matched[lesson].remove(question)
+        del self.owner[question]
+        self.held[lesson] -= 1
+
+    def _augment(self, start):
+        parent_question = {}
+        reached_by = {start: None}
+        queue = deque([start])
+        free = None
+        while queue and free is None:
+            lesson = queue.popleft()
+            for question in self.pools.get(lesson, ()):
+                self.edge_visits += 1
+                if question in parent_question:
+                    continue
+                parent_question[question] = lesson
+                owner = self.owner.get(question)
+                if owner is None:
+                    free = question
+                    break
+                if owner not in reached_by:
+                    reached_by[owner] = question
+                    queue.append(owner)
+        if free is None:
+            return False
+        question = free
+        while True:
+            lesson = parent_question[question]
+            given_up = reached_by[lesson]
+            if given_up is not None:
+                self.matched[lesson].remove(given_up)
+            self.matched[lesson].add(question)
+            self.owner[question] = lesson
+            if given_up is None:
+                self.held[lesson] += 1
+                return True
+            question = given_up
+
+
+# Last repair_allocation work, used by the scale regression test.
+repair_work = {"full_builds": 0, "edge_visits": 0}
 
 
 def feasible_counts(pools, counts):
-    return _max_flow_assign(pools, counts)
+    return _CountMatcher(pools).feasible(counts)
 
 
 def assign_questions(pools, counts, rng):
@@ -183,12 +201,17 @@ def repair_allocation(pools, allocation, caps, total, floors=None):
     current = dict(allocation)
     floors = {key: max(0, (floors or {}).get(key, 0)) for key in caps}
     keys = list(caps)
-    if not (feasible_counts(pools, current) and sum(current.values()) == total):
-        current = _repair_infeasible(pools, current, caps, total, floors, keys)
-    return _restore_floors(pools, current, caps, total, floors, keys)
+    matcher = _CountMatcher(pools)
+    repair_work["full_builds"] = 1
+    repair_work["edge_visits"] = 0
+    if not (matcher.feasible(current) and sum(current.values()) == total):
+        current = _repair_infeasible(matcher, current, caps, total, floors, keys)
+    result = _restore_floors(matcher, current, caps, total, floors, keys)
+    repair_work["edge_visits"] = matcher.edge_visits
+    return result
 
 
-def _repair_infeasible(pools, current, caps, total, floors, keys):
+def _repair_infeasible(matcher, current, caps, total, floors, keys):
     current = dict(current)
 
     def drop_one(prefer_above_floor):
@@ -204,7 +227,7 @@ def _repair_infeasible(pools, current, caps, total, floors, keys):
         return True
 
     # Drop extras above the reserved minimum first, then drop a minimum only if needed.
-    while sum(current.values()) > 0 and not feasible_counts(pools, current):
+    while sum(current.values()) > 0 and not matcher.feasible(current):
         if not drop_one(True) and not drop_one(False):
             break
     remaining = total - sum(current.values())
@@ -219,14 +242,14 @@ def _repair_infeasible(pools, current, caps, total, floors, keys):
                 continue
             trial = dict(current)
             trial[key] = trial.get(key, 0) + 1
-            if feasible_counts(pools, trial):
+            if matcher.feasible(trial):
                 current = trial
                 remaining -= 1
                 progressed = True
     return current
 
 
-def _restore_floors(pools, allocation, caps, total, floors, keys):
+def _restore_floors(matcher, allocation, caps, total, floors, keys):
     current = dict(allocation)
     eligible = [key for key in keys if caps.get(key, 0) > 0]
     prefer_one = total >= len(eligible)
@@ -250,7 +273,7 @@ def _restore_floors(pools, allocation, caps, total, floors, keys):
             trial = dict(current)
             trial[donor] -= 1
             trial[key] = trial.get(key, 0) + 1
-            if sum(trial.values()) == total and feasible_counts(pools, trial):
+            if sum(trial.values()) == total and matcher.feasible(trial):
                 current = trial
             else:
                 break

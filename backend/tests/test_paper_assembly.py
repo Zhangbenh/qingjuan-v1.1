@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import random
+from collections import defaultdict
 from uuid import uuid4
 
+from app.modules.papers import assembly
 from app.modules.papers.assembly import allocate_counts, feasible_counts, repair_allocation
 
 from .knowledge_support import MATH_POINT, POINT_A, POINT_B, kid
@@ -107,6 +110,243 @@ def test_allocation_minimum_one_caps_and_short_total():
     )
     assert kept["a"] >= 1 and kept["b"] >= 1
     assert feasible_counts({"a": {"q1", "q3"}, "b": {"q2", "q3"}}, kept)
+
+
+def _reference_max_flow(pools, counts):
+    """Old full max-flow check, kept only as the differential reference."""
+    lessons = [lesson for lesson, count in counts.items() if count > 0]
+    questions = sorted({qid for lesson in lessons for qid in pools.get(lesson, ())})
+    source, sink = ("s",), ("t",)
+    graph = defaultdict(dict)
+
+    def add(left, right, capacity):
+        graph[left][right] = graph[left].get(right, 0) + capacity
+        graph[right].setdefault(left, 0)
+
+    for lesson in lessons:
+        add(source, ("l", lesson), counts[lesson])
+        for question in pools.get(lesson, ()):
+            add(("l", lesson), ("q", question), 1)
+    for question in questions:
+        add(("q", question), sink, 1)
+
+    flow = 0
+    needed = sum(counts[lesson] for lesson in lessons)
+    while True:
+        parent = {source: None}
+        queue = [source]
+        for node in queue:
+            for nxt, capacity in graph[node].items():
+                if capacity > 0 and nxt not in parent:
+                    parent[nxt] = node
+                    queue.append(nxt)
+                    if nxt == sink:
+                        break
+            if sink in parent:
+                break
+        if sink not in parent:
+            break
+        increment = needed - flow
+        node = sink
+        while parent[node] is not None:
+            increment = min(increment, graph[parent[node]][node])
+            node = parent[node]
+        node = sink
+        while parent[node] is not None:
+            graph[parent[node]][node] -= increment
+            graph[node][parent[node]] += increment
+            node = parent[node]
+        flow += increment
+        if flow >= needed:
+            return True
+    return flow >= needed
+
+
+def _reference_repair(pools, allocation, caps, total, floors=None):
+    current = dict(allocation)
+    floors = {key: max(0, (floors or {}).get(key, 0)) for key in caps}
+    keys = list(caps)
+    if not (_reference_max_flow(pools, current) and sum(current.values()) == total):
+        current = _reference_repair_infeasible(pools, current, caps, total, floors, keys)
+    return _reference_restore_floors(pools, current, caps, total, floors, keys)
+
+
+def _reference_repair_infeasible(pools, current, caps, total, floors, keys):
+    current = dict(current)
+
+    def drop_one(prefer_above_floor):
+        donors = [
+            key
+            for key in keys
+            if current.get(key, 0) > (floors.get(key, 0) if prefer_above_floor else 0)
+        ]
+        if not donors:
+            return False
+        donor = max(donors, key=lambda key: (current[key], str(key)))
+        current[donor] -= 1
+        return True
+
+    while sum(current.values()) > 0 and not _reference_max_flow(pools, current):
+        if not drop_one(True) and not drop_one(False):
+            break
+    remaining = total - sum(current.values())
+    order = sorted(keys, key=lambda key: (-caps.get(key, 0), str(key)))
+    progressed = True
+    while remaining > 0 and progressed:
+        progressed = False
+        for key in order:
+            if remaining <= 0:
+                break
+            if current.get(key, 0) >= caps.get(key, 0):
+                continue
+            trial = dict(current)
+            trial[key] = trial.get(key, 0) + 1
+            if _reference_max_flow(pools, trial):
+                current = trial
+                remaining -= 1
+                progressed = True
+    return current
+
+
+def _reference_restore_floors(pools, allocation, caps, total, floors, keys):
+    current = dict(allocation)
+    eligible = [key for key in keys if caps.get(key, 0) > 0]
+    prefer_one = total >= len(eligible)
+    wanted = [
+        key
+        for key in keys
+        if caps.get(key, 0) > 0
+        and current.get(key, 0) < max(floors.get(key, 0), 1 if prefer_one else 0)
+    ]
+    for key in sorted(wanted, key=lambda item: (-caps.get(item, 0), str(item))):
+        need = max(floors.get(key, 0), 1 if prefer_one else 0)
+        while current.get(key, 0) < need:
+            donors = [
+                other
+                for other in keys
+                if other != key
+                and current.get(other, 0)
+                > max(floors.get(other, 0), 1 if prefer_one and caps.get(other, 0) > 0 else 0)
+            ]
+            if not donors:
+                break
+            donor = max(donors, key=lambda item: (current[item], str(item)))
+            trial = dict(current)
+            trial[donor] -= 1
+            trial[key] = trial.get(key, 0) + 1
+            if sum(trial.values()) == total and _reference_max_flow(pools, trial):
+                current = trial
+            else:
+                break
+    return current
+
+
+def _random_overlapping_pools(rng, lessons, questions, share):
+    pools = {f"L{index}": set() for index in range(lessons)}
+    for question in range(questions):
+        links = 1 if rng.random() > share else rng.randint(2, min(4, lessons))
+        for index in rng.sample(range(lessons), links):
+            pools[f"L{index}"].add(f"Q{question}")
+    return pools
+
+
+def _clustered_pools(lessons, exclusive, shared, fanout):
+    pools = {f"L{index}": set() for index in range(lessons)}
+    number = 0
+    for index in range(lessons):
+        for _ in range(exclusive):
+            pools[f"L{index}"].add(f"Q{number}")
+            number += 1
+    for shared_index in range(shared):
+        question = f"S{shared_index}"
+        start = (shared_index * fanout) % lessons
+        for offset in range(fanout):
+            pools[f"L{(start + offset) % lessons}"].add(question)
+    return pools
+
+
+def test_repair_matches_previous_allocation_on_overlapping_pools():
+    compared = 0
+    for seed in range(60):
+        rng = random.Random(seed)
+        lessons = rng.randint(2, 8)
+        questions = rng.randint(4, 28)
+        pools = _random_overlapping_pools(rng, lessons, questions, rng.choice((0.25, 0.6, 1.0)))
+        caps = {key: len(pool) for key, pool in pools.items()}
+        unique = len({question for pool in pools.values() for question in pool})
+        if unique == 0:
+            continue
+        floors = {key: 0 for key in caps}
+        if seed % 2 == 0:
+            for key, cap in caps.items():
+                floors[key] = rng.randint(0, min(2, cap))
+            if sum(floors.values()) > unique:
+                floors = {key: 0 for key in caps}
+        totals = {
+            unique,
+            max(1, unique - 1),
+            max(1, unique - 2),
+            max(1, unique // 2),
+            min(unique, max(1, lessons)),
+        }
+        for total in sorted(totals):
+            if total < sum(floors.values()):
+                continue
+            proposed = allocate_counts(caps, total, caps, floors)
+            expected = _reference_repair(pools, proposed, caps, total, floors)
+            actual = repair_allocation(pools, proposed, caps, total, floors)
+            assert actual == expected
+            assert feasible_counts(pools, actual) == _reference_max_flow(pools, actual)
+            compared += 1
+    clustered = _clustered_pools(16, 4, 24, 3)
+    caps = {key: len(pool) for key, pool in clustered.items()}
+    unique = len({question for pool in clustered.values() for question in pool})
+    floors = {key: 1 if index < 6 else 0 for index, key in enumerate(sorted(caps))}
+    for total, locked in (
+        (unique, None),
+        (unique - 1, None),
+        (unique - 2, floors),
+        (unique, floors),
+    ):
+        if locked and total < sum(locked.values()):
+            continue
+        proposed = allocate_counts(caps, total, caps, locked)
+        expected = _reference_repair(clustered, proposed, caps, total, locked)
+        actual = repair_allocation(clustered, proposed, caps, total, locked)
+        assert actual == expected
+        compared += 1
+    assert compared > 200
+
+
+def test_repair_near_maximum_reuses_one_matching(monkeypatch):
+    pools = _clustered_pools(56, 14, 216, 4)
+    caps = {key: len(pool) for key, pool in pools.items()}
+    unique = len({question for pool in pools.values() for question in pool})
+    assert unique == 1000
+    calls = {"count": 0}
+    real = assembly.feasible_counts
+
+    def counted(checked_pools, counts):
+        calls["count"] += 1
+        return real(checked_pools, counts)
+
+    monkeypatch.setattr(assembly, "feasible_counts", counted)
+    floors = {key: 1 if index < 40 else 0 for index, key in enumerate(sorted(caps))}
+    for total, locked in ((unique, None), (unique - 2, None), (unique - 8, floors)):
+        proposed = allocate_counts(caps, total, caps, locked)
+        assert not _reference_max_flow(pools, proposed)
+        repaired = repair_allocation(pools, proposed, caps, total, locked)
+        assert sum(repaired.values()) == total
+        assert real(pools, repaired)
+        if locked:
+            assert all(repaired[key] >= locked[key] for key in caps)
+        assert calls["count"] == 0
+        assert assembly.repair_work["full_builds"] == 1
+        assert assembly.repair_work["edge_visits"] < 200_000
+    manual = repair_allocation(pools, allocate_counts(caps, unique, caps), caps, unique)
+    started_calls = calls["count"]
+    assert assembly.feasible_counts(pools, manual)
+    assert calls["count"] == started_calls + 1
 
 
 def test_scope_counts_unique_questions_linked_to_two_lessons(client, records, database):
