@@ -1833,8 +1833,8 @@ test("五年级试卷的手动选题和自动组卷都看不到六年级册书�
   await page.getByRole("option", { name: "5年级", exact: true }).click();
   await beginPaper(page, dialog);
   const picker = page.getByTestId("paper-picker");
-  await expect(picker.locator(".directory-label.book-label").filter({ hasText: book5.name })).toBeVisible();
-  for (const book of grade6Books) await expect(picker.locator(".directory-label.book-label").filter({ hasText: book.name })).toHaveCount(0);
+  await expect(picker.locator(`.directory-label.book-label[title="${book5.name}（${book5.publisher}${book5.edition}）"]`)).toBeVisible();
+  for (const book of grade6Books) await expect(picker.locator(`.directory-label.book-label[title="${book.name}（${book.publisher}${book.edition}）"]`)).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.screenshot({ path: "/opt/cursor/artifacts/grade5-manual-picker.png", fullPage: true });
   await picker.getByLabel("搜索范围").selectOption("all");
@@ -1851,7 +1851,7 @@ test("五年级试卷的手动选题和自动组卷都看不到六年级册书�
   await drawer.locator(".assembly-scope-picker .el-select__wrapper").click({ position: { x: 12, y: 16 } });
   const popper = page.locator(".assembly-scope-options.el-select__popper:visible");
   await expect(popper).toBeVisible();
-  await expect(popper.getByText(book5.name, { exact: true })).toBeVisible();
+  await expect(popper.locator(".el-tree-node__content").filter({ hasText: book5.name }).first()).toBeVisible();
   for (const book of grade6Books) await expect(popper.getByText(book.name, { exact: true })).toHaveCount(0);
   await page.screenshot({ path: "/opt/cursor/artifacts/grade5-assembly-scope.png", fullPage: true });
 });
