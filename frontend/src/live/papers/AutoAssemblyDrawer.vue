@@ -66,43 +66,35 @@ let scrollGuardBound = false;
 let pageScrollLocked = false;
 let lockedScrollX = 0;
 let lockedScrollY = 0;
-let htmlOverflow = "";
-let bodyOverflow = "";
-let bodyPosition = "";
-let bodyTop = "";
-let bodyLeft = "";
-let bodyRight = "";
-let bodyWidth = "";
+let restoringScroll = false;
+let nativeScrollIntoView: typeof Element.prototype.scrollIntoView | null = null;
+function keepLockedScroll() {
+  if (!pageScrollLocked || restoringScroll) return;
+  if (window.scrollX !== lockedScrollX || window.scrollY !== lockedScrollY) {
+    restoringScroll = true;
+    window.scrollTo(lockedScrollX, lockedScrollY);
+    restoringScroll = false;
+  }
+}
 function lockPageScroll() {
   if (pageScrollLocked) return;
   pageScrollLocked = true;
   lockedScrollX = window.scrollX;
   lockedScrollY = window.scrollY;
-  htmlOverflow = document.documentElement.style.overflow;
-  bodyOverflow = document.body.style.overflow;
-  bodyPosition = document.body.style.position;
-  bodyTop = document.body.style.top;
-  bodyLeft = document.body.style.left;
-  bodyRight = document.body.style.right;
-  bodyWidth = document.body.style.width;
-  document.documentElement.style.overflow = "hidden";
-  document.body.style.overflow = "hidden";
-  document.body.style.position = "fixed";
-  document.body.style.top = `-${lockedScrollY}px`;
-  document.body.style.left = `-${lockedScrollX}px`;
-  document.body.style.right = "0";
-  document.body.style.width = "100%";
+  nativeScrollIntoView = Element.prototype.scrollIntoView;
+  Element.prototype.scrollIntoView = function scrollIntoViewWithoutMovingPage(this: Element, arg?: boolean | ScrollIntoViewOptions) {
+    if (arg === undefined) nativeScrollIntoView!.call(this);
+    else nativeScrollIntoView!.call(this, arg);
+    keepLockedScroll();
+  };
+  window.addEventListener("scroll", keepLockedScroll);
 }
 function unlockPageScroll() {
   if (!pageScrollLocked) return;
   pageScrollLocked = false;
-  document.documentElement.style.overflow = htmlOverflow;
-  document.body.style.overflow = bodyOverflow;
-  document.body.style.position = bodyPosition;
-  document.body.style.top = bodyTop;
-  document.body.style.left = bodyLeft;
-  document.body.style.right = bodyRight;
-  document.body.style.width = bodyWidth;
+  window.removeEventListener("scroll", keepLockedScroll);
+  if (nativeScrollIntoView) Element.prototype.scrollIntoView = nativeScrollIntoView;
+  nativeScrollIntoView = null;
   window.scrollTo(lockedScrollX, lockedScrollY);
 }
 function scrollableFrom(target: EventTarget | null) {
@@ -145,12 +137,32 @@ function onTouchMove(event: TouchEvent) {
   lastTouchY = current;
   guardPageScroll(event, deltaY);
 }
+function onScrollKey(event: KeyboardEvent) {
+  if (!props.modelValue) return;
+  const keyDelta = event.key === "ArrowDown" || event.key === "PageDown" || event.key === "End" || event.key === " " ? 1
+    : event.key === "ArrowUp" || event.key === "PageUp" || event.key === "Home" ? -1
+    : 0;
+  if (!keyDelta) return;
+  const target = event.target;
+  if (!(target instanceof HTMLElement)) return;
+  if (target.closest("input, textarea, select, [contenteditable='true']")) return;
+  if (event.key === " " && target.closest("button, a, [role='button'], [role='checkbox'], [role='option']")) return;
+  const overlay = document.querySelector(".assembly-drawer-overlay");
+  const panel = document.querySelector(".assembly-drawer-panel");
+  const inScope = !!(overlay?.contains(target)) || !!(panel?.contains(target)) || !!target.closest(".el-popper, .knowledge-options");
+  if (!inScope) return;
+  const scrollable = scrollableFrom(target);
+  if (scrollable && canScrollFurther(scrollable, keyDelta)) return;
+  event.preventDefault();
+  keepLockedScroll();
+}
 function bindScrollGuard() {
   if (scrollGuardBound) return;
   scrollGuardBound = true;
   document.addEventListener("wheel", onWheel, { passive: false, capture: true });
   document.addEventListener("touchstart", onTouchStart, { passive: true, capture: true });
   document.addEventListener("touchmove", onTouchMove, { passive: false, capture: true });
+  document.addEventListener("keydown", onScrollKey, true);
 }
 function unbindScrollGuard() {
   if (!scrollGuardBound) return;
@@ -158,6 +170,7 @@ function unbindScrollGuard() {
   document.removeEventListener("wheel", onWheel, true);
   document.removeEventListener("touchstart", onTouchStart, true);
   document.removeEventListener("touchmove", onTouchMove, true);
+  document.removeEventListener("keydown", onScrollKey, true);
 }
 
 watch(() => props.modelValue, (open) => {
@@ -305,7 +318,7 @@ watch(
         <p v-if="flow.loading.value && !flow.hasDisplayedScope.value" role="status">正在统计可用题目…</p>
         <p v-else-if="!flow.selectedLessonIds.value.length" class="muted">请先勾选出题范围。</p>
         <p v-else-if="flow.scopeFailed.value" class="muted">当前勾选的可用题数尚未统计成功。</p>
-        <p v-else-if="flow.hasDisplayedScope.value" role="status">{{ flow.summaryLine.value }}</p>
+        <p v-else-if="flow.hasDisplayedScope.value" class="assembly-summary" role="status">{{ flow.summaryLine.value }}</p>
         <div v-if="flow.hasDisplayedScope.value && flow.scopeLessons.value.length" class="lesson-counts">
           <section v-for="group in groupedLessons" :key="group.unitId" class="lesson-group">
             <h3>{{ multiBook ? group.bookName + ' · ' : '' }}{{ group.unitName }}</h3>
@@ -453,7 +466,9 @@ watch(
 .assembly-footer.settings .el-button { align-self: flex-end; }
 .draw-block-reason { margin: 0; color: #8a5a12; font-size: 13px; line-height: 1.4; }
 .muted { color: #536b70; }
+.assembly-summary { margin: 0; line-height: 1.45; overflow-wrap: anywhere; }
 @media (max-width: 720px) {
+  .assembly-summary { min-height: calc(1.45em * 2); }
   .lesson-count-row { grid-template-columns: minmax(0, 1fr) 132px; }
   .lesson-name { grid-column: 1 / -1; }
   .lesson-usable { text-align: left; }

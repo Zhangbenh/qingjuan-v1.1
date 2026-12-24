@@ -998,6 +998,74 @@ test("自动组卷抽屉打开时页面不跟着滚动", async ({ page }) => {
   expect(panel!.x + panel!.width).toBeGreaterThanOrEqual(389);
 });
 
+async function stickyTops(page: Page) {
+  return page.evaluate(() => ({
+    topbar: document.querySelector(".live-topbar")!.getBoundingClientRect().top,
+    paperBar: document.querySelector(".paper-bar")!.getBoundingClientRect().top,
+    queueRow: document.querySelector(".paper-queue-row")!.getBoundingClientRect().top,
+    scrollY: window.scrollY,
+  }));
+}
+
+test("自动组卷打开时粘性顶栏和试卷内容保持原位", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page);
+  await sources(page, "科学");
+  await start(page, `自动组卷粘顶-${suffix}`, "科学");
+  const picker = page.getByTestId("paper-picker");
+  const addButtons = picker.getByRole("button", { name: "加入卷末", exact: true });
+  await expect(addButtons.first()).toBeVisible();
+  await addAll(page, await addButtons.count());
+  await page.evaluate(() => { document.body.style.minHeight = "2400px"; window.scrollTo(0, 600); });
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(600);
+  const before = await stickyTops(page);
+  expect(before.scrollY).toBe(600);
+  await page.getByRole("button", { name: "自动组卷", exact: true }).click();
+  const drawer = page.getByRole("dialog", { name: "自动组卷", exact: true });
+  await expect(drawer).toBeVisible();
+  const opened = await stickyTops(page);
+  expect(opened).toEqual(before);
+  const fixture = await pickerSources(page, "科学");
+  await tickScopeNode(page, fixture.unit.name, true);
+  await expect(drawer.locator(".lesson-count-row").first()).toBeVisible({ timeout: 15_000 });
+  const ticked = await stickyTops(page);
+  expect(ticked).toEqual(before);
+  await drawer.getByRole("button", { name: "关闭此对话框", exact: true }).click();
+  await expect(drawer).toBeHidden();
+  const closed = await stickyTops(page);
+  expect(closed).toEqual(before);
+});
+
+test("手机设置里取消一课后第一行课时位置不变", async ({ page }) => {
+  test.setTimeout(180_000);
+  await login(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const fixture = await isolatedAssemblyScope(page, "科学", 28, 1);
+  await startAuto(page, `自动组卷摘要-${suffix}`, "科学");
+  const drawer = page.getByRole("dialog", { name: "自动组卷", exact: true });
+  await tickScopeNode(page, fixture.unit.name, true);
+  await expect(drawer.locator(".lesson-count-row")).toHaveCount(28, { timeout: 15_000 });
+  const summary = drawer.locator(".assembly-summary");
+  await expect(summary).toBeVisible();
+  const first = drawer.locator(".lesson-count-row").first();
+  const firstName = fixture.lessons[0]!.name;
+  await expect(first).toContainText(firstName);
+  const before = (await first.boundingBox())!.y;
+  const later = fixture.lessons[fixture.lessons.length - 1]!;
+  await tickScopeLesson(page, later.id, later.name, false);
+  await expect(drawer.locator(".lesson-count-row")).toHaveCount(27, { timeout: 15_000 });
+  await expect(summary).toContainText("含部分选中");
+  await expect(first).toContainText(firstName);
+  const unticked = (await first.boundingBox())!.y;
+  expect(Math.abs(unticked - before)).toBeLessThanOrEqual(1);
+  await tickScopeLesson(page, later.id, later.name, true);
+  await expect(drawer.locator(".lesson-count-row")).toHaveCount(28, { timeout: 15_000 });
+  await expect(first).toContainText(firstName);
+  const reticked = (await first.boundingBox())!.y;
+  expect(Math.abs(reticked - before)).toBeLessThanOrEqual(1);
+});
+
 async function closeAndReopenAssembly(page: Page) {
   const drawer = page.getByRole("dialog", { name: "自动组卷", exact: true });
   await drawer.getByRole("button", { name: "关闭此对话框", exact: true }).click();
