@@ -54,12 +54,20 @@ const inactiveLabel = (node: KnowledgeNode) => node.status === "inactive" ? "自
 function change(ids: string[]) {
   emit("update:modelValue", lessonsFromCheckedKeys(ids ?? [], nodes.value));
 }
-function clearScope() {
-  emit("update:modelValue", []);
+function scopeMenuOpen() {
+  return Array.from(document.querySelectorAll<HTMLElement>(".assembly-scope-options")).some((node) => {
+    const style = getComputedStyle(node);
+    return node.getClientRects().length > 0 && style.display !== "none" && style.visibility !== "hidden" && node.getAttribute("aria-hidden") !== "true";
+  });
+}
+function onScopeKeydown(event: KeyboardEvent) {
+  if (event.key !== "Escape" || scopeMenuOpen()) return;
+  event.stopImmediatePropagation();
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }));
 }
 </script>
 <template>
-  <div class="assembly-scope-picker">
+  <div class="assembly-scope-picker" @keydown.capture="onScopeKeydown">
     <el-tree-select
       ref="picker"
       popper-class="knowledge-options assembly-scope-options"
@@ -79,7 +87,6 @@ function clearScope() {
       :render-after-expand="false"
       aria-label="出题范围"
       placeholder="选择或搜索册书、单元、课时"
-      clearable
       @update:model-value="change"
     >
       <template #header><div class="knowledge-options-hint">点击目录行展开，勾选册书或单元会选中其下全部可用课时</div></template>
@@ -91,7 +98,7 @@ function clearScope() {
         </span>
       </template>
       <template #tag>
-        <el-tag v-if="boxLabel" type="info" size="small" closable :disable-transitions="true" :title="boxLabel" @close="clearScope">{{ boxLabel }}</el-tag>
+        <el-tag v-if="boxLabel" type="info" size="small" :disable-transitions="true" :title="boxLabel">{{ boxLabel }}</el-tag>
       </template>
     </el-tree-select>
   </div>

@@ -27,7 +27,7 @@ const flow = useAutoAssembly({
 });
 
 const viewportWidth = ref(typeof window === "undefined" ? 1440 : window.innerWidth);
-const assemblyPanelWidth = "min(1120px, 88vw)";
+const assemblyPanelWidth = "var(--assembly-panel-width)";
 const drawerSize = computed(() => viewportWidth.value <= 720 ? "100%" : assemblyPanelWidth);
 const widePanel = computed(() => viewportWidth.value > 960);
 const noticeMeasure = ref<HTMLElement>();
@@ -191,8 +191,14 @@ watch(() => props.excludeIds.join(), () => {
 
 function close() { flow.close(); }
 function add() {
+  const scrollX = window.scrollX;
+  const scrollY = window.scrollY;
   emit("add", flow.drawn.value, flow.scoreEach.value);
   flow.close();
+  const restore = () => {
+    if (window.scrollX !== scrollX || window.scrollY !== scrollY) window.scrollTo(scrollX, scrollY);
+  };
+  requestAnimationFrame(() => requestAnimationFrame(restore));
 }
 const groupedLessons = computed(() => {
   const groups: { unitId: string; unitName: string; bookName: string; lessons: typeof flow.scopeLessons.value }[] = [];
@@ -374,10 +380,10 @@ watch(
               </template>
             </section>
             <div class="preview-actions">
-              <el-button size="small" :aria-pressed="flow.locked.value.has(entry.item.questionId)" :aria-label="(flow.locked.value.has(entry.item.questionId) ? '取消锁定' : '锁定') + (entry.item.stemPreview || '图片题干')" @click="flow.toggleLock(entry.item.questionId)">
+              <el-button class="preview-lock" :class="{ 'is-locked': flow.locked.value.has(entry.item.questionId) }" :aria-pressed="flow.locked.value.has(entry.item.questionId)" :aria-label="(flow.locked.value.has(entry.item.questionId) ? '取消锁定' : '锁定') + (entry.item.stemPreview || '图片题干')" @click="flow.toggleLock(entry.item.questionId)">
                 {{ flow.locked.value.has(entry.item.questionId) ? "取消锁定" : "锁定" }}
               </el-button>
-              <el-button size="small" :disabled="flow.locked.value.has(entry.item.questionId) || flow.drawing.value" :aria-label="'更换' + (entry.item.stemPreview || '图片题干')" @click="flow.swap(entry.item)">更换这题</el-button>
+              <el-button :disabled="flow.locked.value.has(entry.item.questionId) || flow.drawing.value" :aria-label="'更换' + (entry.item.stemPreview || '图片题干')" @click="flow.swap(entry.item)">更换这题</el-button>
             </div>
           </article>
         </section>
@@ -461,6 +467,26 @@ watch(
 .reference-panel h3 { margin: 0 0 6px; font-size: 14px; }
 .reference-panel p { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .preview-actions, .assembly-footer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.preview-actions { gap: 12px; margin-top: 12px; }
+.preview-actions :deep(.el-button) {
+  min-width: 112px;
+  min-height: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 0 16px;
+  border: 1px solid #3f5f59;
+  background: #fff;
+  color: #1c3330;
+  font-size: 16px;
+  transition: none;
+}
+.preview-actions :deep(.el-button.preview-lock) { width: 112px; }
+.preview-actions :deep(.el-button.is-disabled) {
+  border-color: #7d9892;
+  background: #f7faf9;
+  color: #314844;
+}
+.assembly-body :deep(.el-form-item:has([aria-label="自动组卷每题分值"]) .el-input) { width: 160px; max-width: 100%; }
 .assembly-footer { justify-content: flex-end; }
 .assembly-footer.settings { flex-direction: column; align-items: stretch; }
 .assembly-footer.settings .el-button { align-self: flex-end; }
@@ -476,6 +502,7 @@ watch(
 }
 </style>
 <style>
+:root { --assembly-panel-width: min(1600px, 96vw); }
 .assembly-drawer-overlay.el-overlay {
   left: 0;
   right: auto;
@@ -488,7 +515,7 @@ watch(
   position: fixed;
   left: 0;
   top: 0;
-  width: min(1120px, 88vw);
+  width: var(--assembly-panel-width);
   padding: 0 20px;
   visibility: hidden;
   pointer-events: none;
@@ -501,6 +528,15 @@ watch(
   .assembly-notice-measure { width: 100vw; padding: 0 16px; }
 }
 .assembly-drawer-panel.el-drawer.rtl { right: 0; --assembly-body-pad-x: 20px; --assembly-scrollbar-gutter: 0px; --assembly-bottom-reserve: 0px; }
+.assembly-drawer-panel .preview-actions .el-button.preview-lock.is-locked,
+.assembly-drawer-panel .preview-actions .el-button.preview-lock.is-locked:hover,
+.assembly-drawer-panel .preview-actions .el-button.preview-lock.is-locked:focus,
+.assembly-drawer-panel .preview-actions .el-button.preview-lock.is-locked:focus-visible,
+.assembly-drawer-panel .preview-actions .el-button.preview-lock.is-locked:active {
+  border-color: #0f766e;
+  background: #0f766e;
+  color: #fff;
+}
 .assembly-drawer-panel .el-drawer__header { margin-bottom: 8px; }
 .assembly-drawer-panel .el-drawer__body {
   display: flex;
@@ -517,10 +553,10 @@ watch(
   border-top: 1px solid #e0e8e5;
   padding: 10px calc(var(--assembly-body-pad-x) + var(--assembly-scrollbar-gutter)) 10px var(--assembly-body-pad-x);
 }
-@media (min-width: 721px) and (max-width: 767px) {
+@media (min-width: 721px) {
   body.qj-compact .assembly-drawer-panel.el-drawer.rtl {
-    width: min(1120px, 88vw) !important;
-    max-width: min(1120px, 88vw) !important;
+    width: var(--assembly-panel-width) !important;
+    max-width: var(--assembly-panel-width) !important;
   }
 }
 @media (max-width: 720px) {

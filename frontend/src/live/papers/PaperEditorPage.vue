@@ -155,7 +155,10 @@ async function confirmInfo(info: { title: string; subject: string; description: 
   }
 }
 async function addDrawn(items: AutoAssemblyDrawItem[], scoreEach: string) {
+  const scrollX = window.scrollX;
+  const scrollY = window.scrollY;
   await addAssembled(items, scoreEach);
+  if (window.scrollX !== scrollX || window.scrollY !== scrollY) window.scrollTo(scrollX, scrollY);
 }
 function showAutoAssembly() {
   openAutoAssembly.value = false;
