@@ -123,7 +123,7 @@ export function allocationNotice(
   const parts: string[] = [];
   if (empty.length) parts.push(`${listLessonLabels(empty)}暂无可用题`);
   if (total != null && total < eligible.length && skipped.length) {
-    parts.push(`本次题量不够每个有题课时各分1道，${listLessonLabels(skipped)}这次没有分到题。每个有题课时至少1道需要 ${eligible.length} 道题`);
+    parts.push(`题量不够每课1道，${listLessonLabels(skipped)}这次未分到。至少需要${eligible.length}道`);
   }
   return parts.join("。");
 }

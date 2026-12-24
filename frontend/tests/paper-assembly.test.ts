@@ -265,7 +265,11 @@ describe("组卷统计、步骤和自动组卷", () => {
     const refreshing = flow.refreshScope();
     await flush();
     expect(flow.loading.value).toBe(true);
-    expect(flow.drawBlockReason.value).toContain("正在统计可用题目");
+    expect(flow.hasDisplayedScope.value).toBe(true);
+    expect(flow.scopeLessons.value).toHaveLength(1);
+    expect(flow.summaryLine.value).toContain("可用 1 道题");
+    expect(flow.clampHint.value).toContain("题目数量已调整为1");
+    expect(flow.drawBlockReason.value).toBe("");
     const drawing = flow.startDraw();
     expect(ctx.api.assemblyDraw).toHaveBeenCalledTimes(1);
     pending.resolve({
@@ -278,6 +282,62 @@ describe("组卷统计、步骤和自动组卷", () => {
     await drawing;
     expect(flow.loading.value).toBe(false);
     expect(ctx.api.assemblyDraw).toHaveBeenCalledTimes(2);
+  });
+
+  it("重新统计期间保留已有课时和提示，取消勾选立即去掉该行", async () => {
+    ctx.knowledge.list.mockResolvedValue({ items: catalog, permissions: { canManage: false } });
+    ctx.api.assemblyScope.mockImplementation(async (body: { lessonIds: string[]; totalCount?: number | null }) => ({
+      usableCount: body.lessonIds.length, maxCount: body.lessonIds.length,
+      lessons: body.lessonIds.map((lessonId) => ({ lessonId, lessonName: lessonId === lesson1.id ? lesson1.name : lesson2.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 })),
+      allocation: body.totalCount ? body.lessonIds.map((lessonId, index) => ({ lessonId, count: index === 0 ? Math.min(body.totalCount ?? 0, 1) : 0 })) : null,
+    }));
+    const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => 5, paperId: () => "", excludeIds: () => [] }))!;
+    await flow.openDrawer();
+    flow.setLessonIds([lesson1.id, lesson2.id]);
+    flow.setTotalCount(1);
+    await flow.refreshScope();
+    expect(flow.scopeLessons.value.map((item) => item.lessonId)).toEqual([lesson1.id, lesson2.id]);
+    expect(flow.allocationHint.value).toContain("至少需要2道");
+    const kept = flow.scopeLessons.value[0];
+    const pending = deferred<any>();
+    ctx.api.assemblyScope.mockImplementationOnce(() => pending.promise);
+    vi.useFakeTimers();
+    flow.setTotalCount(1);
+    expect(flow.loading.value).toBe(true);
+    expect(flow.hasDisplayedScope.value).toBe(true);
+    expect(flow.scopeLessons.value[0]).toBe(kept);
+    expect(flow.summaryLine.value).toContain("2 个课时");
+    expect(flow.allocationHint.value).toContain("至少需要2道");
+    expect(flow.drawBlockReason.value).toBe("");
+    vi.runAllTimers();
+    await flush();
+    pending.resolve({
+      usableCount: 2, maxCount: 2,
+      lessons: [
+        { lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 },
+        { lessonId: lesson2.id, lessonName: lesson2.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 },
+      ],
+      allocation: null,
+    });
+    await flush();
+    await flow.refreshScope();
+    expect(flow.scopeLessons.value).toHaveLength(2);
+    const keptAfter = flow.scopeLessons.value.find((item) => item.lessonId === lesson1.id);
+    const later = deferred<any>();
+    ctx.api.assemblyScope.mockImplementation(() => later.promise);
+    flow.setLessonIds([lesson1.id]);
+    expect(flow.scopeLessons.value.map((item) => item.lessonId)).toEqual([lesson1.id]);
+    expect(flow.scopeLessons.value[0]).toBe(keptAfter);
+    expect(flow.hasDisplayedScope.value).toBe(true);
+    later.resolve({
+      usableCount: 1, maxCount: 1,
+      lessons: [{ lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 }],
+      allocation: [{ lessonId: lesson1.id, count: 1 }],
+    });
+    await flush();
+    await flow.refreshScope();
+    expect(flow.scopeReady.value).toBe(true);
+    expect(flow.scopeLessons.value.map((item) => item.lessonId)).toEqual([lesson1.id]);
   });
 
   it("范围统计失败后不能沿用旧结果，重试成功后恢复", async () => {

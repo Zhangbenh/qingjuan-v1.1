@@ -69,10 +69,11 @@ export function useAutoAssembly(options: {
   const nodes = computed(() => catalogMap(catalog.value));
   const totalFilled = computed(() => totalCount.value != null && totalCount.value >= 1);
   const wantedFilled = computed(() => wantedTotal.value != null && wantedTotal.value >= 1);
-  const summaryLine = computed(() => selectedLessonIds.value.length && scopeReady.value ? scopeSummary(selectedLessonIds.value, nodes.value, usableCount.value) : "");
-  const allocationHint = computed(() => scopeReady.value ? allocationNotice(scopeLessons.value, lessonCounts.value, totalCount.value) : "");
+  const hasDisplayedScope = computed(() => selectedLessonIds.value.length > 0 && scopeLessons.value.length > 0 && !scopeFailed.value);
+  const summaryLine = computed(() => hasDisplayedScope.value ? scopeSummary(selectedLessonIds.value, nodes.value, usableCount.value) : "");
+  const allocationHint = computed(() => hasDisplayedScope.value ? allocationNotice(scopeLessons.value, lessonCounts.value, totalCount.value) : "");
   const clampHint = computed(() => {
-    if (!scopeReady.value || !wantedFilled.value || maxCount.value <= 0) return "";
+    if (!hasDisplayedScope.value || !wantedFilled.value || maxCount.value <= 0) return "";
     if ((wantedTotal.value ?? 0) > maxCount.value && maxCount.value >= lockedCount.value && totalCount.value === maxCount.value) {
       return `所选范围只有${maxCount.value}道可用题，题目数量已调整为${maxCount.value}。`;
     }
@@ -80,14 +81,14 @@ export function useAutoAssembly(options: {
   });
   const drawBlockReason = computed(() => {
     if (drawing.value) return "";
-    if (loading.value || (selectedLessonIds.value.length && !scopeReady.value && !scopeFailed.value)) return "正在统计可用题目…";
+    if (!hasDisplayedScope.value && (loading.value || (selectedLessonIds.value.length && !scopeReady.value && !scopeFailed.value))) return "正在统计可用题目…";
     if (scopeFailed.value) return SCOPE_FAIL_MESSAGE;
     if (!selectedLessonIds.value.length) return "请先勾选出题范围。";
     if (!totalFilled.value) return "请填写题目数量";
     if (maxCount.value <= 0) return "所选范围暂无可用题。";
     if (lockedCount.value > maxCount.value) return `已锁定${lockedCount.value}道题，但所选范围只有${maxCount.value}道可用题。`;
     if ((totalCount.value ?? 0) > maxCount.value) return `所选范围只有${maxCount.value}道可用题，请把题目数量调整到不超过${maxCount.value}。`;
-    if (countSum.value !== totalCount.value) return "各课时题数之和须等于本次抽题总数。";
+    if (countSum.value !== totalCount.value && !(loading.value && hasDisplayedScope.value)) return "各课时题数之和须等于本次抽题总数。";
     const scoreError = validateScoreText(scoreEach.value).replace("默认分值", "每题分值");
     if (scoreError) return scoreError;
     return "";
@@ -125,11 +126,23 @@ export function useAutoAssembly(options: {
     scopeFailed.value = true;
     scopeReady.value = false;
     error.value = scopeFailureMessage(failure);
-    if (lessonKey() !== confirmedLessonKey) {
-      scopeLessons.value = [];
-      usableCount.value = 0;
-      maxCount.value = 0;
+    scopeLessons.value = [];
+    usableCount.value = 0;
+    maxCount.value = 0;
+  }
+  function retainSelectedLessons(ids: string[]) {
+    const allowed = new Set(ids);
+    const kept = scopeLessons.value.filter((lesson) => allowed.has(lesson.lessonId));
+    if (kept.length !== scopeLessons.value.length) scopeLessons.value = kept;
+    const nextCounts = { ...lessonCounts.value };
+    let changed = false;
+    for (const lessonId of Object.keys(nextCounts)) {
+      if (!allowed.has(lessonId)) {
+        delete nextCounts[lessonId];
+        changed = true;
+      }
     }
+    if (changed) lessonCounts.value = nextCounts;
   }
   function close() {
     sequence++;
@@ -220,11 +233,7 @@ export function useAutoAssembly(options: {
     error.value = "";
     scopeFailed.value = false;
     scopeReady.value = false;
-    if (lessonKey() !== confirmedLessonKey) {
-      scopeLessons.value = [];
-      usableCount.value = 0;
-      maxCount.value = 0;
-    }
+    retainSelectedLessons(selectedLessonIds.value);
     scopeController?.abort();
     if (scopeRunning) {
       scopeQueued = manual;
@@ -344,12 +353,14 @@ export function useAutoAssembly(options: {
     else clearLockedFloorNotice();
     lessonIds.value = ids;
     pendingManual = false;
-    scopeReady.value = false;
     scopeFailed.value = false;
-    if (lessonKey(ids) !== confirmedLessonKey) {
-      scopeLessons.value = [];
-      usableCount.value = 0;
-      maxCount.value = 0;
+    if (!ids.length) {
+      scopeReady.value = false;
+      clearScopeResult();
+      lessonCounts.value = {};
+    } else {
+      scopeReady.value = false;
+      retainSelectedLessons(ids);
     }
     void refreshScope();
   }
@@ -543,7 +554,7 @@ export function useAutoAssembly(options: {
   return {
     open, step, catalog, books, lessonIds, wantedTotal, totalCount, scoreEach,
     scopeLessons, usableCount, maxCount, lessonCounts, drawn, locked, loading, drawing, error, catalogError, notice,
-    scopeReady, scopeFailed, selectedLessonIds, countSum, lockedCount, totalFilled, summaryLine, allocationHint, clampHint, drawBlockReason,
+    scopeReady, scopeFailed, hasDisplayedScope, selectedLessonIds, countSum, lockedCount, totalFilled, summaryLine, allocationHint, clampHint, drawBlockReason,
     applyingAllocation: () => applyingAllocation,
     openDrawer, close, loadCatalog, refreshScope, retryScope, setLessonIds, setTotalCount, setLessonCount, startDraw, toggleLock, swap, redraw, backToSettings, resetPreview,
   };

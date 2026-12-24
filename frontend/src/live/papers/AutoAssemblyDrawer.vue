@@ -157,16 +157,9 @@ const drawDisabled = computed(() => props.disabled || flow.drawing.value || !!fl
           <span class="step-index">2</span>预览
         </li>
       </ol>
-      <el-alert v-if="flow.catalogError.value" :title="flow.catalogError.value" type="error" :closable="false" role="alert">
+      <el-alert v-if="flow.catalogError.value" class="assembly-alert" :title="flow.catalogError.value" type="error" :closable="false" role="alert">
         <el-button link type="primary" @click="flow.loadCatalog">重试读取教材目录</el-button>
       </el-alert>
-      <el-alert v-if="flow.error.value" :title="flow.error.value" type="error" :closable="false" role="alert">
-        <el-button v-if="flow.scopeFailed.value" link type="primary" @click="flow.retryScope">重试</el-button>
-      </el-alert>
-      <el-alert v-if="flow.notice.value" :title="flow.notice.value" type="warning" :closable="false" role="status" />
-      <el-alert v-if="flow.clampHint.value" :title="flow.clampHint.value" type="warning" :closable="false" role="status" />
-      <el-alert v-if="flow.allocationHint.value" :title="flow.allocationHint.value" type="warning" :closable="false" role="status" />
-
       <section v-if="flow.step.value === 'settings'" class="assembly-body" aria-label="自动组卷设置">
         <p v-if="!flow.catalogError.value && !flow.books.value.length" class="muted">暂无本学科教材目录，请先维护知识目录后再自动组卷。</p>
         <el-form v-else label-position="top" @submit.prevent>
@@ -195,11 +188,11 @@ const drawDisabled = computed(() => props.disabled || flow.drawing.value || !!fl
             <el-input v-model="flow.scoreEach.value" aria-label="自动组卷每题分值" :disabled="disabled" />
           </el-form-item>
         </el-form>
-        <p v-if="flow.loading.value" role="status">正在统计可用题目…</p>
+        <p v-if="flow.loading.value && !flow.hasDisplayedScope.value" role="status">正在统计可用题目…</p>
         <p v-else-if="!flow.selectedLessonIds.value.length" class="muted">请先勾选出题范围。</p>
         <p v-else-if="flow.scopeFailed.value" class="muted">当前勾选的可用题数尚未统计成功。</p>
-        <p v-else-if="flow.scopeReady.value" role="status">{{ flow.summaryLine.value }}</p>
-        <div v-if="flow.scopeReady.value && flow.scopeLessons.value.length" class="lesson-counts">
+        <p v-else-if="flow.hasDisplayedScope.value" role="status">{{ flow.summaryLine.value }}</p>
+        <div v-if="flow.hasDisplayedScope.value && flow.scopeLessons.value.length" class="lesson-counts">
           <section v-for="group in groupedLessons" :key="group.unitId" class="lesson-group">
             <h3>{{ multiBook ? group.bookName + ' · ' : '' }}{{ group.unitName }}</h3>
             <div v-for="lesson in group.lessons" :key="lesson.lessonId" class="lesson-count-row">
@@ -211,15 +204,24 @@ const drawDisabled = computed(() => props.disabled || flow.drawing.value || !!fl
                 :min="flow.locked.value.size ? Math.max(0, [...flow.locked.value].filter((id) => flow.drawn.value.find((row) => row.questionId === id)?.lessonId === lesson.lessonId).length) : 0"
                 :max="lesson.usableCount"
                 :value-on-clear="0"
-                :disabled="disabled || flow.loading.value"
+                :disabled="disabled"
                 @change="(value: number | undefined) => flow.setLessonCount(lesson.lessonId, value ?? 0)"
               />
             </div>
           </section>
         </div>
+        <div class="assembly-notices">
+          <el-alert v-if="flow.error.value" class="assembly-alert" :title="flow.error.value" type="error" :closable="false" role="alert">
+            <el-button v-if="flow.scopeFailed.value" link type="primary" @click="flow.retryScope">重试</el-button>
+          </el-alert>
+          <el-alert v-if="flow.notice.value" class="assembly-alert" :title="flow.notice.value" type="warning" :closable="false" role="status" />
+          <el-alert v-if="flow.clampHint.value" class="assembly-alert" :title="flow.clampHint.value" type="warning" :closable="false" role="status" />
+          <el-alert v-if="flow.allocationHint.value" class="assembly-alert" :title="flow.allocationHint.value" type="warning" :closable="false" role="status" />
+        </div>
       </section>
 
       <section v-else class="assembly-body" aria-label="自动组卷预览">
+        <el-alert v-if="flow.error.value" class="assembly-alert" :title="flow.error.value" type="error" :closable="false" role="alert" />
         <p v-if="flow.drawing.value" role="status">正在抽题…</p>
         <p v-else-if="!flow.drawn.value.length" class="muted">还没有抽出题目。</p>
         <article v-for="item in flow.drawn.value" :key="item.questionId" class="preview-row">
@@ -256,9 +258,9 @@ const drawDisabled = computed(() => props.disabled || flow.drawing.value || !!fl
     </div>
     <template #footer>
       <div class="assembly-footer">
-        <p v-if="flow.step.value === 'settings' && drawDisabled && flow.drawBlockReason.value && !flow.loading.value" class="draw-block-reason" role="status">{{ flow.drawBlockReason.value }}</p>
+        <p v-if="flow.step.value === 'settings' && drawDisabled && flow.drawBlockReason.value && !(flow.loading.value && !flow.hasDisplayedScope.value)" class="draw-block-reason" role="status">{{ flow.drawBlockReason.value }}</p>
         <el-button v-if="flow.step.value === 'settings'" type="primary" :disabled="drawDisabled" :loading="flow.drawing.value" @click="flow.startDraw">
-          {{ flow.loading.value ? "正在统计可用题目…" : "开始抽题" }}
+          {{ flow.loading.value && !flow.hasDisplayedScope.value ? "正在统计可用题目…" : "开始抽题" }}
         </el-button>
         <template v-else>
           <el-button @click="flow.backToSettings">返回设置</el-button>
@@ -271,7 +273,14 @@ const drawDisabled = computed(() => props.disabled || flow.drawing.value || !!fl
 </template>
 
 <style scoped>
-.assembly-drawer { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+.assembly-drawer { display: flex; flex-direction: column; gap: 12px; min-width: 0; flex: 0 0 auto; }
+.assembly-drawer > *,
+.assembly-notices,
+.assembly-alert { flex: 0 0 auto; }
+.assembly-notices { display: flex; flex-direction: column; gap: 8px; }
+.assembly-alert { overflow: visible; align-items: flex-start; height: auto; }
+.assembly-alert :deep(.el-alert__content),
+.assembly-alert :deep(.el-alert__title) { overflow: visible; white-space: normal; line-height: 1.5; }
 .assembly-body { min-width: 0; }
 .assembly-steps { display: flex; gap: 12px; margin: 0; padding: 0; list-style: none; color: #536b70; }
 .assembly-steps li { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 999px; }
@@ -319,7 +328,9 @@ const drawDisabled = computed(() => props.disabled || flow.drawing.value || !!fl
   display: flex;
   flex-direction: column;
   overflow: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
 .assembly-drawer-panel .el-drawer__footer { border-top: 1px solid #e0e8e5; }
 </style>

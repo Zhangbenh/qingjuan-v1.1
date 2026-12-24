@@ -1006,7 +1006,11 @@ test("自动组卷关闭再打开后会重新统计并可直接抽题", async ({
 test("手机宽度下出题范围目录可以滚动到后面的单元并勾选", async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 390, height: 844 });
-  await login(page);
+  await page.goto("/live/login");
+  await page.getByLabel("账号", { exact: true }).fill(teacher.login!);
+  await page.getByLabel("密码", { exact: true }).fill(teacher.password!);
+  await page.getByRole("button", { name: "登录", exact: true }).click();
+  await expect(page.getByRole("button", { name: "退出登录", exact: true })).toBeVisible();
   const authentication = await headers(page);
   const directory = await page.request.get("/api/v1/teacher/knowledge-nodes");
   expect(directory.status()).toBe(200);
@@ -1073,6 +1077,143 @@ test("手机宽度下出题范围目录可以滚动到后面的单元并勾选",
   await wrap.evaluate((element) => { element.scrollTop = element.scrollHeight; });
   await page.mouse.wheel(0, 400);
   expect(await page.evaluate(() => window.scrollY)).toBe(pageBefore);
+});
+
+async function assemblyNoticeBoxes(drawer: Locator) {
+  return drawer.locator(".el-alert").evaluateAll((nodes) => nodes.map((node) => ({
+    text: (node.textContent || "").trim(),
+    scrollHeight: node.scrollHeight,
+    clientHeight: node.clientHeight,
+  })));
+}
+
+async function expectAssemblyNoticesUnclipped(drawer: Locator) {
+  const notices = await assemblyNoticeBoxes(drawer);
+  expect(notices.length).toBeGreaterThan(0);
+  for (const notice of notices) {
+    expect(notice.scrollHeight, notice.text).toBeLessThanOrEqual(notice.clientHeight);
+  }
+}
+
+test("自动组卷点击加减时保留课时行，提示完整且按钮位置不变", async ({ page }) => {
+  test.setTimeout(240_000);
+  await login(page);
+  const fixture = await isolatedAssemblyScope(page, "科学", 28, 2);
+  await startAuto(page, `自动组卷稳定点击-${suffix}`, "科学");
+  const drawer = page.getByRole("dialog", { name: "自动组卷", exact: true });
+  await tickScopeNode(page, fixture.unit.name, true);
+  await expect(drawer.locator(".lesson-count-row")).toHaveCount(28, { timeout: 15_000 });
+  const total = drawer.getByLabel("自动组卷题目数量");
+  await total.fill("14");
+  await total.blur();
+  await expect(drawer.getByText(/至少需要28道/)).toBeVisible({ timeout: 15_000 });
+  await expect(drawer.getByRole("button", { name: "开始抽题", exact: true })).toBeEnabled({ timeout: 15_000 });
+
+  async function markRows() {
+    await drawer.locator(".lesson-count-row").evaluateAll((nodes) => {
+      (window as unknown as { __assemblyRows?: Element[] }).__assemblyRows = nodes;
+    });
+  }
+  async function expectSameRows() {
+    expect(await drawer.locator(".lesson-count-row").count()).toBe(28);
+    expect(await page.evaluate(() => {
+      const before = (window as unknown as { __assemblyRows?: Element[] }).__assemblyRows ?? [];
+      const now = [...document.querySelectorAll(".assembly-drawer-panel .lesson-count-row")];
+      return before.length === 28 && now.length === 28 && now.every((node, index) => node === before[index]);
+    })).toBe(true);
+  }
+  let inflight = 0;
+  async function waitForScopeIdle() {
+    await page.waitForTimeout(320);
+    await expect.poll(() => inflight, { timeout: 15_000 }).toBe(0);
+    await expect(drawer.getByText(/已选/)).toBeVisible({ timeout: 15_000 });
+    await expect(drawer.locator(".lesson-count-row")).toHaveCount(28);
+  }
+  async function clickAndHold(button: Locator) {
+    await button.scrollIntoViewIfNeeded();
+    const before = await button.boundingBox();
+    expect(before).toBeTruthy();
+    await markRows();
+    await button.click();
+    await expect(drawer.locator(".lesson-count-row")).toHaveCount(28);
+    await expect(drawer.getByText(/已选/)).toBeVisible();
+    await expect(drawer.getByText("正在统计可用题目…")).toHaveCount(0);
+    await expect(drawer.getByRole("button", { name: "开始抽题", exact: true })).toHaveText("开始抽题");
+    await expectSameRows();
+    const during = await button.boundingBox();
+    expect(during).toBeTruthy();
+    expect(Math.abs(during!.x - before!.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(during!.y - before!.y)).toBeLessThanOrEqual(1);
+    await waitForScopeIdle();
+    await expectSameRows();
+    const after = await button.boundingBox();
+    expect(after).toBeTruthy();
+    expect(Math.abs(after!.x - before!.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(after!.y - before!.y)).toBeLessThanOrEqual(1);
+  }
+
+  for (const size of [{ width: 1280, height: 700 }, { width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    await expect(drawer.locator(".lesson-count-row")).toHaveCount(28);
+    await expect(drawer.getByText(/至少需要28道/)).toBeVisible();
+    await drawer.getByText(/至少需要28道/).scrollIntoViewIfNeeded();
+    await expectAssemblyNoticesUnclipped(drawer);
+  }
+
+  const totalPlus = drawer.locator(".el-form-item").filter({ hasText: "题目数量" }).locator(".el-input-number__increase");
+  const totalMinus = drawer.locator(".el-form-item").filter({ hasText: "题目数量" }).locator(".el-input-number__decrease");
+  const lessonPlus = drawer.locator(".lesson-count-row .el-input-number__increase").first();
+  for (const size of [{ width: 1280, height: 700 }, { width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    await total.fill("14");
+    await total.blur();
+    await expect(total).toHaveValue("14", { timeout: 15_000 });
+    await expect(drawer.getByText(/至少需要28道/)).toBeVisible({ timeout: 15_000 });
+    await page.route("**/api/v1/teacher/papers/auto-assembly/scope", async (route) => {
+      inflight += 1;
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        await route.continue();
+      } catch {
+        // The page may close or replace the route while a delayed count is in flight.
+      } finally {
+        inflight -= 1;
+      }
+    });
+    const body = drawer.locator(".el-drawer__body");
+    await total.scrollIntoViewIfNeeded();
+    const scrollBefore = await body.evaluate((element) => element.scrollTop);
+    await clickAndHold(totalPlus);
+    expect(await body.evaluate((element) => element.scrollTop)).toBe(scrollBefore);
+    await expect(total).toHaveValue("15");
+    await clickAndHold(lessonPlus);
+    await waitForScopeIdle();
+    await page.unroute("**/api/v1/teacher/papers/auto-assembly/scope");
+    await total.fill("27");
+    await total.blur();
+    await expect(total).toHaveValue("27", { timeout: 15_000 });
+    await expect(drawer.getByText(/至少需要28道/)).toBeVisible({ timeout: 15_000 });
+    await page.route("**/api/v1/teacher/papers/auto-assembly/scope", async (route) => {
+      inflight += 1;
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        await route.continue();
+      } catch {
+        // The page may close or replace the route while a delayed count is in flight.
+      } finally {
+        inflight -= 1;
+      }
+    });
+    await clickAndHold(totalPlus);
+    await expect(total).toHaveValue("28");
+    await expect(drawer.getByText(/至少需要28道/)).toHaveCount(0);
+    await clickAndHold(totalMinus);
+    await expect(total).toHaveValue("27");
+    await expect(drawer.getByText(/至少需要28道/)).toBeVisible();
+    await expectAssemblyNoticesUnclipped(drawer);
+    await waitForScopeIdle();
+    await page.unroute("**/api/v1/teacher/papers/auto-assembly/scope");
+  }
 });
 
 test("自动组卷只有3道可用题时下调题目数量，加减按钮完整可见", async ({ page }) => {
