@@ -84,6 +84,25 @@ export function collapsedScopeTags(lessonIds: readonly string[], nodes: Readonly
   return tags;
 }
 
+export function scopeBoxLabel(lessonIds: readonly string[], nodes: ReadonlyMap<string, KnowledgeNode>) {
+  const selected = new Set(lessonIds);
+  if (!selected.size) return "";
+  const books = [...nodes.values()].filter((node) => node.nodeType === "book").sort((a, b) => compareKnowledgeIds(a.id, b.id, nodes));
+  const touched = books.map((book) => {
+    const lessons = descendantLessons(book.id, nodes, true);
+    return { book, total: lessons.length, count: lessons.filter((lesson) => selected.has(lesson.id)).length };
+  }).filter((item) => item.count > 0);
+  if (!touched.length) return "";
+  const chosen = touched.reduce((sum, item) => sum + item.count, 0);
+  const total = touched.reduce((sum, item) => sum + item.total, 0);
+  if (touched.length === 1) {
+    const item = touched[0]!;
+    const name = displayKnowledgeTag(item.book.name);
+    return item.count === item.total ? name : `${name}（${item.count}/${item.total}课时）`;
+  }
+  return `${displayKnowledgeTag(touched[0]!.book.name)}等${touched.length}册（${chosen}/${total}课时）`;
+}
+
 export function scopeSummary(lessonIds: readonly string[], nodes: ReadonlyMap<string, KnowledgeNode>, usableCount: number) {
   const selected = new Set(lessonIds);
   let fullUnits = 0, partialUnits = 0;

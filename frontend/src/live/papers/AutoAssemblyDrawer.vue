@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import AssemblyScopePicker from "../knowledge/AssemblyScopePicker.vue";
 import BlocksView from "../questions/BlocksView.vue";
 import { questionLabels, type QuestionType } from "../questions/types";
@@ -28,7 +28,30 @@ const flow = useAutoAssembly({
 
 const viewportWidth = ref(typeof window === "undefined" ? 1440 : window.innerWidth);
 const drawerSize = computed(() => viewportWidth.value <= 720 ? "100%" : "600px");
-function measure() { viewportWidth.value = window.innerWidth; }
+const noticeMeasure = ref<HTMLElement>();
+function drawerPanel() { return document.querySelector(".assembly-drawer-panel") as HTMLElement | null; }
+function syncDrawerChrome() {
+  const panel = drawerPanel();
+  const body = panel?.querySelector(".el-drawer__body") as HTMLElement | null;
+  if (!panel || !body) return;
+  panel.style.setProperty("--assembly-scrollbar-gutter", `${Math.max(0, body.offsetWidth - body.clientWidth)}px`);
+  const footer = panel.querySelector(".el-drawer__footer") as HTMLElement | null;
+  const notices = panel.querySelector(".assembly-notices") as HTMLElement | null;
+  const preview = noticeMeasure.value;
+  if (preview && footer) {
+    const footerStyle = getComputedStyle(footer);
+    preview.style.width = `${footer.clientWidth}px`;
+    preview.style.paddingLeft = footerStyle.paddingLeft;
+    preview.style.paddingRight = footerStyle.paddingRight;
+  }
+  const noticeHeight = notices?.getBoundingClientRect().height || preview?.getBoundingClientRect().height || 0;
+  panel.style.setProperty("--assembly-bottom-reserve", `${noticeHeight > 0 ? noticeHeight + 8 : 0}px`);
+  panel.style.setProperty("--assembly-scrollbar-gutter", `${Math.max(0, body.offsetWidth - body.clientWidth)}px`);
+}
+function measure() {
+  viewportWidth.value = window.innerWidth;
+  void nextTick(syncDrawerChrome);
+}
 onMounted(() => window.addEventListener("resize", measure));
 onBeforeUnmount(() => {
   window.removeEventListener("resize", measure);
@@ -140,6 +163,23 @@ const footerReason = computed(() => {
   if (flow.drawBlockReason.value === flow.error.value || flow.drawBlockReason.value === flow.notice.value || flow.drawBlockReason.value === flow.clampHint.value) return "";
   return flow.drawBlockReason.value;
 });
+const reserveNotice = computed(() => {
+  if (flow.step.value !== "settings") return "";
+  const current = [flow.error.value, flow.notice.value, flow.clampHint.value, flow.allocationHint.value].filter(Boolean).join(" ");
+  if (current) return current;
+  const eligible = flow.scopeLessons.value.filter((lesson) => lesson.usableCount > 0).length;
+  if (eligible > 1 && (flow.totalCount.value ?? 0) >= eligible) return `1个课时未分到，至少需要${eligible}道`;
+  return "";
+});
+watch(
+  [() => props.modelValue, () => flow.step.value, reserveNotice, settingsNoticeVisible, () => flow.scopeLessons.value.length, viewportWidth],
+  () => {
+    void nextTick(() => {
+      syncDrawerChrome();
+      requestAnimationFrame(syncDrawerChrome);
+    });
+  },
+);
 </script>
 
 <template>
@@ -277,6 +317,11 @@ const footerReason = computed(() => {
       </div>
     </template>
   </el-drawer>
+  <Teleport to="body">
+    <div v-if="modelValue && reserveNotice" ref="noticeMeasure" class="assembly-notice-measure" aria-hidden="true">
+      <el-alert class="assembly-alert" :title="reserveNotice" type="warning" :closable="false" />
+    </div>
+  </Teleport>
 </template>
 
 <style scoped>
@@ -331,7 +376,23 @@ const footerReason = computed(() => {
   overflow: hidden;
   overscroll-behavior: none;
 }
-.assembly-drawer-panel.el-drawer.rtl { right: 0; }
+.assembly-notice-measure {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: min(600px, 100vw);
+  padding: 0 20px;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: -1;
+}
+.assembly-notice-measure .assembly-alert { overflow: visible; align-items: flex-start; height: auto; padding: 6px 10px; }
+.assembly-notice-measure .el-alert__content,
+.assembly-notice-measure .el-alert__title { overflow: visible; white-space: normal; line-height: 1.45; }
+@media (max-width: 720px) {
+  .assembly-notice-measure { width: 100vw; padding: 0 16px; }
+}
+.assembly-drawer-panel.el-drawer.rtl { right: 0; --assembly-body-pad-x: 20px; --assembly-scrollbar-gutter: 0px; --assembly-bottom-reserve: 0px; }
 .assembly-drawer-panel .el-drawer__header { margin-bottom: 8px; }
 .assembly-drawer-panel .el-drawer__body {
   display: flex;
@@ -340,11 +401,18 @@ const footerReason = computed(() => {
   overflow-x: hidden;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
+  padding-left: var(--assembly-body-pad-x);
+  padding-right: var(--assembly-body-pad-x);
+  padding-bottom: calc(20px + var(--assembly-bottom-reserve));
 }
-.assembly-drawer-panel .el-drawer__footer { border-top: 1px solid #e0e8e5; padding: 10px 16px; }
+.assembly-drawer-panel .el-drawer__footer {
+  border-top: 1px solid #e0e8e5;
+  padding: 10px calc(var(--assembly-body-pad-x) + var(--assembly-scrollbar-gutter)) 10px var(--assembly-body-pad-x);
+}
 @media (max-width: 720px) {
+  .assembly-drawer-panel.el-drawer.rtl { --assembly-body-pad-x: 16px; }
   .assembly-drawer-panel .el-drawer__header { margin-bottom: 4px; padding: 12px 16px 0; }
-  .assembly-drawer-panel .el-drawer__body { padding: 8px 16px; }
-  .assembly-drawer-panel .el-drawer__footer { padding: 8px 12px; }
+  .assembly-drawer-panel .el-drawer__body { padding: 8px var(--assembly-body-pad-x) calc(8px + var(--assembly-bottom-reserve)); }
+  .assembly-drawer-panel .el-drawer__footer { padding: 8px calc(var(--assembly-body-pad-x) + var(--assembly-scrollbar-gutter)) 8px var(--assembly-body-pad-x); }
 }
 </style>

@@ -2,7 +2,7 @@
 import { computed, ref } from "vue";
 import { compareKnowledgeIds, knowledgePath } from "./ordering";
 import { displayKnowledgeTag, nodeContext, type KnowledgeNode } from "./types";
-import { collapsedScopeTags, isActivePath, lessonsFromCheckedKeys, type ScopeTag } from "../papers/scope-selection";
+import { isActivePath, lessonsFromCheckedKeys, scopeBoxLabel } from "../papers/scope-selection";
 import "./knowledge-tree.css";
 
 const props = withDefaults(defineProps<{
@@ -46,7 +46,7 @@ const expandedIds = computed(() => {
   return gradeBook ? [gradeBook.id] : [];
 });
 const selectedLessons = computed(() => lessonsFromCheckedKeys(props.modelValue, nodes.value));
-const tags = computed(() => collapsedScopeTags(selectedLessons.value, nodes.value));
+const boxLabel = computed(() => scopeBoxLabel(selectedLessons.value, nodes.value));
 const context = (node: KnowledgeNode) => nodeContext(node, nodes.value);
 const filterNode = (query: string, data: PickerNode) => !query.trim() || context(data.knowledge).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
 const inactiveLabel = (node: KnowledgeNode) => node.status === "inactive" ? "自身停用" : !node.effectiveActive ? "上级停用" : "";
@@ -54,9 +54,8 @@ const inactiveLabel = (node: KnowledgeNode) => node.status === "inactive" ? "自
 function change(ids: string[]) {
   emit("update:modelValue", lessonsFromCheckedKeys(ids ?? [], nodes.value));
 }
-function removeTag(tag: ScopeTag) {
-  const next = selectedLessons.value.filter((id) => tag.kind === "lesson" ? id !== tag.id : !knowledgePath(id, nodes.value).some((node) => node.id === tag.id));
-  emit("update:modelValue", next);
+function clearScope() {
+  emit("update:modelValue", []);
 }
 </script>
 <template>
@@ -92,13 +91,18 @@ function removeTag(tag: ScopeTag) {
         </span>
       </template>
       <template #tag>
-        <el-tag v-for="tag in tags" :key="tag.id" type="info" size="small" closable :disable-transitions="true" @close="removeTag(tag)">{{ tag.label }}</el-tag>
+        <el-tag v-if="boxLabel" type="info" size="small" closable :disable-transitions="true" :title="boxLabel" @close="clearScope">{{ boxLabel }}</el-tag>
       </template>
     </el-tree-select>
   </div>
 </template>
 <style scoped>
 .assembly-scope-picker, .assembly-scope-picker .el-select { width: 100%; min-width: 0; }
+.assembly-scope-picker :deep(.el-select__wrapper) { height: 32px; min-height: 32px; align-items: center; }
+.assembly-scope-picker :deep(.el-select__selection) { flex-wrap: nowrap; overflow: hidden; }
+.assembly-scope-picker :deep(.el-select__selected-item) { flex-wrap: nowrap; min-width: 0; max-width: 100%; }
+.assembly-scope-picker :deep(.el-tag) { max-width: 100%; }
+.assembly-scope-picker :deep(.el-tag .el-tag__content) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .knowledge-options-hint { color: #6b7f85; font-size: 12px; line-height: 1.6; }
 .knowledge-option { display: flex; align-items: center; gap: 10px; min-width: 0; width: 100%; min-height: 44px; }
 .knowledge-option-name { overflow-wrap: anywhere; }

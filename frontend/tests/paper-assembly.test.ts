@@ -4,7 +4,7 @@ import { LiveApiError } from "../src/live/http";
 import { newQuestion } from "../src/live/questions/model";
 import { itemFromQuestion, serializePaper } from "../src/live/papers/model";
 import { paperKnowledgeCounts, paperStepState } from "../src/live/papers/counts";
-import { allocationNotice, applyScopeTick, collapsedScopeTags, lessonsFromCheckedKeys, scopeSummary } from "../src/live/papers/scope-selection";
+import { allocationNotice, applyScopeTick, collapsedScopeTags, lessonsFromCheckedKeys, scopeBoxLabel, scopeSummary } from "../src/live/papers/scope-selection";
 import type { DraftPaperItem, PaperBody, PaperSaveResult } from "../src/live/papers/types";
 import type { KnowledgeNode } from "../src/live/knowledge/types";
 
@@ -112,6 +112,14 @@ describe("组卷统计、步骤和自动组卷", () => {
     const afterPartial = applyScopeTick(mixed, lesson2.id, false, map);
     expect(afterPartial).toEqual([lesson1.id, lesson3.id]);
     expect(collapsedScopeTags([lesson1.id, lesson2.id], map)).toEqual([{ id: unit1.id, label: "第一单元", kind: "unit" }]);
+    expect(scopeBoxLabel([lesson1.id, lesson2.id, lesson3.id], map)).toBe("五年级科学上册");
+    expect(scopeBoxLabel([lesson1.id, lesson3.id], map)).toBe("五年级科学上册（2/3课时）");
+    expect(scopeBoxLabel([], map)).toBe("");
+    const otherBook = node({ id: uuid(40), nodeType: "book", name: "六年级科学上册", subject: "科学", gradeLevel: 6, sortOrder: 2 });
+    const otherUnit = node({ id: uuid(41), nodeType: "unit", name: "第三单元", parentId: otherBook.id, sortOrder: 1 });
+    const otherLesson = node({ id: uuid(42), nodeType: "lesson", name: "第四课", parentId: otherUnit.id, sortOrder: 1 });
+    const twoBooks = new Map([...catalog, otherBook, otherUnit, otherLesson].map((item) => [item.id, item]));
+    expect(scopeBoxLabel([lesson1.id, otherLesson.id], twoBooks)).toBe("五年级科学上册等2册（2/4课时）");
     expect(scopeSummary(afterPartial, map, 12)).toContain("含部分选中");
     expect(scopeSummary(afterPartial, map, 12)).toContain("2 个课时");
     expect(allocationNotice(
