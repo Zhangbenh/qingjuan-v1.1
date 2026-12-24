@@ -59,6 +59,16 @@ def list_questions(conn, actor, filters):
                 len(set(filters.knowledgeNodeIds)) if filters.knowledgeMatch == "all" else 1,
             ]
         )
+    if filters.gradeLevel:
+        conditions.append("""EXISTS (
+            SELECT 1 FROM public.question_knowledge_links grade_link
+            JOIN public.knowledge_nodes grade_point ON grade_point.id=grade_link.point_id
+            JOIN public.knowledge_nodes grade_lesson ON grade_lesson.id=grade_point.parent_id
+            JOIN public.knowledge_nodes grade_unit ON grade_unit.id=grade_lesson.parent_id
+            JOIN public.knowledge_nodes grade_book ON grade_book.id=grade_unit.parent_id
+            WHERE grade_link.question_id=q.id AND grade_book.grade_level=%s
+          )""")
+        values.append(filters.gradeLevel)
     if filters.hideRecentlyUsed:
         conditions.append(hide_recently_used_clause())
         values.extend([actor["id"], filters.subject, filters.exceptPaperId, filters.exceptPaperId])

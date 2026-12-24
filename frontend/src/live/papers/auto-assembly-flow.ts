@@ -1,4 +1,4 @@
-import { computed, ref, shallowRef } from "vue";
+import { computed, ref, shallowRef, watch } from "vue";
 import { LiveApiError, StaleSessionError, liveErrorMessage } from "../http";
 import { useKnowledgeApi } from "../knowledge/api";
 import type { KnowledgeNode } from "../knowledge/types";
@@ -68,6 +68,27 @@ export function useAutoAssembly(options: {
   const lockedRows = computed(() => drawn.value.filter((row) => locked.value.has(row.questionId)));
   const lockedCount = computed(() => lockedRows.value.length);
   const nodes = computed(() => catalogMap(catalog.value));
+  const paperGrade = () => {
+    const grade = options.gradeLevel();
+    return typeof grade === "number" ? grade : null;
+  };
+  function inPaperGrade(book: KnowledgeNode) {
+    const grade = paperGrade();
+    return grade == null || book.gradeLevel === grade;
+  }
+  function lessonInPaperGrade(lessonId: string) {
+    const lesson = nodes.value.get(lessonId);
+    const unit = lesson?.parentId ? nodes.value.get(lesson.parentId) : undefined;
+    const book = unit?.parentId ? nodes.value.get(unit.parentId) : undefined;
+    return !!book && book.nodeType === "book" && inPaperGrade(book);
+  }
+  function applyPaperGrade() {
+    books.value = catalog.value.filter((node) => node.nodeType === "book" && node.subject === options.subject() && inPaperGrade(node));
+    const kept = lessonIds.value.filter((lessonId) => lessonInPaperGrade(lessonId));
+    if (kept.length === lessonIds.value.length) return;
+    if (drawn.value.some((row) => !kept.includes(row.lessonId))) resetPreview();
+    setLessonIds(kept);
+  }
   const totalFilled = computed(() => totalCount.value != null && totalCount.value >= 1);
   const wantedFilled = computed(() => wantedTotal.value != null && wantedTotal.value >= 1);
   const hasDisplayedScope = computed(() => selectedLessonIds.value.length > 0 && scopeLessons.value.length > 0 && !scopeFailed.value);
@@ -189,7 +210,7 @@ export function useAutoAssembly(options: {
     try {
       const result = await knowledge.list();
       catalog.value = result.items;
-      books.value = catalog.value.filter((node) => node.nodeType === "book" && node.subject === options.subject());
+      applyPaperGrade();
     } catch (failure) {
       if (!(failure instanceof StaleSessionError)) catalogError.value = liveErrorMessage(failure);
     }
@@ -301,6 +322,7 @@ export function useAutoAssembly(options: {
         excludeQuestionIds: options.excludeIds(),
         exceptPaperId: options.paperId() || null,
         lockedQuestions: lockedPayload(),
+        ...(paperGrade() ? { gradeLevel: paperGrade() } : {}),
       };
       const summary = await api.assemblyScope(base, scopeRequestSignal(abort));
       if (ticket !== sequence) return;
@@ -513,6 +535,7 @@ export function useAutoAssembly(options: {
         subject: options.subject(),
         excludeQuestionIds: options.excludeIds(),
         exceptPaperId: options.paperId() || null,
+        ...(paperGrade() ? { gradeLevel: paperGrade() } : {}),
         ...extra,
       }, abort.signal);
       if (ticket !== sequence) return;
@@ -586,6 +609,10 @@ export function useAutoAssembly(options: {
     step.value = "preview";
     error.value = "";
   }
+  watch(() => options.gradeLevel(), (value, previous) => {
+    if (value === previous || !catalog.value.length) return;
+    applyPaperGrade();
+  });
 
   return {
     open, step, catalog, books, lessonIds, wantedTotal, totalCount, scoreEach,

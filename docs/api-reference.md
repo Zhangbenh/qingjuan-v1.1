@@ -254,7 +254,7 @@
 
 **分页查询题库**　`GET /api/v1/teacher/questions`
 
-全校教师可读非草稿题，草稿仅管理员可见；knowledgeNodeIds使用节点编号、含后代点，knowledgeMatch任一/全部按题目去重，名称不再作为分类过滤依据。keyword字面包含匹配题面或目录名称。默认active、每页20、最多100，默认按更新时间和编号稳定排序。order=created 按录入或导入时间从新到旧，整批题目保持包内顺序。 includeFace=true 为每题附上有长度限制的题干、选项和填空数。 includeRecentlyUsed=true 时为每题附上当前教师同学科其他未归档试卷中最近一次使用记录。hideRecentlyUsed=true 时隐藏这些题目，筛选和分页仍按隐藏后的结果计算。这两项都需要 subject。exceptPaperId 排除当前正在编辑的本人试卷。
+全校教师可读非草稿题，草稿仅管理员可见；knowledgeNodeIds使用节点编号、含后代点，knowledgeMatch任一/全部按题目去重，名称不再作为分类过滤依据。keyword字面包含匹配题面或目录名称。默认active、每页20、最多100，默认按更新时间和编号稳定排序。order=created 按录入或导入时间从新到旧，整批题目保持包内顺序。 includeFace=true 为每题附上有长度限制的题干、选项和填空数。 includeRecentlyUsed=true 时为每题附上当前教师同学科其他未归档试卷中最近一次使用记录。hideRecentlyUsed=true 时隐藏这些题目，筛选和分页仍按隐藏后的结果计算。这两项都需要 subject。exceptPaperId 排除当前正在编辑的本人试卷。 gradeLevel 只返回至少有一个知识点位于该年级册书下的题目，上册和下册都算同一年级；省略时不按年级筛选。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -275,6 +275,7 @@
 | `includeRecentlyUsed` | query | boolean | 否 | 默认 `false`；传 true 返回最近用过标记。只接受 true 或 false。 |
 | `hideRecentlyUsed` | query | boolean | 否 | 默认 `false`；传 true 隐藏当前教师同学科其他未归档试卷用过的题目。只接受 true 或 false。 |
 | `exceptPaperId` | query | [UUID](api-models.md#uuid) | 否 | 当前正在编辑的本人试卷，不计入最近用过。 |
+| `gradeLevel` | query | integer | 否 | 最小 `1`；最大 `12`；只返回至少有一个知识点位于该年级册书下的题目。上册和下册都算同一年级。省略时结果与现在相同。 |
 
 请求头：`X-CSRF-Token` 按会话规则。
 
@@ -2767,7 +2768,7 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 
 **统计自动组卷范围并给出默认分配**　`POST /api/v1/teacher/papers/auto-assembly/scope`
 
-只读，不写试卷、题目或任务。按已选课时统计可用题；课时须属于本学科教材中的有效路径，可跨册。同一题关联两课只计一次。默认分配先给每个有可用题的课时至少1道，再按可用题数比例分配剩余题量，合计等于请求总数且不超过该课时可用题数。总数少于有题课时数时，把1道分给可用题最多的课时。题量不足时明确返回最多可抽数量。教师可提交各课时题数进行核对。锁定题目所占课时的分配不得低于锁定题数。
+只读，不写试卷、题目或任务。按已选课时统计可用题；课时须属于本学科教材中的有效路径，可跨册。传入 gradeLevel 时，课时还必须属于该年级册书。同一题关联两课只计一次。默认分配先给每个有可用题的课时至少1道，再按可用题数比例分配剩余题量，合计等于请求总数且不超过该课时可用题数。总数少于有题课时数时，把1道分给可用题最多的课时。题量不足时明确返回最多可抽数量。教师可提交各课时题数进行核对。锁定题目所占课时的分配不得低于锁定题数。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -2786,6 +2787,7 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 | `totalCount` | integer 或 null | 否 | 见引用模型及业务规则 |
 | `lessonCounts` | 数组＜[LessonCount](api-models.md#lessoncount)＞ 或 null | 否 | 见引用模型及业务规则 |
 | `lockedQuestions` | 数组＜[KeptQuestion](api-models.md#keptquestion)＞ | 否 | 默认 `[]`；最多项 `999` |
+| `gradeLevel` | integer 或 null | 否 | 最小 `1`；最大 `12`；传入后课时必须属于该年级册书。省略时不按年级检查。 |
 
 成功返回：
 
@@ -2801,7 +2803,7 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 
 **按课时随机抽取可用题**　`POST /api/v1/teacher/papers/auto-assembly/draw`
 
-只读，不写试卷。只使用同学科可用题，排除本卷已有来源题。可锁定部分题目后重抽其余题目，或更换其中一题。没有可替换题目或题量不足时明确说明，不静默少给。最近用过只作为标记返回，不排除这些题。返回完整题干、选项、参考答案和解析，供预览。
+只读，不写试卷。只使用同学科可用题，排除本卷已有来源题。传入 gradeLevel 时，课时必须属于该年级册书。可锁定部分题目后重抽其余题目，或更换其中一题。没有可替换题目或题量不足时明确说明，不静默少给。最近用过只作为标记返回，不排除这些题。返回完整题干、选项、参考答案和解析，供预览。
 
 会话：须有效登录，并按对象范围检查权限。
 
@@ -2821,6 +2823,7 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 | `replaceQuestionId` | [UUID](api-models.md#uuid) 或 null | 否 | 见引用模型及业务规则 |
 | `replaceLessonId` | [UUID](api-models.md#uuid) 或 null | 否 | 见引用模型及业务规则 |
 | `exceptPaperId` | [UUID](api-models.md#uuid) 或 null | 否 | 见引用模型及业务规则 |
+| `gradeLevel` | integer 或 null | 否 | 最小 `1`；最大 `12`；传入后课时必须属于该年级册书。省略时不按年级检查。 |
 
 成功返回：
 

@@ -17,13 +17,13 @@ const directoryCollapsed = defineModel<boolean>("directoryCollapsed", { default:
 const emit = defineEmits<{ preview: [id: string]; edit: [id: string]; status: [row: QuestionSummary] }>();
 const {
   scrollPane, books, book, directoryRows, sections, populated, expanded, position, lessons,
-  catalogLoading, catalogError, loadCatalog, loadLesson, onScroll, beginManualScroll, onScrollKey, toggle, selectNode, pathName,
+  catalogLoading, catalogError, gradeEmptyText, loadCatalog, loadLesson, onScroll, beginManualScroll, onScrollKey, toggle, selectNode, pathName,
   type, status, keyword, scope, searchRequest, results, resultPage, searchLoading, searchError, submit, loadResults,
   clearSearch, questionPaths, openResult, refresh, hideRecentlyUsed,
 } = useQuestionBankBrowser(props.paperSubject, { gradeLevel: () => props.paperGrade, exceptPaperId: () => props.exceptPaperId ?? "" });
 defineExpose({ refresh });
 const headingTags = { book: "h2", unit: "h3", lesson: "h4", point: "h5" };
-const searchPlaceholder = computed(() => ({ book: "搜索本册题目", directory: "搜索当前目录题目", all: props.paperSubject ? "搜索本学科题库" : "搜索全部题库" })[scope.value]);
+const searchPlaceholder = computed(() => ({ book: "搜索本册题目", directory: "搜索当前目录题目", all: props.paperSubject ? (props.paperGrade ? "搜索本年级题库" : "搜索本学科题库") : "搜索全部题库" })[scope.value]);
 </script>
 
 <template>
@@ -35,6 +35,7 @@ const searchPlaceholder = computed(() => ({ book: "搜索本册题目", director
       </div>
       <nav aria-label="知识目录">
         <p v-if="catalogLoading" class="bank-empty" role="status">正在读取目录…</p>
+        <p v-else-if="gradeEmptyText" class="bank-empty">{{ gradeEmptyText }}</p>
         <p v-else-if="!books.length && !catalogError" class="bank-empty">暂无教材目录</p>
         <div v-for="{ node, depth, hasChildren } in directoryRows" :key="node.id" class="directory-row" :style="{ '--depth': depth }">
           <button v-if="hasChildren" type="button" class="directory-toggle" :aria-label="(expanded.has(node.id) ? '收起 ' : '展开 ') + node.name" :aria-expanded="expanded.has(node.id)" @click="toggle(node.id)">
@@ -59,7 +60,7 @@ const searchPlaceholder = computed(() => ({ book: "搜索本册题目", director
         <select v-model="scope" aria-label="搜索范围">
           <option value="book" :disabled="!book">本册</option>
           <option value="directory" :disabled="!position">当前目录</option>
-          <option value="all">{{ paperSubject ? '本学科题库' : '全部题库' }}</option>
+          <option value="all">{{ paperSubject ? (paperGrade ? '本年级题库' : '本学科题库') : '全部题库' }}</option>
         </select>
         <select v-model="type" aria-label="题型筛选"><option value="">全部题型</option><option v-for="(label, value) in questionLabels" :key="value" :value="value">{{ label }}</option></select>
         <select v-if="!paperSubject" v-model="status" aria-label="题目状态筛选"><option value="all">全部状态</option><option value="active">可用题目</option><option v-if="session.user?.isAdmin === true" value="draft">待校对草稿</option><option value="archived">已归档</option></select>
@@ -96,9 +97,9 @@ const searchPlaceholder = computed(() => ({ book: "搜索本册题目", director
           </section>
         </template>
         <div v-else-if="!catalogLoading && !catalogError" class="bank-welcome">
-          <h2>暂无按教材归类的题目</h2>
+          <h2>{{ gradeEmptyText || '暂无按教材归类的题目' }}</h2>
           <p v-if="!paperSubject">为题目关联知识点后，它就会出现在对应教材里。</p>
-          <el-button @click="scope = 'all'; submit()">{{ paperSubject ? '查看本学科可用题' : '查找全部题目' }}</el-button>
+          <el-button v-if="!gradeEmptyText" @click="scope = 'all'; submit()">{{ paperSubject ? (paperGrade ? '查看本年级可用题' : '查看本学科可用题') : '查找全部题目' }}</el-button>
         </div>
       </div>
 

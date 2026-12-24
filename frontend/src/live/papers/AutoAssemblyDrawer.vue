@@ -29,6 +29,10 @@ const flow = useAutoAssembly({
 const viewportWidth = ref(typeof window === "undefined" ? 1440 : window.innerWidth);
 const panelWidth = ref(0);
 const assemblyPanelWidth = "var(--assembly-panel-width)";
+const gradeNames = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二"];
+function gradeLabel(grade: number) {
+  return `${gradeNames[grade] ?? grade}年级`;
+}
 const drawerSize = computed(() => viewportWidth.value <= 720 ? "100%" : assemblyPanelWidth);
 const widePanel = computed(() => panelWidth.value >= 720);
 const noticeMeasure = ref<HTMLElement>();
@@ -318,7 +322,8 @@ watch(
         <el-button link type="primary" @click="flow.loadCatalog">重试读取教材目录</el-button>
       </el-alert>
       <section v-if="flow.step.value === 'settings'" class="assembly-body" aria-label="自动组卷设置">
-        <p v-if="!flow.catalogError.value && !flow.books.value.length" class="muted">暂无本学科教材目录，请先维护知识目录后再自动组卷。</p>
+        <p v-if="!flow.catalogError.value && gradeLevel && !flow.books.value.length" class="muted">题库里还没有{{ gradeLabel(gradeLevel) }}的册书</p>
+        <p v-else-if="!flow.catalogError.value && !flow.books.value.length" class="muted">暂无本学科教材目录，请先维护知识目录后再自动组卷。</p>
         <el-form v-else label-position="top" @submit.prevent>
           <el-form-item label="出题范围">
             <AssemblyScopePicker

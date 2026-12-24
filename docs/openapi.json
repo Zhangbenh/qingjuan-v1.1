@@ -4730,7 +4730,7 @@
       "get": {
         "operationId": "A06",
         "summary": "分页查询题库",
-        "description": "全校教师可读非草稿题，草稿仅管理员可见；knowledgeNodeIds使用节点编号、含后代点，knowledgeMatch任一/全部按题目去重，名称不再作为分类过滤依据。keyword字面包含匹配题面或目录名称。默认active、每页20、最多100，默认按更新时间和编号稳定排序。order=created 按录入或导入时间从新到旧，整批题目保持包内顺序。 includeFace=true 为每题附上有长度限制的题干、选项和填空数。 includeRecentlyUsed=true 时为每题附上当前教师同学科其他未归档试卷中最近一次使用记录。hideRecentlyUsed=true 时隐藏这些题目，筛选和分页仍按隐藏后的结果计算。这两项都需要 subject。exceptPaperId 排除当前正在编辑的本人试卷。",
+        "description": "全校教师可读非草稿题，草稿仅管理员可见；knowledgeNodeIds使用节点编号、含后代点，knowledgeMatch任一/全部按题目去重，名称不再作为分类过滤依据。keyword字面包含匹配题面或目录名称。默认active、每页20、最多100，默认按更新时间和编号稳定排序。order=created 按录入或导入时间从新到旧，整批题目保持包内顺序。 includeFace=true 为每题附上有长度限制的题干、选项和填空数。 includeRecentlyUsed=true 时为每题附上当前教师同学科其他未归档试卷中最近一次使用记录。hideRecentlyUsed=true 时隐藏这些题目，筛选和分页仍按隐藏后的结果计算。这两项都需要 subject。exceptPaperId 排除当前正在编辑的本人试卷。 gradeLevel 只返回至少有一个知识点位于该年级册书下的题目，上册和下册都算同一年级；省略时不按年级筛选。",
         "tags": [
           "题库"
         ],
@@ -4888,6 +4888,17 @@
               "$ref": "#/components/schemas/UUID"
             },
             "description": "当前正在编辑的本人试卷，不计入最近用过。"
+          },
+          {
+            "name": "gradeLevel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            },
+            "description": "只返回至少有一个知识点位于该年级册书下的题目。上册和下册都算同一年级。省略时结果与现在相同。"
           }
         ],
         "responses": {
@@ -23890,6 +23901,19 @@
               "$ref": "#/components/schemas/KeptQuestion"
             },
             "default": []
+          },
+          "gradeLevel": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "试卷年级。传入后课时必须属于该年级册书；省略时不按年级检查。"
           }
         },
         "required": [
@@ -24044,6 +24068,19 @@
                 "type": "null"
               }
             ]
+          },
+          "gradeLevel": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "试卷年级。传入后课时必须属于该年级册书；省略时不按年级检查。"
           }
         },
         "required": [

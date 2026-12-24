@@ -803,4 +803,99 @@ describe("组卷统计、步骤和自动组卷", () => {
     expect(flow.wantedTotal.value).toBeNull();
     expect(flow.totalCount.value).toBeNull();
   });
+
+  it("五年级试卷只显示本年级册书，全部搜索带年级，六年级阅读位置不会打开", async () => {
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => { callback(0); return 1; });
+    const book6 = node({ id: uuid(40), nodeType: "book", name: "六年级科学上册", subject: "科学", gradeLevel: 6, sortOrder: 2 });
+    const unit6 = node({ id: uuid(41), nodeType: "unit", name: "六年级单元", parentId: book6.id, sortOrder: 1 });
+    const lesson6 = node({ id: uuid(42), nodeType: "lesson", name: "六年级课", parentId: unit6.id, sortOrder: 1 });
+    const point5 = node({ id: uuid(15), nodeType: "point", name: "五年级点", parentId: lesson1.id, sortOrder: 1 });
+    const point6 = node({ id: uuid(43), nodeType: "point", name: "六年级点", parentId: lesson6.id, sortOrder: 1 });
+    const items = [...catalog, point5, book6, unit6, lesson6, point6];
+    ctx.knowledge.list.mockResolvedValue({ items, permissions: { canManage: false } });
+    ctx.questions.catalog.mockResolvedValue({ pointIds: [point5.id, point6.id] });
+    ctx.questions.list.mockResolvedValue({ items: [], page: 1, pageSize: 20, total: 0 });
+    const stored = new Map<string, string>([["qingjuan:question-bank:teacher:teacher", JSON.stringify({ bookId: book6.id, nodeId: book6.id, offset: 0 })]]);
+    const storage = { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => { stored.set(key, value); } };
+    vi.stubGlobal("sessionStorage", storage);
+    vi.stubGlobal("localStorage", storage);
+    const grade = reactive({ value: 5 as number | null });
+    const browser = scope.run(() => useQuestionBankBrowser("科学", { gradeLevel: () => grade.value, exceptPaperId: () => "" }))!;
+    await flush();
+    await browser.loadCatalog();
+    await flush();
+    expect(browser.books.value.map((item) => item.name)).toEqual(["五年级科学上册"]);
+    expect(browser.position.value?.bookId).toBe(book.id);
+    browser.scope.value = "all";
+    browser.keyword.value = "六年级";
+    await browser.submit();
+    await flush();
+    expect(ctx.questions.list.mock.calls.at(-1)?.[0]).toEqual(expect.objectContaining({ gradeLevel: 5, keyword: "六年级" }));
+    expect(browser.questionPaths({ knowledgePointIds: [point5.id, point6.id] } as never).map((item) => item.bookId)).toEqual([book.id]);
+    browser.openResult(book6.id, point6.id, uuid(9));
+    expect(browser.position.value?.bookId).toBe(book.id);
+
+    const plain = scope.run(() => useQuestionBankBrowser("科学", { gradeLevel: () => null, exceptPaperId: () => "" }))!;
+    await flush();
+    await plain.loadCatalog();
+    await flush();
+    expect(plain.books.value.map((item) => item.name)).toEqual(["五年级科学上册", "六年级科学上册"]);
+
+    grade.value = 4;
+    await flush();
+    expect(browser.books.value).toEqual([]);
+    expect(browser.gradeEmptyText.value).toBe("题库里还没有四年级的册书");
+    expect(browser.catalogLoading.value).toBe(false);
+
+    const bank = scope.run(() => useQuestionBankBrowser())!;
+    await flush();
+    await bank.loadCatalog();
+    await flush();
+    expect(bank.books.value.map((item) => item.name)).toEqual(["五年级科学上册", "六年级科学上册"]);
+    expect(bank.position.value?.bookId).toBe(book6.id);
+  });
+
+  it("改年级后去掉其他年级课时，并作废含这些课时的预览", async () => {
+    const book6 = node({ id: uuid(40), nodeType: "book", name: "六年级科学上册", subject: "科学", gradeLevel: 6, sortOrder: 2 });
+    const unit6 = node({ id: uuid(41), nodeType: "unit", name: "六年级单元", parentId: book6.id, sortOrder: 1 });
+    const lesson6 = node({ id: uuid(42), nodeType: "lesson", name: "六年级课", parentId: unit6.id, sortOrder: 1 });
+    ctx.knowledge.list.mockResolvedValue({ items: [...catalog, book6, unit6, lesson6], permissions: { canManage: false } });
+    ctx.api.assemblyScope.mockImplementation(async (body: { lessonIds: string[]; totalCount?: number | null }) => ({
+      usableCount: body.lessonIds.length, maxCount: body.lessonIds.length,
+      lessons: body.lessonIds.map((lessonId) => ({ lessonId, lessonName: lessonId, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 })),
+      allocation: body.totalCount ? body.lessonIds.map((lessonId) => ({ lessonId, count: 1 })) : null,
+    }));
+    ctx.api.assemblyDraw.mockResolvedValue({ items: [drawnItem(1, lesson1, unit1, "五年级题"), drawnItem(2, lesson6, unit6, "六年级题")], total: 2 });
+    const grade = reactive({ value: null as number | null });
+    const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => grade.value, paperId: () => "", excludeIds: () => [] }))!;
+    await flow.openDrawer();
+    expect(flow.books.value.map((item) => item.name)).toEqual(["五年级科学上册", "六年级科学上册"]);
+    flow.setLessonIds([lesson1.id, lesson6.id]);
+    flow.setTotalCount(2);
+    await flow.refreshScope();
+    await flow.startDraw();
+    expect(flow.drawn.value).toHaveLength(2);
+    grade.value = 5;
+    await flush();
+    expect(flow.books.value.map((item) => item.name)).toEqual(["五年级科学上册"]);
+    expect(flow.lessonIds.value).toEqual([lesson1.id]);
+    expect(flow.drawn.value).toEqual([]);
+    expect(flow.step.value).toBe("settings");
+    expect(ctx.api.assemblyScope.mock.calls.at(-1)?.[0]).toEqual(expect.objectContaining({ gradeLevel: 5, lessonIds: [lesson1.id] }));
+  });
+
+  it("改试卷年级后取消尚未加入的其他年级勾选", async () => {
+    ctx.historyState.qingjuanNewPaper = { title: "科学练习", subject: "科学", description: "", gradeLevel: null };
+    ctx.historyState.qingjuanNewPaperOwner = ctx.session.principalKey;
+    const editor = scope.run(usePaperEditor)!;
+    const book6 = node({ id: uuid(40), nodeType: "book", name: "六年级科学上册", subject: "科学", gradeLevel: 6 });
+    ctx.knowledge.list.mockResolvedValue({ items: [...catalog, book6], permissions: { canManage: false } });
+    const fifth = { id: uuid(1), subject: "科学", status: "active", stemPreview: "五年级题", knowledgeGroups: { books: [book], units: [], lessons: [], points: [] } };
+    const sixth = { id: uuid(2), subject: "科学", status: "active", stemPreview: "六年级题", knowledgeGroups: { books: [book6], units: [], lessons: [], points: [] } };
+    editor.togglePicker(fifth as never, true);
+    editor.togglePicker(sixth as never, true);
+    expect(editor.pickerSelected.value.map((row) => row.id)).toEqual([uuid(1), uuid(2)]);
+    expect(await editor.applyPaperInfo({ title: "科学练习", subject: "科学", description: "", gradeLevel: 5 })).toBe(true);
+    expect(editor.pickerSelected.value.map((row) => row.id)).toEqual([uuid(1)]);
+  });
 });

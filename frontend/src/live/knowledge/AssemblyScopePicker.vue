@@ -24,6 +24,7 @@ const tree = computed(() => {
     if (node.nodeType === "point") continue;
     const book = knowledgePath(node.id, nodes.value)[0];
     if (!book || book.nodeType !== "book" || book.subject !== props.subject) continue;
+    if (props.gradeLevel && book.gradeLevel !== props.gradeLevel) continue;
     entries.set(node.id, {
       id: node.id,
       label: displayKnowledgeTag(node.name),

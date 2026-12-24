@@ -168,7 +168,7 @@ POLICIES = (
         query=(
             "page pageSize keyword questionType subject status "
             "knowledgeNodeIds knowledgeMatch order includeFace "
-            "includeRecentlyUsed hideRecentlyUsed exceptPaperId"
+            "includeRecentlyUsed hideRecentlyUsed exceptPaperId gradeLevel"
         ),
     ),
     policy("A73", "GET", "/teacher/questions/catalog", query="subject status"),

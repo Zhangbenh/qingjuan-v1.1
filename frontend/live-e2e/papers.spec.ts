@@ -1788,6 +1788,63 @@ test("自动组卷预览按钮、范围 Esc、手机点选和加入后滚动", a
   await page.setViewportSize({ width: 1440, height: 900 });
 });
 
+test("五年级试卷的手动选题和自动组卷都看不到六年级册书和题目", async ({ page }) => {
+  await login(page);
+  const authentication = await headers(page);
+  const tag = randomBytes(3).toString("hex");
+  async function node(data: Record<string, unknown>): Promise<KnowledgeNode> {
+    const response = await page.request.post("/api/v1/teacher/knowledge-nodes", { headers: authentication, data });
+    expect(response.status(), await response.text()).toBe(201);
+    return response.json();
+  }
+  const book5 = await node({ nodeType: "book", parentId: null, name: `五年级选题册${suffix}${tag}`, subject: "科学", publisher: "验证出版社", edition: "验证版", gradeLevel: 5, volume: "上册", sortOrder: 70 });
+  const unit5 = await node({ nodeType: "unit", parentId: book5.id, name: `五年级单元${suffix}${tag}`, sortOrder: 1 });
+  const lesson5 = await node({ nodeType: "lesson", parentId: unit5.id, name: `五年级课${suffix}${tag}`, sortOrder: 1 });
+  const point5 = await node({ nodeType: "point", parentId: lesson5.id, name: `五年级点${suffix}${tag}`, contentScope: "project_extension", description: "五年级选题验收。" });
+  const book6 = await node({ nodeType: "book", parentId: null, name: `六年级选题册${suffix}${tag}`, subject: "科学", publisher: "验证出版社", edition: "验证版", gradeLevel: 6, volume: "上册", sortOrder: 71 });
+  const unit6 = await node({ nodeType: "unit", parentId: book6.id, name: `六年级单元${suffix}${tag}`, sortOrder: 1 });
+  const lesson6 = await node({ nodeType: "lesson", parentId: unit6.id, name: `六年级课${suffix}${tag}`, sortOrder: 1 });
+  const point6 = await node({ nodeType: "point", parentId: lesson6.id, name: `六年级点${suffix}${tag}`, contentScope: "project_extension", description: "六年级选题验收。" });
+  async function question(stem: string, pointId: string) {
+    const response = await page.request.post("/api/v1/teacher/questions", {
+      headers: authentication,
+      data: { defaultScore: 2, content: { questionType: "essay", subject: "科学", stem: [{ type: "text", text: stem }], options: [], blankCount: 0, referenceAnswer: "说明。", rubric: "", knowledgePointIds: [pointId] } },
+    });
+    expect(response.status(), await response.text()).toBe(201);
+  }
+  const stem5 = `五年级可见题${suffix}${tag}`;
+  const stem6 = `六年级隐藏题${suffix}${tag}`;
+  await question(stem5, point5.id);
+  await question(stem6, point6.id);
+  await page.goto("/live/teacher/papers/new");
+  const dialog = page.getByRole("dialog", { name: "新建试卷", exact: true });
+  await paperField(dialog, "试卷名称").fill(`五年级选题-${suffix}`);
+  await chooseSubject(paperField(dialog, "试卷学科"), "科学");
+  await dialog.getByRole("combobox", { name: "试卷年级", exact: true }).click();
+  await page.getByRole("option", { name: "5年级", exact: true }).click();
+  await beginPaper(page, dialog);
+  const picker = page.getByTestId("paper-picker");
+  await expect(picker.getByRole("button", { name: book5.name, exact: true })).toBeVisible();
+  await expect(picker.getByRole("button", { name: book6.name, exact: true })).toHaveCount(0);
+  await picker.getByLabel("搜索范围").selectOption("all");
+  await picker.getByLabel("题库关键词").fill(stem6);
+  await picker.getByRole("button", { name: "查询题目", exact: true }).click();
+  await expect(picker.getByText("没有符合条件的题目")).toBeVisible();
+  await expect(picker.getByText(stem6)).toHaveCount(0);
+  await picker.getByLabel("题库关键词").fill(stem5);
+  await picker.getByRole("button", { name: "查询题目", exact: true }).click();
+  await expect(picker.getByText(stem5)).toBeVisible();
+  await page.screenshot({ path: "/opt/cursor/artifacts/grade5-manual-picker.png", fullPage: true });
+  await page.getByRole("button", { name: "自动组卷", exact: true }).click();
+  const drawer = page.getByRole("dialog", { name: "自动组卷", exact: true });
+  await drawer.locator(".assembly-scope-picker .el-select__wrapper").click({ position: { x: 12, y: 16 } });
+  const popper = page.locator(".assembly-scope-options.el-select__popper:visible");
+  await expect(popper).toBeVisible();
+  await expect(popper.getByText(book5.name, { exact: true })).toBeVisible();
+  await expect(popper.getByText(book6.name, { exact: true })).toHaveCount(0);
+  await page.screenshot({ path: "/opt/cursor/artifacts/grade5-assembly-scope.png", fullPage: true });
+});
+
 test("真实试卷按创建者隔离，学生不显示教师试卷入口", async ({ page, browser }) => {
   await login(page); await start(page, `隔离-${suffix}`, "科学"); const id = await save(page);
   for (const credentials of [teacherB, student]) {

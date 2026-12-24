@@ -10,7 +10,7 @@ from app.modules.papers import assembly
 from app.modules.papers.assembly import allocate_counts, feasible_counts, repair_allocation
 
 from .knowledge_support import MATH_POINT, POINT_A, POINT_B, kid
-from .paper_support import create_paper, new_item
+from .paper_support import create_paper, new_item, save_body
 from .question_support import create_question, question_payload
 from .roster_support import request_write, snapshot_rows
 from .test_foundation_api import API, assert_contract, assert_error, bootstrap, headers, login
@@ -634,3 +634,103 @@ def test_recently_used_labels_hide_filter_and_pagination(client, records):
     assert unused["id"] in hidden_ids
     assert second["id"] in hidden_ids
     assert older["id"] != newer["id"]
+
+
+def test_question_list_grade_filter_counts_shared_questions_and_pages(client, records, database):
+    login(client)
+    lesson_b, point_b = add_book_lesson(database, records["teacher_a"])
+    grade5 = [make_question(client, f"五年级题{index}", [POINT_A]) for index in range(3)]
+    grade6 = make_question(client, "六年级题", [point_b])
+    shared = make_question(client, "跨年级题", [POINT_A, point_b])
+    unfiltered = client.get(
+        API + "/teacher/questions",
+        params={"subject": "科学", "status": "active", "pageSize": 100, "keyword": "年级题"},
+    )
+    assert unfiltered.status_code == 200, unfiltered.text
+    unfiltered_ids = {item["id"] for item in unfiltered.json()["items"]}
+    assert {item["id"] for item in grade5} | {grade6["id"], shared["id"]} <= unfiltered_ids
+    filtered = client.get(
+        API + "/teacher/questions",
+        params={
+            "subject": "科学",
+            "status": "active",
+            "pageSize": 2,
+            "page": 1,
+            "gradeLevel": 5,
+            "keyword": "年级题",
+        },
+    )
+    assert filtered.status_code == 200, filtered.text
+    body = filtered.json()
+    assert body["pageSize"] == 2
+    assert body["total"] == 4
+    assert len(body["items"]) == 2
+    page2 = client.get(
+        API + "/teacher/questions",
+        params={
+            "subject": "科学",
+            "status": "active",
+            "pageSize": 2,
+            "page": 2,
+            "gradeLevel": 5,
+            "keyword": "年级题",
+        },
+    )
+    assert page2.status_code == 200, page2.text
+    ids = {item["id"] for item in body["items"] + page2.json()["items"]}
+    assert ids == {item["id"] for item in grade5} | {shared["id"]}
+    assert grade6["id"] not in ids
+    sixth = client.get(
+        API + "/teacher/questions",
+        params={"subject": "科学", "status": "active", "pageSize": 100, "gradeLevel": 6, "keyword": "年级题"},
+    )
+    assert sixth.status_code == 200, sixth.text
+    assert {item["id"] for item in sixth.json()["items"]} == {grade6["id"], shared["id"]}
+    assert sixth.json()["total"] == 2
+    bad = client.get(API + "/teacher/questions", params={"gradeLevel": 0})
+    assert_error(bad, 422, "VALIDATION_ERROR")
+    assert lesson_b
+
+
+def test_assembly_grade_rejects_other_grade_lessons_and_paper_keeps_old_questions(
+    client, records, database
+):
+    login(client)
+    lesson_b, point_b = add_book_lesson(database, records["teacher_a"])
+    fifth = make_question(client, "五年级可抽题", [POINT_A])
+    sixth = make_question(client, "六年级旧题", [point_b])
+    denied = scope(client, lessonIds=[str(lesson_b)], totalCount=1, gradeLevel=5)
+    assert_error(denied, 422, "VALIDATION_ERROR")
+    assert "课时不属于本试卷年级" in denied.json()["error"]["fieldErrors"][0]["message"]
+    allowed = scope(client, lessonIds=[str(LESSON)], totalCount=1, gradeLevel=5)
+    assert allowed.status_code == 200, allowed.text
+    drawn = draw(
+        client,
+        lessonCounts=[{"lessonId": str(lesson_b), "count": 1}],
+        gradeLevel=5,
+    )
+    assert_error(drawn, 422, "VALIDATION_ERROR")
+    open_scope = scope(client, lessonIds=[str(lesson_b)], totalCount=1)
+    assert open_scope.status_code == 200, open_scope.text
+    created = create_paper(
+        client,
+        [
+            new_item(
+                source=sixth["id"],
+                content=sixth["content"],
+                score=2,
+            )
+        ],
+        title="含其他年级旧题",
+    )["paper"]
+    assert created["items"][0]["sourceQuestionId"] == sixth["id"]
+    saved = request_write(
+        client,
+        "PUT",
+        f"/teacher/papers/{created['id']}",
+        save_body(created, gradeLevel=5),
+    )
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["paper"]["gradeLevel"] == 5
+    assert saved.json()["paper"]["items"][0]["sourceQuestionId"] == sixth["id"]
+    assert fifth["id"]

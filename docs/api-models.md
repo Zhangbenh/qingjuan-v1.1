@@ -4768,6 +4768,7 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | `totalCount` | integer 或 null | 否 | 见引用模型及业务规则 |
 | `lessonCounts` | 数组＜[LessonCount](api-models.md#lessoncount)＞ 或 null | 否 | 见引用模型及业务规则 |
 | `lockedQuestions` | 数组＜[KeptQuestion](api-models.md#keptquestion)＞ | 否 | 默认 `[]`；最多项 `999` |
+| `gradeLevel` | integer 或 null | 否 | 最小 `1`；最大 `12`；传入后课时必须属于该年级册书。省略时不按年级检查。 |
 
 未知字段：拒绝。
 
@@ -4808,6 +4809,7 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | `replaceQuestionId` | [UUID](api-models.md#uuid) 或 null | 否 | 见引用模型及业务规则 |
 | `replaceLessonId` | [UUID](api-models.md#uuid) 或 null | 否 | 见引用模型及业务规则 |
 | `exceptPaperId` | [UUID](api-models.md#uuid) 或 null | 否 | 见引用模型及业务规则 |
+| `gradeLevel` | integer 或 null | 否 | 最小 `1`；最大 `12`；传入后课时必须属于该年级册书。省略时不按年级检查。 |
 
 未知字段：拒绝。
 

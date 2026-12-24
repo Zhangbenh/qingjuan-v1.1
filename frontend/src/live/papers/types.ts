@@ -24,6 +24,7 @@ export interface AutoAssemblyScopeBody {
   subject: string; lessonIds: string[];
   excludeQuestionIds?: string[]; exceptPaperId?: string | null; totalCount?: number | null; lessonCounts?: LessonCount[] | null;
   lockedQuestions?: KeptQuestion[];
+  gradeLevel?: number | null;
 }
 export interface AutoAssemblyLesson { lessonId: string; lessonName: string; unitId: string; unitName: string; bookId: string; bookName: string; usableCount: number }
 export interface AutoAssemblyScope { usableCount: number; maxCount: number; lessons: AutoAssemblyLesson[]; allocation: LessonCount[] | null }
@@ -31,6 +32,7 @@ export interface AutoAssemblyDrawBody {
   subject: string; lessonCounts: LessonCount[]; excludeQuestionIds?: string[];
   lockedQuestions?: KeptQuestion[]; keepQuestions?: KeptQuestion[];
   replaceQuestionId?: string | null; replaceLessonId?: string | null; exceptPaperId?: string | null;
+  gradeLevel?: number | null;
 }
 export interface AutoAssemblyDrawItem {
   questionId: string; lessonId: string; lessonName: string; unitId: string; unitName: string;

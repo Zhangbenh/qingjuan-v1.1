@@ -151,6 +151,7 @@ class AutoAssemblyScopeRequest(StrictModel):
     totalCount: int | None = Field(default=None, ge=1, le=999)
     lessonCounts: list[LessonCount] | None = None
     lockedQuestions: list[KeptQuestion] = Field(default_factory=list, max_length=999)
+    gradeLevel: int | None = Field(default=None, ge=1, le=12)
 
     @field_validator("subject", mode="before")
     @classmethod
@@ -167,6 +168,7 @@ class AutoAssemblyDrawRequest(StrictModel):
     replaceQuestionId: Identifier | None = None
     replaceLessonId: Identifier | None = None
     exceptPaperId: Identifier | None = None
+    gradeLevel: int | None = Field(default=None, ge=1, le=12)
 
     @field_validator("subject", mode="before")
     @classmethod

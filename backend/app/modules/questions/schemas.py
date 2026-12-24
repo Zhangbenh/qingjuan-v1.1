@@ -183,6 +183,7 @@ class QuestionFilters(BaseModel):
     includeRecentlyUsed: bool = False
     hideRecentlyUsed: bool = False
     exceptPaperId: UUID | None = None
+    gradeLevel: int | None = Field(default=None, ge=1, le=12)
     knowledgeNodeIds: list[UUID] = Field(default_factory=list, max_length=100)
     knowledgeMatch: Literal["any", "all"] = "any"
 
@@ -204,6 +205,15 @@ class QuestionFilters(BaseModel):
     @classmethod
     def empty_paper(cls, value):
         return None if value in {None, ""} else value
+
+    @field_validator("gradeLevel", mode="before")
+    @classmethod
+    def integer_grade(cls, value):
+        if value is None or value == "":
+            return None
+        if isinstance(value, str) and not re.fullmatch(r"[0-9]+", value):
+            raise ValueError("integer query parameter required")
+        return value
 
     @field_validator("knowledgeNodeIds", mode="before")
     @classmethod

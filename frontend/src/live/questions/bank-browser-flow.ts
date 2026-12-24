@@ -14,6 +14,10 @@ interface Lesson { rows: Map<string, QuestionSummary[]>; error: string }
 const bookStart = (bookId: string): Position => ({ bookId, nodeId: bookId, offset: 0 });
 const sectionSelector = "[data-section-id]";
 const pageSize = 20;
+const gradeNames = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二"];
+function gradeLabel(grade: number) {
+  return `${gradeNames[grade] ?? grade}年级`;
+}
 
 export function useQuestionBankBrowser(paperSubject?: string, assembly?: { gradeLevel?: () => number | null | undefined; exceptPaperId?: () => string }) {
   const api = useQuestionApi(), knowledge = useKnowledgeApi(), session = useLiveSession();
@@ -54,7 +58,20 @@ export function useQuestionBankBrowser(paperSubject?: string, assembly?: { grade
     return result;
   });
   function children(id: string | null) { return outline.value.get(id) ?? []; }
-  const books = computed(() => children(null).filter((book) => !paperSubject || book.subject === paperSubject));
+  const paperGrade = () => {
+    const grade = assembly?.gradeLevel?.();
+    return paperSubject && typeof grade === "number" ? grade : null;
+  };
+  const books = computed(() => children(null).filter((book) => {
+    if (paperSubject && book.subject !== paperSubject) return false;
+    const grade = paperGrade();
+    return grade == null || book.gradeLevel === grade;
+  }));
+  const gradeEmptyText = computed(() => {
+    const grade = paperGrade();
+    if (!paperSubject || grade == null || catalogLoading.value || catalogError.value || books.value.length) return "";
+    return `题库里还没有${gradeLabel(grade)}的册书`;
+  });
   const populated = computed(() => {
     const ids = new Set<string>();
     for (const id of assigned.value) for (const node of knowledgePath(id, nodes.value)) ids.add(node.id);
@@ -123,7 +140,8 @@ export function useQuestionBankBrowser(paperSubject?: string, assembly?: { grade
       ...(paperSubject && assembly?.exceptPaperId?.() ? { exceptPaperId: assembly.exceptPaperId() } : {}),
       ...(paperSubject && hideRecentlyUsed.value ? { hideRecentlyUsed: true as const } : {}),
       ...(type.value ? { questionType: type.value } : {}),
-      ...(nodeId ? { knowledgeNodeIds: [nodeId] } : {}) };
+      ...(nodeId ? { knowledgeNodeIds: [nodeId] } : {}),
+      ...(paperGrade() ? { gradeLevel: paperGrade()! } : {}) };
   }
   function loadLesson(id: string, retry = false): Promise<void> {
     if (!populated.value.has(id) || (lessons.has(id) && !retry)) return Promise.resolve();
@@ -247,16 +265,18 @@ export function useQuestionBankBrowser(paperSubject?: string, assembly?: { grade
       catalogLoaded = true;
       const saved = savedPosition();
       const savedBook = books.value.find((item) => item.id === saved?.bookId);
-      const grade = assembly?.gradeLevel?.();
-      const gradeBook = paperSubject && grade
-        ? books.value.find((item) => item.gradeLevel === grade && populated.value.has(item.id))
-          ?? books.value.find((item) => item.gradeLevel === grade)
+      const grade = paperGrade();
+      const gradeBook = grade
+        ? books.value.find((item) => populated.value.has(item.id)) ?? books.value[0]
         : undefined;
       const initialBook = gradeBook ?? savedBook ?? books.value.find((item) => populated.value.has(item.id));
       catalogLoading.value = false;
       if (initialBook) {
         const savedPath = saved ? knowledgePath(saved.nodeId, nodes.value) : [];
-        await jump(!gradeBook && saved && savedPath[0]?.id === initialBook.id ? saved : bookStart(initialBook.id));
+        const savedAllowed = !!saved && books.value.some((item) => item.id === saved.bookId);
+        await jump(!grade && savedAllowed && savedPath[0]?.id === initialBook.id ? saved : bookStart(initialBook.id));
+      } else {
+        position.value = undefined;
       }
     } catch (failure) {
       if (!controller.signal.aborted && !(failure instanceof StaleSessionError)) catalogError.value = liveErrorMessage(failure);
@@ -269,7 +289,9 @@ export function useQuestionBankBrowser(paperSubject?: string, assembly?: { grade
   function questionPaths(row: QuestionSummary) {
     return [...new Set(row.knowledgePointIds ?? [])].flatMap((id) => {
       const path = knowledgePath(id, nodes.value);
-      return path.length === 4 ? [{ id, label: nodeContext(path[3]!, nodes.value), bookId: path[0]!.id }] : [];
+      const grade = paperGrade();
+      if (path.length !== 4 || (grade != null && path[0]!.gradeLevel !== grade)) return [];
+      return [{ id, label: nodeContext(path[3]!, nodes.value), bookId: path[0]!.id }];
     });
   }
   async function loadResults(page: number) {
@@ -316,11 +338,12 @@ export function useQuestionBankBrowser(paperSubject?: string, assembly?: { grade
   }
   function selectNode(id: string) {
     const path = knowledgePath(id, nodes.value);
-    if (!path.length) return;
+    if (!path.length || !books.value.some((item) => item.id === path[0]!.id)) return;
     stopSearch();
     void jump({ ...bookStart(path[0]!.id), nodeId: id });
   }
   function openResult(bookId: string, nodeId: string, questionId: string) {
+    if (!books.value.some((item) => item.id === bookId)) return;
     stopSearch();
     void jump({ bookId, nodeId, questionId, offset: 0 });
   }
@@ -336,6 +359,14 @@ export function useQuestionBankBrowser(paperSubject?: string, assembly?: { grade
   });
   watch(() => assembly?.exceptPaperId?.() ?? "", (value, previous) => {
     if (paperSubject && catalogLoaded && value !== previous) void refresh();
+  });
+  watch(() => paperGrade(), (value, previous) => {
+    if (!paperSubject || !catalogLoaded || value === previous) return;
+    stopSearch();
+    resetLessons();
+    const nextBook = books.value.find((item) => populated.value.has(item.id)) ?? books.value[0];
+    if (nextBook) void jump(bookStart(nextBook.id));
+    else position.value = undefined;
   });
   watch(book, (value, previous) => { if (!value) scope.value = "all"; else if (!previous) scope.value = "book"; });
   watch([scrollPane, sections, searchRequest, lessonVersion], ([pane], _previous, onCleanup) => {
@@ -381,7 +412,7 @@ export function useQuestionBankBrowser(paperSubject?: string, assembly?: { grade
     searchAbort?.abort();
   });
 
-  return { scrollPane, books, book, directoryRows, sections, populated, expanded, position, lessons,
+  return { scrollPane, books, book, directoryRows, sections, populated, expanded, position, lessons, gradeEmptyText,
     catalogLoading, catalogError, loadCatalog, loadLesson, onScroll, beginManualScroll, onScrollKey, toggle, selectNode, pathName,
     type, status, keyword, scope, searchRequest, results, resultPage, searchLoading, searchError, submit, loadResults,
     clearSearch, questionPaths, openResult, refresh, hideRecentlyUsed };

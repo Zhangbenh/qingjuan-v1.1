@@ -5,6 +5,9 @@ import { useLiveSession } from "../session";
 import { LiveApiError, StaleSessionError, liveErrorMessage } from "../http";
 import { useDraftGuard } from "../roster/draft-guard";
 import { useQuestionApi } from "../questions/api";
+import { useKnowledgeApi } from "../knowledge/api";
+import { knowledgePath } from "../knowledge/ordering";
+import type { KnowledgeNode } from "../knowledge/types";
 import { allBlocks, clone, imageCount, imageKey, mayHaveWritten, validateQuestion, validateScoreText } from "../questions/model";
 import { validateImageFile } from "../questions/image-validation";
 import type { DraftBlock, ImageChoice, MediaAsset, MediaUpload, QuestionDetail, QuestionSummary, QuestionType } from "../questions/types";
@@ -26,7 +29,7 @@ function paperInfoErrorMessage(info: unknown) {
 }
 
 export function usePaperEditor() {
-  const api = usePaperApi(), questions = useQuestionApi(), session = useLiveSession(), route = useRoute(), router = useRouter();
+  const api = usePaperApi(), questions = useQuestionApi(), knowledge = useKnowledgeApi(), session = useLiveSession(), route = useRoute(), router = useRouter();
   const owner = session.principalKey, draft = reactive(newPaper());
   const paperAssets = reactive<Record<string, MediaAsset>>({}), itemAssets = reactive<Record<string, MediaAsset>>({});
   const assets = computed(() => ({ ...paperAssets, ...itemAssets }));
@@ -225,6 +228,7 @@ export function usePaperEditor() {
       if (changingSubject && draft.items.length && !(await confirm("更换学科会清空本地卷内题目，之后需要重新选题；保存整卷前不会修改服务器试卷。", "更换试卷学科"))) return false;
       if (!canEditPaper() || target !== effectiveId.value || epoch !== session.scopeEpoch) return false;
       setPaperInfo(next);
+      await dropSelectionsOutsideGrade();
       if (changingSubject && (route.query.itemId || route.query.blankPage)) await router.replace({ query: { ...route.query, itemId: undefined, blankPage: undefined } });
       return true;
     } finally { changingInfo = false; }
@@ -465,7 +469,35 @@ export function usePaperEditor() {
     if (record?.id !== row.id) throw new Error("返回的题目编号有误，请重新读取。");
     if (record.status !== "active") throw new Error("题目当前不可用于组卷，请重新查询核对。");
     if (record.content?.subject !== subject) throw new Error("题目学科与试卷不一致，请重新查询核对。");
+    if (!questionMatchesPaperGrade(record)) throw new Error("题目不属于本试卷年级，请重新查询核对。");
     return record;
+  }
+  function questionMatchesPaperGrade(record: { content?: { knowledgeGroups?: { books?: { gradeLevel?: number | null }[] }; knowledgePointIds?: string[] } }) {
+    const grade = draft.gradeLevel;
+    if (grade == null) return true;
+    const books = record.content?.knowledgeGroups?.books ?? [];
+    if (books.length) return books.some((book) => book.gradeLevel === grade);
+    return false;
+  }
+  async function dropSelectionsOutsideGrade() {
+    const grade = draft.gradeLevel;
+    if (grade == null || !pickerSelected.value.length) return;
+    let nodes: Map<string, KnowledgeNode> | undefined;
+    const kept: QuestionSummary[] = [];
+    for (const row of pickerSelected.value) {
+      const books = row.knowledgeGroups?.books ?? [];
+      if (books.length) {
+        if (books.some((book) => book.gradeLevel === grade)) kept.push(row);
+        continue;
+      }
+      if (!nodes) {
+        const listed = await knowledge.list();
+        nodes = new Map(listed.items.map((node) => [node.id, node]));
+      }
+      const inGrade = (row.knowledgePointIds ?? []).some((id) => knowledgePath(id, nodes!).some((node) => node.nodeType === "book" && node.gradeLevel === grade));
+      if (inGrade) kept.push(row);
+    }
+    pickerSelected.value = kept;
   }
   async function addChosen(rows: QuestionSummary[]) {
     if (!canUsePicker() || pickerAdding.value || !rows.length) return;
@@ -534,6 +566,7 @@ export function usePaperEditor() {
           if (record?.id !== row.questionId) throw new Error("返回的题目编号有误，请重新读取。");
           if (record.status !== "active") throw new Error("题目当前不可用于组卷，请重新查询核对。");
           if (record.content?.subject !== subject) throw new Error("题目学科与试卷不一致，请重新查询核对。");
+          if (!questionMatchesPaperGrade(record)) throw new Error("题目不属于本试卷年级，请重新查询核对。");
           const problem = validateQuestion(record);
           if (problem) throw new Error(problem);
           return record;

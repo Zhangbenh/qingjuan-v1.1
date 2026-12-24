@@ -294,14 +294,15 @@ def unique_ids(values, field, limit):
     return result
 
 
-def resolve_lessons(conn, subject, lesson_ids):
+def resolve_lessons(conn, subject, lesson_ids, grade_level=None):
     lessons = unique_ids(lesson_ids, "lessonIds", MAX_SCOPE_NODES)
     if not lessons:
         field_error("lessonIds", "required", "请选择至少一个课时。")
     rows = conn.execute(
         """SELECT lesson.id, lesson.name, lesson.status AS lesson_status,
                   unit.id AS unit_id, unit.name AS unit_name, unit.status AS unit_status,
-                  book.id AS book_id, book.name AS book_name, book.subject, book.status AS book_status
+                  book.id AS book_id, book.name AS book_name, book.subject, book.status AS book_status,
+                  book.grade_level
            FROM public.knowledge_nodes lesson
            JOIN public.knowledge_nodes unit ON unit.id=lesson.parent_id
            JOIN public.knowledge_nodes book ON book.id=unit.parent_id
@@ -316,6 +317,8 @@ def resolve_lessons(conn, subject, lesson_ids):
     for row in rows:
         if row["subject"] != subject:
             field_error("lessonIds", "wrong_subject", "课时不属于本试卷学科。")
+        if grade_level is not None and row["grade_level"] != grade_level:
+            field_error("lessonIds", "wrong_grade", "课时不属于本试卷年级。")
         if (
             row["lesson_status"] != "active"
             or row["unit_status"] != "active"
@@ -373,7 +376,7 @@ class AssemblyService:
     def scope(self, raw, csrf, model):
         with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (conn, user, _):
             require_own_paper(conn, user["id"], model.exceptPaperId)
-            lessons = resolve_lessons(conn, model.subject, model.lessonIds)
+            lessons = resolve_lessons(conn, model.subject, model.lessonIds, model.gradeLevel)
             exclude = unique_ids(model.excludeQuestionIds, "excludeQuestionIds", MAX_EXCLUDE)
             pools, question_lessons = lesson_question_pools(conn, model.subject, lessons, exclude)
             unique_total = len(question_lessons)
@@ -488,7 +491,7 @@ class AssemblyService:
         with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (conn, user, _):
             require_own_paper(conn, user["id"], model.exceptPaperId)
             lesson_ids = [item.lessonId for item in model.lessonCounts]
-            lessons = resolve_lessons(conn, model.subject, lesson_ids)
+            lessons = resolve_lessons(conn, model.subject, lesson_ids, model.gradeLevel)
             lesson_by_id = {row["id"]: row for row in lessons}
             exclude = set(unique_ids(model.excludeQuestionIds, "excludeQuestionIds", MAX_EXCLUDE))
             replace_id = model.replaceQuestionId

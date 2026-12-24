@@ -44,6 +44,7 @@ export interface QuestionFilters {
   includeRecentlyUsed?: true;
   hideRecentlyUsed?: true;
   exceptPaperId?: string;
+  gradeLevel?: number;
 }
 export interface QuestionPage { items: QuestionSummary[]; page: number; pageSize: number; total: number }
 export interface MediaUpload { mediaId: string; originalName: string; mimeType: string; sizeBytes: number; contentUrl: string; createdAt: string }
