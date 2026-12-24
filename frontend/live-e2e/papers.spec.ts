@@ -905,6 +905,8 @@ test("自动组卷范围统计失败后可重试，且不能按旧结果抽题",
   await tickScopeNode(page, fixture.second.lesson.name, true);
   await expect(drawer.getByRole("alert").filter({ hasText: "可用题数没有统计成功，请重试。" })).toBeVisible({ timeout: 15_000 });
   await expect(drawer.getByRole("button", { name: "重试", exact: true })).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "重试", exact: true })).toBeInViewport();
+  await expect(drawer.locator(".draw-block-reason")).toHaveCount(0);
   await expect(drawer.getByRole("button", { name: "开始抽题", exact: true })).toBeDisabled();
   await expect(drawer.getByText(/已选/)).toHaveCount(0);
   await expect(drawer.locator(".lesson-count-row")).toHaveCount(0);
@@ -1095,6 +1097,35 @@ async function expectAssemblyNoticesUnclipped(drawer: Locator) {
   }
 }
 
+async function expectNoticeInFooterViewport(page: Page, drawer: Locator, text: RegExp) {
+  const body = drawer.locator(".el-drawer__body");
+  await body.evaluate((element) => { element.scrollTop = 0; });
+  await drawer.getByText("自动组卷", { exact: true }).click();
+    await expect(page.locator(".knowledge-options:visible, .assembly-scope-options:visible")).toHaveCount(0);
+  const notice = drawer.locator(".el-drawer__footer").getByText(text);
+  await expect(notice).toBeVisible();
+  await expect(notice).toBeInViewport();
+  const box = await notice.boundingBox();
+  const viewport = page.viewportSize();
+  expect(box).toBeTruthy();
+  expect(viewport).toBeTruthy();
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(viewport!.height + 1);
+  await expectAssemblyNoticesUnclipped(drawer);
+}
+
+async function expectLastLessonAboveFooter(drawer: Locator) {
+  const body = drawer.locator(".el-drawer__body");
+  await body.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  const last = drawer.locator(".lesson-count-row").last();
+  const footer = drawer.locator(".el-drawer__footer");
+  const lastBox = await last.boundingBox();
+  const footerBox = await footer.boundingBox();
+  expect(lastBox).toBeTruthy();
+  expect(footerBox).toBeTruthy();
+  expect(lastBox!.y + lastBox!.height).toBeLessThanOrEqual(footerBox!.y + 1);
+}
+
 test("自动组卷点击加减时保留课时行，提示完整且按钮位置不变", async ({ page }) => {
   test.setTimeout(240_000);
   await login(page);
@@ -1152,12 +1183,16 @@ test("自动组卷点击加减时保留课时行，提示完整且按钮位置�
     expect(Math.abs(after!.y - before!.y)).toBeLessThanOrEqual(1);
   }
 
-  for (const size of [{ width: 1280, height: 700 }, { width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  for (const size of [{ width: 1280, height: 700 }, { width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 375, height: 667 }]) {
     await page.setViewportSize(size);
     await expect(drawer.locator(".lesson-count-row")).toHaveCount(28);
-    await expect(drawer.getByText(/至少需要28道/)).toBeVisible();
-    await drawer.getByText(/至少需要28道/).scrollIntoViewIfNeeded();
-    await expectAssemblyNoticesUnclipped(drawer);
+    await expectNoticeInFooterViewport(page, drawer, /至少需要28道/);
+    await expect(drawer.getByLabel("出题范围")).toBeVisible();
+    await expect(drawer.getByLabel("自动组卷题目数量")).toBeVisible();
+    await expectLastLessonAboveFooter(drawer);
+    const footerBox = await drawer.locator(".el-drawer__footer").boundingBox();
+    expect(footerBox).toBeTruthy();
+    if (size.width <= 390) expect(footerBox!.height).toBeLessThanOrEqual(size.height * 0.34);
   }
 
   const totalPlus = drawer.locator(".el-form-item").filter({ hasText: "题目数量" }).locator(".el-input-number__increase");
@@ -1210,7 +1245,7 @@ test("自动组卷点击加减时保留课时行，提示完整且按钮位置�
     await clickAndHold(totalMinus);
     await expect(total).toHaveValue("27");
     await expect(drawer.getByText(/至少需要28道/)).toBeVisible();
-    await expectAssemblyNoticesUnclipped(drawer);
+    await expectNoticeInFooterViewport(page, drawer, /至少需要28道/);
     await waitForScopeIdle();
     await page.unroute("**/api/v1/teacher/papers/auto-assembly/scope");
   }

@@ -118,14 +118,14 @@ describe("组卷统计、步骤和自动组卷", () => {
       [{ lessonId: lesson1.id, lessonName: "第一课", unitName: "第一单元", usableCount: 4 }, { lessonId: lesson3.id, lessonName: "第三课", unitName: "第二单元", usableCount: 1 }, { lessonId: inactiveLesson.id, lessonName: "空课", unitName: "第二单元", usableCount: 0 }],
       { [lesson1.id]: 1, [lesson3.id]: 0, [inactiveLesson.id]: 0 },
       1,
-    )).toContain("第二单元·空课暂无可用题");
+    )).toBe("1个课时暂无可用题。1个课时未分到，至少需要2道");
     expect(allocationNotice(
       [{ lessonId: lesson1.id, lessonName: "第一课", unitName: "第一单元", usableCount: 4 }, { lessonId: lesson3.id, lessonName: "第三课", unitName: "第二单元", usableCount: 1 }],
       { [lesson1.id]: 1, [lesson3.id]: 0 },
       1,
-    )).toContain("第二单元·第三课");
+    )).toBe("1个课时未分到，至少需要2道");
     const many = Array.from({ length: 5 }, (_, index) => ({ lessonId: uuid(30 + index), lessonName: `第${index + 1}课`, unitName: "微小世界", usableCount: 2 }));
-    expect(allocationNotice(many, Object.fromEntries(many.map((lesson, index) => [lesson.lessonId, index === 0 ? 1 : 0])), 1)).toContain("等共4个课时");
+    expect(allocationNotice(many, Object.fromEntries(many.map((lesson, index) => [lesson.lessonId, index === 0 ? 1 : 0])), 1)).toBe("4个课时未分到，至少需要5道");
   });
 
   it("组卷题库请求会带上最近用过标记，勾选隐藏后真正改查询参数", async () => {

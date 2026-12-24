@@ -102,16 +102,6 @@ export function scopeSummary(lessonIds: readonly string[], nodes: ReadonlyMap<st
   return `已选 ${unitText}、${selected.size} 个课时，可用 ${usableCount} 道题`;
 }
 
-export function lessonNoticeLabel(lesson: { lessonName: string; unitName?: string }) {
-  return lesson.unitName ? `${lesson.unitName}·${lesson.lessonName}` : lesson.lessonName;
-}
-
-export function listLessonLabels(lessons: { lessonName: string; unitName?: string }[], limit = 3) {
-  const labels = lessons.map(lessonNoticeLabel);
-  if (labels.length <= limit) return labels.join("、");
-  return `${labels.slice(0, limit).join("、")}等共${labels.length}个课时`;
-}
-
 export function allocationNotice(
   lessons: { lessonId: string; lessonName: string; unitName?: string; usableCount: number }[],
   counts: Record<string, number>,
@@ -121,9 +111,9 @@ export function allocationNotice(
   const eligible = lessons.filter((lesson) => lesson.usableCount > 0);
   const skipped = eligible.filter((lesson) => (counts[lesson.lessonId] ?? 0) <= 0);
   const parts: string[] = [];
-  if (empty.length) parts.push(`${listLessonLabels(empty)}暂无可用题`);
+  if (empty.length) parts.push(`${empty.length}个课时暂无可用题`);
   if (total != null && total < eligible.length && skipped.length) {
-    parts.push(`题量不够每课1道，${listLessonLabels(skipped)}这次未分到。至少需要${eligible.length}道`);
+    parts.push(`${skipped.length}个课时未分到，至少需要${eligible.length}道`);
   }
   return parts.join("。");
 }
