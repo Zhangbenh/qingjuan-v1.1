@@ -27,15 +27,26 @@ const flow = useAutoAssembly({
 });
 
 const viewportWidth = ref(typeof window === "undefined" ? 1440 : window.innerWidth);
+const panelWidth = ref(0);
 const assemblyPanelWidth = "var(--assembly-panel-width)";
 const drawerSize = computed(() => viewportWidth.value <= 720 ? "100%" : assemblyPanelWidth);
-const widePanel = computed(() => viewportWidth.value > 960);
+const widePanel = computed(() => panelWidth.value >= 720);
 const noticeMeasure = ref<HTMLElement>();
 function drawerPanel() { return document.querySelector(".assembly-drawer-panel") as HTMLElement | null; }
+function syncSidebarWidth() {
+  const shell = document.querySelector(".live-shell");
+  const width = shell ? getComputedStyle(shell).getPropertyValue("--live-sidebar-width").trim() : "";
+  const sidebar = width || "0px";
+  document.documentElement.style.setProperty("--live-sidebar-width", sidebar);
+  drawerPanel()?.style.setProperty("--live-sidebar-width", sidebar);
+  noticeMeasure.value?.style.setProperty("--live-sidebar-width", sidebar);
+}
 function syncDrawerChrome() {
+  syncSidebarWidth();
   const panel = drawerPanel();
   const body = panel?.querySelector(".el-drawer__body") as HTMLElement | null;
   if (!panel || !body) return;
+  panelWidth.value = panel.getBoundingClientRect().width;
   panel.style.setProperty("--assembly-scrollbar-gutter", `${Math.max(0, body.offsetWidth - body.clientWidth)}px`);
   const footer = panel.querySelector(".el-drawer__footer") as HTMLElement | null;
   const notices = panel.querySelector(".assembly-notices") as HTMLElement | null;
@@ -52,11 +63,22 @@ function syncDrawerChrome() {
 }
 function measure() {
   viewportWidth.value = window.innerWidth;
-  void nextTick(syncDrawerChrome);
+  syncSidebarWidth();
+  scheduleDrawerChrome();
 }
-onMounted(() => window.addEventListener("resize", measure));
+let shellObserver: MutationObserver | undefined;
+onMounted(() => {
+  window.addEventListener("resize", measure);
+  const shell = document.querySelector(".live-shell");
+  if (shell) {
+    shellObserver = new MutationObserver(() => measure());
+    shellObserver.observe(shell, { attributes: true, attributeFilter: ["style", "class"] });
+  }
+  syncSidebarWidth();
+});
 onBeforeUnmount(() => {
   window.removeEventListener("resize", measure);
+  shellObserver?.disconnect();
   unbindScrollGuard();
   unlockPageScroll();
 });
@@ -253,14 +275,16 @@ const reserveNotice = computed(() => {
   if (eligible > 1 && (flow.totalCount.value ?? 0) >= eligible) return `1个课时未分到，至少需要${eligible}道`;
   return "";
 });
+function scheduleDrawerChrome() {
+  void nextTick(() => {
+    syncDrawerChrome();
+    requestAnimationFrame(syncDrawerChrome);
+    window.setTimeout(syncDrawerChrome, 360);
+  });
+}
 watch(
   [() => props.modelValue, () => flow.step.value, reserveNotice, settingsNoticeVisible, () => flow.scopeLessons.value.length, viewportWidth],
-  () => {
-    void nextTick(() => {
-      syncDrawerChrome();
-      requestAnimationFrame(syncDrawerChrome);
-    });
-  },
+  () => { scheduleDrawerChrome(); },
 );
 </script>
 
@@ -359,7 +383,6 @@ watch(
               </p>
               <span class="preview-meta">{{ entry.item.questionType ? questionLabels[entry.item.questionType as QuestionType] : "题型待确定" }}</span>
               <span v-if="entry.item.recentlyUsed" class="preview-meta">最近用过 ·《{{ entry.item.recentlyUsed.paperTitle }}》</span>
-              <span v-if="flow.locked.value.has(entry.item.questionId)" class="preview-meta">已锁定</span>
             </header>
             <BlocksView :blocks="entry.item.stem" lazy-images />
             <div class="preview-options" :class="{ short: widePanel && shortOptions(entry.item) }">
@@ -458,9 +481,7 @@ watch(
 .preview-options { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .preview-option { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px; border: 1px solid #e2e9eb; border-radius: 6px; padding: 6px 8px; margin: 0; min-width: 0; }
 .preview-option :deep(.block-text) { margin-bottom: 0; line-height: 1.45; }
-@media (min-width: 961px) {
-  .preview-options.short { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
+.preview-options.short { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .preview-option.correct { border-color: #0f766e; background: #f3f8f6; }
 .correct-mark { color: #0f766e; font-size: 12px; font-weight: 700; }
 .reference-panel { margin-top: 12px; padding: 12px; background: #f3f8f6; border-radius: 6px; }
@@ -502,7 +523,13 @@ watch(
 }
 </style>
 <style>
-:root { --assembly-panel-width: min(1600px, 96vw); }
+:root {
+  --assembly-page-width: calc(100vw - var(--live-sidebar-width, 0px));
+  --assembly-panel-width: min(var(--assembly-page-width), max(640px, calc(var(--assembly-page-width) * 5 / 7)));
+}
+@media (max-width: 720px) {
+  :root { --assembly-panel-width: 100vw; }
+}
 .assembly-drawer-overlay.el-overlay {
   left: 0;
   right: auto;

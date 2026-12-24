@@ -55,12 +55,14 @@ function change(ids: string[]) {
   emit("update:modelValue", lessonsFromCheckedKeys(ids ?? [], nodes.value));
 }
 function scopeMenuOpen() {
-  return Array.from(document.querySelectorAll<HTMLElement>(".assembly-scope-options")).some((node) => {
-    const style = getComputedStyle(node);
-    return node.getClientRects().length > 0 && style.display !== "none" && style.visibility !== "hidden" && node.getAttribute("aria-hidden") !== "true";
-  });
+  return document.querySelector('.assembly-scope-picker [role="combobox"]')?.getAttribute("aria-expanded") === "true";
 }
 function onScopeKeydown(event: KeyboardEvent) {
+  if (event.key === "Backspace") {
+    const input = event.target;
+    if (input instanceof HTMLInputElement && input.value.length === 0) event.stopImmediatePropagation();
+    return;
+  }
   if (event.key !== "Escape" || scopeMenuOpen()) return;
   event.stopImmediatePropagation();
   document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }));

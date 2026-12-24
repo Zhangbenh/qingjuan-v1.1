@@ -814,8 +814,8 @@ test("自动组卷勾选范围、锁定后返回再抽、更换并加入保存",
   await drawer.getByRole("button", { name: "返回设置", exact: true }).click();
   await expect(drawer.getByRole("button", { name: "开始抽题", exact: true })).toBeEnabled({ timeout: 15_000 });
   await drawer.getByRole("button", { name: "开始抽题", exact: true }).click();
-  await expect(drawer.getByText("已锁定")).toBeVisible();
-  await expect(drawer.getByRole("button", { name: lockedLabel!.replace("锁定", "取消锁定"), exact: true })).toBeVisible();
+  await expect(drawer.getByRole("button", { name: lockedLabel!.replace("锁定", "取消锁定"), exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(drawer.getByText("已锁定", { exact: true })).toHaveCount(0);
   const swap = drawer.getByRole("button", { name: /^更换/ }).first();
   if (await swap.isEnabled()) await swap.click();
   await drawer.getByRole("button", { name: "加入试卷", exact: true }).click();
@@ -1016,7 +1016,14 @@ test("自动组卷打开时粘性顶栏和试卷内容保持原位", async ({ pa
   const picker = page.getByTestId("paper-picker");
   const addButtons = picker.getByRole("button", { name: "加入卷末", exact: true });
   await expect(addButtons.first()).toBeVisible();
-  await addAll(page, await addButtons.count());
+  let listed = 0;
+  await expect.poll(async () => {
+    const next = await addButtons.count();
+    const stable = next > 0 && next === listed;
+    listed = next;
+    return stable;
+  }).toBe(true);
+  await addAll(page, listed);
   await page.evaluate(() => { document.body.style.minHeight = "2400px"; window.scrollTo(0, 600); });
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(600);
   const before = await stickyTops(page);
@@ -1648,6 +1655,14 @@ test("自动组卷预览按钮、范围 Esc、手机点选和加入后滚动", a
   await selector.press("Escape");
   await expect(page.locator(".assembly-scope-options:visible")).toHaveCount(0);
   await expect(drawer).toBeVisible();
+  const scopeBeforeBackspace = (await drawer.locator(".assembly-scope-picker .el-tag").innerText()).trim();
+  await selector.click();
+  await selector.fill("");
+  await selector.press("Backspace");
+  await expect(drawer.locator(".assembly-scope-picker .el-tag")).toHaveText(scopeBeforeBackspace);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".assembly-scope-options:visible")).toHaveCount(0);
+  await expect(drawer).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(drawer).toBeHidden();
 
@@ -1656,11 +1671,31 @@ test("自动组卷预览按钮、范围 Esc、手机点选和加入后滚动", a
   await expect(previewDrawer).toBeVisible();
   const panel = await previewDrawer.boundingBox();
   expect(panel).toBeTruthy();
-  expect(Math.abs(panel!.width - Math.min(1600, 1440 * 0.96))).toBeLessThanOrEqual(2);
+  expect(Math.abs(panel!.width - (1440 - 224) * 5 / 7)).toBeLessThanOrEqual(2);
+  await previewDrawer.getByRole("button", { name: "关闭此对话框", exact: true }).click();
+  await expect(previewDrawer).toBeHidden();
+  await page.getByTestId("live-sidebar-toggle").click();
+  await expect(page.getByTestId("live-sidebar")).toHaveAttribute("data-collapsed", "true");
+  await page.getByRole("button", { name: "自动组卷", exact: true }).click();
+  await expect(previewDrawer).toBeVisible();
+  const collapsedPanel = await previewDrawer.boundingBox();
+  expect(collapsedPanel).toBeTruthy();
+  expect(Math.abs(collapsedPanel!.width - (1440 - 72) * 5 / 7)).toBeLessThanOrEqual(2);
+  await previewDrawer.getByRole("button", { name: "关闭此对话框", exact: true }).click();
+  await expect(previewDrawer).toBeHidden();
+  await page.getByTestId("live-sidebar-toggle").click();
+  await expect(page.getByTestId("live-sidebar")).toHaveAttribute("data-collapsed", "false");
+  await page.getByRole("button", { name: "自动组卷", exact: true }).click();
+  await expect(previewDrawer).toBeVisible();
   await tickScopeNode(page, fixture.unit.name, true);
   await previewDrawer.getByLabel("自动组卷题目数量").fill("2");
   await previewDrawer.getByLabel("自动组卷题目数量").blur();
   await expect(previewDrawer.getByRole("button", { name: "开始抽题", exact: true })).toBeEnabled({ timeout: 15_000 });
+  await expect.poll(async () => {
+    const total = Number(await previewDrawer.getByLabel("自动组卷题目数量").inputValue());
+    const counts = await previewDrawer.locator(".lesson-count-row input").evaluateAll((inputs) => inputs.map((input) => Number((input as HTMLInputElement).value)));
+    return counts.length > 0 && counts.reduce((sum, value) => sum + value, 0) === total;
+  }).toBe(true);
   await previewDrawer.getByRole("button", { name: "开始抽题", exact: true }).click();
   await expect(previewDrawer.getByRole("button", { name: "加入试卷", exact: true })).toBeVisible({ timeout: 15_000 });
   const row = previewDrawer.locator(".preview-row").first();
@@ -1730,6 +1765,20 @@ test("自动组卷预览按钮、范围 Esc、手机点选和加入后滚动", a
     await expect(again.getByRole("button", { name: "开始抽题", exact: true })).toBeEnabled({ timeout: 15_000 });
     await again.getByRole("button", { name: "开始抽题", exact: true }).click();
     await expect(again.getByRole("button", { name: "加入试卷", exact: true })).toBeVisible({ timeout: 15_000 });
+    if (size.width === 390) {
+      const phoneRow = again.locator(".preview-row").first();
+      const beforeLock = await phoneRow.boundingBox();
+      const below = again.locator(".preview-row").nth(1);
+      const belowBefore = await below.boundingBox();
+      await phoneRow.getByRole("button", { name: /^锁定/ }).click();
+      await expect(phoneRow.getByRole("button", { name: /^取消锁定/ })).toHaveAttribute("aria-pressed", "true");
+      await expect(phoneRow.getByText("已锁定", { exact: true })).toHaveCount(0);
+      const afterLock = await phoneRow.boundingBox();
+      const belowAfter = await below.boundingBox();
+      expect(beforeLock && afterLock && belowBefore && belowAfter).toBeTruthy();
+      expect(Math.abs(afterLock!.height - beforeLock!.height)).toBeLessThanOrEqual(1);
+      expect(Math.abs(belowAfter!.y - belowBefore!.y)).toBeLessThanOrEqual(1);
+    }
     expect(await page.evaluate(() => window.scrollY)).toBe(240);
     await again.getByRole("button", { name: "加入试卷", exact: true }).click();
     await expect(again).toBeHidden();
