@@ -95,7 +95,7 @@ test("未保存试卷经guard保存后进入真实发布页，定时归正不会
   const newPaper=page.getByRole("dialog",{name:"新建试卷",exact:true});
   await newPaper.getByRole("textbox",{name:"试卷名称",exact:true}).fill(`未存试卷发布-${suffix}`);
   await chooseSubject(subjectField(newPaper,"试卷学科"),"科学");
-  await newPaper.getByRole("button",{name:"开始组卷",exact:true}).click();
+  await newPaper.getByRole("button",{name:"手动选题",exact:true}).click();
   await expect(newPaper).toBeHidden();
   const picker=page.getByTestId("paper-picker");
   await picker.getByRole("combobox",{name:"搜索范围",exact:true}).selectOption("all");

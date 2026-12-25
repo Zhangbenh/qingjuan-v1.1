@@ -6,6 +6,7 @@ import { validatePaper } from "./model";
 import type { PaperDraft } from "./types";
 
 type PaperInfo = Pick<PaperDraft, "title" | "subject" | "description" | "gradeLevel">;
+export type PaperCreateMode = "manual" | "auto";
 
 const props = defineProps<{
   modelValue: boolean;
@@ -16,7 +17,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   "update:modelValue": [open: boolean];
-  apply: [info: PaperInfo];
+  apply: [info: PaperInfo, createMode?: PaperCreateMode];
 }>();
 const formId = useId();
 const form = reactive<PaperInfo>({ title: "", subject: "", description: "", gradeLevel: null });
@@ -36,11 +37,11 @@ function setOpen(open: boolean) {
   if (!props.busy) emit("update:modelValue", open);
 }
 
-function submit() {
+function submit(createMode: PaperCreateMode = "manual") {
   if (!props.modelValue || props.busy) return;
   const info = { title: form.title.trim(), subject: form.subject.trim(), description: form.description, gradeLevel: form.gradeLevel ?? null };
   validationError.value = validatePaper({ ...info, items: [] });
-  if (!validationError.value) emit("apply", info);
+  if (!validationError.value) emit("apply", info, props.mode === "create" ? createMode : undefined);
 }
 </script>
 
@@ -56,7 +57,7 @@ function submit() {
     @update:model-value="setOpen"
   >
     <el-alert v-if="validationError || error" class="paper-info-error" :title="validationError || error" type="error" :closable="false" role="alert" />
-    <el-form :id="formId" label-position="top" @submit.prevent="submit">
+    <el-form :id="formId" label-position="top" @submit.prevent="submit('manual')">
       <el-form-item label="试卷名称" required>
         <el-input v-model="form.title" aria-label="试卷名称" :disabled="busy" />
       </el-form-item>
@@ -74,9 +75,11 @@ function submit() {
     </el-form>
     <template #footer>
       <el-button :disabled="busy" @click="setOpen(false)">取消</el-button>
-      <el-button type="primary" native-type="submit" :form="formId" :loading="busy">
-        {{ mode === 'create' ? '开始组卷' : '应用修改' }}
-      </el-button>
+      <template v-if="mode === 'create'">
+        <el-button :disabled="busy" @click="submit('manual')">手动选题</el-button>
+        <el-button type="primary" :loading="busy" @click="submit('auto')">自动组卷</el-button>
+      </template>
+      <el-button v-else type="primary" native-type="submit" :form="formId" :loading="busy">应用修改</el-button>
     </template>
   </el-dialog>
 </template>

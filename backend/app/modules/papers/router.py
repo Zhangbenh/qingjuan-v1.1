@@ -7,7 +7,10 @@ from starlette.concurrency import run_in_threadpool
 
 from ...errors import ApiError
 from ...request_body import body_model
+from .assembly import AssemblyService
 from .schemas import (
+    AutoAssemblyDrawRequest,
+    AutoAssemblyScopeRequest,
     PaperCopyRequest,
     PaperCreateRequest,
     PaperFilters,
@@ -26,6 +29,7 @@ def query_values(request):
 
 def build_router(service, settings):
     router = APIRouter(prefix="/api/v1/teacher")
+    assembly = AssemblyService(service.auth)
 
     def raw(request):
         return request.cookies.get(settings.cookie_name)
@@ -36,6 +40,16 @@ def build_router(service, settings):
     @router.get("/papers", operation_id="A13")
     def list_papers(request: Request):
         return service.list(raw(request), PaperFilters.model_validate(query_values(request)))
+
+    @router.post("/papers/auto-assembly/scope", operation_id="A89")
+    async def auto_assembly_scope(request: Request):
+        model = await body_model(request, AutoAssemblyScopeRequest)
+        return await run_in_threadpool(assembly.scope, raw(request), csrf(request), model)
+
+    @router.post("/papers/auto-assembly/draw", operation_id="A90")
+    async def auto_assembly_draw(request: Request):
+        model = await body_model(request, AutoAssemblyDrawRequest)
+        return await run_in_threadpool(assembly.draw, raw(request), csrf(request), model)
 
     @router.get("/papers/{paperId}", operation_id="A14")
     def read_paper(request: Request, paperId: UUID):

@@ -167,7 +167,8 @@ POLICIES = (
         "/teacher/questions",
         query=(
             "page pageSize keyword questionType subject status "
-            "knowledgeNodeIds knowledgeMatch order includeFace"
+            "knowledgeNodeIds knowledgeMatch order includeFace "
+            "includeRecentlyUsed hideRecentlyUsed exceptPaperId gradeLevel"
         ),
     ),
     policy("A73", "GET", "/teacher/questions/catalog", query="subject status"),
@@ -190,6 +191,8 @@ POLICIES = (
         "/teacher/papers",
         query="page pageSize keyword subject status owner gradeLevel gradeScope",
     ),
+    policy("A89", "POST", "/teacher/papers/auto-assembly/scope", body=True),
+    policy("A90", "POST", "/teacher/papers/auto-assembly/draw", body=True),
     policy("A14", "GET", "/teacher/papers/{paperId}"),
     policy("A15", "POST", "/teacher/papers", body=True),
     policy("A16", "PUT", "/teacher/papers/{paperId}", body=True),

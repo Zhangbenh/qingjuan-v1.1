@@ -9,6 +9,7 @@ from ..admin_accounts.audit import write_audit
 from ..auth.service import timestamp, utcnow
 from ..knowledge import repository as knowledge
 from ..media import repository as media_repository
+from ..papers.recent import recently_used_map, require_own_paper
 from ..question_recognitions import quality_state
 from ..question_recognitions import repository as recognitions
 from . import repository
@@ -204,13 +205,41 @@ class QuestionService:
 
     def list(self, raw, filters):
         with self.auth.authorized(raw, teacher=True) as (conn, user, _):
+            if (filters.includeRecentlyUsed or filters.hideRecentlyUsed) and not filters.subject:
+                raise ApiError(
+                    "VALIDATION_ERROR",
+                    fields=[
+                        {
+                            "field": "subject",
+                            "code": "required",
+                            "message": "查看最近用过的题目时需要指定学科。",
+                        }
+                    ],
+                )
+            if filters.exceptPaperId is not None:
+                require_own_paper(conn, user["id"], filters.exceptPaperId)
             total, records = repository.list_questions(conn, user, filters)
             can_edit = bool(user.get("is_admin"))
+            attached = knowledge.attach(conn, records)
+            recent = (
+                recently_used_map(
+                    conn,
+                    user["id"],
+                    filters.subject,
+                    [record["id"] for record in attached],
+                    filters.exceptPaperId,
+                )
+                if filters.includeRecentlyUsed
+                else {}
+            )
+            items = []
+            for record in attached:
+                item = summary(record, include_face=filters.includeFace, can_edit=can_edit)
+                if filters.includeRecentlyUsed:
+                    item["recentlyUsed"] = recent.get(str(record["id"]))
+                items.append(item)
             return {
-                "items": [
-                    summary(record, include_face=filters.includeFace, can_edit=can_edit)
-                    for record in knowledge.attach(conn, records)
-                ],
+                "items": items,
                 "page": filters.page,
                 "pageSize": filters.pageSize,
                 "total": total,

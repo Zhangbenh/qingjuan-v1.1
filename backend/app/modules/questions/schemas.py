@@ -180,6 +180,10 @@ class QuestionFilters(BaseModel):
     status: QuestionStatusFilter = "active"
     order: Literal["updated", "created"] = "updated"
     includeFace: bool = False
+    includeRecentlyUsed: bool = False
+    hideRecentlyUsed: bool = False
+    exceptPaperId: UUID | None = None
+    gradeLevel: int | None = Field(default=None, ge=1, le=12)
     knowledgeNodeIds: list[UUID] = Field(default_factory=list, max_length=100)
     knowledgeMatch: Literal["any", "all"] = "any"
 
@@ -190,11 +194,25 @@ class QuestionFilters(BaseModel):
             raise ValueError("integer query parameter required")
         return value
 
-    @field_validator("includeFace", mode="before")
+    @field_validator("includeFace", "includeRecentlyUsed", "hideRecentlyUsed", mode="before")
     @classmethod
     def boolean_query(cls, value):
         if isinstance(value, str) and value not in {"true", "false"}:
             raise ValueError("boolean query parameter required")
+        return value
+
+    @field_validator("exceptPaperId", mode="before")
+    @classmethod
+    def empty_paper(cls, value):
+        return None if value in {None, ""} else value
+
+    @field_validator("gradeLevel", mode="before")
+    @classmethod
+    def integer_grade(cls, value):
+        if value is None or value == "":
+            return None
+        if isinstance(value, str) and not re.fullmatch(r"[0-9]+", value):
+            raise ValueError("integer query parameter required")
         return value
 
     @field_validator("knowledgeNodeIds", mode="before")

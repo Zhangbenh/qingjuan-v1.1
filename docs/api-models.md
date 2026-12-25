@@ -1,6 +1,6 @@
 # API 字段模型 V1
 
-日期：2026-11-17。由 [OpenAPI](openapi.json) 的字段定义整理；接口使用位置见 [接口参考](api-reference.md)。保留88个操作编号，当前83项可用，图片识题A62—A66共5项已归档。历史识题模型只供追溯，见[归档说明](question-recognition-archive.md)。
+日期：2026-11-17。由 [OpenAPI](openapi.json) 的字段定义整理；接口使用位置见 [接口参考](api-reference.md)。保留90个操作编号，当前85项可用，图片识题A62—A66共5项已归档。历史识题模型只供追溯，见[归档说明](question-recognition-archive.md)。
 
 固定对象均拒绝未知字段。必填与可空分别判断：字段可以“必填且可空”。数组和嵌套对象沿引用展开；额外跨字段、权限与状态规则仍须后端执行。
 
@@ -391,6 +391,7 @@ UTC RFC 3339 时间，使用Z。updatedAt 作为令牌时保留服务器返回�
 | `allowedActions` | 数组＜string＞ | 是 | 项目不可重复 |
 | `knowledgePointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `0`；最多项 `20`；项目不可重复 |
 | `knowledgeGroups` | [KnowledgeGroups](api-models.md#knowledgegroups) | 是 | 仅返回 |
+| `recentlyUsed` | [RecentlyUsedPaper](api-models.md#recentlyusedpaper) 或 null | 否 | 仅在 includeRecentlyUsed=true 时返回。没有最近用过记录时为 null。 |
 
 未知字段：拒绝。
 
@@ -4726,6 +4727,121 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | `sourceYear` | string | 是 | 见引用模型及业务规则 |
 | `targetYear` | string | 是 | 见引用模型及业务规则 |
 | `deadline` | string | 是 | 固定 `"9 月 30 日"` |
+
+未知字段：拒绝。
+
+## RecentlyUsedPaper
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `paperId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `paperTitle` | string | 是 | 最短 `1`；最长 `200` |
+
+未知字段：拒绝。
+
+## LessonCount
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `lessonId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `count` | integer | 是 | 最小 `0`；最大 `999` |
+
+未知字段：拒绝。
+
+## KeptQuestion
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `questionId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `lessonId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## AutoAssemblyScopeRequest
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `lessonIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `100`；项目不可重复 |
+| `excludeQuestionIds` | 数组＜[UUID](api-models.md#uuid)＞ | 否 | 默认 `[]`；最多项 `999`；项目不可重复 |
+| `exceptPaperId` | [UUID](api-models.md#uuid) 或 null | 否 | 见引用模型及业务规则 |
+| `totalCount` | integer 或 null | 否 | 见引用模型及业务规则 |
+| `lessonCounts` | 数组＜[LessonCount](api-models.md#lessoncount)＞ 或 null | 否 | 见引用模型及业务规则 |
+| `lockedQuestions` | 数组＜[KeptQuestion](api-models.md#keptquestion)＞ | 否 | 默认 `[]`；最多项 `999` |
+| `gradeLevel` | integer 或 null | 否 | 最小 `1`；最大 `12`；传入后课时必须属于该年级册书。省略时不按年级检查。 |
+
+未知字段：拒绝。
+
+## AutoAssemblyLesson
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `lessonId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `lessonName` | string | 是 | 见引用模型及业务规则 |
+| `unitId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `unitName` | string | 是 | 见引用模型及业务规则 |
+| `bookId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `bookName` | string | 是 | 见引用模型及业务规则 |
+| `usableCount` | integer | 是 | 最小 `0` |
+
+未知字段：拒绝。
+
+## AutoAssemblyScope
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `usableCount` | integer | 是 | 最小 `0` |
+| `maxCount` | integer | 是 | 最小 `0` |
+| `lessons` | 数组＜[AutoAssemblyLesson](api-models.md#autoassemblylesson)＞ | 是 | 见引用模型及业务规则 |
+| `allocation` | 数组＜[LessonCount](api-models.md#lessoncount)＞ 或 null | 是 | 见引用模型及业务规则 |
+
+未知字段：拒绝。
+
+## AutoAssemblyDrawRequest
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `lessonCounts` | 数组＜[LessonCount](api-models.md#lessoncount)＞ | 是 | 最少项 `1`；最多项 `100` |
+| `excludeQuestionIds` | 数组＜[UUID](api-models.md#uuid)＞ | 否 | 默认 `[]`；最多项 `999`；项目不可重复 |
+| `lockedQuestions` | 数组＜[KeptQuestion](api-models.md#keptquestion)＞ | 否 | 默认 `[]`；最多项 `999` |
+| `keepQuestions` | 数组＜[KeptQuestion](api-models.md#keptquestion)＞ | 否 | 默认 `[]`；最多项 `999` |
+| `replaceQuestionId` | [UUID](api-models.md#uuid) 或 null | 否 | 见引用模型及业务规则 |
+| `replaceLessonId` | [UUID](api-models.md#uuid) 或 null | 否 | 见引用模型及业务规则 |
+| `exceptPaperId` | [UUID](api-models.md#uuid) 或 null | 否 | 见引用模型及业务规则 |
+| `gradeLevel` | integer 或 null | 否 | 最小 `1`；最大 `12`；传入后课时必须属于该年级册书。省略时不按年级检查。 |
+
+未知字段：拒绝。
+
+## AutoAssemblyDrawItem
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `questionId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `lessonId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `lessonName` | string | 是 | 见引用模型及业务规则 |
+| `unitId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `unitName` | string | 是 | 见引用模型及业务规则 |
+| `questionType` | [QuestionType](api-models.md#questiontype) 或 null | 是 | 见引用模型及业务规则 |
+| `stemPreview` | string | 是 | 最长 `240` |
+| `face` | [QuestionFace](api-models.md#questionface) | 是 | 见引用模型及业务规则 |
+| `defaultScore` | [PositiveScore](api-models.md#positivescore) 或 null | 是 | 见引用模型及业务规则 |
+| `recentlyUsed` | [RecentlyUsedPaper](api-models.md#recentlyusedpaper) 或 null | 是 | 见引用模型及业务规则 |
+| `stem` | [ContentBlocks](api-models.md#contentblocks) | 是 | 见引用模型及业务规则 |
+| `options` | 数组＜[Option](api-models.md#option)＞ | 是 | 见引用模型及业务规则 |
+| `blankCount` | integer | 是 | 最小 `0`；最大 `999` |
+| `referenceAnswer` | string 或 数组＜string＞ | 是 | 见引用模型及业务规则 |
+| `rubric` | string | 是 | 最长 `10000` |
+| `explanation` | string | 是 | 最长 `10000` |
+
+未知字段：拒绝。
+
+## AutoAssemblyDraw
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `items` | 数组＜[AutoAssemblyDrawItem](api-models.md#autoassemblydrawitem)＞ | 是 | 见引用模型及业务规则 |
+| `total` | integer | 是 | 最小 `0` |
 
 未知字段：拒绝。
 
