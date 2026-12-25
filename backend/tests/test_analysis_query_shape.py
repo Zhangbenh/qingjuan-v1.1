@@ -11,12 +11,15 @@ from psycopg.types.json import Jsonb
 
 from app.modules.analytics import repository as analytics
 from app.modules.analytics.schemas import AnalysisFilters
+from app.modules.cohort_analysis import repository as cohort
+from app.modules.cohort_analysis.schemas import ClassAnalysisFilters
 
 from .paper_support import create_paper, new_item
 from .task_support import add_students, publish_ok
 from .test_foundation_api import API, login
 
-WIDE = ("question_snapshot",)
+RANGE = {"subject": "科学", "from": "2000-01-01T00:00:00Z", "to": "2100-01-01T00:00:00Z"}
+WIDE = ("question_snapshot", "stem", "knowledge")
 KINDS = ["single", "multiple", "judge", "blank", "essay", "single"]
 SCORES = [0.29, 2, 1, 1.5, 0.01, 1]
 
@@ -139,6 +142,30 @@ def actual_questions(packet):
     ]
 
 
+def expected_knowledge(rows, class_id):
+    graded = [row for row in rows if row["class_id"] == class_id and row["score"] is not None]
+    grouped = {}
+    for row in graded:
+        grouped.setdefault(row["paper_item_id"], []).append(row)
+    return [
+        {
+            "paperItemId": str(item_id),
+            "order": found[0]["sort_order"],
+            "stem": found[0]["stem"],
+            "knowledge": found[0]["knowledge"],
+            "answerCount": len(found),
+            "missCount": sum(row["score"] < row["item_score"] for row in found),
+            "scoreSum": total([row["score"] for row in found]),
+            "fullScoreSum": total([row["item_score"] for row in found]),
+            "taskIds": sorted({str(row["task_id"]) for row in found}),
+            "studentIds": sorted({str(row["student_id"]) for row in found}),
+        }
+        for item_id, found in sorted(
+            grouped.items(), key=lambda pair: (pair[1][0]["sort_order"], str(pair[0]))
+        )
+    ]
+
+
 def test_packets_match_a_plain_recount_without_wide_grouping_keys(client, records, database):
     teacher = records["teacher_a"]
     first = records["student"]
@@ -191,6 +218,19 @@ def test_packets_match_a_plain_recount_without_wide_grouping_keys(client, record
                 wide_keys(analytics.analysis(Explaining(conn), teacher, task["taskId"], filters))
                 == []
             )
+        filters = ClassAnalysisFilters.model_validate(RANGE)
+        packet = cohort.class_analysis(conn, teacher, records["class_a"], filters)
+        knowledge = [
+            {**item, "taskIds": sorted(item["taskIds"]), "studentIds": sorted(item["studentIds"])}
+            for item in packet["knowledge_items"]
+        ]
+        assert sorted(knowledge, key=lambda item: (item["order"], item["paperItemId"])) == (
+            expected_knowledge(rows, records["class_a"])
+        )
+        assert (
+            wide_keys(cohort.class_analysis(Explaining(conn), teacher, records["class_a"], filters))
+            == []
+        )
 
     # The recount covers each edge case the packets must keep exact.
     empty = expected_questions(rows, paper, task["taskId"], records["class_b"])
