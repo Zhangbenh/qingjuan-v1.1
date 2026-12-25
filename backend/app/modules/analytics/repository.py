@@ -30,7 +30,7 @@ def score_ctes(scope):
  SELECT s.id,s.status,count(a.id) AS answer_count,count(a.score) AS graded_count,
  sum(a.score) AS total_score
  FROM {scope} s LEFT JOIN answers a ON a.task_student_id=s.id GROUP BY s.id,s.status
-), complete AS (
+), complete AS MATERIALIZED (
  SELECT * FROM totals WHERE status='submitted' AND
  answer_count=(SELECT count(*) FROM items) AND graded_count=(SELECT count(*) FROM items)
 )
