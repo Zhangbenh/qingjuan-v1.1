@@ -23,7 +23,7 @@ WITH visible AS (
 def score_ctes(scope):
     # Scope is one of our fixed CTE names, never request input.
     return f""", answers AS (
- SELECT a.id,a.task_student_id,a.paper_item_id,a.answer_content,a.score
+ SELECT a.id,a.task_student_id,a.paper_item_id,a.answer_content,a.score,i.score AS item_score
  FROM public.answer_records a JOIN {scope} s ON s.id=a.task_student_id
  JOIN items i ON i.id=a.paper_item_id WHERE s.status='submitted'
 ), totals AS (
@@ -65,15 +65,20 @@ def analysis(conn, actor_id, task_id, filters, *, include_others=False):
     return conn.execute(
         SCOPE
         + score_ctes("scoped")
-        + ", question_stats AS (SELECT i.id,i.sort_order,i.score,i.question_snapshot,"
+        # Group answers by item id alone: a key holding the snapshot jsonb sorts or hashes
+        # every answer row with it and exceeds the statement timeout on large papers.
+        + ", answer_stats AS (SELECT a.paper_item_id,"
         + "count(a.id) AS submitted_count,count(a.score) AS graded_count,"
         + "sum(a.score) AS score_sum,"
-        + "count(a.id) FILTER(WHERE a.score=i.score) AS full_count,"
+        + "count(a.id) FILTER(WHERE a.score=a.item_score) AS full_count,"
         + "count(a.id) FILTER(WHERE "
         + UNANSWERED
-        + ") AS unanswered "
-        + "FROM items i LEFT JOIN answers a ON a.paper_item_id=i.id GROUP BY i.id,"
-        + f"""i.sort_order,i.score,i.question_snapshot), option_counts AS (
+        + ") AS unanswered FROM answers a GROUP BY a.paper_item_id"
+        + "), question_stats AS (SELECT i.id,i.sort_order,i.score,i.question_snapshot,"
+        + "coalesce(x.submitted_count,0) AS submitted_count,"
+        + "coalesce(x.graded_count,0) AS graded_count,x.score_sum,"
+        + "coalesce(x.full_count,0) AS full_count,coalesce(x.unanswered,0) AS unanswered "
+        + f"""FROM items i LEFT JOIN answer_stats x ON x.paper_item_id=i.id), option_counts AS (
           SELECT a.paper_item_id,e.option_id,count(DISTINCT a.task_student_id) AS count
           FROM answers a JOIN items i ON i.id=a.paper_item_id
           CROSS JOIN LATERAL jsonb_array_elements_text({ANSWER_OPTIONS}) e(option_id)
