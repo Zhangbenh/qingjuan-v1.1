@@ -58,13 +58,18 @@ classroom AS (
   WHERE EXISTS(SELECT 1 FROM allowed) AND m.class_id=(SELECT id FROM allowed)
     AND u.role='student' AND m.joined_at<=a.now AND m.left_at IS NULL
 ), knowledge_items AS (
-  SELECT paper_item_id,sort_order,stem,knowledge,count(*)::int AS answer_count,
-    (count(*) FILTER (WHERE score<full_score))::int AS miss_count,
-    sum(score) AS score_sum,sum(full_score) AS full_score_sum,
-    jsonb_agg(DISTINCT task_id::text) AS task_ids,
-    jsonb_agg(DISTINCT student_id::text) AS student_ids
-  FROM answers WHERE score IS NOT NULL
-  GROUP BY paper_item_id,sort_order,stem,knowledge
+  -- Group by item id alone; stem and knowledge come from that item's row afterwards.
+  SELECT k.paper_item_id,i.sort_order,coalesce(i.question_snapshot->>'stem','') AS stem,
+    i.question_snapshot->'knowledge_snapshot' AS knowledge,k.answer_count,k.miss_count,
+    k.score_sum,k.full_score_sum,k.task_ids,k.student_ids
+  FROM (
+    SELECT paper_item_id,count(*)::int AS answer_count,
+      (count(*) FILTER (WHERE score<full_score))::int AS miss_count,
+      sum(score) AS score_sum,sum(full_score) AS full_score_sum,
+      jsonb_agg(DISTINCT task_id::text) AS task_ids,
+      jsonb_agg(DISTINCT student_id::text) AS student_ids
+    FROM answers WHERE score IS NOT NULL GROUP BY paper_item_id
+  ) k JOIN public.paper_items i ON i.id=k.paper_item_id
 ), point_rows AS (
   SELECT a.student_id,a.paper_item_id,a.sort_order,a.stem,a.score,a.full_score,a.knowledge
   FROM answers a WHERE %s::text IS NOT NULL AND a.score IS NOT NULL AND EXISTS (
