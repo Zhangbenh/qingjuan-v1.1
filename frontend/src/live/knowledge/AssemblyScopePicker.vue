@@ -2,7 +2,7 @@
 import { computed, ref } from "vue";
 import { compareKnowledgeIds, knowledgePath } from "./ordering";
 import { displayKnowledgeTag, nodeContext, type KnowledgeNode } from "./types";
-import { isActivePath, lessonsFromCheckedKeys, scopeBoxLabel } from "../papers/scope-selection";
+import { isActivePath, pointsFromCheckedKeys, scopeBoxLabel } from "../papers/scope-selection";
 import "./knowledge-tree.css";
 
 const props = withDefaults(defineProps<{
@@ -21,7 +21,6 @@ const nodes = computed(() => new Map(props.catalog.map((node) => [node.id, node]
 const tree = computed(() => {
   const entries = new Map<string, PickerNode>();
   for (const node of props.catalog) {
-    if (node.nodeType === "point") continue;
     const book = knowledgePath(node.id, nodes.value)[0];
     if (!book || book.nodeType !== "book" || book.subject !== props.subject) continue;
     if (props.gradeLevel && book.gradeLevel !== props.gradeLevel) continue;
@@ -29,7 +28,7 @@ const tree = computed(() => {
       id: node.id,
       label: displayKnowledgeTag(node.name),
       knowledge: node,
-      disabled: props.disabled || (node.nodeType === "lesson" ? !isActivePath(node.id, nodes.value) : node.status !== "active" || !node.effectiveActive),
+      disabled: props.disabled || (node.nodeType === "lesson" || node.nodeType === "point" ? !isActivePath(node.id, nodes.value) : node.status !== "active" || !node.effectiveActive),
       children: [],
     });
   }
@@ -46,14 +45,14 @@ const expandedIds = computed(() => {
   const gradeBook = [...nodes.value.values()].find((node) => node.nodeType === "book" && node.subject === props.subject && props.gradeLevel && node.gradeLevel === props.gradeLevel);
   return gradeBook ? [gradeBook.id] : [];
 });
-const selectedLessons = computed(() => lessonsFromCheckedKeys(props.modelValue, nodes.value));
-const boxLabel = computed(() => scopeBoxLabel(selectedLessons.value, nodes.value));
+const selectedPoints = computed(() => pointsFromCheckedKeys(props.modelValue, nodes.value));
+const boxLabel = computed(() => scopeBoxLabel(selectedPoints.value, nodes.value));
 const context = (node: KnowledgeNode) => nodeContext(node, nodes.value);
 const filterNode = (query: string, data: PickerNode) => !query.trim() || context(data.knowledge).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
 const inactiveLabel = (node: KnowledgeNode) => node.status === "inactive" ? "自身停用" : !node.effectiveActive ? "上级停用" : "";
 
 function change(ids: string[]) {
-  emit("update:modelValue", lessonsFromCheckedKeys(ids ?? [], nodes.value));
+  emit("update:modelValue", pointsFromCheckedKeys(ids ?? [], nodes.value));
 }
 function scopeMenuOpen() {
   return document.querySelector('.assembly-scope-picker [role="combobox"]')?.getAttribute("aria-expanded") === "true";
@@ -74,7 +73,7 @@ function onScopeKeydown(event: KeyboardEvent) {
     <el-tree-select
       ref="picker"
       popper-class="knowledge-options assembly-scope-options"
-      :model-value="selectedLessons"
+      :model-value="selectedPoints"
       :data="tree"
       node-key="id"
       :props="{ value: 'id', label: 'label', children: 'children', disabled: 'disabled' }"
@@ -89,10 +88,10 @@ function onScopeKeydown(event: KeyboardEvent) {
       :disabled="disabled"
       :render-after-expand="false"
       aria-label="出题范围"
-      placeholder="选择或搜索册书、单元、课时"
+      placeholder="选择或搜索册书、单元、课时、知识点"
       @update:model-value="change"
     >
-      <template #header><div class="knowledge-options-hint">点击目录行展开，勾选册书或单元会选中其下全部可用课时</div></template>
+      <template #header><div class="knowledge-options-hint">点击目录行展开，勾选册书、单元或课时会选中其下全部可用知识点</div></template>
       <template #default="{ data }">
         <span class="knowledge-option" :data-knowledge-id="data.id" :title="context(data.knowledge)">
           <span class="knowledge-option-name">{{ displayKnowledgeTag(data.knowledge.name) }}</span>

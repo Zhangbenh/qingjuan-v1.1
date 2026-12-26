@@ -4,7 +4,7 @@ import { LiveApiError } from "../src/live/http";
 import { newQuestion } from "../src/live/questions/model";
 import { itemFromQuestion, serializePaper } from "../src/live/papers/model";
 import { paperKnowledgeCounts, paperStepState } from "../src/live/papers/counts";
-import { allocationNotice, applyScopeTick, collapsedScopeTags, lessonsFromCheckedKeys, scopeBoxLabel, scopeSummary } from "../src/live/papers/scope-selection";
+import { allocationNotice, applyScopeTick, collapsedScopeTags, pointsFromCheckedKeys, scopeBoxLabel, scopeSummary } from "../src/live/papers/scope-selection";
 import type { DraftPaperItem, PaperBody, PaperSaveResult } from "../src/live/papers/types";
 import type { KnowledgeNode } from "../src/live/knowledge/types";
 
@@ -49,9 +49,9 @@ function record(body: PaperBody, id = uuid(50)): PaperSaveResult {
   const items = body.items.map((item, i) => ({ ...item, paperItemId: item.paperItemId ?? uuid(100 + i) }));
   return { paper: { ...body, items, id, createdBy: uuid(2), status: "draft", questionCount: items.length, fullScore: items.reduce((s, i) => s + Math.round(i.score * 100), 0) / 100, createdAt: time, updatedAt: time, allowedActions: ["read", "edit", "copy", "archive", "delete"] }, itemIdMap: body.items.flatMap((item, i) => item.paperItemId === null ? [{ clientItemKey: item.clientItemKey, paperItemId: items[i]!.paperItemId }] : []) };
 }
-function drawnItem(id: number, lesson: KnowledgeNode, unit: KnowledgeNode, stem: string) {
+function drawnItem(id: number, point: KnowledgeNode, lesson: KnowledgeNode, unit: KnowledgeNode, stem: string) {
   return {
-    questionId: uuid(id), lessonId: lesson.id, lessonName: lesson.name, unitId: unit.id, unitName: unit.name,
+    questionId: uuid(id), pointId: point.id, pointName: point.name, lessonId: lesson.id, lessonName: lesson.name, unitId: unit.id, unitName: unit.name,
     questionType: "single", stemPreview: stem, defaultScore: 2, recentlyUsed: id === 1 ? { paperId: uuid(70), paperTitle: "上周练习" } : null,
     face: { stem: [{ type: "text" as const, text: stem }], options: [{ id: "A", content: [{ type: "text" as const, text: "甲" }] }, { id: "B", content: [{ type: "text" as const, text: "乙" }] }], blankCount: 0, truncated: false },
     stem: [{ type: "text" as const, text: stem }],
@@ -67,7 +67,11 @@ const lesson1 = node({ id: uuid(12), nodeType: "lesson", name: "第一课", pare
 const lesson2 = node({ id: uuid(13), nodeType: "lesson", name: "第二课", parentId: unit1.id, sortOrder: 2 });
 const lesson3 = node({ id: uuid(22), nodeType: "lesson", name: "第三课", parentId: unit2.id, sortOrder: 1 });
 const inactiveLesson = node({ id: uuid(23), nodeType: "lesson", name: "停用课", parentId: unit2.id, sortOrder: 2, status: "inactive", effectiveActive: false });
-const catalog = [book, unit1, unit2, lesson1, lesson2, lesson3, inactiveLesson];
+const point1 = node({ id: uuid(15), nodeType: "point", name: "观察", parentId: lesson1.id, sortOrder: 1 });
+const point2 = node({ id: uuid(16), nodeType: "point", name: "控制变量", parentId: lesson2.id, sortOrder: 1 });
+const point3 = node({ id: uuid(24), nodeType: "point", name: "第三课点", parentId: lesson3.id, sortOrder: 1 });
+const inactivePoint = node({ id: uuid(25), nodeType: "point", name: "停用点", parentId: inactiveLesson.id, sortOrder: 1, status: "inactive", effectiveActive: false });
+const catalog = [book, unit1, unit2, lesson1, lesson2, lesson3, inactiveLesson, point1, point2, point3, inactivePoint];
 
 let scope: EffectScope;
 beforeEach(() => {
@@ -102,38 +106,40 @@ describe("组卷统计、步骤和自动组卷", () => {
     expect(paperStepState({ itemCount: 0, dirty: true, isNew: true, saved: false, published: false }).find((step) => step.current)?.label).toBe("选题");
   });
 
-  it("勾选单元会带上可用课时，取消一课后单元为部分选中，跨单元只统计已勾选课时", () => {
+  it("勾选单元会带上可用知识点，取消一点后单元为部分选中，跨单元只统计已勾选知识点", () => {
     const map = new Map(catalog.map((item) => [item.id, item]));
-    expect(applyScopeTick([], unit1.id, true, map)).toEqual([lesson1.id, lesson2.id]);
-    expect(lessonsFromCheckedKeys([unit1.id, inactiveLesson.id], map)).toEqual([lesson1.id, lesson2.id]);
-    const partial = applyScopeTick([lesson1.id, lesson2.id], lesson2.id, false, map);
-    expect(partial).toEqual([lesson1.id]);
+    expect(applyScopeTick([], unit1.id, true, map)).toEqual([point1.id, point2.id]);
+    expect(applyScopeTick([], lesson1.id, true, map)).toEqual([point1.id]);
+    expect(pointsFromCheckedKeys([unit1.id, inactiveLesson.id, inactivePoint.id], map)).toEqual([point1.id, point2.id]);
+    const partial = applyScopeTick([point1.id, point2.id], point2.id, false, map);
+    expect(partial).toEqual([point1.id]);
     const mixed = applyScopeTick(applyScopeTick([], unit1.id, true, map), unit2.id, true, map);
-    const afterPartial = applyScopeTick(mixed, lesson2.id, false, map);
-    expect(afterPartial).toEqual([lesson1.id, lesson3.id]);
-    expect(collapsedScopeTags([lesson1.id, lesson2.id], map)).toEqual([{ id: unit1.id, label: "第一单元", kind: "unit" }]);
-    expect(scopeBoxLabel([lesson1.id, lesson2.id, lesson3.id], map)).toBe("五年级科学上册");
-    expect(scopeBoxLabel([lesson1.id, lesson3.id], map)).toBe("五年级科学上册（2/3课时）");
+    const afterPartial = applyScopeTick(mixed, point2.id, false, map);
+    expect(afterPartial).toEqual([point1.id, point3.id]);
+    expect(collapsedScopeTags([point1.id, point2.id], map)).toEqual([{ id: unit1.id, label: "第一单元", kind: "unit" }]);
+    expect(scopeBoxLabel([point1.id, point2.id, point3.id], map)).toBe("五年级科学上册");
+    expect(scopeBoxLabel([point1.id, point3.id], map)).toBe("五年级科学上册（2/3知识点）");
     expect(scopeBoxLabel([], map)).toBe("");
     const otherBook = node({ id: uuid(40), nodeType: "book", name: "六年级科学上册", subject: "科学", gradeLevel: 6, sortOrder: 2 });
     const otherUnit = node({ id: uuid(41), nodeType: "unit", name: "第三单元", parentId: otherBook.id, sortOrder: 1 });
     const otherLesson = node({ id: uuid(42), nodeType: "lesson", name: "第四课", parentId: otherUnit.id, sortOrder: 1 });
-    const twoBooks = new Map([...catalog, otherBook, otherUnit, otherLesson].map((item) => [item.id, item]));
-    expect(scopeBoxLabel([lesson1.id, otherLesson.id], twoBooks)).toBe("五年级科学上册等2册（2/4课时）");
+    const otherPoint = node({ id: uuid(43), nodeType: "point", name: "第四课点", parentId: otherLesson.id, sortOrder: 1 });
+    const twoBooks = new Map([...catalog, otherBook, otherUnit, otherLesson, otherPoint].map((item) => [item.id, item]));
+    expect(scopeBoxLabel([point1.id, otherPoint.id], twoBooks)).toBe("五年级科学上册等2册（2/4知识点）");
     expect(scopeSummary(afterPartial, map, 12)).toContain("含部分选中");
-    expect(scopeSummary(afterPartial, map, 12)).toContain("2 个课时");
+    expect(scopeSummary(afterPartial, map, 12)).toContain("2 个知识点");
     expect(allocationNotice(
-      [{ lessonId: lesson1.id, lessonName: "第一课", unitName: "第一单元", usableCount: 4 }, { lessonId: lesson3.id, lessonName: "第三课", unitName: "第二单元", usableCount: 1 }, { lessonId: inactiveLesson.id, lessonName: "空课", unitName: "第二单元", usableCount: 0 }],
-      { [lesson1.id]: 1, [lesson3.id]: 0, [inactiveLesson.id]: 0 },
+      [{ pointId: point1.id, pointName: "观察", unitName: "第一单元", usableCount: 4 }, { pointId: point3.id, pointName: "第三课点", unitName: "第二单元", usableCount: 1 }, { pointId: inactivePoint.id, pointName: "空点", unitName: "第二单元", usableCount: 0 }],
+      { [point1.id]: 1, [point3.id]: 0, [inactivePoint.id]: 0 },
       1,
-    )).toBe("1个课时暂无可用题。1个课时未分到，至少需要2道");
+    )).toBe("1个知识点暂无可用题。1个知识点未分到，至少需要2道");
     expect(allocationNotice(
-      [{ lessonId: lesson1.id, lessonName: "第一课", unitName: "第一单元", usableCount: 4 }, { lessonId: lesson3.id, lessonName: "第三课", unitName: "第二单元", usableCount: 1 }],
-      { [lesson1.id]: 1, [lesson3.id]: 0 },
+      [{ pointId: point1.id, pointName: "观察", unitName: "第一单元", usableCount: 4 }, { pointId: point3.id, pointName: "第三课点", unitName: "第二单元", usableCount: 1 }],
+      { [point1.id]: 1, [point3.id]: 0 },
       1,
-    )).toBe("1个课时未分到，至少需要2道");
-    const many = Array.from({ length: 5 }, (_, index) => ({ lessonId: uuid(30 + index), lessonName: `第${index + 1}课`, unitName: "微小世界", usableCount: 2 }));
-    expect(allocationNotice(many, Object.fromEntries(many.map((lesson, index) => [lesson.lessonId, index === 0 ? 1 : 0])), 1)).toBe("4个课时未分到，至少需要5道");
+    )).toBe("1个知识点未分到，至少需要2道");
+    const many = Array.from({ length: 5 }, (_, index) => ({ pointId: uuid(30 + index), pointName: `点${index + 1}`, unitName: "微小世界", usableCount: 2 }));
+    expect(allocationNotice(many, Object.fromEntries(many.map((point, index) => [point.pointId, index === 0 ? 1 : 0])), 1)).toBe("4个知识点未分到，至少需要5道");
   });
 
   it("组卷题库请求会带上最近用过标记，勾选隐藏后真正改查询参数", async () => {
@@ -160,12 +166,12 @@ describe("组卷统计、步骤和自动组卷", () => {
     ctx.historyState.qingjuanNewPaperOwner = ctx.session.principalKey;
     const editor = scope.run(usePaperEditor)!;
     ctx.knowledge.list.mockResolvedValue({ items: catalog, permissions: { canManage: false } });
-    ctx.api.assemblyScope.mockImplementation(async (body: { totalCount?: number | null; lessonIds: string[] }) => ({
+    ctx.api.assemblyScope.mockImplementation(async (body: { totalCount?: number | null; pointIds: string[] }) => ({
       usableCount: 3, maxCount: 3,
-      lessons: body.lessonIds.map((lessonId) => ({ lessonId, lessonName: lessonId === lesson1.id ? lesson1.name : lesson2.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 3 })),
-      allocation: body.totalCount ? body.lessonIds.map((lessonId, index) => ({ lessonId, count: index === 0 ? 2 : 0 })) : null,
+      points: body.pointIds.map((lessonId) => ({ pointId: lessonId, pointName: lessonId === point1.id ? lesson1.name : lesson2.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 3 })),
+      allocation: body.totalCount ? body.pointIds.map((lessonId, index) => ({ pointId: lessonId, count: index === 0 ? 2 : 0 })) : null,
     }));
-    const drawn = [drawnItem(1, lesson1, unit1, "来源题1"), drawnItem(2, lesson1, unit1, "来源题2")];
+    const drawn = [drawnItem(1, point1, lesson1, unit1, "来源题1"), drawnItem(2, point1, lesson1, unit1, "来源题2")];
     ctx.api.assemblyDraw.mockResolvedValue({ items: drawn, total: 2 });
 
     const flow = scope.run(() => useAutoAssembly({
@@ -175,17 +181,17 @@ describe("组卷统计、步骤和自动组卷", () => {
       excludeIds: () => editor.draft.items.map((item) => item.sourceQuestionId!).filter(Boolean),
     }))!;
     await flow.openDrawer();
-    flow.setLessonIds([lesson1.id]);
+    flow.setPointIds([point1.id]);
     flow.setTotalCount(2);
     await flow.refreshScope();
     await flush();
     await flow.startDraw();
-    expect(ctx.api.assemblyDraw).toHaveBeenLastCalledWith(expect.objectContaining({ lessonCounts: [{ lessonId: lesson1.id, count: 2 }], lockedQuestions: [] }), expect.any(AbortSignal));
+    expect(ctx.api.assemblyDraw).toHaveBeenLastCalledWith(expect.objectContaining({ pointCounts: [{ pointId: point1.id, count: 2 }], lockedQuestions: [] }), expect.any(AbortSignal));
     expect(flow.step.value).toBe("preview");
     flow.toggleLock(uuid(1));
     flow.backToSettings();
     await flow.startDraw();
-    expect(ctx.api.assemblyDraw).toHaveBeenLastCalledWith(expect.objectContaining({ lockedQuestions: [{ questionId: uuid(1), lessonId: lesson1.id }] }), expect.any(AbortSignal));
+    expect(ctx.api.assemblyDraw).toHaveBeenLastCalledWith(expect.objectContaining({ lockedQuestions: [{ questionId: uuid(1), pointId: point1.id }] }), expect.any(AbortSignal));
     expect(flow.locked.value.has(uuid(1))).toBe(true);
 
     ctx.api.assemblyDraw.mockResolvedValueOnce({ items: [{ ...drawn[1], questionId: uuid(3), stemPreview: "来源题3", stem: [{ type: "text", text: "来源题3" }] }, drawn[0]], total: 2 });
@@ -193,8 +199,8 @@ describe("组卷统计、步骤和自动组卷", () => {
     expect(flow.drawn.value.map((item) => item.questionId)).toEqual([uuid(1), uuid(3)]);
     ctx.api.assemblyDraw.mockResolvedValueOnce({ items: drawn, total: 2 });
     await flow.redraw();
-    expect(ctx.api.assemblyDraw).toHaveBeenLastCalledWith(expect.objectContaining({ lockedQuestions: [{ questionId: uuid(1), lessonId: lesson1.id }] }), expect.any(AbortSignal));
-    flow.setLessonIds([lesson2.id]);
+    expect(ctx.api.assemblyDraw).toHaveBeenLastCalledWith(expect.objectContaining({ lockedQuestions: [{ questionId: uuid(1), pointId: point1.id }] }), expect.any(AbortSignal));
+    flow.setPointIds([point2.id]);
     expect(flow.notice.value).toContain("来源题1");
     expect(flow.locked.value.has(uuid(1))).toBe(false);
 
@@ -210,17 +216,17 @@ describe("组卷统计、步骤和自动组卷", () => {
 
   it("回到预览不重新抽题，改回抽题设置后可以再看原预览", async () => {
     ctx.knowledge.list.mockResolvedValue({ items: catalog, permissions: { canManage: false } });
-    ctx.api.assemblyScope.mockImplementation(async (body: { totalCount?: number | null; lessonIds: string[]; lessonCounts?: { lessonId: string; count: number }[] }) => ({
+    ctx.api.assemblyScope.mockImplementation(async (body: { totalCount?: number | null; pointIds: string[]; pointCounts?: { pointId: string; count: number }[] }) => ({
       usableCount: 6, maxCount: 6,
-      lessons: body.lessonIds.map((lessonId) => ({ lessonId, lessonName: lessonId === lesson1.id ? lesson1.name : lesson2.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 3 })),
-      allocation: body.lessonCounts ?? (body.totalCount ? body.lessonIds.map((lessonId, index) => ({ lessonId, count: index === 0 ? Math.min(2, body.totalCount ?? 0) : Math.max(0, (body.totalCount ?? 0) - 2) })) : null),
+      points: body.pointIds.map((lessonId) => ({ pointId: lessonId, pointName: lessonId === point1.id ? lesson1.name : lesson2.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 3 })),
+      allocation: body.pointCounts ?? (body.totalCount ? body.pointIds.map((lessonId, index) => ({ pointId: lessonId, count: index === 0 ? Math.min(2, body.totalCount ?? 0) : Math.max(0, (body.totalCount ?? 0) - 2) })) : null),
     }));
-    const drawn = [drawnItem(1, lesson1, unit1, "来源题1"), drawnItem(2, lesson2, unit1, "来源题2")];
+    const drawn = [drawnItem(1, point1, lesson1, unit1, "来源题1"), drawnItem(2, point2, lesson2, unit1, "来源题2")];
     ctx.api.assemblyDraw.mockResolvedValue({ items: drawn, total: 2 });
     const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => 5, paperId: () => "", excludeIds: () => [] }))!;
     await flow.openDrawer();
     expect(flow.canReturnToPreview.value).toBe(false);
-    flow.setLessonIds([lesson1.id, lesson2.id]);
+    flow.setPointIds([point1.id, point2.id]);
     flow.setTotalCount(2);
     await flow.refreshScope();
     await flush();
@@ -240,14 +246,14 @@ describe("组卷统计、步骤和自动组卷", () => {
     expect(flow.scoreEach.value).toBe("3");
     expect(ctx.api.assemblyDraw.mock.calls.length).toBe(draws);
     flow.backToSettings();
-    flow.setLessonCount(lesson1.id, 1);
+    flow.setPointCount(point1.id, 1);
     expect(flow.canReturnToPreview.value).toBe(false);
     flow.showPreview();
     expect(flow.step.value).toBe("settings");
-    flow.setLessonCount(lesson1.id, 2);
+    flow.setPointCount(point1.id, 2);
     await flow.refreshScope(true);
-    expect(flow.lessonCounts.value[lesson1.id]).toBe(2);
-    expect(flow.lessonCounts.value[lesson2.id]).toBe(0);
+    expect(flow.pointCounts.value[point1.id]).toBe(2);
+    expect(flow.pointCounts.value[point2.id]).toBe(0);
     expect(flow.canReturnToPreview.value).toBe(true);
     flow.showPreview();
     expect(flow.drawn.value.map((item) => item.questionId)).toEqual(order);
@@ -260,28 +266,31 @@ describe("组卷统计、步骤和自动组卷", () => {
     const lesson2 = node({ id: uuid(32), nodeType: "lesson", name: "第2课", parentId: unit1.id, sortOrder: 1 });
     const lesson10 = node({ id: uuid(33), nodeType: "lesson", name: "第10课", parentId: unit1.id, sortOrder: 2 });
     const lessonEarth = node({ id: uuid(34), nodeType: "lesson", name: "第4课", parentId: unit3.id, sortOrder: 1 });
+    const pointOrder2 = node({ id: uuid(35), nodeType: "point", name: "第2课点", parentId: lesson2.id, sortOrder: 1 });
+    const point10 = node({ id: uuid(36), nodeType: "point", name: "第10课点", parentId: lesson10.id, sortOrder: 1 });
+    const pointEarth = node({ id: uuid(37), nodeType: "point", name: "地表点", parentId: lessonEarth.id, sortOrder: 1 });
     const lessons = [
-      { lessonId: lesson2.id, lessonName: lesson2.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 3 },
-      { lessonId: lesson10.id, lessonName: lesson10.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 3 },
-      { lessonId: lesson3.id, lessonName: lesson3.name, unitId: unit2.id, unitName: unit2.name, bookId: book.id, bookName: book.name, usableCount: 3 },
-      { lessonId: lessonEarth.id, lessonName: lessonEarth.name, unitId: unit3.id, unitName: unit3.name, bookId: book2.id, bookName: book2.name, usableCount: 3 },
+      { pointId: pointOrder2.id, pointName: pointOrder2.name, lessonId: lesson2.id, lessonName: lesson2.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 3 },
+      { pointId: point10.id, pointName: point10.name, lessonId: lesson10.id, lessonName: lesson10.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 3 },
+      { pointId: point3.id, pointName: point3.name, lessonId: lesson3.id, lessonName: lesson3.name, unitId: unit2.id, unitName: unit2.name, bookId: book.id, bookName: book.name, usableCount: 3 },
+      { pointId: pointEarth.id, pointName: pointEarth.name, lessonId: lessonEarth.id, lessonName: lessonEarth.name, unitId: unit3.id, unitName: unit3.name, bookId: book2.id, bookName: book2.name, usableCount: 3 },
     ];
-    ctx.knowledge.list.mockResolvedValue({ items: [...catalog, book2, unit3, lesson2, lesson10, lessonEarth], permissions: { canManage: false } });
-    ctx.api.assemblyScope.mockImplementation(async (body: { lessonIds: string[]; totalCount?: number | null }) => ({
+    ctx.knowledge.list.mockResolvedValue({ items: [...catalog, book2, unit3, lesson2, lesson10, lessonEarth, pointOrder2, point10, pointEarth], permissions: { canManage: false } });
+    ctx.api.assemblyScope.mockImplementation(async (body: { pointIds: string[]; totalCount?: number | null }) => ({
       usableCount: 12, maxCount: 12,
-      lessons: lessons.filter((lesson) => body.lessonIds.includes(lesson.lessonId)),
-      allocation: body.totalCount ? body.lessonIds.map((lessonId) => ({ lessonId, count: 1 })) : null,
+      points: lessons.filter((lesson) => body.pointIds.includes(lesson.pointId)),
+      allocation: body.totalCount ? body.pointIds.map((lessonId) => ({ pointId: lessonId, count: 1 })) : null,
     }));
-    const q2 = drawnItem(2, lesson2, unit1, "第二课题");
-    const q10 = drawnItem(10, lesson10, unit1, "第十课题");
-    const q3 = drawnItem(3, lesson3, unit2, "第三课题");
-    const qEarth = drawnItem(4, lessonEarth, unit3, "地表题");
-    const q2b = drawnItem(12, lesson2, unit1, "第二课新题");
-    const q10b = drawnItem(11, lesson10, unit1, "第十课新题");
+    const q2 = drawnItem(2, pointOrder2, lesson2, unit1, "第二课题");
+    const q10 = drawnItem(10, point10, lesson10, unit1, "第十课题");
+    const q3 = drawnItem(3, point3, lesson3, unit2, "第三课题");
+    const qEarth = drawnItem(4, pointEarth, lessonEarth, unit3, "地表题");
+    const q2b = drawnItem(12, pointOrder2, lesson2, unit1, "第二课新题");
+    const q10b = drawnItem(11, point10, lesson10, unit1, "第十课新题");
     ctx.api.assemblyDraw.mockResolvedValueOnce({ items: [qEarth, q3, q10, q2], total: 4 });
     const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => 5, paperId: () => "", excludeIds: () => [] }))!;
     await flow.openDrawer();
-    flow.setLessonIds(lessons.map((lesson) => lesson.lessonId));
+    flow.setPointIds(lessons.map((lesson) => lesson.pointId));
     flow.setTotalCount(4);
     await flow.refreshScope();
     await flow.startDraw();
@@ -294,11 +303,11 @@ describe("组卷统计、步骤和自动组卷", () => {
     expect(flow.drawn.value.map((item) => item.lessonName)).toEqual(["第2课", "第2课", "第10课", "第4课"]);
     expect(flow.drawn.value[0]?.questionId).toBe(q2.questionId);
     expect(flow.locked.value.has(q2.questionId)).toBe(true);
-    expect(flow.drawn.value.filter((item) => item.lessonId === lesson2.id).map((item) => item.questionId)).toEqual([q2.questionId, q2b.questionId]);
+    expect(flow.drawn.value.filter((item) => item.pointId === pointOrder2.id).map((item) => item.questionId)).toEqual([q2.questionId, q2b.questionId]);
 
     const beforeSwap = flow.drawn.value.map((item) => item.questionId);
     const swapIndex = beforeSwap.indexOf(q10b.questionId);
-    ctx.api.assemblyDraw.mockResolvedValueOnce({ items: [qEarth, drawnItem(13, lesson10, unit1, "第十课替换"), q2, q2b], total: 4 });
+    ctx.api.assemblyDraw.mockResolvedValueOnce({ items: [qEarth, drawnItem(13, point10, lesson10, unit1, "第十课替换"), q2, q2b], total: 4 });
     await flow.swap(q10b);
     expect(flow.drawn.value.map((item) => item.questionId)[swapIndex]).toBe(uuid(13));
     expect(flow.drawn.value.map((item) => item.questionId).filter((id) => id !== uuid(13))).toEqual(beforeSwap.filter((id) => id !== q10b.questionId));
@@ -307,7 +316,7 @@ describe("组卷统计、步骤和自动组卷", () => {
     ctx.historyState.qingjuanNewPaperOwner = ctx.session.principalKey;
     const editor = scope.run(usePaperEditor)!;
     ctx.questions.get.mockImplementation((id: string) => Promise.resolve(question(Number(id.slice(-12)))));
-    await editor.addAssembled([drawnItem(1, lesson1, unit1, "原有题")], "2");
+    await editor.addAssembled([drawnItem(1, point1, lesson1, unit1, "原有题")], "2");
     await editor.addAssembled(flow.drawn.value, "2");
     expect(editor.draft.items.map((item) => item.sourceQuestionId)).toEqual([uuid(1), ...flow.drawn.value.map((item) => item.questionId)]);
   });
@@ -316,35 +325,35 @@ describe("组卷统计、步骤和自动组卷", () => {
     ctx.knowledge.list.mockResolvedValue({ items: catalog, permissions: { canManage: false } });
     const first = deferred<any>();
     ctx.api.assemblyScope.mockImplementationOnce(() => first.promise);
-    ctx.api.assemblyScope.mockImplementation(async (body: { lessonIds: string[]; totalCount?: number | null }) => ({
-      usableCount: body.lessonIds.length, maxCount: body.lessonIds.length,
-      lessons: body.lessonIds.map((lessonId) => ({ lessonId, lessonName: lessonId, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 2 })),
-      allocation: body.totalCount ? body.lessonIds.map((lessonId) => ({ lessonId, count: 1 })) : null,
+    ctx.api.assemblyScope.mockImplementation(async (body: { pointIds: string[]; totalCount?: number | null }) => ({
+      usableCount: body.pointIds.length, maxCount: body.pointIds.length,
+      points: body.pointIds.map((lessonId) => ({ pointId: lessonId, pointName: lessonId, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 2 })),
+      allocation: body.totalCount ? body.pointIds.map((lessonId) => ({ pointId: lessonId, count: 1 })) : null,
     }));
     const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => 5, paperId: () => "", excludeIds: () => [] }))!;
     await flow.openDrawer();
-    flow.setLessonIds([lesson1.id]);
+    flow.setPointIds([point1.id]);
     await flush();
-    flow.setLessonIds([lesson1.id, lesson2.id]);
+    flow.setPointIds([point1.id, point2.id]);
     await flush();
     first.resolve({
       usableCount: 9, maxCount: 9,
-      lessons: [{ lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 9 }],
+      points: [{ pointId: point1.id, pointName: point1.name, lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 9 }],
       allocation: null,
     });
     await flush();
     await flow.refreshScope();
-    expect(flow.scopeLessons.value.map((item) => item.lessonId).sort()).toEqual([lesson1.id, lesson2.id].sort());
+    expect(flow.scopePoints.value.map((item) => item.pointId).sort()).toEqual([point1.id, point2.id].sort());
     expect(flow.usableCount.value).toBe(2);
     vi.useFakeTimers();
-    flow.scopeLessons.value = [
-      { lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 5 },
-      { lessonId: lesson2.id, lessonName: lesson2.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 5 },
+    flow.scopePoints.value = [
+      { pointId: point1.id, pointName: point1.name, lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 5 },
+      { pointId: point2.id, pointName: point2.name, lessonId: lesson2.id, lessonName: lesson2.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 5 },
     ];
-    flow.lessonCounts.value = { [lesson1.id]: 1, [lesson2.id]: 1 };
-    flow.setLessonCount(lesson1.id, 3);
+    flow.pointCounts.value = { [point1.id]: 1, [point2.id]: 1 };
+    flow.setPointCount(point1.id, 3);
     expect(flow.totalCount.value).toBe(4);
-    expect(flow.lessonCounts.value[lesson1.id]).toBe(3);
+    expect(flow.pointCounts.value[point1.id]).toBe(3);
     vi.runAllTimers();
     await flush();
     expect(flow.loading.value).toBe(false);
@@ -354,21 +363,21 @@ describe("组卷统计、步骤和自动组卷", () => {
     ctx.knowledge.list.mockResolvedValue({ items: catalog, permissions: { canManage: false } });
     ctx.api.assemblyScope.mockImplementation(async (body: { totalCount?: number | null }) => ({
       usableCount: 1, maxCount: 1,
-      lessons: [{ lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 }],
-      allocation: body.totalCount ? [{ lessonId: lesson1.id, count: 1 }] : null,
+      points: [{ pointId: point1.id, pointName: point1.name, lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 }],
+      allocation: body.totalCount ? [{ pointId: point1.id, count: 1 }] : null,
     }));
     const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => 5, paperId: () => "", excludeIds: () => [] }))!;
     await flow.openDrawer();
-    flow.setLessonIds([lesson1.id]);
+    flow.setPointIds([point1.id]);
     flow.setTotalCount(4);
     await flow.refreshScope();
     expect(flow.loading.value).toBe(false);
     expect(flow.wantedTotal.value).toBe(4);
     expect(flow.totalCount.value).toBe(1);
     expect(flow.clampHint.value).toContain("题目数量已调整为1");
-    expect(flow.lessonCounts.value[lesson1.id]).toBe(1);
+    expect(flow.pointCounts.value[point1.id]).toBe(1);
     expect(flow.countSum.value).toBe(flow.totalCount.value);
-    ctx.api.assemblyDraw.mockRejectedValue(new LiveApiError(422, "VALIDATION_ERROR", "invalid", undefined, [{ field: "lessonCounts", code: "too_few", message: "所选范围目前最多可抽取1道题。" }]));
+    ctx.api.assemblyDraw.mockRejectedValue(new LiveApiError(422, "VALIDATION_ERROR", "invalid", undefined, [{ field: "pointCounts", code: "too_few", message: "所选范围目前最多可抽取1道题。" }]));
     await flow.startDraw();
     expect(flow.error.value).toContain("最多可抽取1道题");
     expect(flow.step.value).toBe("settings");
@@ -378,7 +387,7 @@ describe("组卷统计、步骤和自动组卷", () => {
     await flush();
     expect(flow.loading.value).toBe(true);
     expect(flow.hasDisplayedScope.value).toBe(true);
-    expect(flow.scopeLessons.value).toHaveLength(1);
+    expect(flow.scopePoints.value).toHaveLength(1);
     expect(flow.summaryLine.value).toContain("可用 1 道题");
     expect(flow.clampHint.value).toContain("题目数量已调整为1");
     expect(flow.drawBlockReason.value).toBe("");
@@ -386,11 +395,11 @@ describe("组卷统计、步骤和自动组卷", () => {
     expect(ctx.api.assemblyDraw).toHaveBeenCalledTimes(1);
     pending.resolve({
       usableCount: 1, maxCount: 1,
-      lessons: [{ lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 }],
-      allocation: [{ lessonId: lesson1.id, count: 1 }],
+      points: [{ pointId: point1.id, pointName: point1.name, lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 }],
+      allocation: [{ pointId: point1.id, count: 1 }],
     });
     await refreshing;
-    ctx.api.assemblyDraw.mockResolvedValueOnce({ items: [drawnItem(1, lesson1, unit1, "来源题1")], total: 1 });
+    ctx.api.assemblyDraw.mockResolvedValueOnce({ items: [drawnItem(1, point1, lesson1, unit1, "来源题1")], total: 1 });
     await drawing;
     expect(flow.loading.value).toBe(false);
     expect(ctx.api.assemblyDraw).toHaveBeenCalledTimes(2);
@@ -398,110 +407,110 @@ describe("组卷统计、步骤和自动组卷", () => {
 
   it("重新统计期间保留已有课时和提示，取消勾选立即去掉该行", async () => {
     ctx.knowledge.list.mockResolvedValue({ items: catalog, permissions: { canManage: false } });
-    ctx.api.assemblyScope.mockImplementation(async (body: { lessonIds: string[]; totalCount?: number | null }) => ({
-      usableCount: body.lessonIds.length, maxCount: body.lessonIds.length,
-      lessons: body.lessonIds.map((lessonId) => ({ lessonId, lessonName: lessonId === lesson1.id ? lesson1.name : lesson2.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 })),
-      allocation: body.totalCount ? body.lessonIds.map((lessonId, index) => ({ lessonId, count: index === 0 ? Math.min(body.totalCount ?? 0, 1) : 0 })) : null,
+    ctx.api.assemblyScope.mockImplementation(async (body: { pointIds: string[]; totalCount?: number | null }) => ({
+      usableCount: body.pointIds.length, maxCount: body.pointIds.length,
+      points: body.pointIds.map((lessonId) => ({ pointId: lessonId, pointName: lessonId === point1.id ? lesson1.name : lesson2.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 })),
+      allocation: body.totalCount ? body.pointIds.map((lessonId, index) => ({ pointId: lessonId, count: index === 0 ? Math.min(body.totalCount ?? 0, 1) : 0 })) : null,
     }));
     const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => 5, paperId: () => "", excludeIds: () => [] }))!;
     await flow.openDrawer();
-    flow.setLessonIds([lesson1.id, lesson2.id]);
+    flow.setPointIds([point1.id, point2.id]);
     flow.setTotalCount(1);
     await flow.refreshScope();
-    expect(flow.scopeLessons.value.map((item) => item.lessonId)).toEqual([lesson1.id, lesson2.id]);
+    expect(flow.scopePoints.value.map((item) => item.pointId)).toEqual([point1.id, point2.id]);
     expect(flow.allocationHint.value).toContain("至少需要2道");
-    const kept = flow.scopeLessons.value[0];
+    const kept = flow.scopePoints.value[0];
     const pending = deferred<any>();
     ctx.api.assemblyScope.mockImplementationOnce(() => pending.promise);
     vi.useFakeTimers();
     flow.setTotalCount(1);
     expect(flow.loading.value).toBe(true);
     expect(flow.hasDisplayedScope.value).toBe(true);
-    expect(flow.scopeLessons.value[0]).toBe(kept);
-    expect(flow.summaryLine.value).toContain("2 个课时");
+    expect(flow.scopePoints.value[0]).toBe(kept);
+    expect(flow.summaryLine.value).toContain("2 个知识点");
     expect(flow.allocationHint.value).toContain("至少需要2道");
     expect(flow.drawBlockReason.value).toBe("");
     vi.runAllTimers();
     await flush();
     pending.resolve({
       usableCount: 2, maxCount: 2,
-      lessons: [
-        { lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 },
-        { lessonId: lesson2.id, lessonName: lesson2.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 },
+      points: [
+        { pointId: point1.id, pointName: point1.name, lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 },
+        { pointId: point2.id, pointName: lesson2.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 },
       ],
       allocation: null,
     });
     await flush();
     await flow.refreshScope();
-    expect(flow.scopeLessons.value).toHaveLength(2);
-    const keptAfter = flow.scopeLessons.value.find((item) => item.lessonId === lesson1.id);
+    expect(flow.scopePoints.value).toHaveLength(2);
+    const keptAfter = flow.scopePoints.value.find((item) => item.pointId === point1.id);
     const later = deferred<any>();
     ctx.api.assemblyScope.mockImplementation(() => later.promise);
-    flow.setLessonIds([lesson1.id]);
-    expect(flow.scopeLessons.value.map((item) => item.lessonId)).toEqual([lesson1.id]);
-    expect(flow.scopeLessons.value[0]).toBe(keptAfter);
+    flow.setPointIds([point1.id]);
+    expect(flow.scopePoints.value.map((item) => item.pointId)).toEqual([point1.id]);
+    expect(flow.scopePoints.value[0]).toBe(keptAfter);
     expect(flow.hasDisplayedScope.value).toBe(true);
     later.resolve({
       usableCount: 1, maxCount: 1,
-      lessons: [{ lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 }],
-      allocation: [{ lessonId: lesson1.id, count: 1 }],
+      points: [{ pointId: point1.id, pointName: point1.name, lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 }],
+      allocation: [{ pointId: point1.id, count: 1 }],
     });
     await flush();
     await flow.refreshScope();
     expect(flow.scopeReady.value).toBe(true);
-    expect(flow.scopeLessons.value.map((item) => item.lessonId)).toEqual([lesson1.id]);
+    expect(flow.scopePoints.value.map((item) => item.pointId)).toEqual([point1.id]);
   });
 
   it("范围统计失败后不能沿用旧结果，重试成功后恢复", async () => {
     ctx.knowledge.list.mockResolvedValue({ items: catalog, permissions: { canManage: false } });
-    ctx.api.assemblyScope.mockImplementation(async (body: { lessonIds: string[]; totalCount?: number | null }) => ({
-      usableCount: body.lessonIds.length, maxCount: body.lessonIds.length,
-      lessons: body.lessonIds.map((lessonId) => ({ lessonId, lessonName: lessonId, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 2 })),
-      allocation: body.totalCount ? body.lessonIds.map((lessonId) => ({ lessonId, count: 1 })) : null,
+    ctx.api.assemblyScope.mockImplementation(async (body: { pointIds: string[]; totalCount?: number | null }) => ({
+      usableCount: body.pointIds.length, maxCount: body.pointIds.length,
+      points: body.pointIds.map((lessonId) => ({ pointId: lessonId, pointName: lessonId, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 2 })),
+      allocation: body.totalCount ? body.pointIds.map((lessonId) => ({ pointId: lessonId, count: 1 })) : null,
     }));
     const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => 5, paperId: () => "", excludeIds: () => [] }))!;
     await flow.openDrawer();
-    flow.setLessonIds([lesson1.id]);
+    flow.setPointIds([point1.id]);
     await flow.refreshScope();
     expect(flow.scopeReady.value).toBe(true);
     expect(flow.usableCount.value).toBe(1);
     ctx.api.assemblyScope.mockRejectedValue(new LiveApiError(500, "INTERNAL_ERROR", "boom"));
-    flow.setLessonIds([lesson1.id, lesson2.id]);
+    flow.setPointIds([point1.id, point2.id]);
     await flow.refreshScope();
     expect(flow.scopeFailed.value).toBe(true);
     expect(flow.scopeReady.value).toBe(false);
     expect(flow.error.value).toBe("可用题数没有统计成功，请重试。");
-    expect(flow.scopeLessons.value).toEqual([]);
+    expect(flow.scopePoints.value).toEqual([]);
     expect(flow.summaryLine.value).toBe("");
-    expect(flow.lessonIds.value).toEqual([lesson1.id, lesson2.id]);
+    expect(flow.pointIds.value).toEqual([point1.id, point2.id]);
     await flow.startDraw();
     expect(ctx.api.assemblyDraw).not.toHaveBeenCalled();
-    ctx.api.assemblyScope.mockImplementation(async (body: { lessonIds: string[]; totalCount?: number | null }) => ({
+    ctx.api.assemblyScope.mockImplementation(async (body: { pointIds: string[]; totalCount?: number | null }) => ({
       usableCount: 4, maxCount: 4,
-      lessons: body.lessonIds.map((lessonId) => ({ lessonId, lessonName: lessonId, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 2 })),
-      allocation: body.totalCount ? body.lessonIds.map((lessonId) => ({ lessonId, count: 1 })) : null,
+      points: body.pointIds.map((lessonId) => ({ pointId: lessonId, pointName: lessonId, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 2 })),
+      allocation: body.totalCount ? body.pointIds.map((lessonId) => ({ pointId: lessonId, count: 1 })) : null,
     }));
     await flow.retryScope();
     expect(flow.scopeFailed.value).toBe(false);
     expect(flow.scopeReady.value).toBe(true);
     expect(flow.usableCount.value).toBe(4);
-    expect(flow.scopeLessons.value).toHaveLength(2);
+    expect(flow.scopePoints.value).toHaveLength(2);
   });
 
   it("修改题数后的统计失败同样不能抽题，清空总数不会改成1", async () => {
     ctx.knowledge.list.mockResolvedValue({ items: catalog, permissions: { canManage: false } });
     ctx.api.assemblyScope.mockImplementation(async (body: { totalCount?: number | null }) => ({
       usableCount: 3, maxCount: 3,
-      lessons: [{ lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 3 }],
-      allocation: body.totalCount ? [{ lessonId: lesson1.id, count: Math.min(body.totalCount, 3) }] : null,
+      points: [{ pointId: point1.id, pointName: point1.name, lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 3 }],
+      allocation: body.totalCount ? [{ pointId: point1.id, count: Math.min(body.totalCount, 3) }] : null,
     }));
     const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => 5, paperId: () => "", excludeIds: () => [] }))!;
     await flow.openDrawer();
-    flow.setLessonIds([lesson1.id]);
+    flow.setPointIds([point1.id]);
     await flow.refreshScope();
     vi.useFakeTimers();
     ctx.api.assemblyScope.mockRejectedValue(new LiveApiError(0, "NETWORK_ERROR", "无法连接服务。"));
-    flow.setLessonCount(lesson1.id, 2);
+    flow.setPointCount(point1.id, 2);
     expect(flow.totalCount.value).toBe(2);
     vi.runAllTimers();
     await flush();
@@ -512,13 +521,13 @@ describe("组卷统计、步骤和自动组卷", () => {
     expect(ctx.api.assemblyDraw).not.toHaveBeenCalled();
     ctx.api.assemblyScope.mockImplementation(async (body: { totalCount?: number | null }) => ({
       usableCount: 3, maxCount: 3,
-      lessons: [{ lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 3 }],
-      allocation: body.totalCount ? [{ lessonId: lesson1.id, count: body.totalCount }] : null,
+      points: [{ pointId: point1.id, pointName: point1.name, lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 3 }],
+      allocation: body.totalCount ? [{ pointId: point1.id, count: body.totalCount }] : null,
     }));
     await flow.retryScope();
     flow.setTotalCount(null);
     expect(flow.totalCount.value).toBeNull();
-    expect(flow.lessonCounts.value[lesson1.id]).toBe(0);
+    expect(flow.pointCounts.value[point1.id]).toBe(0);
     expect(flow.countSum.value).toBe(0);
     vi.runAllTimers();
     await flush();
@@ -526,21 +535,21 @@ describe("组卷统计、步骤和自动组卷", () => {
     expect(flow.drawBlockReason.value).toBe("请填写题目数量");
     await flow.startDraw();
     expect(flow.error.value).toBe("请填写题目数量");
-    flow.setLessonCount(lesson1.id, 0);
+    flow.setPointCount(point1.id, 0);
     expect(flow.totalCount.value).toBeNull();
     expect(flow.countSum.value).toBe(0);
   });
 
   it("可用题少于题目数量时下调总数，零可用题时说明原因", async () => {
     ctx.knowledge.list.mockResolvedValue({ items: catalog, permissions: { canManage: false } });
-    ctx.api.assemblyScope.mockImplementation(async (body: { lessonIds: string[]; totalCount?: number | null }) => ({
+    ctx.api.assemblyScope.mockImplementation(async (body: { pointIds: string[]; totalCount?: number | null }) => ({
       usableCount: 3, maxCount: 3,
-      lessons: body.lessonIds.map((lessonId) => ({ lessonId, lessonName: lessonId, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 })),
-      allocation: body.totalCount ? body.lessonIds.map((lessonId) => ({ lessonId, count: 1 })) : null,
+      points: body.pointIds.map((lessonId) => ({ pointId: lessonId, pointName: lessonId, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 })),
+      allocation: body.totalCount ? body.pointIds.map((lessonId) => ({ pointId: lessonId, count: 1 })) : null,
     }));
     const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => 5, paperId: () => "", excludeIds: () => [] }))!;
     await flow.openDrawer();
-    flow.setLessonIds([lesson1.id, lesson2.id, lesson3.id]);
+    flow.setPointIds([point1.id, point2.id, point3.id]);
     await flow.refreshScope();
     expect(flow.wantedTotal.value).toBe(10);
     expect(flow.totalCount.value).toBe(3);
@@ -549,12 +558,12 @@ describe("组卷统计、步骤和自动组卷", () => {
     flow.setTotalCount(9);
     expect(flow.wantedTotal.value).toBe(9);
     expect(flow.totalCount.value).toBe(3);
-    ctx.api.assemblyScope.mockImplementation(async (body: { lessonIds: string[] }) => ({
+    ctx.api.assemblyScope.mockImplementation(async (body: { pointIds: string[] }) => ({
       usableCount: 0, maxCount: 0,
-      lessons: body.lessonIds.map((lessonId) => ({ lessonId, lessonName: lessonId, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 0 })),
+      points: body.pointIds.map((lessonId) => ({ pointId: lessonId, pointName: lessonId, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 0 })),
       allocation: null,
     }));
-    flow.setLessonIds([lesson1.id]);
+    flow.setPointIds([point1.id]);
     await flow.refreshScope();
     expect(flow.drawBlockReason.value).toBe("所选范围暂无可用题。");
     await flow.startDraw();
@@ -564,37 +573,37 @@ describe("组卷统计、步骤和自动组卷", () => {
   it("范围变大后按教师原来的题目数量恢复，提示只在仍被上限限制时显示", async () => {
     ctx.knowledge.list.mockResolvedValue({ items: catalog, permissions: { canManage: false } });
     const extra = [uuid(31), uuid(32), uuid(33), uuid(34), uuid(35), uuid(36), uuid(37), uuid(38), uuid(39)];
-    ctx.api.assemblyScope.mockImplementation(async (body: { lessonIds: string[]; totalCount?: number | null }) => {
-      const max = body.lessonIds.length;
+    ctx.api.assemblyScope.mockImplementation(async (body: { pointIds: string[]; totalCount?: number | null }) => {
+      const max = body.pointIds.length;
       const requested = body.totalCount ?? 0;
-      const counts = body.lessonIds.map(() => 0);
+      const counts = body.pointIds.map(() => 0);
       for (let index = 0; index < Math.min(requested, max); index++) counts[index % Math.max(counts.length, 1)] += 1;
       return {
         usableCount: max, maxCount: max,
-        lessons: body.lessonIds.map((lessonId) => ({ lessonId, lessonName: lessonId, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 })),
-        allocation: body.totalCount ? body.lessonIds.map((lessonId, index) => ({ lessonId, count: counts[index] ?? 0 })) : null,
+        points: body.pointIds.map((lessonId) => ({ pointId: lessonId, pointName: lessonId, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 })),
+        allocation: body.totalCount ? body.pointIds.map((lessonId, index) => ({ pointId: lessonId, count: counts[index] ?? 0 })) : null,
       };
     });
     const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => 5, paperId: () => "", excludeIds: () => [] }))!;
     await flow.openDrawer();
-    flow.setLessonIds([lesson1.id]);
+    flow.setPointIds([point1.id]);
     await flow.refreshScope();
     expect(flow.wantedTotal.value).toBe(10);
     expect(flow.totalCount.value).toBe(1);
     expect(flow.clampHint.value).toBe("所选范围只有1道可用题，题目数量已调整为1。");
-    flow.setLessonIds([lesson1.id, lesson2.id]);
+    flow.setPointIds([point1.id, point2.id]);
     await flow.refreshScope();
     expect(flow.totalCount.value).toBe(2);
-    flow.setLessonIds([lesson1.id, lesson2.id, lesson3.id]);
+    flow.setPointIds([point1.id, point2.id, point3.id]);
     await flow.refreshScope();
     expect(flow.totalCount.value).toBe(3);
     expect(flow.countSum.value).toBe(3);
-    flow.setLessonIds([lesson1.id, lesson2.id, lesson3.id, ...extra]);
+    flow.setPointIds([point1.id, point2.id, point3.id, ...extra]);
     await flow.refreshScope();
     expect(flow.wantedTotal.value).toBe(10);
     expect(flow.totalCount.value).toBe(10);
     expect(flow.clampHint.value).toBe("");
-    flow.setLessonIds([lesson1.id, lesson2.id, lesson3.id]);
+    flow.setPointIds([point1.id, point2.id, point3.id]);
     await flow.refreshScope();
     flow.setTotalCount(50);
     expect(flow.wantedTotal.value).toBe(50);
@@ -609,7 +618,7 @@ describe("组卷统计、步骤和自动组卷", () => {
     flow.setTotalCount(null);
     expect(flow.wantedTotal.value).toBeNull();
     expect(flow.totalCount.value).toBeNull();
-    flow.setLessonIds([lesson1.id, lesson2.id]);
+    flow.setPointIds([point1.id, point2.id]);
     await flow.refreshScope();
     expect(flow.wantedTotal.value).toBeNull();
     expect(flow.totalCount.value).toBeNull();
@@ -617,7 +626,7 @@ describe("组卷统计、步骤和自动组卷", () => {
     expect(flow.wantedTotal.value).toBeNull();
     await flow.openDrawer();
     flow.setTotalCount(10);
-    flow.setLessonIds([lesson1.id]);
+    flow.setPointIds([point1.id]);
     await flow.refreshScope();
     expect(flow.totalCount.value).toBe(1);
     flow.close();
@@ -626,21 +635,21 @@ describe("组卷统计、步骤和自动组卷", () => {
     await flow.openDrawer();
     expect(flow.wantedTotal.value).toBe(10);
     expect(flow.totalCount.value).toBe(1);
-    expect(flow.scopeLessons.value).toHaveLength(1);
+    expect(flow.scopePoints.value).toHaveLength(1);
   });
 
   it("有锁定题时清空或低于锁定数量会说明原因，失败重试仍保留教师题数", async () => {
     ctx.knowledge.list.mockResolvedValue({ items: catalog, permissions: { canManage: false } });
-    ctx.api.assemblyScope.mockImplementation(async (body: { totalCount?: number | null; lessonCounts?: { lessonId: string; count: number }[] }) => ({
+    ctx.api.assemblyScope.mockImplementation(async (body: { totalCount?: number | null; pointCounts?: { pointId: string; count: number }[] }) => ({
       usableCount: 5, maxCount: 5,
-      lessons: [{ lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 5 }],
-      allocation: body.lessonCounts ?? (body.totalCount ? [{ lessonId: lesson1.id, count: Math.min(body.totalCount, 5) }] : null),
+      points: [{ pointId: point1.id, pointName: point1.name, lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 5 }],
+      allocation: body.pointCounts ?? (body.totalCount ? [{ pointId: point1.id, count: Math.min(body.totalCount, 5) }] : null),
     }));
-    const drawn = [drawnItem(1, lesson1, unit1, "来源题1"), drawnItem(2, lesson1, unit1, "来源题2"), drawnItem(3, lesson1, unit1, "来源题3")];
+    const drawn = [drawnItem(1, point1, lesson1, unit1, "来源题1"), drawnItem(2, point1, lesson1, unit1, "来源题2"), drawnItem(3, point1, lesson1, unit1, "来源题3")];
     ctx.api.assemblyDraw.mockResolvedValue({ items: drawn, total: 3 });
     const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => 5, paperId: () => "", excludeIds: () => [] }))!;
     await flow.openDrawer();
-    flow.setLessonIds([lesson1.id]);
+    flow.setPointIds([point1.id]);
     flow.setTotalCount(3);
     await flow.refreshScope();
     await flow.startDraw();
@@ -660,20 +669,20 @@ describe("组卷统计、步骤和自动组卷", () => {
     expect(flow.notice.value).toBe("");
     await flow.refreshScope();
     vi.useFakeTimers();
-    flow.setLessonCount(lesson1.id, 3);
+    flow.setPointCount(point1.id, 3);
     expect(flow.wantedTotal.value).toBe(3);
     ctx.api.assemblyScope.mockRejectedValue(new LiveApiError(500, "INTERNAL_ERROR", "boom"));
     vi.runAllTimers();
     await flush();
     await flow.refreshScope(true);
     expect(flow.scopeFailed.value).toBe(true);
-    ctx.api.assemblyScope.mockImplementation(async (body: { totalCount?: number | null; lessonCounts?: { lessonId: string; count: number }[] }) => ({
+    ctx.api.assemblyScope.mockImplementation(async (body: { totalCount?: number | null; pointCounts?: { pointId: string; count: number }[] }) => ({
       usableCount: 5, maxCount: 5,
-      lessons: [{ lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 5 }],
-      allocation: body.lessonCounts ?? (body.totalCount ? [{ lessonId: lesson1.id, count: body.totalCount }] : null),
+      points: [{ pointId: point1.id, pointName: point1.name, lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 5 }],
+      allocation: body.pointCounts ?? (body.totalCount ? [{ pointId: point1.id, count: body.totalCount }] : null),
     }));
     await flow.retryScope();
-    expect(flow.lessonCounts.value[lesson1.id]).toBe(3);
+    expect(flow.pointCounts.value[point1.id]).toBe(3);
     expect(flow.totalCount.value).toBe(3);
     expect(flow.wantedTotal.value).toBe(3);
   });
@@ -682,14 +691,14 @@ describe("组卷统计、步骤和自动组卷", () => {
     ctx.knowledge.list.mockResolvedValue({ items: catalog, permissions: { canManage: false } });
     ctx.api.assemblyScope.mockImplementation(async (body: { totalCount?: number | null }) => ({
       usableCount: 1, maxCount: 1,
-      lessons: [{ lessonId: lesson2.id, lessonName: "第6课制作“月球小车”", unitId: unit1.id, unitName: "运动和力", bookId: book.id, bookName: book.name, usableCount: 1 }],
-      allocation: body.totalCount ? [{ lessonId: lesson2.id, count: 1 }] : null,
+      points: [{ pointId: point2.id, pointName: "第6课制作“月球小车”", unitId: unit1.id, unitName: "运动和力", bookId: book.id, bookName: book.name, usableCount: 1 }],
+      allocation: body.totalCount ? [{ pointId: point2.id, count: 1 }] : null,
     }));
-    const only = { ...drawnItem(6, lesson2, unit1, "月球小车"), lessonName: "第6课制作“月球小车”" };
+    const only = { ...drawnItem(6, point2, lesson2, unit1, "月球小车"), pointName: "第6课制作“月球小车”" };
     ctx.api.assemblyDraw.mockResolvedValueOnce({ items: [only], total: 1 });
     const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => 5, paperId: () => "", excludeIds: () => [] }))!;
     await flow.openDrawer();
-    flow.setLessonIds([lesson2.id]);
+    flow.setPointIds([point2.id]);
     flow.setTotalCount(1);
     await flow.refreshScope();
     await flow.startDraw();
@@ -706,16 +715,16 @@ describe("组卷统计、步骤和自动组卷", () => {
 
   it("关闭再打开会重新统计并恢复课时行，未完成时关闭也不会卡住", async () => {
     ctx.knowledge.list.mockResolvedValue({ items: catalog, permissions: { canManage: false } });
-    ctx.api.assemblyScope.mockImplementation(async (body: { lessonIds: string[]; totalCount?: number | null }) => ({
-      usableCount: body.lessonIds.length, maxCount: body.lessonIds.length,
-      lessons: body.lessonIds.map((lessonId) => ({ lessonId, lessonName: lessonId, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 })),
-      allocation: body.totalCount ? body.lessonIds.map((lessonId) => ({ lessonId, count: 1 })) : null,
+    ctx.api.assemblyScope.mockImplementation(async (body: { pointIds: string[]; totalCount?: number | null }) => ({
+      usableCount: body.pointIds.length, maxCount: body.pointIds.length,
+      points: body.pointIds.map((lessonId) => ({ pointId: lessonId, pointName: lessonId, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 })),
+      allocation: body.totalCount ? body.pointIds.map((lessonId) => ({ pointId: lessonId, count: 1 })) : null,
     }));
     const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => 5, paperId: () => "", excludeIds: () => [] }))!;
     await flow.openDrawer();
-    flow.setLessonIds([lesson1.id]);
+    flow.setPointIds([point1.id]);
     await flow.refreshScope();
-    expect(flow.scopeLessons.value).toHaveLength(1);
+    expect(flow.scopePoints.value).toHaveLength(1);
     expect(flow.totalCount.value).toBe(1);
     const calls = ctx.api.assemblyScope.mock.calls.length;
     flow.close();
@@ -723,7 +732,7 @@ describe("组卷统计、步骤和自动组卷", () => {
     await flow.openDrawer();
     expect(ctx.api.assemblyScope.mock.calls.length).toBeGreaterThan(calls);
     expect(flow.scopeReady.value).toBe(true);
-    expect(flow.scopeLessons.value.map((item) => item.lessonId)).toEqual([lesson1.id]);
+    expect(flow.scopePoints.value.map((item) => item.pointId)).toEqual([point1.id]);
     expect(flow.wantedTotal.value).toBe(10);
     expect(flow.totalCount.value).toBe(1);
     expect(flow.loading.value).toBe(false);
@@ -737,35 +746,35 @@ describe("组卷统计、步骤和自动组卷", () => {
     flow.close();
     pending.resolve({
       usableCount: 9, maxCount: 9,
-      lessons: [{ lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 9 }],
+      points: [{ pointId: point1.id, pointName: point1.name, lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 9 }],
       allocation: null,
     });
     await reopening;
     await flush();
     expect(flow.open.value).toBe(false);
-    expect(flow.scopeLessons.value).toEqual([]);
-    ctx.api.assemblyScope.mockImplementation(async (body: { lessonIds: string[]; totalCount?: number | null }) => ({
+    expect(flow.scopePoints.value).toEqual([]);
+    ctx.api.assemblyScope.mockImplementation(async (body: { pointIds: string[]; totalCount?: number | null }) => ({
       usableCount: 2, maxCount: 2,
-      lessons: body.lessonIds.map((lessonId) => ({ lessonId, lessonName: lessonId, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 2 })),
-      allocation: body.totalCount ? body.lessonIds.map((lessonId) => ({ lessonId, count: 1 })) : null,
+      points: body.pointIds.map((lessonId) => ({ pointId: lessonId, pointName: lessonId, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 2 })),
+      allocation: body.totalCount ? body.pointIds.map((lessonId) => ({ pointId: lessonId, count: 1 })) : null,
     }));
     await flow.openDrawer();
     expect(flow.loading.value).toBe(false);
     expect(flow.scopeReady.value).toBe(true);
-    expect(flow.scopeLessons.value).toHaveLength(1);
+    expect(flow.scopePoints.value).toHaveLength(1);
     expect(flow.usableCount.value).toBe(2);
   });
 
   it("重新打开后统计失败可以重试，取消全部勾选后题数回到想要的数量", async () => {
     ctx.knowledge.list.mockResolvedValue({ items: catalog, permissions: { canManage: false } });
-    ctx.api.assemblyScope.mockImplementation(async (body: { lessonIds: string[]; totalCount?: number | null }) => ({
+    ctx.api.assemblyScope.mockImplementation(async (body: { pointIds: string[]; totalCount?: number | null }) => ({
       usableCount: 1, maxCount: 1,
-      lessons: body.lessonIds.map((lessonId) => ({ lessonId, lessonName: lessonId, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 })),
-      allocation: body.totalCount ? [{ lessonId: lesson1.id, count: 1 }] : null,
+      points: body.pointIds.map((lessonId) => ({ pointId: lessonId, pointName: lessonId, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 })),
+      allocation: body.totalCount ? [{ pointId: point1.id, count: 1 }] : null,
     }));
     const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => 5, paperId: () => "", excludeIds: () => [] }))!;
     await flow.openDrawer();
-    flow.setLessonIds([lesson1.id]);
+    flow.setPointIds([point1.id]);
     await flow.refreshScope();
     expect(flow.totalCount.value).toBe(1);
     flow.close();
@@ -773,19 +782,19 @@ describe("组卷统计、步骤和自动组卷", () => {
     await flow.openDrawer();
     expect(flow.scopeFailed.value).toBe(true);
     expect(flow.error.value).toBe("可用题数没有统计成功，请重试。");
-    expect(flow.lessonIds.value).toEqual([lesson1.id]);
+    expect(flow.pointIds.value).toEqual([point1.id]);
     expect(flow.loading.value).toBe(false);
-    ctx.api.assemblyScope.mockImplementation(async (body: { lessonIds: string[]; totalCount?: number | null }) => ({
+    ctx.api.assemblyScope.mockImplementation(async (body: { pointIds: string[]; totalCount?: number | null }) => ({
       usableCount: 1, maxCount: 1,
-      lessons: body.lessonIds.map((lessonId) => ({ lessonId, lessonName: lessonId, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 })),
-      allocation: body.totalCount ? [{ lessonId: lesson1.id, count: 1 }] : null,
+      points: body.pointIds.map((lessonId) => ({ pointId: lessonId, pointName: lessonId, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 })),
+      allocation: body.totalCount ? [{ pointId: point1.id, count: 1 }] : null,
     }));
     await flow.retryScope();
     expect(flow.scopeReady.value).toBe(true);
-    expect(flow.scopeLessons.value).toHaveLength(1);
-    flow.setLessonIds([]);
+    expect(flow.scopePoints.value).toHaveLength(1);
+    flow.setPointIds([]);
     await flush();
-    expect(flow.selectedLessonIds.value).toEqual([]);
+    expect(flow.selectedPointIds.value).toEqual([]);
     expect(flow.wantedTotal.value).toBe(10);
     expect(flow.totalCount.value).toBe(10);
     expect(flow.loading.value).toBe(false);
@@ -797,9 +806,9 @@ describe("组卷统计、步骤和自动组卷", () => {
     expect(flow.loading.value).toBe(false);
     expect(flow.totalCount.value).toBe(10);
     flow.setTotalCount(null);
-    flow.setLessonIds([lesson1.id]);
+    flow.setPointIds([point1.id]);
     await flow.refreshScope();
-    flow.setLessonIds([]);
+    flow.setPointIds([]);
     expect(flow.wantedTotal.value).toBeNull();
     expect(flow.totalCount.value).toBeNull();
   });
@@ -809,11 +818,10 @@ describe("组卷统计、步骤和自动组卷", () => {
     const book6 = node({ id: uuid(40), nodeType: "book", name: "六年级科学上册", subject: "科学", gradeLevel: 6, sortOrder: 2 });
     const unit6 = node({ id: uuid(41), nodeType: "unit", name: "六年级单元", parentId: book6.id, sortOrder: 1 });
     const lesson6 = node({ id: uuid(42), nodeType: "lesson", name: "六年级课", parentId: unit6.id, sortOrder: 1 });
-    const point5 = node({ id: uuid(15), nodeType: "point", name: "五年级点", parentId: lesson1.id, sortOrder: 1 });
     const point6 = node({ id: uuid(43), nodeType: "point", name: "六年级点", parentId: lesson6.id, sortOrder: 1 });
-    const items = [...catalog, point5, book6, unit6, lesson6, point6];
+    const items = [...catalog, book6, unit6, lesson6, point6];
     ctx.knowledge.list.mockResolvedValue({ items, permissions: { canManage: false } });
-    ctx.questions.catalog.mockResolvedValue({ pointIds: [point5.id, point6.id] });
+    ctx.questions.catalog.mockResolvedValue({ pointIds: [point1.id, point6.id] });
     ctx.questions.list.mockResolvedValue({ items: [], page: 1, pageSize: 20, total: 0 });
     const stored = new Map<string, string>([["qingjuan:question-bank:teacher:teacher", JSON.stringify({ bookId: book6.id, nodeId: book6.id, offset: 0 })]]);
     const storage = { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => { stored.set(key, value); } };
@@ -831,7 +839,7 @@ describe("组卷统计、步骤和自动组卷", () => {
     await browser.submit();
     await flush();
     expect(ctx.questions.list.mock.calls.at(-1)?.[0]).toEqual(expect.objectContaining({ gradeLevel: 5, keyword: "六年级" }));
-    expect(browser.questionPaths({ knowledgePointIds: [point5.id, point6.id] } as never).map((item) => item.bookId)).toEqual([book.id]);
+    expect(browser.questionPaths({ knowledgePointIds: [point1.id, point6.id] } as never).map((item) => item.bookId)).toEqual([book.id]);
     browser.openResult(book6.id, point6.id, uuid(9));
     expect(browser.position.value?.bookId).toBe(book.id);
 
@@ -859,18 +867,19 @@ describe("组卷统计、步骤和自动组卷", () => {
     const book6 = node({ id: uuid(40), nodeType: "book", name: "六年级科学上册", subject: "科学", gradeLevel: 6, sortOrder: 2 });
     const unit6 = node({ id: uuid(41), nodeType: "unit", name: "六年级单元", parentId: book6.id, sortOrder: 1 });
     const lesson6 = node({ id: uuid(42), nodeType: "lesson", name: "六年级课", parentId: unit6.id, sortOrder: 1 });
-    ctx.knowledge.list.mockResolvedValue({ items: [...catalog, book6, unit6, lesson6], permissions: { canManage: false } });
-    ctx.api.assemblyScope.mockImplementation(async (body: { lessonIds: string[]; totalCount?: number | null }) => ({
-      usableCount: body.lessonIds.length, maxCount: body.lessonIds.length,
-      lessons: body.lessonIds.map((lessonId) => ({ lessonId, lessonName: lessonId, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 })),
-      allocation: body.totalCount ? body.lessonIds.map((lessonId) => ({ lessonId, count: 1 })) : null,
+    const point6 = node({ id: uuid(43), nodeType: "point", name: "六年级点", parentId: lesson6.id, sortOrder: 1 });
+    ctx.knowledge.list.mockResolvedValue({ items: [...catalog, book6, unit6, lesson6, point6], permissions: { canManage: false } });
+    ctx.api.assemblyScope.mockImplementation(async (body: { pointIds: string[]; totalCount?: number | null }) => ({
+      usableCount: body.pointIds.length, maxCount: body.pointIds.length,
+      points: body.pointIds.map((lessonId) => ({ pointId: lessonId, pointName: lessonId, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 1 })),
+      allocation: body.totalCount ? body.pointIds.map((lessonId) => ({ pointId: lessonId, count: 1 })) : null,
     }));
-    ctx.api.assemblyDraw.mockResolvedValue({ items: [drawnItem(1, lesson1, unit1, "五年级题"), drawnItem(2, lesson6, unit6, "六年级题")], total: 2 });
+    ctx.api.assemblyDraw.mockResolvedValue({ items: [drawnItem(1, point1, lesson1, unit1, "五年级题"), drawnItem(2, point6, lesson6, unit6, "六年级题")], total: 2 });
     const grade = reactive({ value: null as number | null });
     const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => grade.value, paperId: () => "", excludeIds: () => [] }))!;
     await flow.openDrawer();
     expect(flow.books.value.map((item) => item.name)).toEqual(["五年级科学上册", "六年级科学上册"]);
-    flow.setLessonIds([lesson1.id, lesson6.id]);
+    flow.setPointIds([point1.id, point6.id]);
     flow.setTotalCount(2);
     await flow.refreshScope();
     await flow.startDraw();
@@ -878,10 +887,10 @@ describe("组卷统计、步骤和自动组卷", () => {
     grade.value = 5;
     await flush();
     expect(flow.books.value.map((item) => item.name)).toEqual(["五年级科学上册"]);
-    expect(flow.lessonIds.value).toEqual([lesson1.id]);
+    expect(flow.pointIds.value).toEqual([point1.id]);
     expect(flow.drawn.value).toEqual([]);
     expect(flow.step.value).toBe("settings");
-    expect(ctx.api.assemblyScope.mock.calls.at(-1)?.[0]).toEqual(expect.objectContaining({ gradeLevel: 5, lessonIds: [lesson1.id] }));
+    expect(ctx.api.assemblyScope.mock.calls.at(-1)?.[0]).toEqual(expect.objectContaining({ gradeLevel: 5, pointIds: [point1.id] }));
   });
 
   it("改试卷年级后取消尚未加入的其他年级勾选", async () => {
@@ -897,5 +906,34 @@ describe("组卷统计、步骤和自动组卷", () => {
     expect(editor.pickerSelected.value.map((row) => row.id)).toEqual([uuid(1), uuid(2)]);
     expect(await editor.applyPaperInfo({ title: "科学练习", subject: "科学", description: "", gradeLevel: 5 })).toBe(true);
     expect(editor.pickerSelected.value.map((row) => row.id)).toEqual([uuid(1)]);
+  });
+
+  it("超过100个知识点仍会提交范围，手动改题数同步总数，锁定题限制下限", async () => {
+    const extraPoints = Array.from({ length: 120 }, (_, index) => node({ id: uuid(200 + index), nodeType: "point", name: `扩容点${index + 1}`, parentId: lesson1.id, sortOrder: index + 2 }));
+    ctx.knowledge.list.mockResolvedValue({ items: [...catalog, ...extraPoints], permissions: { canManage: false } });
+    ctx.api.assemblyScope.mockImplementation(async (body: { pointIds: string[]; totalCount?: number | null; pointCounts?: { pointId: string; count: number }[] }) => ({
+      usableCount: body.pointIds.length, maxCount: body.pointIds.length,
+      points: body.pointIds.map((pointId) => ({ pointId, pointName: pointId, lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 2 })),
+      allocation: body.pointCounts ?? (body.totalCount ? body.pointIds.map((pointId, index) => ({ pointId, count: index === 0 ? Math.min(body.totalCount ?? 0, 2) : 0 })) : null),
+    }));
+    const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => 5, paperId: () => "", excludeIds: () => [] }))!;
+    await flow.openDrawer();
+    const ids = [point1.id, point2.id, point3.id, ...extraPoints.map((item) => item.id)];
+    expect(ids.length).toBeGreaterThan(100);
+    flow.setPointIds(ids);
+    await flow.refreshScope();
+    expect(ctx.api.assemblyScope.mock.calls[0]?.[0].pointIds).toHaveLength(ids.length);
+    expect(flow.scopePoints.value).toHaveLength(ids.length);
+    flow.setPointCount(point1.id, 2);
+    expect(flow.totalCount.value).toBe(2);
+    expect(flow.pointCounts.value[point1.id]).toBe(2);
+    const drawn = [drawnItem(1, point1, lesson1, unit1, "来源题1"), drawnItem(2, point1, lesson1, unit1, "来源题2")];
+    ctx.api.assemblyDraw.mockResolvedValue({ items: drawn, total: 2 });
+    await flow.startDraw();
+    flow.toggleLock(uuid(1));
+    flow.backToSettings();
+    flow.setPointCount(point1.id, 0);
+    expect(flow.pointCounts.value[point1.id]).toBe(1);
+    expect(flow.totalCount.value).toBe(1);
   });
 });

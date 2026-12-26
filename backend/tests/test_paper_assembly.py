@@ -9,7 +9,7 @@ from uuid import uuid4
 from app.modules.papers import assembly
 from app.modules.papers.assembly import allocate_counts, feasible_counts, repair_allocation
 
-from .knowledge_support import MATH_POINT, POINT_A, POINT_B, kid
+from .knowledge_support import MATH_POINT, POINT_A, POINT_B, POINT_C, kid
 from .paper_support import create_paper, new_item, save_body
 from .question_support import create_question, question_payload
 from .roster_support import request_write, snapshot_rows
@@ -70,7 +70,7 @@ def make_question(client, stem, points, *, status=None):
 def scope(client, **changes):
     body = {
         "subject": "科学",
-        "lessonIds": [str(LESSON)],
+        "pointIds": [str(POINT_A)],
         **changes,
     }
     return request_write(client, "POST", "/teacher/papers/auto-assembly/scope", body)
@@ -79,7 +79,7 @@ def scope(client, **changes):
 def draw(client, **changes):
     body = {
         "subject": "科学",
-        "lessonCounts": [{"lessonId": str(LESSON), "count": 1}],
+        "pointCounts": [{"pointId": str(POINT_A), "count": 1}],
         **changes,
     }
     return request_write(client, "POST", "/teacher/papers/auto-assembly/draw", body)
@@ -349,32 +349,32 @@ def test_repair_near_maximum_reuses_one_matching(monkeypatch):
     assert calls["count"] == started_calls + 1
 
 
-def test_scope_counts_unique_questions_linked_to_two_lessons(client, records, database):
+def test_scope_counts_unique_questions_linked_to_two_points(client, records, database):
     login(client)
-    lesson_b, point_b = add_lesson(database, records["teacher_a"])
-    first = make_question(client, "第一课题", [POINT_A])
-    shared = make_question(client, "跨课题", [POINT_A, point_b])
-    second = make_question(client, "第二课题", [point_b])
+    _lesson_b, point_b = add_lesson(database, records["teacher_a"])
+    first = make_question(client, "第一点题", [POINT_A])
+    shared = make_question(client, "跨点题", [POINT_A, point_b])
+    second = make_question(client, "第二点题", [point_b])
     response = scope(
         client,
-        lessonIds=[str(LESSON), str(lesson_b)],
+        pointIds=[str(POINT_A), str(point_b)],
         totalCount=3,
     )
     assert response.status_code == 200, response.text
     assert_contract(response, "AutoAssemblyScope")
     body = response.json()
     assert body["usableCount"] == 3
-    counts = {item["lessonId"]: item["usableCount"] for item in body["lessons"]}
-    assert counts[str(LESSON)] == 2
-    assert counts[str(lesson_b)] == 2
-    allocation = {item["lessonId"]: item["count"] for item in body["allocation"]}
+    counts = {item["pointId"]: item["usableCount"] for item in body["points"]}
+    assert counts[str(POINT_A)] == 2
+    assert counts[str(point_b)] == 2
+    allocation = {item["pointId"]: item["count"] for item in body["allocation"]}
     assert sum(allocation.values()) == 3
-    assert allocation[str(LESSON)] >= 1 and allocation[str(lesson_b)] >= 1
+    assert allocation[str(POINT_A)] >= 1 and allocation[str(point_b)] >= 1
     drawn = draw(
         client,
-        lessonCounts=[
-            {"lessonId": str(LESSON), "count": 2},
-            {"lessonId": str(lesson_b), "count": 1},
+        pointCounts=[
+            {"pointId": str(POINT_A), "count": 2},
+            {"pointId": str(point_b), "count": 1},
         ],
     )
     assert drawn.status_code == 200, drawn.text
@@ -389,67 +389,67 @@ def test_scope_counts_unique_questions_linked_to_two_lessons(client, records, da
 
 def test_minimum_one_short_total_zero_usable_and_locked_floor(client, records, database):
     login(client)
-    lesson_b, point_b = add_lesson(database, records["teacher_a"])
-    lesson_c, _point_c = add_lesson(database, records["teacher_a"], "第3课空课")
+    _lesson_b, point_b = add_lesson(database, records["teacher_a"])
+    _lesson_c, point_c = add_lesson(database, records["teacher_a"], "第3课空课")
     questions_a = [make_question(client, f"甲{index}", [POINT_A]) for index in range(4)]
     make_question(client, "乙1", [point_b])
     short = scope(
         client,
-        lessonIds=[str(LESSON), str(lesson_b), str(lesson_c)],
+        pointIds=[str(POINT_A), str(point_b), str(point_c)],
         totalCount=1,
     )
     assert short.status_code == 200, short.text
-    allocation = {item["lessonId"]: item["count"] for item in short.json()["allocation"]}
-    assert allocation[str(LESSON)] == 1
-    assert allocation[str(lesson_b)] == 0
-    assert allocation[str(lesson_c)] == 0
+    allocation = {item["pointId"]: item["count"] for item in short.json()["allocation"]}
+    assert allocation[str(POINT_A)] == 1
+    assert allocation[str(point_b)] == 0
+    assert allocation[str(point_c)] == 0
     even = scope(
         client,
-        lessonIds=[str(LESSON), str(lesson_b)],
+        pointIds=[str(POINT_A), str(point_b)],
         totalCount=3,
     )
-    even_counts = {item["lessonId"]: item["count"] for item in even.json()["allocation"]}
-    assert even_counts[str(LESSON)] >= 1 and even_counts[str(lesson_b)] >= 1
+    even_counts = {item["pointId"]: item["count"] for item in even.json()["allocation"]}
+    assert even_counts[str(POINT_A)] >= 1 and even_counts[str(point_b)] >= 1
     locked = scope(
         client,
-        lessonIds=[str(LESSON), str(lesson_b)],
+        pointIds=[str(POINT_A), str(point_b)],
         totalCount=3,
-        lockedQuestions=[{"questionId": questions_a[0]["id"], "lessonId": str(LESSON)}],
+        lockedQuestions=[{"questionId": questions_a[0]["id"], "pointId": str(POINT_A)}],
     )
     assert locked.status_code == 200, locked.text
-    locked_counts = {item["lessonId"]: item["count"] for item in locked.json()["allocation"]}
-    assert locked_counts[str(LESSON)] >= 1
+    locked_counts = {item["pointId"]: item["count"] for item in locked.json()["allocation"]}
+    assert locked_counts[str(POINT_A)] >= 1
     drawn = draw(
         client,
-        lessonCounts=[
-            {"lessonId": str(LESSON), "count": 2},
-            {"lessonId": str(lesson_b), "count": 1},
+        pointCounts=[
+            {"pointId": str(POINT_A), "count": 2},
+            {"pointId": str(point_b), "count": 1},
         ],
-        lockedQuestions=[{"questionId": questions_a[0]["id"], "lessonId": str(LESSON)}],
+        lockedQuestions=[{"questionId": questions_a[0]["id"], "pointId": str(POINT_A)}],
     )
     assert drawn.status_code == 200, drawn.text
     assert questions_a[0]["id"] in [item["questionId"] for item in drawn.json()["items"]]
 
 
-def test_scope_accepts_lessons_from_several_books_and_rejects_wrong_or_inactive(
+def test_scope_accepts_points_from_several_books_and_rejects_wrong_or_inactive(
     client, records, database
 ):
-    other_lesson, other_point = add_book_lesson(database, records["teacher_a"])
+    _other_lesson, other_point = add_book_lesson(database, records["teacher_a"])
     login(client)
     make_question(client, "本册题", [POINT_A])
     make_question(client, "跨册题", [other_point])
-    mixed = scope(client, lessonIds=[str(LESSON), str(other_lesson)], totalCount=2)
+    mixed = scope(client, pointIds=[str(POINT_A), str(other_point)], totalCount=2)
     assert mixed.status_code == 200, mixed.text
-    assert {item["bookName"] for item in mixed.json()["lessons"]} == {"五年级上册", "六年级上册"}
-    wrong = scope(client, lessonIds=[str(MATH_LESSON)], totalCount=1)
+    assert {item["bookName"] for item in mixed.json()["points"]} == {"五年级上册", "六年级上册"}
+    wrong = scope(client, pointIds=[str(MATH_POINT)], totalCount=1)
     assert_error(wrong, 422, "VALIDATION_ERROR")
-    inactive = patch_node(client, LESSON, status="inactive")
+    inactive = patch_node(client, POINT_A, status="inactive")
     assert inactive.status_code == 200, inactive.text
-    denied = scope(client, lessonIds=[str(LESSON)], totalCount=1)
+    denied = scope(client, pointIds=[str(POINT_A)], totalCount=1)
     assert_error(denied, 422, "VALIDATION_ERROR")
-    restored = patch_node(client, LESSON, status="active")
+    restored = patch_node(client, POINT_A, status="active")
     assert restored.status_code == 200, restored.text
-    assert MATH_POINT
+    assert MATH_LESSON
 
 
 def test_draw_excludes_existing_locked_and_archived_questions(client, records, database):
@@ -468,10 +468,10 @@ def test_draw_excludes_existing_locked_and_archived_questions(client, records, d
     )["paper"]
     drawn = draw(
         client,
-        lessonCounts=[{"lessonId": str(LESSON), "count": 2}],
+        pointCounts=[{"pointId": str(POINT_A), "count": 2}],
         excludeQuestionIds=[active[0]["id"]],
         exceptPaperId=paper["id"],
-        lockedQuestions=[{"questionId": active[1]["id"], "lessonId": str(LESSON)}],
+        lockedQuestions=[{"questionId": active[1]["id"], "pointId": str(POINT_A)}],
     )
     assert drawn.status_code == 200, drawn.text
     assert_contract(drawn, "AutoAssemblyDraw")
@@ -488,53 +488,53 @@ def test_shortage_and_swap_without_alternative_are_explicit(client, records):
     shortage = scope(client, totalCount=2)
     assert_error(shortage, 422, "VALIDATION_ERROR")
     assert "最多抽取1道" in shortage.json()["error"]["fieldErrors"][0]["message"]
-    drawn = draw(client, lessonCounts=[{"lessonId": str(LESSON), "count": 1}])
+    drawn = draw(client, pointCounts=[{"pointId": str(POINT_A), "count": 1}])
     assert drawn.status_code == 200
     swap = draw(
         client,
-        lessonCounts=[{"lessonId": str(LESSON), "count": 1}],
+        pointCounts=[{"pointId": str(POINT_A), "count": 1}],
         keepQuestions=[],
         replaceQuestionId=only["id"],
-        replaceLessonId=str(LESSON),
+        replacePointId=str(POINT_A),
     )
     assert_error(swap, 422, "VALIDATION_ERROR")
     assert "没有别的题目可以替换" in swap.json()["error"]["fieldErrors"][0]["message"]
 
 
-def test_manual_lesson_counts_cannot_exceed_or_silently_shrink(client, records, database):
+def test_manual_point_counts_cannot_exceed_or_silently_shrink(client, records, database):
     login(client)
-    lesson_b, point_b = add_lesson(database, records["teacher_a"])
-    make_question(client, "甲课1", [POINT_A])
-    make_question(client, "甲课2", [POINT_A])
-    make_question(client, "乙课1", [point_b])
+    _lesson_b, point_b = add_lesson(database, records["teacher_a"])
+    make_question(client, "甲点1", [POINT_A])
+    make_question(client, "甲点2", [POINT_A])
+    make_question(client, "乙点1", [point_b])
     too_many = scope(
         client,
-        lessonIds=[str(LESSON), str(lesson_b)],
+        pointIds=[str(POINT_A), str(point_b)],
         totalCount=3,
-        lessonCounts=[
-            {"lessonId": str(LESSON), "count": 3},
-            {"lessonId": str(lesson_b), "count": 0},
+        pointCounts=[
+            {"pointId": str(POINT_A), "count": 3},
+            {"pointId": str(point_b), "count": 0},
         ],
     )
     assert_error(too_many, 422, "VALIDATION_ERROR")
     ok = scope(
         client,
-        lessonIds=[str(LESSON), str(lesson_b)],
+        pointIds=[str(POINT_A), str(point_b)],
         totalCount=2,
-        lessonCounts=[
-            {"lessonId": str(LESSON), "count": 1},
-            {"lessonId": str(lesson_b), "count": 1},
+        pointCounts=[
+            {"pointId": str(POINT_A), "count": 1},
+            {"pointId": str(point_b), "count": 1},
         ],
     )
     assert ok.status_code == 200, ok.text
     assert [item["count"] for item in ok.json()["allocation"]] == [1, 1]
     zero = scope(
         client,
-        lessonIds=[str(LESSON), str(lesson_b)],
+        pointIds=[str(POINT_A), str(point_b)],
         totalCount=2,
-        lessonCounts=[
-            {"lessonId": str(LESSON), "count": 2},
-            {"lessonId": str(lesson_b), "count": 0},
+        pointCounts=[
+            {"pointId": str(POINT_A), "count": 2},
+            {"pointId": str(point_b), "count": 0},
         ],
     )
     assert zero.status_code == 200, zero.text
@@ -569,7 +569,7 @@ def test_draw_and_scope_write_nothing_and_enforce_permissions(client, records, d
     denied = client.post(
         API + "/teacher/papers/auto-assembly/scope",
         headers=headers(bootstrap(client)["csrfToken"]),
-        json={"subject": "科学", "lessonIds": [str(LESSON)]},
+        json={"subject": "科学", "pointIds": [str(POINT_A)]},
     )
     assert_error(denied, 403, "FORBIDDEN")
     assert question["id"]
@@ -692,25 +692,25 @@ def test_question_list_grade_filter_counts_shared_questions_and_pages(client, re
     assert lesson_b
 
 
-def test_assembly_grade_rejects_other_grade_lessons_and_paper_keeps_old_questions(
+def test_assembly_grade_rejects_other_grade_points_and_paper_keeps_old_questions(
     client, records, database
 ):
     login(client)
-    lesson_b, point_b = add_book_lesson(database, records["teacher_a"])
+    _lesson_b, point_b = add_book_lesson(database, records["teacher_a"])
     fifth = make_question(client, "五年级可抽题", [POINT_A])
     sixth = make_question(client, "六年级旧题", [point_b])
-    denied = scope(client, lessonIds=[str(lesson_b)], totalCount=1, gradeLevel=5)
+    denied = scope(client, pointIds=[str(point_b)], totalCount=1, gradeLevel=5)
     assert_error(denied, 422, "VALIDATION_ERROR")
-    assert "课时不属于本试卷年级" in denied.json()["error"]["fieldErrors"][0]["message"]
-    allowed = scope(client, lessonIds=[str(LESSON)], totalCount=1, gradeLevel=5)
+    assert "知识点不属于本试卷年级" in denied.json()["error"]["fieldErrors"][0]["message"]
+    allowed = scope(client, pointIds=[str(POINT_A)], totalCount=1, gradeLevel=5)
     assert allowed.status_code == 200, allowed.text
     drawn = draw(
         client,
-        lessonCounts=[{"lessonId": str(lesson_b), "count": 1}],
+        pointCounts=[{"pointId": str(point_b), "count": 1}],
         gradeLevel=5,
     )
     assert_error(drawn, 422, "VALIDATION_ERROR")
-    open_scope = scope(client, lessonIds=[str(lesson_b)], totalCount=1)
+    open_scope = scope(client, pointIds=[str(point_b)], totalCount=1)
     assert open_scope.status_code == 200, open_scope.text
     created = create_paper(
         client,
@@ -734,3 +734,89 @@ def test_assembly_grade_rejects_other_grade_lessons_and_paper_keeps_old_question
     assert saved.json()["paper"]["gradeLevel"] == 5
     assert saved.json()["paper"]["items"][0]["sourceQuestionId"] == sixth["id"]
     assert fifth["id"]
+
+
+def test_manual_point_count_cannot_go_below_locked_questions(client, records):
+    login(client)
+    questions = [make_question(client, f"锁定下限{index}", [POINT_A]) for index in range(3)]
+    below = scope(
+        client,
+        pointIds=[str(POINT_A)],
+        totalCount=1,
+        pointCounts=[{"pointId": str(POINT_A), "count": 1}],
+        lockedQuestions=[
+            {"questionId": questions[0]["id"], "pointId": str(POINT_A)},
+            {"questionId": questions[1]["id"], "pointId": str(POINT_A)},
+        ],
+    )
+    assert_error(below, 422, "VALIDATION_ERROR")
+    drawn = draw(
+        client,
+        pointCounts=[{"pointId": str(POINT_A), "count": 1}],
+        lockedQuestions=[
+            {"questionId": questions[0]["id"], "pointId": str(POINT_A)},
+            {"questionId": questions[1]["id"], "pointId": str(POINT_A)},
+        ],
+    )
+    assert_error(drawn, 422, "VALIDATION_ERROR")
+
+
+def test_swap_stays_inside_the_same_knowledge_point(client, records):
+    login(client)
+    first = make_question(client, "观察题甲", [POINT_A])
+    second = make_question(client, "观察题乙", [POINT_A])
+    other = make_question(client, "控制变量题", [POINT_B])
+    drawn = draw(
+        client,
+        pointCounts=[
+            {"pointId": str(POINT_A), "count": 1},
+            {"pointId": str(POINT_B), "count": 1},
+        ],
+    )
+    assert drawn.status_code == 200, drawn.text
+    items = {item["pointId"]: item for item in drawn.json()["items"]}
+    current = items[str(POINT_A)]
+    kept = items[str(POINT_B)]
+    swapped = draw(
+        client,
+        pointCounts=[
+            {"pointId": str(POINT_A), "count": 1},
+            {"pointId": str(POINT_B), "count": 1},
+        ],
+        keepQuestions=[{"questionId": kept["questionId"], "pointId": str(POINT_B)}],
+        replaceQuestionId=current["questionId"],
+        replacePointId=str(POINT_A),
+    )
+    assert swapped.status_code == 200, swapped.text
+    replacement = next(item for item in swapped.json()["items"] if item["questionId"] != kept["questionId"])
+    assert replacement["pointId"] == str(POINT_A)
+    assert replacement["questionId"] in {first["id"], second["id"]}
+    assert replacement["questionId"] != current["questionId"]
+    assert other["id"] == kept["questionId"] or other["id"] != replacement["questionId"]
+
+
+def test_scope_accepts_more_than_one_hundred_points(client, records, database):
+    login(client)
+    point_ids = [POINT_A, POINT_B, POINT_C]
+    teacher = records["teacher_a"]
+    with database.connect() as conn:
+        for index in range(120):
+            point = uuid4()
+            conn.execute(
+                "INSERT INTO public.knowledge_nodes(id,node_type,parent_id,name,content_scope,description,boundary,source_refs,created_by,updated_by) VALUES(%s,'point',%s,%s,'textbook','验证内容','','[]',%s,%s)",
+                (point, LESSON, f"扩容点{index}", teacher, teacher),
+            )
+            point_ids.append(point)
+    make_question(client, "扩容题", [POINT_A])
+    response = scope(client, pointIds=[str(point) for point in point_ids], totalCount=1)
+    assert response.status_code == 200, response.text
+    assert_contract(response, "AutoAssemblyScope")
+    body = response.json()
+    assert len(body["points"]) == len(point_ids)
+    assert len(point_ids) > 100
+    drawn = draw(
+        client,
+        pointCounts=[{"pointId": str(point), "count": 1 if point == POINT_A else 0} for point in point_ids],
+    )
+    assert drawn.status_code == 200, drawn.text
+    assert drawn.json()["total"] == 1
