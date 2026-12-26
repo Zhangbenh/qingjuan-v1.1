@@ -4009,7 +4009,7 @@
       "post": {
         "operationId": "A89",
         "summary": "统计自动组卷范围并给出默认分配",
-        "description": "只读，不写试卷、题目或任务。按已选课时统计可用题；课时须属于本学科教材中的有效路径，可跨册。同一题关联两课只计一次。默认分配先给每个有可用题的课时至少1道，再按可用题数比例分配剩余题量，合计等于请求总数且不超过该课时可用题数。总数少于有题课时数时，把1道分给可用题最多的课时。题量不足时明确返回最多可抽数量。教师可提交各课时题数进行核对。锁定题目所占课时的分配不得低于锁定题数。",
+        "description": "只读，不写试卷、题目或任务。按已选知识点统计可用题；知识点须属于本学科教材中的有效路径，可跨册。传入 gradeLevel 时，知识点还必须属于该年级册书。同一题关联多个知识点只计一次。默认分配先给每个有可用题的知识点至少1道，再按可用题数比例分配剩余题量，合计等于请求总数且不超过该知识点可用题数。总数少于有题知识点数时，把1道分给可用题最多的知识点。题量不足时明确返回最多可抽数量。教师可提交各知识点题数进行核对。锁定题目所占知识点的分配不得低于锁定题数。",
         "tags": [
           "试卷"
         ],
@@ -4110,8 +4110,8 @@
     "/teacher/papers/auto-assembly/draw": {
       "post": {
         "operationId": "A90",
-        "summary": "按课时随机抽取可用题",
-        "description": "只读，不写试卷。只使用同学科可用题，排除本卷已有来源题。可锁定部分题目后重抽其余题目，或更换其中一题。没有可替换题目或题量不足时明确说明，不静默少给。最近用过只作为标记返回，不排除这些题。返回完整题干、选项、参考答案和解析，供预览。",
+        "summary": "按知识点随机抽取可用题",
+        "description": "只读，不写试卷。只使用同学科可用题，排除本卷已有来源题。传入 gradeLevel 时，知识点必须属于该年级册书。可锁定部分题目后重抽其余题目，或更换其中一题。没有可替换题目或题量不足时明确说明，不静默少给。最近用过只作为标记返回，不排除这些题。返回完整题干、选项、参考答案和解析，供预览。",
         "tags": [
           "试卷"
         ],
@@ -23797,24 +23797,6 @@
           "paperTitle"
         ]
       },
-      "LessonCount": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "lessonId": {
-            "$ref": "#/components/schemas/UUID"
-          },
-          "count": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 999
-          }
-        },
-        "required": [
-          "lessonId",
-          "count"
-        ]
-      },
       "KeptQuestion": {
         "type": "object",
         "additionalProperties": false,
@@ -23822,13 +23804,13 @@
           "questionId": {
             "$ref": "#/components/schemas/UUID"
           },
-          "lessonId": {
+          "pointId": {
             "$ref": "#/components/schemas/UUID"
           }
         },
         "required": [
           "questionId",
-          "lessonId"
+          "pointId"
         ]
       },
       "AutoAssemblyScopeRequest": {
@@ -23839,15 +23821,6 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64
-          },
-          "lessonIds": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/UUID"
-            },
-            "uniqueItems": true,
-            "minItems": 1,
-            "maxItems": 100
           },
           "excludeQuestionIds": {
             "type": "array",
@@ -23880,20 +23853,6 @@
               }
             ]
           },
-          "lessonCounts": {
-            "anyOf": [
-              {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/LessonCount"
-                },
-                "maxItems": 100
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "lockedQuestions": {
             "type": "array",
             "maxItems": 999,
@@ -23913,49 +23872,35 @@
                 "type": "null"
               }
             ],
-            "description": "试卷年级。传入后课时必须属于该年级册书；省略时不按年级检查。"
+            "description": "试卷年级。传入后知识点必须属于该年级册书；省略时不按年级检查。"
+          },
+          "pointIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UUID"
+            },
+            "uniqueItems": true,
+            "minItems": 1,
+            "maxItems": 500
+          },
+          "pointCounts": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PointCount"
+                },
+                "maxItems": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "subject",
-          "lessonIds"
-        ]
-      },
-      "AutoAssemblyLesson": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "lessonId": {
-            "$ref": "#/components/schemas/UUID"
-          },
-          "lessonName": {
-            "type": "string"
-          },
-          "unitId": {
-            "$ref": "#/components/schemas/UUID"
-          },
-          "unitName": {
-            "type": "string"
-          },
-          "bookId": {
-            "$ref": "#/components/schemas/UUID"
-          },
-          "bookName": {
-            "type": "string"
-          },
-          "usableCount": {
-            "type": "integer",
-            "minimum": 0
-          }
-        },
-        "required": [
-          "lessonId",
-          "lessonName",
-          "unitId",
-          "unitName",
-          "bookId",
-          "bookName",
-          "usableCount"
+          "pointIds"
         ]
       },
       "AutoAssemblyScope": {
@@ -23970,30 +23915,30 @@
             "type": "integer",
             "minimum": 0
           },
-          "lessons": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AutoAssemblyLesson"
-            }
-          },
           "allocation": {
             "anyOf": [
               {
                 "type": "array",
                 "items": {
-                  "$ref": "#/components/schemas/LessonCount"
+                  "$ref": "#/components/schemas/PointCount"
                 }
               },
               {
                 "type": "null"
               }
             ]
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutoAssemblyPoint"
+            }
           }
         },
         "required": [
           "usableCount",
           "maxCount",
-          "lessons",
+          "points",
           "allocation"
         ]
       },
@@ -24005,14 +23950,6 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64
-          },
-          "lessonCounts": {
-            "type": "array",
-            "minItems": 1,
-            "maxItems": 100,
-            "items": {
-              "$ref": "#/components/schemas/LessonCount"
-            }
           },
           "excludeQuestionIds": {
             "type": "array",
@@ -24049,16 +23986,6 @@
               }
             ]
           },
-          "replaceLessonId": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/UUID"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "exceptPaperId": {
             "anyOf": [
               {
@@ -24080,12 +24007,30 @@
                 "type": "null"
               }
             ],
-            "description": "试卷年级。传入后课时必须属于该年级册书；省略时不按年级检查。"
+            "description": "试卷年级。传入后知识点必须属于该年级册书；省略时不按年级检查。"
+          },
+          "pointCounts": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "$ref": "#/components/schemas/PointCount"
+            }
+          },
+          "replacePointId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UUID"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "subject",
-          "lessonCounts"
+          "pointCounts"
         ]
       },
       "AutoAssemblyDrawItem": {
@@ -24094,6 +24039,12 @@
         "properties": {
           "questionId": {
             "$ref": "#/components/schemas/UUID"
+          },
+          "pointId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "pointName": {
+            "type": "string"
           },
           "lessonId": {
             "$ref": "#/components/schemas/UUID"
@@ -24182,6 +24133,8 @@
         },
         "required": [
           "questionId",
+          "pointId",
+          "pointName",
           "lessonId",
           "lessonName",
           "unitId",
@@ -24217,6 +24170,69 @@
         "required": [
           "items",
           "total"
+        ]
+      },
+      "PointCount": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "pointId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 999
+          }
+        },
+        "required": [
+          "pointId",
+          "count"
+        ]
+      },
+      "AutoAssemblyPoint": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "pointId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "pointName": {
+            "type": "string"
+          },
+          "lessonId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "lessonName": {
+            "type": "string"
+          },
+          "unitId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "unitName": {
+            "type": "string"
+          },
+          "bookId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "bookName": {
+            "type": "string"
+          },
+          "usableCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "pointId",
+          "pointName",
+          "lessonId",
+          "lessonName",
+          "unitId",
+          "unitName",
+          "bookId",
+          "bookName",
+          "usableCount"
         ]
       }
     }
