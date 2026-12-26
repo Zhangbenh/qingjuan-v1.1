@@ -133,23 +133,23 @@ class PaperStatusRequest(TokenModel):
     status: Literal["archived"]
 
 
-class LessonCount(StrictModel):
-    lessonId: Identifier
+class PointCount(StrictModel):
+    pointId: Identifier
     count: int = Field(ge=0, le=999)
 
 
 class KeptQuestion(StrictModel):
     questionId: Identifier
-    lessonId: Identifier
+    pointId: Identifier
 
 
 class AutoAssemblyScopeRequest(StrictModel):
     subject: str = Field(min_length=1, max_length=64)
-    lessonIds: list[Identifier] = Field(min_length=1, max_length=100)
+    pointIds: list[Identifier] = Field(min_length=1, max_length=500)
     excludeQuestionIds: list[Identifier] = Field(default_factory=list, max_length=999)
     exceptPaperId: Identifier | None = None
     totalCount: int | None = Field(default=None, ge=1, le=999)
-    lessonCounts: list[LessonCount] | None = None
+    pointCounts: list[PointCount] | None = None
     lockedQuestions: list[KeptQuestion] = Field(default_factory=list, max_length=999)
     gradeLevel: int | None = Field(default=None, ge=1, le=12)
 
@@ -161,12 +161,12 @@ class AutoAssemblyScopeRequest(StrictModel):
 
 class AutoAssemblyDrawRequest(StrictModel):
     subject: str = Field(min_length=1, max_length=64)
-    lessonCounts: list[LessonCount] = Field(min_length=1, max_length=100)
+    pointCounts: list[PointCount] = Field(min_length=1, max_length=500)
     excludeQuestionIds: list[Identifier] = Field(default_factory=list, max_length=999)
     lockedQuestions: list[KeptQuestion] = Field(default_factory=list, max_length=999)
     keepQuestions: list[KeptQuestion] = Field(default_factory=list, max_length=999)
     replaceQuestionId: Identifier | None = None
-    replaceLessonId: Identifier | None = None
+    replacePointId: Identifier | None = None
     exceptPaperId: Identifier | None = None
     gradeLevel: int | None = Field(default=None, ge=1, le=12)
 

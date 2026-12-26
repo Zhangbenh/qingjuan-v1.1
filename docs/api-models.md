@@ -4739,21 +4739,12 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 
 未知字段：拒绝。
 
-## LessonCount
-
-| 字段 | 类型 | 必填 | 约束与含义 |
-| --- | --- | --- | --- |
-| `lessonId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
-| `count` | integer | 是 | 最小 `0`；最大 `999` |
-
-未知字段：拒绝。
-
 ## KeptQuestion
 
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
 | `questionId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
-| `lessonId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `pointId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
 
 未知字段：拒绝。
 
@@ -4762,27 +4753,13 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
 | `subject` | string | 是 | 最短 `1`；最长 `64` |
-| `lessonIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `100`；项目不可重复 |
 | `excludeQuestionIds` | 数组＜[UUID](api-models.md#uuid)＞ | 否 | 默认 `[]`；最多项 `999`；项目不可重复 |
 | `exceptPaperId` | [UUID](api-models.md#uuid) 或 null | 否 | 见引用模型及业务规则 |
 | `totalCount` | integer 或 null | 否 | 见引用模型及业务规则 |
-| `lessonCounts` | 数组＜[LessonCount](api-models.md#lessoncount)＞ 或 null | 否 | 见引用模型及业务规则 |
 | `lockedQuestions` | 数组＜[KeptQuestion](api-models.md#keptquestion)＞ | 否 | 默认 `[]`；最多项 `999` |
-| `gradeLevel` | integer 或 null | 否 | 最小 `1`；最大 `12`；传入后课时必须属于该年级册书。省略时不按年级检查。 |
-
-未知字段：拒绝。
-
-## AutoAssemblyLesson
-
-| 字段 | 类型 | 必填 | 约束与含义 |
-| --- | --- | --- | --- |
-| `lessonId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
-| `lessonName` | string | 是 | 见引用模型及业务规则 |
-| `unitId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
-| `unitName` | string | 是 | 见引用模型及业务规则 |
-| `bookId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
-| `bookName` | string | 是 | 见引用模型及业务规则 |
-| `usableCount` | integer | 是 | 最小 `0` |
+| `gradeLevel` | integer 或 null | 否 | 试卷年级。传入后知识点必须属于该年级册书；省略时不按年级检查。 |
+| `pointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `500`；项目不可重复 |
+| `pointCounts` | 数组＜[PointCount](api-models.md#pointcount)＞ 或 null | 否 | 见引用模型及业务规则 |
 
 未知字段：拒绝。
 
@@ -4792,8 +4769,8 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | --- | --- | --- | --- |
 | `usableCount` | integer | 是 | 最小 `0` |
 | `maxCount` | integer | 是 | 最小 `0` |
-| `lessons` | 数组＜[AutoAssemblyLesson](api-models.md#autoassemblylesson)＞ | 是 | 见引用模型及业务规则 |
-| `allocation` | 数组＜[LessonCount](api-models.md#lessoncount)＞ 或 null | 是 | 见引用模型及业务规则 |
+| `allocation` | 数组＜[PointCount](api-models.md#pointcount)＞ 或 null | 是 | 见引用模型及业务规则 |
+| `points` | 数组＜[AutoAssemblyPoint](api-models.md#autoassemblypoint)＞ | 是 | 见引用模型及业务规则 |
 
 未知字段：拒绝。
 
@@ -4802,14 +4779,14 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
 | `subject` | string | 是 | 最短 `1`；最长 `64` |
-| `lessonCounts` | 数组＜[LessonCount](api-models.md#lessoncount)＞ | 是 | 最少项 `1`；最多项 `100` |
 | `excludeQuestionIds` | 数组＜[UUID](api-models.md#uuid)＞ | 否 | 默认 `[]`；最多项 `999`；项目不可重复 |
 | `lockedQuestions` | 数组＜[KeptQuestion](api-models.md#keptquestion)＞ | 否 | 默认 `[]`；最多项 `999` |
 | `keepQuestions` | 数组＜[KeptQuestion](api-models.md#keptquestion)＞ | 否 | 默认 `[]`；最多项 `999` |
 | `replaceQuestionId` | [UUID](api-models.md#uuid) 或 null | 否 | 见引用模型及业务规则 |
-| `replaceLessonId` | [UUID](api-models.md#uuid) 或 null | 否 | 见引用模型及业务规则 |
 | `exceptPaperId` | [UUID](api-models.md#uuid) 或 null | 否 | 见引用模型及业务规则 |
-| `gradeLevel` | integer 或 null | 否 | 最小 `1`；最大 `12`；传入后课时必须属于该年级册书。省略时不按年级检查。 |
+| `gradeLevel` | integer 或 null | 否 | 试卷年级。传入后知识点必须属于该年级册书；省略时不按年级检查。 |
+| `pointCounts` | 数组＜[PointCount](api-models.md#pointcount)＞ | 是 | 最少项 `1`；最多项 `500` |
+| `replacePointId` | [UUID](api-models.md#uuid) 或 null | 否 | 见引用模型及业务规则 |
 
 未知字段：拒绝。
 
@@ -4818,6 +4795,8 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
 | `questionId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `pointId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `pointName` | string | 是 | 见引用模型及业务规则 |
 | `lessonId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
 | `lessonName` | string | 是 | 见引用模型及业务规则 |
 | `unitId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
@@ -4842,6 +4821,31 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | --- | --- | --- | --- |
 | `items` | 数组＜[AutoAssemblyDrawItem](api-models.md#autoassemblydrawitem)＞ | 是 | 见引用模型及业务规则 |
 | `total` | integer | 是 | 最小 `0` |
+
+未知字段：拒绝。
+
+## PointCount
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `pointId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `count` | integer | 是 | 最小 `0`；最大 `999` |
+
+未知字段：拒绝。
+
+## AutoAssemblyPoint
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `pointId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `pointName` | string | 是 | 见引用模型及业务规则 |
+| `lessonId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `lessonName` | string | 是 | 见引用模型及业务规则 |
+| `unitId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `unitName` | string | 是 | 见引用模型及业务规则 |
+| `bookId` | [UUID](api-models.md#uuid) | 是 | 见引用模型及业务规则 |
+| `bookName` | string | 是 | 见引用模型及业务规则 |
+| `usableCount` | integer | 是 | 最小 `0` |
 
 未知字段：拒绝。
 

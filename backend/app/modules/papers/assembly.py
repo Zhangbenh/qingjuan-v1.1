@@ -11,7 +11,7 @@ from ...errors import ApiError
 from ..questions.content import _api_blocks, compact_face
 from .recent import recently_used_map, require_own_paper
 
-MAX_SCOPE_NODES = 100
+MAX_SCOPE_NODES = 500
 MAX_EXCLUDE = 999
 MAX_DRAW = 999
 
@@ -53,7 +53,7 @@ def _largest_remainder(weights, total, caps, floors):
 
 
 def allocate_counts(weights, total, caps, floors=None):
-    """Give every usable lesson one question first, then split the rest by usable counts."""
+    """Give every usable knowledge point one question first, then split the rest by usable counts."""
     keys = list(weights)
     result = {key: 0 for key in keys}
     if total <= 0:
@@ -96,32 +96,32 @@ def allocate_counts(weights, total, caps, floors=None):
 
 
 class _CountMatcher:
-    """Keep one lesson-question matching while requested counts change."""
+    """Keep one point-question matching while requested counts change."""
 
     def __init__(self, pools):
-        self.pools = {lesson: tuple(questions) for lesson, questions in pools.items()}
+        self.pools = {point: tuple(questions) for point, questions in pools.items()}
         self.owner = {}
         self.matched = defaultdict(set)
         self.held = defaultdict(int)
         self.edge_visits = 0
 
     def feasible(self, counts):
-        target = {lesson: count for lesson, count in counts.items() if count > 0}
-        for lesson in list(self.held):
-            want = target.get(lesson, 0)
-            while self.held[lesson] > want:
-                self._release(lesson)
-        for lesson, want in target.items():
-            while self.held[lesson] < want:
-                if not self._augment(lesson):
+        target = {point: count for point, count in counts.items() if count > 0}
+        for point in list(self.held):
+            want = target.get(point, 0)
+            while self.held[point] > want:
+                self._release(point)
+        for point, want in target.items():
+            while self.held[point] < want:
+                if not self._augment(point):
                     return False
         return True
 
-    def _release(self, lesson):
-        question = next(iter(self.matched[lesson]))
-        self.matched[lesson].remove(question)
+    def _release(self, point):
+        question = next(iter(self.matched[point]))
+        self.matched[point].remove(question)
         del self.owner[question]
-        self.held[lesson] -= 1
+        self.held[point] -= 1
 
     def _augment(self, start):
         parent_question = {}
@@ -129,12 +129,12 @@ class _CountMatcher:
         queue = deque([start])
         free = None
         while queue and free is None:
-            lesson = queue.popleft()
-            for question in self.pools.get(lesson, ()):
+            point = queue.popleft()
+            for question in self.pools.get(point, ()):
                 self.edge_visits += 1
                 if question in parent_question:
                     continue
-                parent_question[question] = lesson
+                parent_question[question] = point
                 owner = self.owner.get(question)
                 if owner is None:
                     free = question
@@ -146,14 +146,14 @@ class _CountMatcher:
             return False
         question = free
         while True:
-            lesson = parent_question[question]
-            given_up = reached_by[lesson]
+            point = parent_question[question]
+            given_up = reached_by[point]
             if given_up is not None:
-                self.matched[lesson].remove(given_up)
-            self.matched[lesson].add(question)
-            self.owner[question] = lesson
+                self.matched[point].remove(given_up)
+            self.matched[point].add(question)
+            self.owner[question] = point
             if given_up is None:
-                self.held[lesson] += 1
+                self.held[point] += 1
                 return True
             question = given_up
 
@@ -167,18 +167,18 @@ def feasible_counts(pools, counts):
 
 
 def assign_questions(pools, counts, rng):
-    """Return a random feasible lesson assignment, or None if impossible."""
-    lessons = [lesson for lesson, count in counts.items() if count > 0]
+    """Return a random feasible knowledge-point assignment, or None if impossible."""
+    points = [point for point, count in counts.items() if count > 0]
     slots = []
-    for lesson in lessons:
-        slots.extend([lesson] * counts[lesson])
+    for point in points:
+        slots.extend([point] * counts[point])
     rng.shuffle(slots)
     question_for_slot = {}
     slot_for_question = {}
 
     def search(slot_index, seen):
-        lesson = slots[slot_index]
-        candidates = list(pools.get(lesson, ()))
+        point = slots[slot_index]
+        candidates = list(pools.get(point, ()))
         rng.shuffle(candidates)
         for question in candidates:
             if question in seen:
@@ -294,62 +294,66 @@ def unique_ids(values, field, limit):
     return result
 
 
-def resolve_lessons(conn, subject, lesson_ids, grade_level=None):
-    lessons = unique_ids(lesson_ids, "lessonIds", MAX_SCOPE_NODES)
-    if not lessons:
-        field_error("lessonIds", "required", "请选择至少一个课时。")
+def resolve_points(conn, subject, point_ids, grade_level=None):
+    points = unique_ids(point_ids, "pointIds", MAX_SCOPE_NODES)
+    if not points:
+        field_error("pointIds", "required", "请选择至少一个知识点。")
     rows = conn.execute(
-        """SELECT lesson.id, lesson.name, lesson.status AS lesson_status,
+        """SELECT point.id, point.name, point.status AS point_status,
+                  lesson.id AS lesson_id, lesson.name AS lesson_name, lesson.status AS lesson_status,
                   unit.id AS unit_id, unit.name AS unit_name, unit.status AS unit_status,
                   book.id AS book_id, book.name AS book_name, book.subject, book.status AS book_status,
                   book.grade_level
-           FROM public.knowledge_nodes lesson
+           FROM public.knowledge_nodes point
+           JOIN public.knowledge_nodes lesson ON lesson.id=point.parent_id
            JOIN public.knowledge_nodes unit ON unit.id=lesson.parent_id
            JOIN public.knowledge_nodes book ON book.id=unit.parent_id
-           WHERE lesson.node_type='lesson' AND unit.node_type='unit' AND book.node_type='book'
-             AND lesson.id=ANY(%s)
-           ORDER BY book.sort_order, book.id, unit.sort_order, unit.id, lesson.sort_order, lesson.id""",
-        (lessons,),
+           WHERE point.node_type='point' AND lesson.node_type='lesson'
+             AND unit.node_type='unit' AND book.node_type='book'
+             AND point.id=ANY(%s)
+           ORDER BY book.sort_order, book.id, unit.sort_order, unit.id,
+                    lesson.sort_order, lesson.id, point.sort_order, point.id""",
+        (points,),
     ).fetchall()
     found = {row["id"]: row for row in rows}
-    if set(found) != set(lessons):
+    if set(found) != set(points):
         raise ApiError("RESOURCE_NOT_FOUND")
     for row in rows:
         if row["subject"] != subject:
-            field_error("lessonIds", "wrong_subject", "课时不属于本试卷学科。")
+            field_error("pointIds", "wrong_subject", "知识点不属于本试卷学科。")
         if grade_level is not None and row["grade_level"] != grade_level:
-            field_error("lessonIds", "wrong_grade", "课时不属于本试卷年级。")
+            field_error("pointIds", "wrong_grade", "知识点不属于本试卷年级。")
         if (
-            row["lesson_status"] != "active"
+            row["point_status"] != "active"
+            or row["lesson_status"] != "active"
             or row["unit_status"] != "active"
             or row["book_status"] != "active"
         ):
-            field_error("lessonIds", "inactive", "停用的课时不能用于自动组卷。")
+            field_error("pointIds", "inactive", "停用的知识点不能用于自动组卷。")
     return rows
 
 
-def lesson_question_pools(conn, subject, lesson_rows, exclude_ids):
-    lesson_ids = [row["id"] for row in lesson_rows]
+def point_question_pools(conn, subject, point_rows, exclude_ids):
+    point_ids = [row["id"] for row in point_rows]
     exclude = list(exclude_ids)
     rows = conn.execute(
         """
-        SELECT DISTINCT q.id AS question_id, lesson.id AS lesson_id
+        SELECT DISTINCT q.id AS question_id, point.id AS point_id
         FROM public.questions q
         JOIN public.question_knowledge_links link ON link.question_id=q.id
         JOIN public.knowledge_nodes point ON point.id=link.point_id
-        JOIN public.knowledge_nodes lesson ON lesson.id=point.parent_id
         WHERE q.status='active' AND q.subject=%s
-          AND lesson.id=ANY(%s)
+          AND point.id=ANY(%s)
           AND (cardinality(%s::uuid[])=0 OR q.id<>ALL(%s::uuid[]))
         """,
-        (subject, lesson_ids, exclude, exclude),
+        (subject, point_ids, exclude, exclude),
     ).fetchall()
-    pools = {row["id"]: set() for row in lesson_rows}
-    question_lessons = defaultdict(set)
+    pools = {row["id"]: set() for row in point_rows}
+    question_points = defaultdict(set)
     for row in rows:
-        pools[row["lesson_id"]].add(row["question_id"])
-        question_lessons[row["question_id"]].add(row["lesson_id"])
-    return pools, question_lessons
+        pools[row["point_id"]].add(row["question_id"])
+        question_points[row["question_id"]].add(row["point_id"])
+    return pools, question_points
 
 
 def load_questions(conn, question_ids):
@@ -376,28 +380,30 @@ class AssemblyService:
     def scope(self, raw, csrf, model):
         with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (conn, user, _):
             require_own_paper(conn, user["id"], model.exceptPaperId)
-            lessons = resolve_lessons(conn, model.subject, model.lessonIds, model.gradeLevel)
+            points = resolve_points(conn, model.subject, model.pointIds, model.gradeLevel)
             exclude = unique_ids(model.excludeQuestionIds, "excludeQuestionIds", MAX_EXCLUDE)
-            pools, question_lessons = lesson_question_pools(conn, model.subject, lessons, exclude)
-            unique_total = len(question_lessons)
-            lesson_payload = [
+            pools, question_points = point_question_pools(conn, model.subject, points, exclude)
+            unique_total = len(question_points)
+            point_payload = [
                 {
-                    "lessonId": str(row["id"]),
-                    "lessonName": row["name"],
+                    "pointId": str(row["id"]),
+                    "pointName": row["name"],
+                    "lessonId": str(row["lesson_id"]),
+                    "lessonName": row["lesson_name"],
                     "unitId": str(row["unit_id"]),
                     "unitName": row["unit_name"],
                     "bookId": str(row["book_id"]),
                     "bookName": row["book_name"],
                     "usableCount": len(pools[row["id"]]),
                 }
-                for row in lessons
+                for row in points
             ]
-            caps = {str(row["id"]): len(pools[row["id"]]) for row in lessons}
+            caps = {str(row["id"]): len(pools[row["id"]]) for row in points}
             weights = dict(caps)
-            pool_by_text = {str(lesson): {str(qid) for qid in ids} for lesson, ids in pools.items()}
+            pool_by_text = {str(point): {str(qid) for qid in ids} for point, ids in pools.items()}
             locked_floors = self._locked_floors(model.lockedQuestions, pools, caps)
             allocation = None
-            if model.lessonCounts is not None:
+            if model.pointCounts is not None:
                 allocation = self._validated_manual(
                     model, caps, pool_by_text, unique_total, locked_floors
                 )
@@ -427,101 +433,101 @@ class AssemblyService:
             return {
                 "usableCount": unique_total,
                 "maxCount": unique_total,
-                "lessons": lesson_payload,
+                "points": point_payload,
                 "allocation": None
                 if allocation is None
                 else [
-                    {"lessonId": lesson_id, "count": allocation.get(lesson_id, 0)}
-                    for lesson_id in caps
+                    {"pointId": point_id, "count": allocation.get(point_id, 0)}
+                    for point_id in caps
                 ],
             }
 
     def _locked_floors(self, locked_questions, pools, caps):
-        floors = {lesson_id: 0 for lesson_id in caps}
+        floors = {point_id: 0 for point_id in caps}
         seen = set()
         for item in locked_questions or []:
             question_id = item.questionId
-            lesson_id = item.lessonId
+            point_id = item.pointId
             if question_id in seen:
                 field_error("lockedQuestions", "duplicate", "锁定的题目不能重复。")
             seen.add(question_id)
-            key = str(lesson_id)
-            if key not in caps or question_id not in pools.get(lesson_id, ()):
+            key = str(point_id)
+            if key not in caps or question_id not in pools.get(point_id, ()):
                 field_error("lockedQuestions", "unavailable", "有锁定题目已不在当前出题范围。")
             floors[key] += 1
             if floors[key] > caps[key]:
-                field_error("lockedQuestions", "exceeds_lesson", "锁定题目超过该课时可用题数。")
+                field_error("lockedQuestions", "exceeds_point", "锁定题目超过该知识点可用题数。")
         return floors
 
     def _validated_manual(self, model, caps, pools, unique_total, locked_floors):
         counts = {}
-        for item in model.lessonCounts:
-            lesson_id = str(item.lessonId)
-            if lesson_id not in caps:
-                field_error("lessonCounts", "unknown_lesson", "课时不在本次选择范围内。")
+        for item in model.pointCounts:
+            point_id = str(item.pointId)
+            if point_id not in caps:
+                field_error("pointCounts", "unknown_point", "知识点不在本次选择范围内。")
             if item.count < 0:
-                field_error("lessonCounts", "negative", "每课时题数不能为负数。")
-            if item.count > caps[lesson_id]:
+                field_error("pointCounts", "negative", "每知识点题数不能为负数。")
+            if item.count > caps[point_id]:
                 field_error(
-                    "lessonCounts",
-                    "exceeds_lesson",
-                    f"该课时目前只有{caps[lesson_id]}道可用题。",
+                    "pointCounts",
+                    "exceeds_point",
+                    f"该知识点目前只有{caps[point_id]}道可用题。",
                 )
-            if item.count < locked_floors.get(lesson_id, 0):
+            if item.count < locked_floors.get(point_id, 0):
                 field_error(
-                    "lessonCounts",
+                    "pointCounts",
                     "below_locked",
-                    "该课时题数不能少于已锁定的题目数。",
+                    "该知识点题数不能少于已锁定的题目数。",
                 )
-            counts[lesson_id] = item.count
+            counts[point_id] = item.count
         if set(counts) != set(caps):
-            field_error("lessonCounts", "incomplete", "请为每个已选课时填写题数。")
+            field_error("pointCounts", "incomplete", "请为每个已选知识点填写题数。")
         total = sum(counts.values())
         if model.totalCount is not None and total != model.totalCount:
-            field_error("lessonCounts", "sum_mismatch", "各课时题数之和须等于本次抽题总数。")
+            field_error("pointCounts", "sum_mismatch", "各知识点题数之和须等于本次抽题总数。")
         if total > unique_total or not feasible_counts(pools, counts):
             field_error(
-                "lessonCounts",
+                "pointCounts",
                 "too_few",
-                f"按当前各课时题数，去掉重复题目后最多只能抽出{unique_total}道。",
+                f"按当前各知识点题数，去掉重复题目后最多只能抽出{unique_total}道。",
             )
         return counts
 
     def draw(self, raw, csrf, model):
         with self.auth.authorized(raw, csrf, check_write=True, teacher=True) as (conn, user, _):
             require_own_paper(conn, user["id"], model.exceptPaperId)
-            lesson_ids = [item.lessonId for item in model.lessonCounts]
-            lessons = resolve_lessons(conn, model.subject, lesson_ids, model.gradeLevel)
-            lesson_by_id = {row["id"]: row for row in lessons}
+            point_ids = [item.pointId for item in model.pointCounts]
+            points = resolve_points(conn, model.subject, point_ids, model.gradeLevel)
+            point_by_id = {row["id"]: row for row in points}
             exclude = set(unique_ids(model.excludeQuestionIds, "excludeQuestionIds", MAX_EXCLUDE))
             replace_id = model.replaceQuestionId
-            pools, question_lessons = lesson_question_pools(conn, model.subject, lessons, exclude)
-            unique_total = len(question_lessons)
-            caps = {row["id"]: len(pools[row["id"]]) for row in lessons}
+            pools, question_points = point_question_pools(conn, model.subject, points, exclude)
+            unique_total = len(question_points)
+            caps = {row["id"]: len(pools[row["id"]]) for row in points}
             counts = {}
-            for item in model.lessonCounts:
-                if item.lessonId not in caps:
-                    field_error("lessonCounts", "unknown_lesson", "课时不在本次选择范围内。")
-                if item.count < 0 or item.count > caps[item.lessonId]:
+            for item in model.pointCounts:
+                if item.pointId not in caps:
+                    field_error("pointCounts", "unknown_point", "知识点不在本次选择范围内。")
+                if item.count < 0 or item.count > caps[item.pointId]:
                     field_error(
-                        "lessonCounts",
-                        "exceeds_lesson",
-                        f"该课时目前只有{caps[item.lessonId]}道可用题。",
+                        "pointCounts",
+                        "exceeds_point",
+                        f"该知识点目前只有{caps[item.pointId]}道可用题。",
                     )
-                counts[item.lessonId] = item.count
+                counts[item.pointId] = item.count
             if set(counts) != set(caps):
-                field_error("lessonCounts", "incomplete", "请为每个已选课时填写题数。")
+                field_error("pointCounts", "incomplete", "请为每个已选知识点填写题数。")
             locked_needed = defaultdict(int)
             for item in model.lockedQuestions:
-                locked_needed[item.lessonId] += 1
-            for lesson_id, needed in locked_needed.items():
-                if counts.get(lesson_id, 0) < needed:
-                    field_error("lockedQuestions", "below_locked", "该课时题数不能少于已锁定的题目数。")
+                locked_needed[item.pointId] += 1
+            for point_id, needed in locked_needed.items():
+                if counts.get(point_id, 0) < needed:
+                    field_error("lockedQuestions", "below_locked", "该知识点题数不能少于已锁定的题目数。")
             requested = sum(counts.values())
             if requested < 1:
-                field_error("lessonCounts", "empty", "请至少抽取1道题。")
+                field_error("pointCounts", "empty", "请至少抽取1道题。")
             if requested > MAX_DRAW:
-                field_error("lessonCounts", "too_many", "一次最多抽取999道题。")
+                field_error("pointCounts", "too_many", "一次最多抽取999道题。")
 
             reserved_rows = list(model.lockedQuestions) + list(model.keepQuestions)
             reserved = []
@@ -537,7 +543,7 @@ class AssemblyService:
             if reserved_ids & exclude:
                 field_error("keepQuestions", "already_in_paper", "已在本卷中的题目不能再次抽取。")
             for item in reserved:
-                if item.lessonId not in pools or item.questionId not in pools[item.lessonId]:
+                if item.pointId not in pools or item.questionId not in pools[item.pointId]:
                     field_error("keepQuestions", "unavailable", "有题目已不可用，请重新抽取。")
 
             rng = secrets.SystemRandom()
@@ -548,11 +554,11 @@ class AssemblyService:
                 locked_ids = {item.questionId for item in model.lockedQuestions}
                 if replace_id in locked_ids:
                     field_error("replaceQuestionId", "locked", "已锁定的题目不能更换。")
-                current_lesson = model.replaceLessonId
-                if current_lesson is None or current_lesson not in pools:
-                    field_error("replaceLessonId", "required", "请指定要更换题目所属的课时。")
+                current_point = model.replacePointId
+                if current_point is None or current_point not in pools:
+                    field_error("replacePointId", "required", "请指定要更换题目所属的知识点。")
                 candidates = [
-                    qid for qid in pools[current_lesson] if qid not in used and qid != replace_id
+                    qid for qid in pools[current_point] if qid not in used and qid != replace_id
                 ]
                 if not candidates:
                     field_error(
@@ -561,24 +567,24 @@ class AssemblyService:
                         "这道题暂时没有别的题目可以替换。",
                     )
                 drawn_id = rng.choice(candidates)
-                drawn.append((drawn_id, current_lesson))
+                drawn.append((drawn_id, current_point))
                 used.add(drawn_id)
                 for item in reserved:
-                    drawn.append((item.questionId, item.lessonId))
+                    drawn.append((item.questionId, item.pointId))
             else:
-                locked_by_lesson = defaultdict(int)
+                locked_by_point = defaultdict(int)
                 for item in reserved:
-                    locked_by_lesson[item.lessonId] += 1
-                    drawn.append((item.questionId, item.lessonId))
+                    locked_by_point[item.pointId] += 1
+                    drawn.append((item.questionId, item.pointId))
                 remaining_counts = {}
-                for lesson_id, count in counts.items():
-                    left = count - locked_by_lesson[lesson_id]
+                for point_id, count in counts.items():
+                    left = count - locked_by_point[point_id]
                     if left < 0:
-                        field_error("lockedQuestions", "exceeds_lesson", "锁定题目超过该课时题数。")
-                    remaining_counts[lesson_id] = left
+                        field_error("lockedQuestions", "exceeds_point", "锁定题目超过该知识点题数。")
+                    remaining_counts[point_id] = left
                 remaining_pools = {
-                    lesson_id: {qid for qid in pool if qid not in used}
-                    for lesson_id, pool in pools.items()
+                    point_id: {qid for qid in pool if qid not in used}
+                    for point_id, pool in pools.items()
                 }
                 remaining_unique = len({qid for pool in remaining_pools.values() for qid in pool})
                 need = sum(remaining_counts.values())
@@ -588,7 +594,7 @@ class AssemblyService:
                 if need > remaining_unique or assigned is None:
                     max_count = len(reserved) + remaining_unique
                     field_error(
-                        "lessonCounts",
+                        "pointCounts",
                         "too_few",
                         f"所选范围目前最多可抽取{min(unique_total, max_count)}道题。",
                     )
@@ -603,18 +609,20 @@ class AssemblyService:
                 model.exceptPaperId,
             )
             items = []
-            for question_id, lesson_id in drawn:
+            for question_id, point_id in drawn:
                 record = records.get(question_id)
                 if record is None or record["status"] != "active":
-                    field_error("lessonCounts", "unavailable", "有题目已不可用，请重新抽取。")
-                lesson = lesson_by_id[lesson_id]
+                    field_error("pointCounts", "unavailable", "有题目已不可用，请重新抽取。")
+                point = point_by_id[point_id]
                 items.append(
                     {
                         "questionId": str(question_id),
-                        "lessonId": str(lesson_id),
-                        "lessonName": lesson["name"],
-                        "unitId": str(lesson["unit_id"]),
-                        "unitName": lesson["unit_name"],
+                        "pointId": str(point_id),
+                        "pointName": point["name"],
+                        "lessonId": str(point["lesson_id"]),
+                        "lessonName": point["lesson_name"],
+                        "unitId": str(point["unit_id"]),
+                        "unitName": point["unit_name"],
                         "questionType": record["question_type"],
                         "stemPreview": stem_preview(record),
                         "face": compact_face(record),

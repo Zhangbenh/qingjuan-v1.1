@@ -1,7 +1,7 @@
 import { compareKnowledgeIds, knowledgePath } from "../knowledge/ordering";
 import { displayKnowledgeTag, type KnowledgeNode } from "../knowledge/types";
 
-export interface ScopeTag { id: string; label: string; kind: "book" | "unit" | "lesson" }
+export interface ScopeTag { id: string; label: string; kind: "book" | "unit" | "lesson" | "point" }
 
 export function catalogMap(nodes: readonly KnowledgeNode[]) {
   return new Map(nodes.map((node) => [node.id, node]));
@@ -12,85 +12,96 @@ export function isActivePath(id: string, nodes: ReadonlyMap<string, KnowledgeNod
   return path.length >= 3 && path.every((node) => node.status === "active" && node.effectiveActive);
 }
 
-export function descendantLessons(id: string, nodes: ReadonlyMap<string, KnowledgeNode>, activeOnly = true) {
-  const lessons: KnowledgeNode[] = [];
+export function descendantPoints(id: string, nodes: ReadonlyMap<string, KnowledgeNode>, activeOnly = true) {
+  const points: KnowledgeNode[] = [];
   for (const node of nodes.values()) {
-    if (node.nodeType !== "lesson") continue;
+    if (node.nodeType !== "point") continue;
     const path = knowledgePath(node.id, nodes);
     if (!path.some((item) => item.id === id)) continue;
     if (activeOnly && !isActivePath(node.id, nodes)) continue;
-    lessons.push(node);
+    points.push(node);
   }
-  return lessons.sort((a, b) => compareKnowledgeIds(a.id, b.id, nodes));
+  return points.sort((a, b) => compareKnowledgeIds(a.id, b.id, nodes));
 }
 
-export function lessonsFromCheckedKeys(keys: readonly string[], nodes: ReadonlyMap<string, KnowledgeNode>) {
+export function pointsFromCheckedKeys(keys: readonly string[], nodes: ReadonlyMap<string, KnowledgeNode>) {
   const selected = new Set<string>();
   for (const key of keys) {
     const node = nodes.get(key);
     if (!node) continue;
-    if (node.nodeType === "lesson") {
+    if (node.nodeType === "point") {
       if (isActivePath(node.id, nodes)) selected.add(node.id);
       continue;
     }
-    if (node.nodeType === "book" || node.nodeType === "unit") {
-      for (const lesson of descendantLessons(node.id, nodes, true)) selected.add(lesson.id);
+    if (node.nodeType === "book" || node.nodeType === "unit" || node.nodeType === "lesson") {
+      for (const point of descendantPoints(node.id, nodes, true)) selected.add(point.id);
     }
   }
   return [...selected].sort((a, b) => compareKnowledgeIds(a, b, nodes));
 }
 
 export function applyScopeTick(
-  currentLessonIds: readonly string[],
+  currentPointIds: readonly string[],
   nodeId: string,
   checked: boolean,
   nodes: ReadonlyMap<string, KnowledgeNode>,
 ) {
-  const next = new Set(currentLessonIds.filter((id) => isActivePath(id, nodes)));
+  const next = new Set(currentPointIds.filter((id) => isActivePath(id, nodes)));
   const node = nodes.get(nodeId);
   if (!node) return [...next];
-  const targets = node.nodeType === "lesson" ? [node] : descendantLessons(nodeId, nodes, true);
-  for (const lesson of targets) {
+  const targets = node.nodeType === "point" ? [node] : descendantPoints(nodeId, nodes, true);
+  for (const point of targets) {
     if (checked) {
-      if (isActivePath(lesson.id, nodes)) next.add(lesson.id);
-    } else next.delete(lesson.id);
+      if (isActivePath(point.id, nodes)) next.add(point.id);
+    } else next.delete(point.id);
   }
   return [...next].sort((a, b) => compareKnowledgeIds(a, b, nodes));
 }
 
-export function collapsedScopeTags(lessonIds: readonly string[], nodes: ReadonlyMap<string, KnowledgeNode>): ScopeTag[] {
-  const selected = new Set(lessonIds);
+export function collapsedScopeTags(pointIds: readonly string[], nodes: ReadonlyMap<string, KnowledgeNode>): ScopeTag[] {
+  const selected = new Set(pointIds);
   const tags: ScopeTag[] = [];
   const books = [...nodes.values()].filter((node) => node.nodeType === "book").sort((a, b) => compareKnowledgeIds(a.id, b.id, nodes));
   for (const book of books) {
-    const bookLessons = descendantLessons(book.id, nodes, true);
-    if (bookLessons.length && bookLessons.every((lesson) => selected.has(lesson.id))) {
+    const bookPoints = descendantPoints(book.id, nodes, true);
+    if (bookPoints.length && bookPoints.every((point) => selected.has(point.id))) {
       tags.push({ id: book.id, label: displayKnowledgeTag(book.name), kind: "book" });
       continue;
     }
     const units = [...nodes.values()].filter((node) => node.nodeType === "unit" && node.parentId === book.id)
       .sort((a, b) => compareKnowledgeIds(a.id, b.id, nodes));
     for (const unit of units) {
-      const unitLessons = descendantLessons(unit.id, nodes, true);
-      const ticked = unitLessons.filter((lesson) => selected.has(lesson.id));
-      if (!ticked.length) continue;
-      if (unitLessons.length && ticked.length === unitLessons.length) {
+      const unitPoints = descendantPoints(unit.id, nodes, true);
+      const unitTicked = unitPoints.filter((point) => selected.has(point.id));
+      if (!unitTicked.length) continue;
+      if (unitPoints.length && unitTicked.length === unitPoints.length) {
         tags.push({ id: unit.id, label: displayKnowledgeTag(unit.name), kind: "unit" });
-      } else {
-        for (const lesson of ticked) tags.push({ id: lesson.id, label: displayKnowledgeTag(lesson.name), kind: "lesson" });
+        continue;
+      }
+      const lessons = [...nodes.values()].filter((node) => node.nodeType === "lesson" && node.parentId === unit.id)
+        .sort((a, b) => compareKnowledgeIds(a.id, b.id, nodes));
+      for (const lesson of lessons) {
+        const lessonPoints = descendantPoints(lesson.id, nodes, true);
+        const lessonTicked = lessonPoints.filter((point) => selected.has(point.id));
+        if (!lessonTicked.length) continue;
+        if (lessonPoints.length && lessonTicked.length === lessonPoints.length) {
+          tags.push({ id: lesson.id, label: displayKnowledgeTag(lesson.name), kind: "lesson" });
+        } else {
+          for (const point of lessonTicked) tags.push({ id: point.id, label: displayKnowledgeTag(point.name), kind: "point" });
+        }
       }
     }
   }
   return tags;
 }
 
-export function scopeBoxLabel(lessonIds: readonly string[], nodes: ReadonlyMap<string, KnowledgeNode>) {
-  const selected = new Set(lessonIds);
+export function scopeBoxLabel(pointIds: readonly string[], nodes: ReadonlyMap<string, KnowledgeNode>) {
+  const selected = new Set(pointIds);
   if (!selected.size) return "";
   const books = [...nodes.values()].filter((node) => node.nodeType === "book").sort((a, b) => compareKnowledgeIds(a.id, b.id, nodes));
   const touched = books.map((book) => {
-    const lessons = descendantLessons(book.id, nodes, true);
-    return { book, total: lessons.length, count: lessons.filter((lesson) => selected.has(lesson.id)).length };
+    const points = descendantPoints(book.id, nodes, true);
+    return { book, total: points.length, count: points.filter((point) => selected.has(point.id)).length };
   }).filter((item) => item.count > 0);
   if (!touched.length) return "";
   const chosen = touched.reduce((sum, item) => sum + item.count, 0);
@@ -98,41 +109,41 @@ export function scopeBoxLabel(lessonIds: readonly string[], nodes: ReadonlyMap<s
   if (touched.length === 1) {
     const item = touched[0]!;
     const name = displayKnowledgeTag(item.book.name);
-    return item.count === item.total ? name : `${name}（${item.count}/${item.total}课时）`;
+    return item.count === item.total ? name : `${name}（${item.count}/${item.total}知识点）`;
   }
-  return `${displayKnowledgeTag(touched[0]!.book.name)}等${touched.length}册（${chosen}/${total}课时）`;
+  return `${displayKnowledgeTag(touched[0]!.book.name)}等${touched.length}册（${chosen}/${total}知识点）`;
 }
 
-export function scopeSummary(lessonIds: readonly string[], nodes: ReadonlyMap<string, KnowledgeNode>, usableCount: number) {
-  const selected = new Set(lessonIds);
+export function scopeSummary(pointIds: readonly string[], nodes: ReadonlyMap<string, KnowledgeNode>, usableCount: number) {
+  const selected = new Set(pointIds);
   let fullUnits = 0, partialUnits = 0;
   const units = [...nodes.values()].filter((node) => node.nodeType === "unit");
   for (const unit of units) {
-    const unitLessons = descendantLessons(unit.id, nodes, true);
-    const ticked = unitLessons.filter((lesson) => selected.has(lesson.id)).length;
+    const unitPoints = descendantPoints(unit.id, nodes, true);
+    const ticked = unitPoints.filter((point) => selected.has(point.id)).length;
     if (!ticked) continue;
-    if (ticked === unitLessons.length) fullUnits += 1;
+    if (ticked === unitPoints.length) fullUnits += 1;
     else partialUnits += 1;
   }
   const unitCount = fullUnits + partialUnits;
   const unitText = partialUnits
     ? `${unitCount} 个单元（含部分选中）`
     : `${fullUnits} 个单元`;
-  return `已选 ${unitText}、${selected.size} 个课时，可用 ${usableCount} 道题`;
+  return `已选 ${unitText}、${selected.size} 个知识点，可用 ${usableCount} 道题`;
 }
 
 export function allocationNotice(
-  lessons: { lessonId: string; lessonName: string; unitName?: string; usableCount: number }[],
+  points: { pointId: string; pointName: string; lessonName?: string; unitName?: string; usableCount: number }[],
   counts: Record<string, number>,
   total: number | null,
 ) {
-  const empty = lessons.filter((lesson) => lesson.usableCount <= 0);
-  const eligible = lessons.filter((lesson) => lesson.usableCount > 0);
-  const skipped = eligible.filter((lesson) => (counts[lesson.lessonId] ?? 0) <= 0);
+  const empty = points.filter((point) => point.usableCount <= 0);
+  const eligible = points.filter((point) => point.usableCount > 0);
+  const skipped = eligible.filter((point) => (counts[point.pointId] ?? 0) <= 0);
   const parts: string[] = [];
-  if (empty.length) parts.push(`${empty.length}个课时暂无可用题`);
+  if (empty.length) parts.push(`${empty.length}个知识点暂无可用题`);
   if (total != null && total < eligible.length && skipped.length) {
-    parts.push(`${skipped.length}个课时未分到，至少需要${eligible.length}道`);
+    parts.push(`${skipped.length}个知识点未分到，至少需要${eligible.length}道`);
   }
   return parts.join("。");
 }

@@ -5,7 +5,7 @@ import type { KnowledgeNode } from "../knowledge/types";
 import { validateScoreText } from "../questions/model";
 import { usePaperApi } from "./api";
 import { allocationNotice, catalogMap, scopeSummary } from "./scope-selection";
-import type { AutoAssemblyDrawItem, AutoAssemblyLesson, LessonCount } from "./types";
+import type { AutoAssemblyDrawItem, AutoAssemblyPoint, PointCount } from "./types";
 
 const SCOPE_FAIL_MESSAGE = "可用题数没有统计成功，请重试。";
 const SCOPE_TIMEOUT_MS = 20_000;
@@ -44,16 +44,16 @@ export function useAutoAssembly(options: {
   const open = ref(false), step = ref<"settings" | "preview">("settings");
   const catalog = shallowRef<KnowledgeNode[]>([]);
   const books = shallowRef<KnowledgeNode[]>([]);
-  const lessonIds = ref<string[]>([]);
+  const pointIds = ref<string[]>([]);
   const wantedTotal = ref<number | null>(10);
   const totalCount = ref<number | null>(10), scoreEach = ref("2");
-  const scopeLessons = shallowRef<AutoAssemblyLesson[]>([]), usableCount = ref(0), maxCount = ref(0);
-  const lessonCounts = ref<Record<string, number>>({});
+  const scopePoints = shallowRef<AutoAssemblyPoint[]>([]), usableCount = ref(0), maxCount = ref(0);
+  const pointCounts = ref<Record<string, number>>({});
   const drawn = shallowRef<AutoAssemblyDrawItem[]>([]);
   const locked = ref(new Set<string>());
   const loading = ref(false), drawing = ref(false), error = ref(""), catalogError = ref(""), notice = ref("");
   const scopeReady = ref(false), scopeFailed = ref(false);
-  const drawSnapshot = ref<{ lessonIds: string[]; totalCount: number | null; lessonCounts: Record<string, number> } | null>(null);
+  const drawSnapshot = ref<{ pointIds: string[]; totalCount: number | null; pointCounts: Record<string, number> } | null>(null);
   let sequence = 0, scopeController: AbortController | undefined, drawController: AbortController | undefined;
   let countTimer: ReturnType<typeof setTimeout> | undefined;
   let pendingManual = false;
@@ -61,10 +61,10 @@ export function useAutoAssembly(options: {
   let scopeRunning = false;
   let scopeQueued: boolean | null = null;
   let scopeTask: Promise<void> | null = null;
-  let confirmedLessonKey = "";
+  let confirmedPointKey = "";
 
-  const selectedLessonIds = computed(() => lessonIds.value);
-  const countSum = computed(() => Object.values(lessonCounts.value).reduce((sum, value) => sum + value, 0));
+  const selectedPointIds = computed(() => pointIds.value);
+  const countSum = computed(() => Object.values(pointCounts.value).reduce((sum, value) => sum + value, 0));
   const lockedRows = computed(() => drawn.value.filter((row) => locked.value.has(row.questionId)));
   const lockedCount = computed(() => lockedRows.value.length);
   const nodes = computed(() => catalogMap(catalog.value));
@@ -76,24 +76,25 @@ export function useAutoAssembly(options: {
     const grade = paperGrade();
     return grade == null || book.gradeLevel === grade;
   }
-  function lessonInPaperGrade(lessonId: string) {
-    const lesson = nodes.value.get(lessonId);
+  function pointInPaperGrade(pointId: string) {
+    const point = nodes.value.get(pointId);
+    const lesson = point?.parentId ? nodes.value.get(point.parentId) : undefined;
     const unit = lesson?.parentId ? nodes.value.get(lesson.parentId) : undefined;
     const book = unit?.parentId ? nodes.value.get(unit.parentId) : undefined;
     return !!book && book.nodeType === "book" && inPaperGrade(book);
   }
   function applyPaperGrade() {
     books.value = catalog.value.filter((node) => node.nodeType === "book" && node.subject === options.subject() && inPaperGrade(node));
-    const kept = lessonIds.value.filter((lessonId) => lessonInPaperGrade(lessonId));
-    if (kept.length === lessonIds.value.length) return;
-    if (drawn.value.some((row) => !kept.includes(row.lessonId))) resetPreview();
-    setLessonIds(kept);
+    const kept = pointIds.value.filter((pointId) => pointInPaperGrade(pointId));
+    if (kept.length === pointIds.value.length) return;
+    if (drawn.value.some((row) => !kept.includes(row.pointId))) resetPreview();
+    setPointIds(kept);
   }
   const totalFilled = computed(() => totalCount.value != null && totalCount.value >= 1);
   const wantedFilled = computed(() => wantedTotal.value != null && wantedTotal.value >= 1);
-  const hasDisplayedScope = computed(() => selectedLessonIds.value.length > 0 && scopeLessons.value.length > 0 && !scopeFailed.value);
-  const summaryLine = computed(() => hasDisplayedScope.value ? scopeSummary(selectedLessonIds.value, nodes.value, usableCount.value) : "");
-  const allocationHint = computed(() => hasDisplayedScope.value ? allocationNotice(scopeLessons.value, lessonCounts.value, totalCount.value) : "");
+  const hasDisplayedScope = computed(() => selectedPointIds.value.length > 0 && scopePoints.value.length > 0 && !scopeFailed.value);
+  const summaryLine = computed(() => hasDisplayedScope.value ? scopeSummary(selectedPointIds.value, nodes.value, usableCount.value) : "");
+  const allocationHint = computed(() => hasDisplayedScope.value ? allocationNotice(scopePoints.value, pointCounts.value, totalCount.value) : "");
   const clampHint = computed(() => {
     if (!hasDisplayedScope.value || !wantedFilled.value || maxCount.value <= 0) return "";
     if ((wantedTotal.value ?? 0) > maxCount.value && maxCount.value >= lockedCount.value && totalCount.value === maxCount.value) {
@@ -103,31 +104,31 @@ export function useAutoAssembly(options: {
   });
   const drawBlockReason = computed(() => {
     if (drawing.value) return "";
-    if (!hasDisplayedScope.value && (loading.value || (selectedLessonIds.value.length && !scopeReady.value && !scopeFailed.value))) return "正在统计可用题目…";
+    if (!hasDisplayedScope.value && (loading.value || (selectedPointIds.value.length && !scopeReady.value && !scopeFailed.value))) return "正在统计可用题目…";
     if (scopeFailed.value) return SCOPE_FAIL_MESSAGE;
-    if (!selectedLessonIds.value.length) return "请先勾选出题范围。";
+    if (!selectedPointIds.value.length) return "请先勾选出题范围。";
     if (!totalFilled.value) return "请填写题目数量";
     if (maxCount.value <= 0) return "所选范围暂无可用题。";
     if (lockedCount.value > maxCount.value) return `已锁定${lockedCount.value}道题，但所选范围只有${maxCount.value}道可用题。`;
     if ((totalCount.value ?? 0) > maxCount.value) return `所选范围只有${maxCount.value}道可用题，请把题目数量调整到不超过${maxCount.value}。`;
-    if (countSum.value !== totalCount.value && !(loading.value && hasDisplayedScope.value)) return "各课时题数之和须等于本次抽题总数。";
+    if (countSum.value !== totalCount.value && !(loading.value && hasDisplayedScope.value)) return "各知识点题数之和须等于本次抽题总数。";
     const scoreError = validateScoreText(scoreEach.value).replace("默认分值", "每题分值");
     if (scoreError) return scoreError;
     return "";
   });
 
-  function lessonKey(ids = selectedLessonIds.value) {
+  function pointKey(ids = selectedPointIds.value) {
     return ids.join();
   }
   function lockedPayload() {
-    return lockedRows.value.map((row) => ({ questionId: row.questionId, lessonId: row.lessonId }));
+    return lockedRows.value.map((row) => ({ questionId: row.questionId, pointId: row.pointId }));
   }
-  function lockedCountFor(lessonId: string) {
-    return lockedRows.value.filter((row) => row.lessonId === lessonId).length;
+  function lockedCountFor(pointId: string) {
+    return lockedRows.value.filter((row) => row.pointId === pointId).length;
   }
-  function droppedLocks(nextLessonIds: string[]) {
-    const allowed = new Set(nextLessonIds);
-    return lockedRows.value.filter((row) => !allowed.has(row.lessonId));
+  function droppedLocks(nextPointIds: string[]) {
+    const allowed = new Set(nextPointIds);
+    return lockedRows.value.filter((row) => !allowed.has(row.pointId));
   }
   function clearTimers() {
     if (countTimer) { clearTimeout(countTimer); countTimer = undefined; }
@@ -140,51 +141,51 @@ export function useAutoAssembly(options: {
   }
   function captureDrawSnapshot() {
     drawSnapshot.value = {
-      lessonIds: selectedLessonIds.value.slice(),
+      pointIds: selectedPointIds.value.slice(),
       totalCount: totalCount.value,
-      lessonCounts: { ...lessonCounts.value },
+      pointCounts: { ...pointCounts.value },
     };
   }
   function sameDrawSettings() {
     const snapshot = drawSnapshot.value;
     if (!snapshot || snapshot.totalCount !== totalCount.value) return false;
-    if (snapshot.lessonIds.length !== selectedLessonIds.value.length) return false;
-    if (snapshot.lessonIds.some((lessonId, index) => lessonId !== selectedLessonIds.value[index])) return false;
-    const lessonIdsNow = new Set([...snapshot.lessonIds, ...Object.keys(snapshot.lessonCounts), ...Object.keys(lessonCounts.value)]);
-    for (const lessonId of lessonIdsNow) {
-      if ((snapshot.lessonCounts[lessonId] ?? 0) !== (lessonCounts.value[lessonId] ?? 0)) return false;
+    if (snapshot.pointIds.length !== selectedPointIds.value.length) return false;
+    if (snapshot.pointIds.some((pointId, index) => pointId !== selectedPointIds.value[index])) return false;
+    const pointIdsNow = new Set([...snapshot.pointIds, ...Object.keys(snapshot.pointCounts), ...Object.keys(pointCounts.value)]);
+    for (const pointId of pointIdsNow) {
+      if ((snapshot.pointCounts[pointId] ?? 0) !== (pointCounts.value[pointId] ?? 0)) return false;
     }
     return true;
   }
   const canReturnToPreview = computed(() => drawn.value.length > 0 && !drawing.value && sameDrawSettings());
   function clearScopeResult() {
     scopeReady.value = false;
-    scopeLessons.value = [];
+    scopePoints.value = [];
     usableCount.value = 0;
     maxCount.value = 0;
-    confirmedLessonKey = "";
+    confirmedPointKey = "";
   }
   function markScopeFailed(failure: unknown) {
     scopeFailed.value = true;
     scopeReady.value = false;
     error.value = scopeFailureMessage(failure);
-    scopeLessons.value = [];
+    scopePoints.value = [];
     usableCount.value = 0;
     maxCount.value = 0;
   }
-  function retainSelectedLessons(ids: string[]) {
+  function retainSelectedPoints(ids: string[]) {
     const allowed = new Set(ids);
-    const kept = scopeLessons.value.filter((lesson) => allowed.has(lesson.lessonId));
-    if (kept.length !== scopeLessons.value.length) scopeLessons.value = kept;
-    const nextCounts = { ...lessonCounts.value };
+    const kept = scopePoints.value.filter((point) => allowed.has(point.pointId));
+    if (kept.length !== scopePoints.value.length) scopePoints.value = kept;
+    const nextCounts = { ...pointCounts.value };
     let changed = false;
-    for (const lessonId of Object.keys(nextCounts)) {
-      if (!allowed.has(lessonId)) {
-        delete nextCounts[lessonId];
+    for (const pointId of Object.keys(nextCounts)) {
+      if (!allowed.has(pointId)) {
+        delete nextCounts[pointId];
         changed = true;
       }
     }
-    if (changed) lessonCounts.value = nextCounts;
+    if (changed) pointCounts.value = nextCounts;
   }
   function close() {
     sequence++;
@@ -203,7 +204,7 @@ export function useAutoAssembly(options: {
     scopeFailed.value = false;
     clearScopeResult();
     totalCount.value = wantedTotal.value;
-    lessonCounts.value = {};
+    pointCounts.value = {};
   }
   async function loadCatalog() {
     catalogError.value = "";
@@ -222,24 +223,24 @@ export function useAutoAssembly(options: {
     totalCount.value = wantedTotal.value;
     if (!catalog.value.length) await loadCatalog();
     if (!open.value) return;
-    if (selectedLessonIds.value.length) await refreshScope();
+    if (selectedPointIds.value.length) await refreshScope();
     else {
       loading.value = false;
       clearScopeResult();
-      lessonCounts.value = {};
+      pointCounts.value = {};
     }
   }
-  function applyAllocation(allocation: LessonCount[] | null | undefined) {
+  function applyAllocation(allocation: PointCount[] | null | undefined) {
     if (!allocation) return;
     applyingAllocation = true;
-    lessonCounts.value = Object.fromEntries(allocation.map((item) => [item.lessonId, item.count]));
+    pointCounts.value = Object.fromEntries(allocation.map((item) => [item.pointId, item.count]));
     const sum = allocation.reduce((total, item) => total + item.count, 0);
     if (totalFilled.value) totalCount.value = sum;
     applyingAllocation = false;
   }
-  function zeroLessonCounts(lessons: AutoAssemblyLesson[]) {
+  function zeroPointCounts(points: AutoAssemblyPoint[]) {
     applyingAllocation = true;
-    lessonCounts.value = Object.fromEntries(lessons.map((item) => [item.lessonId, lockedCountFor(item.lessonId)]));
+    pointCounts.value = Object.fromEntries(points.map((item) => [item.pointId, lockedCountFor(item.pointId)]));
     applyingAllocation = false;
   }
   function lockedFloorNotice() {
@@ -259,12 +260,12 @@ export function useAutoAssembly(options: {
     totalCount.value = next;
   }
   async function refreshScope(manual = false) {
-    if (!selectedLessonIds.value.length) {
+    if (!selectedPointIds.value.length) {
       sequence++;
       scopeQueued = null;
       scopeController?.abort();
       clearScopeResult();
-      lessonCounts.value = {};
+      pointCounts.value = {};
       scopeFailed.value = false;
       totalCount.value = wantedTotal.value;
       if (!scopeRunning) loading.value = false;
@@ -275,7 +276,7 @@ export function useAutoAssembly(options: {
     error.value = "";
     scopeFailed.value = false;
     scopeReady.value = false;
-    retainSelectedLessons(selectedLessonIds.value);
+    retainSelectedPoints(selectedPointIds.value);
     scopeController?.abort();
     if (scopeRunning) {
       scopeQueued = manual;
@@ -289,7 +290,7 @@ export function useAutoAssembly(options: {
     scopeRunning = true;
     try {
       let nextManual = manual;
-      while (open.value && selectedLessonIds.value.length) {
+      while (open.value && selectedPointIds.value.length) {
         const ticket = sequence;
         scopeQueued = null;
         await runScopeOnce(nextManual, ticket);
@@ -298,7 +299,7 @@ export function useAutoAssembly(options: {
       }
     } finally {
       scopeRunning = false;
-      if (scopeQueued !== null && open.value && selectedLessonIds.value.length) {
+      if (scopeQueued !== null && open.value && selectedPointIds.value.length) {
         const queued = scopeQueued;
         scopeQueued = null;
         scopeRunning = true;
@@ -312,13 +313,13 @@ export function useAutoAssembly(options: {
     const abort = new AbortController();
     scopeController = abort;
     try {
-      const lessonIdsNow = selectedLessonIds.value.slice();
+      const pointIdsNow = selectedPointIds.value.slice();
       const counts = manual
-        ? lessonIdsNow.map((lessonId) => ({ lessonId, count: lessonCounts.value[lessonId] ?? 0 }))
+        ? pointIdsNow.map((pointId) => ({ pointId, count: pointCounts.value[pointId] ?? 0 }))
         : undefined;
       const base = {
         subject: options.subject(),
-        lessonIds: lessonIdsNow,
+        pointIds: pointIdsNow,
         excludeQuestionIds: options.excludeIds(),
         exceptPaperId: options.paperId() || null,
         lockedQuestions: lockedPayload(),
@@ -326,21 +327,21 @@ export function useAutoAssembly(options: {
       };
       const summary = await api.assemblyScope(base, scopeRequestSignal(abort));
       if (ticket !== sequence) return;
-      scopeLessons.value = summary.lessons;
+      scopePoints.value = summary.points;
       usableCount.value = summary.usableCount;
       maxCount.value = summary.maxCount;
       if (!wantedFilled.value) {
         totalCount.value = lockedCount.value > 0 ? lockedCount.value : null;
-        if (!manual) zeroLessonCounts(summary.lessons);
-        confirmedLessonKey = lessonKey(lessonIdsNow);
+        if (!manual) zeroPointCounts(summary.points);
+        confirmedPointKey = pointKey(pointIdsNow);
         scopeReady.value = true;
         scopeFailed.value = false;
         return;
       }
       if (summary.maxCount <= 0) {
         syncEffectiveTotal(summary.maxCount, true);
-        zeroLessonCounts(summary.lessons);
-        confirmedLessonKey = lessonKey(lessonIdsNow);
+        zeroPointCounts(summary.points);
+        confirmedPointKey = pointKey(pointIdsNow);
         scopeReady.value = true;
         scopeFailed.value = false;
         return;
@@ -348,7 +349,7 @@ export function useAutoAssembly(options: {
       syncEffectiveTotal(summary.maxCount, true);
       const requestedTotal = totalCount.value ?? 0;
       if (requestedTotal > summary.maxCount) {
-        confirmedLessonKey = lessonKey(lessonIdsNow);
+        confirmedPointKey = pointKey(pointIdsNow);
         scopeReady.value = true;
         scopeFailed.value = false;
         return;
@@ -356,16 +357,16 @@ export function useAutoAssembly(options: {
       const result = await api.assemblyScope({
         ...base,
         totalCount: manual ? countSum.value || requestedTotal : requestedTotal,
-        ...(counts && countSum.value > 0 ? { lessonCounts: counts } : {}),
+        ...(counts && countSum.value > 0 ? { pointCounts: counts } : {}),
       }, scopeRequestSignal(abort));
       if (ticket !== sequence) return;
-      scopeLessons.value = result.lessons;
+      scopePoints.value = result.points;
       usableCount.value = result.usableCount;
       maxCount.value = result.maxCount;
       syncEffectiveTotal(result.maxCount, true);
       if (!manual) applyAllocation(result.allocation);
       else if (countSum.value !== totalCount.value) totalCount.value = countSum.value || null;
-      confirmedLessonKey = lessonKey(lessonIdsNow);
+      confirmedPointKey = pointKey(pointIdsNow);
       scopeReady.value = true;
       scopeFailed.value = false;
     } catch (failure) {
@@ -384,7 +385,18 @@ export function useAutoAssembly(options: {
     scopeReady.value = false;
     countTimer = setTimeout(() => { countTimer = undefined; void refreshScope(pendingManual); }, 280);
   }
-  function setLessonIds(ids: string[]) {
+  async function readPointUsable(ids: string[]) {
+    if (!ids.length) return {} as Record<string, number>;
+    const summary = await api.assemblyScope({
+      subject: options.subject(),
+      pointIds: ids,
+      excludeQuestionIds: options.excludeIds(),
+      exceptPaperId: options.paperId() || null,
+      ...(paperGrade() ? { gradeLevel: paperGrade() } : {}),
+    });
+    return Object.fromEntries(summary.points.map((point) => [point.pointId, point.usableCount]));
+  }
+  function setPointIds(ids: string[]) {
     const dropped = droppedLocks(ids);
     if (dropped.length) {
       notice.value = `取消勾选后将去掉已锁定的题目：${dropped.map((row) => row.stemPreview || "图片题干").join("、")}`;
@@ -394,16 +406,16 @@ export function useAutoAssembly(options: {
       drawn.value = drawn.value.filter((row) => !dropped.some((item) => item.questionId === row.questionId));
     } else if (notice.value.startsWith("取消勾选后将去掉")) notice.value = "";
     else clearLockedFloorNotice();
-    lessonIds.value = ids;
+    pointIds.value = ids;
     pendingManual = false;
     scopeFailed.value = false;
     if (!ids.length) {
       scopeReady.value = false;
       clearScopeResult();
-      lessonCounts.value = {};
+      pointCounts.value = {};
     } else {
       scopeReady.value = false;
-      retainSelectedLessons(ids);
+      retainSelectedPoints(ids);
     }
     void refreshScope();
   }
@@ -420,9 +432,9 @@ export function useAutoAssembly(options: {
       wantedTotal.value = null;
       totalCount.value = null;
       applyingAllocation = true;
-      lessonCounts.value = Object.fromEntries(selectedLessonIds.value.map((lessonId) => [lessonId, 0]));
+      pointCounts.value = Object.fromEntries(selectedPointIds.value.map((pointId) => [pointId, 0]));
       applyingAllocation = false;
-      if (selectedLessonIds.value.length) scheduleScope(true);
+      if (selectedPointIds.value.length) scheduleScope(true);
       return;
     }
     let next = Math.min(999, Math.floor(raw));
@@ -434,21 +446,21 @@ export function useAutoAssembly(options: {
     syncEffectiveTotal(maxCount.value, scopeReady.value);
     scheduleScope(false);
   }
-  function setLessonCount(lessonId: string, value: number | string | null | undefined) {
-    const floor = lockedCountFor(lessonId);
-    const lesson = scopeLessons.value.find((item) => item.lessonId === lessonId);
+  function setPointCount(pointId: string, value: number | string | null | undefined) {
+    const floor = lockedCountFor(pointId);
+    const point = scopePoints.value.find((item) => item.pointId === pointId);
     const raw = readCount(value);
-    const next = Math.max(floor, Math.min(lesson?.usableCount ?? 0, raw == null || raw < 0 ? 0 : Math.floor(raw)));
-    if (next === (lessonCounts.value[lessonId] ?? 0) && countSum.value === (totalCount.value ?? 0)) return;
-    lessonCounts.value = { ...lessonCounts.value, [lessonId]: next };
-    const sum = Object.values(lessonCounts.value).reduce((total, item) => total + item, 0);
+    const next = Math.max(floor, Math.min(point?.usableCount ?? 0, raw == null || raw < 0 ? 0 : Math.floor(raw)));
+    if (next === (pointCounts.value[pointId] ?? 0) && countSum.value === (totalCount.value ?? 0)) return;
+    pointCounts.value = { ...pointCounts.value, [pointId]: next };
+    const sum = Object.values(pointCounts.value).reduce((total, item) => total + item, 0);
     wantedTotal.value = sum > 0 ? sum : null;
     totalCount.value = wantedTotal.value;
     clearLockedFloorNotice();
     scheduleScope(true);
   }
   async function retryScope() {
-    if (!selectedLessonIds.value.length) return;
+    if (!selectedPointIds.value.length) return;
     await refreshScope(pendingManual);
   }
   async function waitForScope() {
@@ -468,7 +480,7 @@ export function useAutoAssembly(options: {
       error.value = "正在统计可用题目…";
       return;
     }
-    if (scopeFailed.value || (selectedLessonIds.value.length && !scopeReady.value)) {
+    if (scopeFailed.value || (selectedPointIds.value.length && !scopeReady.value)) {
       error.value = SCOPE_FAIL_MESSAGE;
       return;
     }
@@ -478,7 +490,7 @@ export function useAutoAssembly(options: {
       return;
     }
     await runDraw({
-      lessonCounts: selectedLessonIds.value.map((lessonId) => ({ lessonId, count: lessonCounts.value[lessonId] ?? 0 })),
+      pointCounts: selectedPointIds.value.map((pointId) => ({ pointId, count: pointCounts.value[pointId] ?? 0 })),
       lockedQuestions: lockedPayload(),
     });
     if (!error.value) {
@@ -487,10 +499,10 @@ export function useAutoAssembly(options: {
     }
   }
   function byTextbook(items: AutoAssemblyDrawItem[]) {
-    const rank = new Map(scopeLessons.value.map((lesson, index) => [lesson.lessonId, index]));
+    const rank = new Map(scopePoints.value.map((point, index) => [point.pointId, index]));
     return items
       .map((item, index) => ({ item, index }))
-      .sort((left, right) => (rank.get(left.item.lessonId) ?? Number.MAX_SAFE_INTEGER) - (rank.get(right.item.lessonId) ?? Number.MAX_SAFE_INTEGER) || left.index - right.index)
+      .sort((left, right) => (rank.get(left.item.pointId) ?? Number.MAX_SAFE_INTEGER) - (rank.get(right.item.pointId) ?? Number.MAX_SAFE_INTEGER) || left.index - right.index)
       .map((entry) => entry.item);
   }
   function keepPreviewOrder(previous: AutoAssemblyDrawItem[], next: AutoAssemblyDrawItem[], replaceId?: string) {
@@ -521,7 +533,7 @@ export function useAutoAssembly(options: {
     for (const row of next) if (remaining.has(row.questionId)) ordered.push(row);
     return ordered;
   }
-  async function runDraw(extra: { lessonCounts: LessonCount[]; lockedQuestions?: { questionId: string; lessonId: string }[]; keepQuestions?: { questionId: string; lessonId: string }[]; replaceQuestionId?: string; replaceLessonId?: string }) {
+  async function runDraw(extra: { pointCounts: PointCount[]; lockedQuestions?: { questionId: string; pointId: string }[]; keepQuestions?: { questionId: string; pointId: string }[]; replaceQuestionId?: string; replacePointId?: string }) {
     drawController?.abort();
     const abort = new AbortController();
     drawController = abort;
@@ -552,14 +564,14 @@ export function useAutoAssembly(options: {
     locked.value = next;
   }
   function swapBlockedMessage(item: AutoAssemblyDrawItem) {
-    return `${item.lessonName}没有其他可用题了，这道题保持不变。`;
+    return `${item.pointName}没有其他可用题了，这道题保持不变。`;
   }
   function noAlternative(failure: unknown) {
     return failure instanceof LiveApiError && !!failure.fieldErrors?.some((item) => item.code === "no_alternative" || item.message.includes("没有别的题目可以替换"));
   }
   async function swap(item: AutoAssemblyDrawItem) {
     const before = drawn.value.slice();
-    const keep = drawn.value.filter((row) => row.questionId !== item.questionId && !locked.value.has(row.questionId)).map((row) => ({ questionId: row.questionId, lessonId: row.lessonId }));
+    const keep = drawn.value.filter((row) => row.questionId !== item.questionId && !locked.value.has(row.questionId)).map((row) => ({ questionId: row.questionId, pointId: row.pointId }));
     drawController?.abort();
     const abort = new AbortController();
     drawController = abort;
@@ -572,11 +584,11 @@ export function useAutoAssembly(options: {
         subject: options.subject(),
         excludeQuestionIds: options.excludeIds(),
         exceptPaperId: options.paperId() || null,
-        lessonCounts: selectedLessonIds.value.map((lessonId) => ({ lessonId, count: lessonCounts.value[lessonId] ?? 0 })),
+        pointCounts: selectedPointIds.value.map((pointId) => ({ pointId, count: pointCounts.value[pointId] ?? 0 })),
         lockedQuestions: lockedPayload(),
         keepQuestions: keep,
         replaceQuestionId: item.questionId,
-        replaceLessonId: item.lessonId,
+        replacePointId: item.pointId,
       }, abort.signal);
       if (ticket !== sequence) return;
       const replaced = result.items.some((row) => !before.some((old) => old.questionId === row.questionId));
@@ -596,7 +608,7 @@ export function useAutoAssembly(options: {
   }
   async function redraw() {
     await runDraw({
-      lessonCounts: selectedLessonIds.value.map((lessonId) => ({ lessonId, count: lessonCounts.value[lessonId] ?? 0 })),
+      pointCounts: selectedPointIds.value.map((pointId) => ({ pointId, count: pointCounts.value[pointId] ?? 0 })),
       lockedQuestions: lockedPayload(),
     });
   }
@@ -615,10 +627,10 @@ export function useAutoAssembly(options: {
   });
 
   return {
-    open, step, catalog, books, lessonIds, wantedTotal, totalCount, scoreEach,
-    scopeLessons, usableCount, maxCount, lessonCounts, drawn, locked, loading, drawing, error, catalogError, notice,
-    scopeReady, scopeFailed, hasDisplayedScope, selectedLessonIds, countSum, lockedCount, totalFilled, summaryLine, allocationHint, clampHint, drawBlockReason, canReturnToPreview,
+    open, step, catalog, books, pointIds, wantedTotal, totalCount, scoreEach,
+    scopePoints, usableCount, maxCount, pointCounts, drawn, locked, loading, drawing, error, catalogError, notice,
+    scopeReady, scopeFailed, hasDisplayedScope, selectedPointIds, countSum, lockedCount, totalFilled, summaryLine, allocationHint, clampHint, drawBlockReason, canReturnToPreview,
     applyingAllocation: () => applyingAllocation,
-    openDrawer, close, loadCatalog, refreshScope, retryScope, setLessonIds, setTotalCount, setLessonCount, startDraw, toggleLock, swap, redraw, backToSettings, showPreview, resetPreview,
+    openDrawer, close, loadCatalog, refreshScope, retryScope, readPointUsable, setPointIds, setTotalCount, setPointCount, startDraw, toggleLock, swap, redraw, backToSettings, showPreview, resetPreview,
   };
 }
