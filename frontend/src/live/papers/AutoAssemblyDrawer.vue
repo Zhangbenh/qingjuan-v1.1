@@ -3,8 +3,11 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import AssemblyScopePicker from "../knowledge/AssemblyScopePicker.vue";
 import BlocksView from "../questions/BlocksView.vue";
 import { questionLabels, type QuestionType } from "../questions/types";
+import { compareKnowledgeIds } from "../knowledge/ordering";
 import { useAutoAssembly } from "./auto-assembly-flow";
 import { layoutLessonColumns } from "./lesson-columns";
+import { lessonCheckState, mergeListedLessons, pointIdsAfterLessonTick } from "./lesson-selection";
+import { catalogMap, descendantPoints } from "./scope-selection";
 import type { AutoAssemblyDrawItem } from "./types";
 
 const props = defineProps<{
@@ -228,24 +231,92 @@ function add() {
   requestAnimationFrame(() => requestAnimationFrame(restore));
 }
 type LessonGroup = { lessonId: string; lessonName: string; unitId: string; unitName: string; bookId: string; bookName: string; points: typeof flow.scopePoints.value };
-const groupedLessons = computed(() => {
+const nodes = computed(() => catalogMap(flow.catalog.value));
+function groupsFromPoints(points: typeof flow.scopePoints.value) {
   const groups: LessonGroup[] = [];
-  for (const point of flow.scopePoints.value) {
+  for (const point of points) {
     const last = groups[groups.length - 1];
     if (last && last.lessonId === point.lessonId) last.points.push(point);
     else groups.push({ lessonId: point.lessonId, lessonName: point.lessonName, unitId: point.unitId, unitName: point.unitName, bookId: point.bookId, bookName: point.bookName, points: [point] });
   }
   return groups;
-});
+}
+const retainedLessons = ref(new Map<string, LessonGroup>());
+const usableByPoint = ref<Record<string, number>>({});
+const lessonSnapshots = ref(new Map<string, LessonGroup>());
+watch(() => flow.scopePoints.value, (points) => {
+  const nextUsable = { ...usableByPoint.value };
+  for (const point of points) nextUsable[point.pointId] = point.usableCount;
+  usableByPoint.value = nextUsable;
+  const snapshots = new Map(lessonSnapshots.value);
+  for (const group of groupsFromPoints(points)) snapshots.set(group.lessonId, group);
+  lessonSnapshots.value = snapshots;
+  if (retainedLessons.value.size) {
+    const nextRetained = new Map(retainedLessons.value);
+    for (const lessonId of nextRetained.keys()) {
+      if (points.some((point) => point.lessonId === lessonId)) nextRetained.delete(lessonId);
+    }
+    retainedLessons.value = nextRetained;
+  }
+}, { immediate: true });
+const groupedLessons = computed(() => mergeListedLessons(
+  groupsFromPoints(flow.scopePoints.value),
+  [...retainedLessons.value.values()],
+  (left, right) => compareKnowledgeIds(left.lessonId, right.lessonId, nodes.value),
+));
 const expandedLessons = ref(new Set<string>());
 watch(() => groupedLessons.value.map((group) => group.lessonId).join(), () => {
   const ids = new Set(groupedLessons.value.map((group) => group.lessonId));
   expandedLessons.value = new Set([...expandedLessons.value].filter((id) => ids.has(id)));
 });
-function lessonUsable(group: { points: { usableCount: number }[] }) {
-  return group.points.reduce((sum, point) => sum + point.usableCount, 0);
+watch(() => props.modelValue, (open) => {
+  if (!open) {
+    retainedLessons.value = new Map();
+    lessonSnapshots.value = new Map();
+    usableByPoint.value = {};
+  }
+});
+function lessonPointIds(lessonId: string) {
+  return descendantPoints(lessonId, nodes.value, true).map((point) => point.id);
+}
+function lessonCheck(lessonId: string) {
+  return lessonCheckState(lessonPointIds(lessonId), flow.pointIds.value);
+}
+async function setLessonChecked(lesson: LessonGroup, checked: boolean) {
+  const pointIds = lessonPointIds(lesson.lessonId);
+  if (!checked) {
+    const snapshot = lessonSnapshots.value.get(lesson.lessonId) ?? lesson;
+    retainedLessons.value = new Map(retainedLessons.value).set(lesson.lessonId, snapshot);
+    const nextExpanded = new Set(expandedLessons.value);
+    nextExpanded.delete(lesson.lessonId);
+    expandedLessons.value = nextExpanded;
+    flow.setPointIds(pointIdsAfterLessonTick(flow.pointIds.value, pointIds, false, usableByPoint.value));
+    return;
+  }
+  let usable = { ...usableByPoint.value };
+  if (pointIds.some((id) => usable[id] == null)) {
+    try {
+      usable = { ...usable, ...(await flow.readPointUsable(pointIds)) };
+      usableByPoint.value = usable;
+    } catch {
+      return;
+    }
+  }
+  const next = pointIdsAfterLessonTick(flow.pointIds.value, pointIds, true, usable)
+    .sort((left, right) => compareKnowledgeIds(left, right, nodes.value));
+  if (next.some((id) => pointIds.includes(id))) {
+    const retained = new Map(retainedLessons.value);
+    retained.delete(lesson.lessonId);
+    retainedLessons.value = retained;
+  }
+  flow.setPointIds(next);
+}
+function lessonUsable(group: { lessonId: string; points: { usableCount: number }[] }) {
+  const snapshot = lessonSnapshots.value.get(group.lessonId);
+  return (snapshot?.points ?? group.points).reduce((sum, point) => sum + point.usableCount, 0);
 }
 function toggleLesson(lessonId: string) {
+  if (!flow.scopePoints.value.some((point) => point.lessonId === lessonId)) return;
   const next = new Set(expandedLessons.value);
   if (!next.delete(lessonId)) next.add(lessonId);
   expandedLessons.value = next;
@@ -259,7 +330,13 @@ const unitColumns = computed(() => {
     if (!last || last.key !== key) units.push({ key, bookName: lesson.bookName, unitName: lesson.unitName, lessons: [lesson] });
     else last.lessons.push(lesson);
   }
-  return units.map((unit) => ({ key: unit.key, bookName: unit.bookName, unitName: unit.unitName, ...layoutLessonColumns(unit.lessons, expandedLessons.value) }));
+  const selected = new Set(flow.pointIds.value);
+  return units.map((unit) => ({
+    key: unit.key,
+    bookName: unit.bookName,
+    unitName: unit.unitName,
+    ...layoutLessonColumns(unit.lessons.map((lesson) => ({ ...lesson, points: lesson.points.filter((point) => selected.has(point.pointId)) })), expandedLessons.value),
+  }));
 });
 const previewGroups = computed(() => {
   const groups: { key: string; bookName: string; unitName: string; items: { item: AutoAssemblyDrawItem; number: number }[] }[] = [];
@@ -375,30 +452,42 @@ watch(
             <el-input v-model="flow.scoreEach.value" aria-label="自动组卷每题分值" :disabled="disabled" />
           </el-form-item>
         </el-form>
-        <p v-if="flow.loading.value && !flow.hasDisplayedScope.value" role="status">正在统计可用题目…</p>
-        <p v-else-if="!flow.selectedPointIds.value.length" class="muted">请先勾选出题范围。</p>
-        <p v-else-if="flow.scopeFailed.value" class="muted">当前勾选的可用题数尚未统计成功。</p>
+        <p v-if="flow.loading.value && !flow.hasDisplayedScope.value && !groupedLessons.length" role="status">正在统计可用题目…</p>
+        <p v-else-if="!flow.selectedPointIds.value.length && !groupedLessons.length" class="muted">请先勾选出题范围。</p>
+        <p v-else-if="flow.scopeFailed.value && !groupedLessons.length" class="muted">当前勾选的可用题数尚未统计成功。</p>
         <p v-else-if="flow.hasDisplayedScope.value" class="assembly-summary" role="status">{{ flow.summaryLine.value }}</p>
-        <div v-if="flow.hasDisplayedScope.value && flow.scopePoints.value.length" class="lesson-counts">
+        <p v-else-if="!flow.selectedPointIds.value.length && groupedLessons.length" class="muted">请先勾选出题范围。</p>
+        <div v-if="groupedLessons.length" class="lesson-counts">
           <section v-for="unit in unitColumns" :key="unit.key" class="lesson-unit">
             <h3>{{ multiBook ? unit.bookName + ' · ' : '' }}{{ unit.unitName }}</h3>
             <div class="lesson-columns">
               <div v-for="side in (['left', 'right'] as const)" :key="side" class="lesson-column">
                 <template v-for="item in unit[side]" :key="item.kind + item.lesson.lessonId">
-                  <button
-                    v-if="item.kind === 'lesson'"
-                    type="button"
-                    class="lesson-scope-row"
-                    :aria-expanded="expandedLessons.has(item.lesson.lessonId)"
-                    :aria-controls="'lesson-points-' + item.lesson.lessonId"
-                    @click="toggleLesson(item.lesson.lessonId)"
-                  >
-                    <span class="lesson-caret" aria-hidden="true">{{ expandedLessons.has(item.lesson.lessonId) ? "˅" : "›" }}</span>
+                  <div v-if="item.kind === 'lesson'" class="lesson-scope-row">
+                    <el-checkbox
+                      class="lesson-check"
+                      :model-value="lessonCheck(item.lesson.lessonId) === 'checked'"
+                      :indeterminate="lessonCheck(item.lesson.lessonId) === 'partial'"
+                      :disabled="disabled"
+                      :aria-label="item.lesson.lessonName"
+                      @click.stop
+                      @change="(value: boolean | string | number) => setLessonChecked(item.lesson, value === true)"
+                    />
+                    <button
+                      type="button"
+                      class="lesson-expand"
+                      :aria-expanded="expandedLessons.has(item.lesson.lessonId)"
+                      :aria-controls="'lesson-points-' + item.lesson.lessonId"
+                      :aria-label="(expandedLessons.has(item.lesson.lessonId) ? '收起' : '展开') + item.lesson.lessonName"
+                      @click="toggleLesson(item.lesson.lessonId)"
+                    >
+                      <span class="lesson-caret" aria-hidden="true">{{ expandedLessons.has(item.lesson.lessonId) ? "˅" : "›" }}</span>
+                    </button>
                     <span class="lesson-name">{{ item.lesson.lessonName }}</span>
                     <span class="lesson-usable">可用 {{ lessonUsable(item.lesson) }} 道</span>
-                  </button>
+                  </div>
                   <div v-else :id="'lesson-points-' + item.lesson.lessonId" class="lesson-points">
-                    <div v-for="point in item.lesson.points" :key="point.pointId" class="point-count-row lesson-count-row" :class="{ empty: point.usableCount <= 0 }">
+                    <div v-for="point in item.lesson.points.filter((row) => flow.pointIds.value.includes(row.pointId))" :key="point.pointId" class="point-count-row lesson-count-row" :class="{ empty: point.usableCount <= 0 }">
                       <span class="point-name">{{ point.pointName }}</span>
                       <span v-if="point.usableCount <= 0" class="point-empty">暂无题目</span>
                       <template v-else>
@@ -522,8 +611,11 @@ watch(
 .lesson-unit h3 { margin: 0 0 8px; font-size: 14px; }
 .lesson-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; align-items: start; }
 .lesson-column { display: flex; flex-direction: column; min-width: 0; }
-.lesson-scope-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 6px; align-items: center; width: 100%; margin: 0; padding: 4px 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.lesson-scope-row:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
+.lesson-scope-row { display: grid; grid-template-columns: auto 14px minmax(0, 1fr) auto; gap: 4px; align-items: center; width: 100%; margin: 0; padding: 4px 0; }
+.lesson-check { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin: 0; }
+.lesson-check :deep(.el-checkbox__label) { display: none; padding: 0; }
+.lesson-expand { display: inline-flex; align-items: center; justify-content: center; width: 14px; margin: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.lesson-expand:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
 .lesson-caret { color: #536b70; font-size: 14px; line-height: 1; }
 .lesson-name { min-width: 0; overflow-wrap: break-word; word-break: keep-all; }
 .lesson-usable { color: #536b70; font-size: 13px; text-align: right; white-space: nowrap; }
@@ -586,7 +678,8 @@ watch(
   .assembly-summary { min-height: calc(1.45em * 2); }
   .assembly-body :deep(.el-form-item:has([aria-label="自动组卷每题分值"]) .el-input) { width: 100%; }
   .lesson-columns { gap: 0 8px; }
-  .lesson-scope-row { grid-template-columns: 12px minmax(0, 1fr) auto; }
+  .lesson-scope-row { grid-template-columns: 32px 12px minmax(0, 1fr) auto; gap: 2px; }
+  .lesson-check { width: 32px; height: 32px; }
   .point-count-row, .lesson-count-row { grid-template-columns: minmax(0, 1fr); }
   .point-count-row.empty { grid-template-columns: minmax(0, 1fr); }
   .point-usable, .point-empty { text-align: left; }

@@ -908,6 +908,35 @@ describe("组卷统计、步骤和自动组卷", () => {
     expect(editor.pickerSelected.value.map((row) => row.id)).toEqual([uuid(1)]);
   });
 
+  it("取消一课的知识点后会按剩下的范围重新分配题数", async () => {
+    ctx.knowledge.list.mockResolvedValue({ items: catalog, permissions: { canManage: false } });
+    ctx.api.assemblyScope.mockImplementation(async (body: { pointIds: string[]; totalCount?: number | null }) => ({
+      usableCount: body.pointIds.length * 2,
+      maxCount: body.pointIds.length * 2,
+      points: body.pointIds.map((pointId) => ({
+        pointId,
+        pointName: pointId === point1.id ? point1.name : point2.name,
+        lessonId: pointId === point1.id ? lesson1.id : lesson2.id,
+        lessonName: pointId === point1.id ? lesson1.name : lesson2.name,
+        unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 2,
+      })),
+      allocation: body.totalCount ? body.pointIds.map((pointId, index) => ({ pointId, count: index === 0 ? body.totalCount : 0 })) : null,
+    }));
+    const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => 5, paperId: () => "", excludeIds: () => [] }))!;
+    await flow.openDrawer();
+    flow.setPointIds([point1.id, point2.id]);
+    flow.setTotalCount(2);
+    await flow.refreshScope();
+    expect(flow.pointCounts.value[point1.id]).toBe(2);
+    flow.setPointIds([point2.id]);
+    await flow.refreshScope();
+    expect(flow.pointIds.value).toEqual([point2.id]);
+    expect(flow.scopePoints.value.map((item) => item.pointId)).toEqual([point2.id]);
+    expect(flow.pointCounts.value[point2.id]).toBe(2);
+    expect(flow.pointCounts.value[point1.id]).toBeUndefined();
+    expect(flow.totalCount.value).toBe(2);
+  });
+
   it("超过100个知识点仍会提交范围，手动改题数同步总数，锁定题限制下限", async () => {
     const extraPoints = Array.from({ length: 120 }, (_, index) => node({ id: uuid(200 + index), nodeType: "point", name: `扩容点${index + 1}`, parentId: lesson1.id, sortOrder: index + 2 }));
     ctx.knowledge.list.mockResolvedValue({ items: [...catalog, ...extraPoints], permissions: { canManage: false } });

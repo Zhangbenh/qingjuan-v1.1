@@ -385,6 +385,17 @@ export function useAutoAssembly(options: {
     scopeReady.value = false;
     countTimer = setTimeout(() => { countTimer = undefined; void refreshScope(pendingManual); }, 280);
   }
+  async function readPointUsable(ids: string[]) {
+    if (!ids.length) return {} as Record<string, number>;
+    const summary = await api.assemblyScope({
+      subject: options.subject(),
+      pointIds: ids,
+      excludeQuestionIds: options.excludeIds(),
+      exceptPaperId: options.paperId() || null,
+      ...(paperGrade() ? { gradeLevel: paperGrade() } : {}),
+    });
+    return Object.fromEntries(summary.points.map((point) => [point.pointId, point.usableCount]));
+  }
   function setPointIds(ids: string[]) {
     const dropped = droppedLocks(ids);
     if (dropped.length) {
@@ -620,6 +631,6 @@ export function useAutoAssembly(options: {
     scopePoints, usableCount, maxCount, pointCounts, drawn, locked, loading, drawing, error, catalogError, notice,
     scopeReady, scopeFailed, hasDisplayedScope, selectedPointIds, countSum, lockedCount, totalFilled, summaryLine, allocationHint, clampHint, drawBlockReason, canReturnToPreview,
     applyingAllocation: () => applyingAllocation,
-    openDrawer, close, loadCatalog, refreshScope, retryScope, setPointIds, setTotalCount, setPointCount, startDraw, toggleLock, swap, redraw, backToSettings, showPreview, resetPreview,
+    openDrawer, close, loadCatalog, refreshScope, retryScope, readPointUsable, setPointIds, setTotalCount, setPointCount, startDraw, toggleLock, swap, redraw, backToSettings, showPreview, resetPreview,
   };
 }

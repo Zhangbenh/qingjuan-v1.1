@@ -865,7 +865,7 @@ async function isolatedAssemblyScope(page: Page, subject: string, lessonCount: n
 
 async function expandAssemblyLessons(drawer: Locator) {
   for (let guard = 0; guard < 80; guard++) {
-    const collapsed = drawer.locator('.lesson-scope-row[aria-expanded="false"]');
+    const collapsed = drawer.locator('.lesson-expand[aria-expanded="false"]');
     if (await collapsed.count() === 0) return;
     await collapsed.first().click();
   }
