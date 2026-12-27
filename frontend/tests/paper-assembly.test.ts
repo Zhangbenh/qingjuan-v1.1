@@ -4,7 +4,7 @@ import { LiveApiError } from "../src/live/http";
 import { newQuestion } from "../src/live/questions/model";
 import { itemFromQuestion, serializePaper } from "../src/live/papers/model";
 import { paperKnowledgeCounts, paperStepState } from "../src/live/papers/counts";
-import { allocationNotice, applyScopeTick, collapsedScopeTags, pointsFromCheckedKeys, scopeBoxLabel, scopeSummary } from "../src/live/papers/scope-selection";
+import { allocationNotice, applyScopeTick, assemblyCatalogLessons, collapsedScopeTags, defaultAssemblyPointIds, pointsFromCheckedKeys, scopeBoxLabel, scopeSummary } from "../src/live/papers/scope-selection";
 import type { DraftPaperItem, PaperBody, PaperSaveResult } from "../src/live/papers/types";
 import type { KnowledgeNode } from "../src/live/knowledge/types";
 
@@ -225,6 +225,8 @@ describe("组卷统计、步骤和自动组卷", () => {
     ctx.api.assemblyDraw.mockResolvedValue({ items: drawn, total: 2 });
     const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => 5, paperId: () => "", excludeIds: () => [] }))!;
     await flow.openDrawer();
+    expect(flow.pointIds.value).toEqual(defaultAssemblyPointIds(catalog, "科学", 5));
+    expect(assemblyCatalogLessons(catalog, "科学", 5).map((item) => item.lessonName)).toEqual(["第一课", "第二课", "第三课"]);
     expect(flow.canReturnToPreview.value).toBe(false);
     flow.setPointIds([point1.id, point2.id]);
     flow.setTotalCount(2);
@@ -324,7 +326,6 @@ describe("组卷统计、步骤和自动组卷", () => {
   it("修改一课时题数会同步总数，过期范围响应不会覆盖当前课时", async () => {
     ctx.knowledge.list.mockResolvedValue({ items: catalog, permissions: { canManage: false } });
     const first = deferred<any>();
-    ctx.api.assemblyScope.mockImplementationOnce(() => first.promise);
     ctx.api.assemblyScope.mockImplementation(async (body: { pointIds: string[]; totalCount?: number | null }) => ({
       usableCount: body.pointIds.length, maxCount: body.pointIds.length,
       points: body.pointIds.map((lessonId) => ({ pointId: lessonId, pointName: lessonId, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 2 })),
@@ -332,6 +333,7 @@ describe("组卷统计、步骤和自动组卷", () => {
     }));
     const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => 5, paperId: () => "", excludeIds: () => [] }))!;
     await flow.openDrawer();
+    ctx.api.assemblyScope.mockImplementationOnce(() => first.promise);
     flow.setPointIds([point1.id]);
     await flush();
     flow.setPointIds([point1.id, point2.id]);
@@ -799,12 +801,11 @@ describe("组卷统计、步骤和自动组卷", () => {
     expect(flow.totalCount.value).toBe(10);
     expect(flow.loading.value).toBe(false);
     expect(flow.drawBlockReason.value).toBe("请先勾选出题范围。");
-    const calls = ctx.api.assemblyScope.mock.calls.length;
     flow.close();
     await flow.openDrawer();
-    expect(ctx.api.assemblyScope.mock.calls.length).toBe(calls);
+    expect(flow.pointIds.value).toEqual(defaultAssemblyPointIds(catalog, "科学", 5));
     expect(flow.loading.value).toBe(false);
-    expect(flow.totalCount.value).toBe(10);
+    expect(flow.selectedPointIds.value.length).toBeGreaterThan(0);
     flow.setTotalCount(null);
     flow.setPointIds([point1.id]);
     await flow.refreshScope();
@@ -951,7 +952,7 @@ describe("组卷统计、步骤和自动组卷", () => {
     expect(ids.length).toBeGreaterThan(100);
     flow.setPointIds(ids);
     await flow.refreshScope();
-    expect(ctx.api.assemblyScope.mock.calls[0]?.[0].pointIds).toHaveLength(ids.length);
+    expect(ctx.api.assemblyScope.mock.calls.at(-1)?.[0].pointIds).toHaveLength(ids.length);
     expect(flow.scopePoints.value).toHaveLength(ids.length);
     flow.setPointCount(point1.id, 2);
     expect(flow.totalCount.value).toBe(2);

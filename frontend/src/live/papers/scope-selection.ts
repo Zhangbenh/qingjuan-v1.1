@@ -7,6 +7,57 @@ export function catalogMap(nodes: readonly KnowledgeNode[]) {
   return new Map(nodes.map((node) => [node.id, node]));
 }
 
+export function paperAssemblyBooks(catalog: readonly KnowledgeNode[], subject: string, gradeLevel?: number | null) {
+  const nodes = catalogMap(catalog);
+  return catalog
+    .filter((node) => node.nodeType === "book" && node.subject === subject && (gradeLevel == null || node.gradeLevel === gradeLevel))
+    .sort((left, right) => compareKnowledgeIds(left.id, right.id, nodes));
+}
+
+export function defaultAssemblyPointIds(catalog: readonly KnowledgeNode[], subject: string, gradeLevel?: number | null) {
+  const nodes = catalogMap(catalog);
+  return pointsFromCheckedKeys(paperAssemblyBooks(catalog, subject, gradeLevel).map((book) => book.id), nodes);
+}
+
+export interface AssemblyCatalogLesson {
+  lessonId: string;
+  lessonName: string;
+  unitId: string;
+  unitName: string;
+  bookId: string;
+  bookName: string;
+  pointIds: string[];
+}
+
+export function assemblyCatalogLessons(catalog: readonly KnowledgeNode[], subject: string, gradeLevel?: number | null): AssemblyCatalogLesson[] {
+  const nodes = catalogMap(catalog);
+  const lessons: AssemblyCatalogLesson[] = [];
+  for (const book of paperAssemblyBooks(catalog, subject, gradeLevel)) {
+    const units = catalog
+      .filter((node) => node.nodeType === "unit" && node.parentId === book.id)
+      .sort((left, right) => compareKnowledgeIds(left.id, right.id, nodes));
+    for (const unit of units) {
+      const unitLessons = catalog
+        .filter((node) => node.nodeType === "lesson" && node.parentId === unit.id)
+        .sort((left, right) => compareKnowledgeIds(left.id, right.id, nodes));
+      for (const lesson of unitLessons) {
+        const points = descendantPoints(lesson.id, nodes, true);
+        if (!points.length && (lesson.status !== "active" || !lesson.effectiveActive)) continue;
+        lessons.push({
+          lessonId: lesson.id,
+          lessonName: lesson.name,
+          unitId: unit.id,
+          unitName: unit.name,
+          bookId: book.id,
+          bookName: book.name,
+          pointIds: points.map((point) => point.id),
+        });
+      }
+    }
+  }
+  return lessons;
+}
+
 export function isActivePath(id: string, nodes: ReadonlyMap<string, KnowledgeNode>) {
   const path = knowledgePath(id, nodes);
   return path.length >= 3 && path.every((node) => node.status === "active" && node.effectiveActive);

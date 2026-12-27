@@ -4,7 +4,7 @@ import { useKnowledgeApi } from "../knowledge/api";
 import type { KnowledgeNode } from "../knowledge/types";
 import { validateScoreText } from "../questions/model";
 import { usePaperApi } from "./api";
-import { allocationNotice, catalogMap, scopeSummary } from "./scope-selection";
+import { allocationNotice, catalogMap, defaultAssemblyPointIds, scopeSummary } from "./scope-selection";
 import type { AutoAssemblyDrawItem, AutoAssemblyPoint, PointCount } from "./types";
 
 const SCOPE_FAIL_MESSAGE = "可用题数没有统计成功，请重试。";
@@ -223,6 +223,15 @@ export function useAutoAssembly(options: {
     totalCount.value = wantedTotal.value;
     if (!catalog.value.length) await loadCatalog();
     if (!open.value) return;
+    applyPaperGrade();
+    if (!selectedPointIds.value.length) {
+      const defaults = defaultAssemblyPointIds(catalog.value, options.subject(), paperGrade());
+      if (defaults.length) {
+        setPointIds(defaults);
+        await refreshScope();
+        return;
+      }
+    }
     if (selectedPointIds.value.length) await refreshScope();
     else {
       loading.value = false;

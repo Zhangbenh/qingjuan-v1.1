@@ -1,0 +1,31 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const drawer = readFileSync(resolve("src/live/papers/AutoAssemblyDrawer.vue"), "utf8");
+
+describe("自动组卷设置页布局", () => {
+  it("删除出题范围下拉框，题目数量和每题分值左右并排且保留原控件", () => {
+    expect(drawer).not.toContain("AssemblyScopePicker");
+    expect(drawer).not.toContain('label="出题范围"');
+    expect(drawer).toContain('class="assembly-settings-fields"');
+    expect(drawer.indexOf('label="题目数量"')).toBeLessThan(drawer.indexOf('label="每题分值"'));
+    expect(drawer).toContain('aria-label="自动组卷题目数量"');
+    expect(drawer).toContain("<el-input-number");
+    expect(drawer).toContain('aria-label="自动组卷每题分值"');
+    expect(drawer).toContain('<el-input v-model="flow.scoreEach.value" aria-label="自动组卷每题分值"');
+    expect(drawer).toContain(".assembly-settings-fields { display: flex; flex-wrap: nowrap;");
+    expect(drawer).toContain('.assembly-body :deep(.el-form-item:has([aria-label="自动组卷每题分值"]) .el-input) { width: 160px; max-width: 100%; }');
+  });
+
+  it("单元可半选，课时勾选框不再使用半选", () => {
+    expect(drawer).toContain(':indeterminate="unitCheck(unit.unitId) === \'partial\'"');
+    expect(drawer).toContain('@change="() => toggleUnit(unit.unitId)"');
+    const lessonCheckbox = drawer.slice(drawer.indexOf('class="lesson-scope-row"'), drawer.indexOf('class="lesson-expand"'));
+    expect(lessonCheckbox).toContain('class="lesson-check"');
+    expect(lessonCheckbox).not.toContain("indeterminate");
+    expect(drawer).toContain(".lesson-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));");
+    expect(drawer).toContain(".lesson-scope-row { display: grid;");
+    expect(drawer).not.toContain("lesson-scope-row { border");
+  });
+});
