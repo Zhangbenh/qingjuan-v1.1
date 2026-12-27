@@ -859,6 +859,46 @@ test("自动组卷设置页去掉出题范围后直接列出并按单元课时�
   await expect(firstLesson.getByRole("checkbox")).toBeChecked();
 });
 
+test("自动组卷未勾选课时可以展开，改题数会勾选该课，单元只看课时勾选", async ({ page }) => {
+  test.setTimeout(180_000);
+  await login(page);
+  const fixture = await isolatedAssemblyScope(page, "科学", 2, 1);
+  await startAuto(page, `自动组卷展开未选课时-${suffix}`, "科学");
+  const drawer = page.getByRole("dialog", { name: "自动组卷", exact: true });
+  await waitAssemblyReady(page);
+  const firstLesson = drawer.locator(".lesson-scope-row").filter({ hasText: fixture.lessons[0]!.name }).first();
+  const secondLesson = drawer.locator(".lesson-scope-row").filter({ hasText: fixture.lessons[1]!.name }).first();
+  const unit = unitHead(drawer, fixture.unit.name);
+  await firstLesson.getByRole("button", { name: "展开" + fixture.lessons[0]!.name }).click();
+  await expect(drawer.locator("#lesson-points-" + fixture.lessons[0]!.id)).toBeVisible();
+  await tickScopeLesson(page, fixture.lessons[0]!.id, fixture.lessons[0]!.name, false);
+  await expect(firstLesson.getByRole("checkbox")).not.toBeChecked();
+  await expect(firstLesson.getByRole("button", { name: "收起" + fixture.lessons[0]!.name })).toBeVisible();
+  const points = drawer.locator("#lesson-points-" + fixture.lessons[0]!.id + " .lesson-count-row");
+  await expect(points).toHaveCount(1);
+  await expect(points.first().getByLabel(fixture.points[0]!.name + "题数")).toHaveValue("0");
+  await points.first().locator(".el-input-number__increase").click();
+  await expect(firstLesson.getByRole("checkbox")).toBeChecked({ timeout: 15_000 });
+  await expect(points.first().getByLabel(fixture.points[0]!.name + "题数")).not.toHaveValue("0");
+  await expect(drawer.locator(".assembly-summary")).not.toContainText("含部分选中");
+  await points.first().getByLabel(fixture.points[0]!.name + "题数").fill("0");
+  await points.first().getByLabel(fixture.points[0]!.name + "题数").blur();
+  await expect(firstLesson.getByRole("checkbox")).toBeChecked();
+  await expect(points.first().getByLabel(fixture.points[0]!.name + "题数")).toHaveValue("0");
+  await tickScopeLesson(page, fixture.lessons[0]!.id, fixture.lessons[0]!.name, false);
+  await expect(firstLesson.getByRole("button", { name: "收起" + fixture.lessons[0]!.name })).toBeVisible();
+  await expect(points.first().getByLabel(fixture.points[0]!.name + "题数")).toHaveValue("0");
+  await tickScopeLesson(page, fixture.lessons[0]!.id, fixture.lessons[0]!.name, true);
+  await expect(firstLesson.getByRole("checkbox")).toBeChecked({ timeout: 15_000 });
+  await expect(points.first().getByLabel(fixture.points[0]!.name + "题数")).not.toHaveValue("0", { timeout: 15_000 });
+  await tickScopeLesson(page, fixture.lessons[1]!.id, fixture.lessons[1]!.name, false);
+  await expect(unit.locator(".el-checkbox")).toHaveClass(/is-indeterminate/);
+  await tickScopeLesson(page, fixture.lessons[1]!.id, fixture.lessons[1]!.name, true);
+  await expect(unit.getByRole("checkbox")).toBeChecked();
+  await expect(firstLesson.getByRole("checkbox")).toBeChecked();
+  await expect(secondLesson.getByRole("checkbox")).toBeChecked();
+});
+
 test("自动组卷勾选范围、锁定后返回再抽、更换并加入保存", async ({ page }) => {
   test.setTimeout(180_000);
   await login(page);

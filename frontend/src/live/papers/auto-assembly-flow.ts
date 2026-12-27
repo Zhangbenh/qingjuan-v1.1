@@ -455,6 +455,10 @@ export function useAutoAssembly(options: {
     syncEffectiveTotal(maxCount.value, scopeReady.value);
     scheduleScope(false);
   }
+  async function includePoint(pointId: string) {
+    if (!pointIds.value.includes(pointId)) setPointIds([...pointIds.value, pointId]);
+    if (pointIds.value.length) await refreshScope();
+  }
   function setPointCount(pointId: string, value: number | string | null | undefined) {
     const floor = lockedCountFor(pointId);
     const point = scopePoints.value.find((item) => item.pointId === pointId);
@@ -640,6 +644,6 @@ export function useAutoAssembly(options: {
     scopePoints, usableCount, maxCount, pointCounts, drawn, locked, loading, drawing, error, catalogError, notice,
     scopeReady, scopeFailed, hasDisplayedScope, selectedPointIds, countSum, lockedCount, totalFilled, summaryLine, allocationHint, clampHint, drawBlockReason, canReturnToPreview,
     applyingAllocation: () => applyingAllocation,
-    openDrawer, close, loadCatalog, refreshScope, retryScope, readPointUsable, setPointIds, setTotalCount, setPointCount, startDraw, toggleLock, swap, redraw, backToSettings, showPreview, resetPreview,
+    openDrawer, close, loadCatalog, refreshScope, retryScope, readPointUsable, includePoint, setPointIds, setTotalCount, setPointCount, startDraw, toggleLock, swap, redraw, backToSettings, showPreview, resetPreview,
   };
 }

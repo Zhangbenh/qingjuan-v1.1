@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lessonCheckState, mergeListedLessons, pointIdsAfterLessonTick, pointIdsAfterUnitTick, unitCheckState } from "../src/live/papers/lesson-selection";
+import { lessonCheckState, mergeListedLessons, pointIdsAfterLessonTick, pointIdsAfterPointCount, pointIdsAfterUnitTick, unitCheckState } from "../src/live/papers/lesson-selection";
 import { assemblyCatalogLessons, defaultAssemblyPointIds } from "../src/live/papers/scope-selection";
 import type { KnowledgeNode } from "../src/live/knowledge/types";
 
@@ -36,14 +36,29 @@ describe("自动组卷课时勾选", () => {
     expect(mergeListedLessons(selected, retained, order).map((item) => item.lessonId)).toEqual(["lesson-1", "lesson-2"]);
     expect(mergeListedLessons([{ lessonId: "lesson-1" }, { lessonId: "lesson-2" }], [], order).map((item) => item.lessonId)).toEqual(["lesson-1", "lesson-2"]);
   });
+
+  it("未勾选课时里把知识点题数加到大于0会选上该点，调回0不取消选中", () => {
+    expect(pointIdsAfterPointCount(["other"], "p1", 1)).toEqual(["other", "p1"]);
+    expect(lessonCheckState(lessonPoints, ["other", "p1"])).toBe("checked");
+    expect(pointIdsAfterPointCount(["other", "p1"], "p1", 0)).toEqual(["other", "p1"]);
+    expect(lessonCheckState(lessonPoints, ["other", "p1"])).toBe("checked");
+    expect(pointIdsAfterPointCount(["other"], "p1", 0)).toEqual(["other"]);
+  });
 });
 
 describe("自动组卷单元勾选", () => {
-  it("单元在全选、半选和未选之间切换，部分知识点选中时为半选", () => {
-    expect(unitCheckState(["p1", "p2", "p3"], ["p1", "p2", "p3", "other"])).toBe("checked");
-    expect(unitCheckState(["p1", "p2", "p3"], ["p1", "other"])).toBe("partial");
-    expect(unitCheckState(["p1", "p2", "p3"], ["p1", "p3"])).toBe("partial");
-    expect(unitCheckState(["p1", "p2", "p3"], ["other"])).toBe("unchecked");
+  it("单元只看课时勾选框：全部勾选为勾选，全部未选为未选，其余为半选", () => {
+    expect(unitCheckState(["checked", "checked"])).toBe("checked");
+    expect(unitCheckState(["unchecked", "unchecked"])).toBe("unchecked");
+    expect(unitCheckState(["checked", "unchecked"])).toBe("partial");
+  });
+
+  it("重新勾选含暂无题目知识点的课时后，只要每课都显示勾选，单元仍为勾选", () => {
+    const lessonA = lessonCheckState(["p1", "p2"], ["p1"]);
+    const lessonB = lessonCheckState(["p3"], ["p3"]);
+    expect(lessonA).toBe("checked");
+    expect(lessonB).toBe("checked");
+    expect(unitCheckState([lessonA, lessonB])).toBe("checked");
   });
 
   it("勾选单元会选中全部知识点，取消后这些知识点离开但可再勾回来", () => {
@@ -53,11 +68,11 @@ describe("自动组卷单元勾选", () => {
   });
 
   it("点击半选单元会变成全选，而不是取消", () => {
-    const selected = ["p1", "other"];
-    expect(unitCheckState(["p1", "p2", "p3"], selected)).toBe("partial");
-    const next = pointIdsAfterUnitTick(selected, ["p1", "p2", "p3"], unitCheckState(["p1", "p2", "p3"], selected) !== "checked");
+    const lessonStates = ["checked", "unchecked"] as const;
+    expect(unitCheckState(lessonStates)).toBe("partial");
+    const next = pointIdsAfterUnitTick(["p1", "other"], ["p1", "p2", "p3"], unitCheckState(lessonStates) !== "checked");
     expect(next).toEqual(["other", "p1", "p2", "p3"]);
-    expect(unitCheckState(["p1", "p2", "p3"], next)).toBe("checked");
+    expect(unitCheckState(["checked", "checked"])).toBe("checked");
   });
 });
 

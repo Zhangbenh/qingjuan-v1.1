@@ -128,6 +128,9 @@ describe("组卷统计、步骤和自动组卷", () => {
     expect(scopeBoxLabel([point1.id, otherPoint.id], twoBooks)).toBe("五年级科学上册等2册（2/4知识点）");
     expect(scopeSummary(afterPartial, map, 12)).toContain("含部分选中");
     expect(scopeSummary(afterPartial, map, 12)).toContain("2 个知识点");
+    const lessonWithEmpty = node({ id: uuid(17), nodeType: "point", name: "暂无题", parentId: lesson1.id, sortOrder: 2 });
+    const withEmpty = new Map([...catalog, lessonWithEmpty].map((item) => [item.id, item]));
+    expect(scopeSummary([point1.id, point2.id, point3.id], withEmpty, 12)).toBe("已选 2 个单元、3 个知识点，可用 12 道题");
     expect(allocationNotice(
       [{ pointId: point1.id, pointName: "观察", unitName: "第一单元", usableCount: 4 }, { pointId: point3.id, pointName: "第三课点", unitName: "第二单元", usableCount: 1 }, { pointId: inactivePoint.id, pointName: "空点", unitName: "第二单元", usableCount: 0 }],
       { [point1.id]: 1, [point3.id]: 0, [inactivePoint.id]: 0 },
@@ -228,6 +231,14 @@ describe("组卷统计、步骤和自动组卷", () => {
     expect(flow.pointIds.value).toEqual(defaultAssemblyPointIds(catalog, "科学", 5));
     expect(assemblyCatalogLessons(catalog, "科学", 5).map((item) => item.lessonName)).toEqual(["第一课", "第二课", "第三课"]);
     expect(flow.canReturnToPreview.value).toBe(false);
+    flow.setPointIds([point1.id]);
+    await flow.refreshScope();
+    await flow.includePoint(point2.id);
+    expect(flow.pointIds.value).toEqual([point1.id, point2.id]);
+    expect(flow.scopePoints.value.map((item) => item.pointId).sort()).toEqual([point1.id, point2.id].sort());
+    flow.setPointCount(point2.id, 0);
+    expect(flow.pointIds.value).toEqual([point1.id, point2.id]);
+    expect(flow.pointCounts.value[point2.id]).toBe(0);
     flow.setPointIds([point1.id, point2.id]);
     flow.setTotalCount(2);
     await flow.refreshScope();

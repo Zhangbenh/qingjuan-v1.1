@@ -28,4 +28,14 @@ describe("自动组卷设置页布局", () => {
     expect(drawer).toContain(".lesson-scope-row { display: grid;");
     expect(drawer).not.toContain("lesson-scope-row { border");
   });
+
+  it("未勾选课时也能展开，取消勾选后保持展开，并列出全部知识点", () => {
+    expect(drawer).not.toContain("collapseLessons");
+    expect(drawer).toContain("async function toggleLesson(lessonId: string)");
+    expect(drawer).not.toContain("if (!flow.pointIds.value.some((pointId) => lessonPointIds(lessonId).includes(pointId))) return;");
+    expect(drawer).toContain('v-for="point in item.lesson.points"');
+    expect(drawer).toContain("pointCountValue(point.pointId)");
+    expect(drawer).toContain("changePointCount(point.pointId, value)");
+    expect(drawer).toContain("unitCheckState(groupedLessons.value.filter((lesson) => lesson.unitId === unitId).map((lesson) => lessonCheck(lesson.lessonId)))");
+  });
 });

@@ -7,12 +7,11 @@ export function lessonCheckState(lessonPointIds: readonly string[], selectedPoin
   return lessonPointIds.some((id) => selected.has(id)) ? "checked" : "unchecked";
 }
 
-export function unitCheckState(unitPointIds: readonly string[], selectedPointIds: readonly string[]): UnitCheckState {
-  if (!unitPointIds.length) return "unchecked";
-  const selected = new Set(selectedPointIds);
-  const count = unitPointIds.filter((id) => selected.has(id)).length;
-  if (!count) return "unchecked";
-  if (count === unitPointIds.length) return "checked";
+export function unitCheckState(lessonStates: readonly LessonCheckState[]): UnitCheckState {
+  if (!lessonStates.length) return "unchecked";
+  const checked = lessonStates.filter((state) => state === "checked").length;
+  if (!checked) return "unchecked";
+  if (checked === lessonStates.length) return "checked";
   return "partial";
 }
 
@@ -25,6 +24,15 @@ export function pointIdsAfterUnitTick(
   const next = currentPointIds.filter((id) => !unit.has(id));
   if (checked) next.push(...unitPointIds);
   return next;
+}
+
+export function pointIdsAfterPointCount(
+  currentPointIds: readonly string[],
+  pointId: string,
+  count: number,
+) {
+  if (count > 0 && !currentPointIds.includes(pointId)) return [...currentPointIds, pointId];
+  return [...currentPointIds];
 }
 
 export function pointIdsAfterLessonTick(

@@ -1,5 +1,6 @@
 import { compareKnowledgeIds, knowledgePath } from "../knowledge/ordering";
 import { displayKnowledgeTag, type KnowledgeNode } from "../knowledge/types";
+import { lessonCheckState, unitCheckState } from "./lesson-selection";
 
 export interface ScopeTag { id: string; label: string; kind: "book" | "unit" | "lesson" | "point" }
 
@@ -170,10 +171,13 @@ export function scopeSummary(pointIds: readonly string[], nodes: ReadonlyMap<str
   let fullUnits = 0, partialUnits = 0;
   const units = [...nodes.values()].filter((node) => node.nodeType === "unit");
   for (const unit of units) {
-    const unitPoints = descendantPoints(unit.id, nodes, true);
-    const ticked = unitPoints.filter((point) => selected.has(point.id)).length;
-    if (!ticked) continue;
-    if (ticked === unitPoints.length) fullUnits += 1;
+    const lessons = [...nodes.values()]
+      .filter((node) => node.nodeType === "lesson" && node.parentId === unit.id)
+      .map((lesson) => descendantPoints(lesson.id, nodes, true).map((point) => point.id))
+      .filter((lessonPointIds) => lessonPointIds.length);
+    const state = unitCheckState(lessons.map((lessonPointIds) => lessonCheckState(lessonPointIds, pointIds)));
+    if (state === "unchecked") continue;
+    if (state === "checked") fullUnits += 1;
     else partialUnits += 1;
   }
   const unitCount = fullUnits + partialUnits;

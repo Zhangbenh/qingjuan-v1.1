@@ -5,7 +5,7 @@ import { questionLabels, type QuestionType } from "../questions/types";
 import { compareKnowledgeIds } from "../knowledge/ordering";
 import { useAutoAssembly } from "./auto-assembly-flow";
 import { layoutLessonColumns } from "./lesson-columns";
-import { lessonCheckState, pointIdsAfterLessonTick, pointIdsAfterUnitTick, unitCheckState } from "./lesson-selection";
+import { lessonCheckState, pointIdsAfterLessonTick, pointIdsAfterPointCount, pointIdsAfterUnitTick, unitCheckState } from "./lesson-selection";
 import { assemblyCatalogLessons, catalogMap, descendantPoints } from "./scope-selection";
 import type { AutoAssemblyDrawItem, AutoAssemblyPoint } from "./types";
 
@@ -278,38 +278,30 @@ function lessonCheck(lessonId: string) {
   return lessonCheckState(lessonPointIds(lessonId), flow.pointIds.value);
 }
 function unitCheck(unitId: string) {
-  return unitCheckState(unitPointIds(unitId), flow.pointIds.value);
+  return unitCheckState(groupedLessons.value.filter((lesson) => lesson.unitId === unitId).map((lesson) => lessonCheck(lesson.lessonId)));
 }
-function collapseLessons(lessonIds: readonly string[]) {
-  const nextExpanded = new Set(expandedLessons.value);
-  for (const lessonId of lessonIds) nextExpanded.delete(lessonId);
-  expandedLessons.value = nextExpanded;
+async function ensurePointUsable(pointIds: readonly string[]) {
+  if (!pointIds.some((id) => usableByPoint.value[id] == null)) return true;
+  try {
+    usableByPoint.value = { ...usableByPoint.value, ...(await flow.readPointUsable([...pointIds])) };
+    return true;
+  } catch {
+    return false;
+  }
 }
 async function setLessonChecked(lesson: LessonGroup, checked: boolean) {
   const pointIds = lessonPointIds(lesson.lessonId);
   if (!checked) {
-    collapseLessons([lesson.lessonId]);
     flow.setPointIds(pointIdsAfterLessonTick(flow.pointIds.value, pointIds, false, usableByPoint.value));
     return;
   }
-  let usable = { ...usableByPoint.value };
-  if (pointIds.some((id) => usable[id] == null)) {
-    try {
-      usable = { ...usable, ...(await flow.readPointUsable(pointIds)) };
-      usableByPoint.value = usable;
-    } catch {
-      return;
-    }
-  }
-  const next = pointIdsAfterLessonTick(flow.pointIds.value, pointIds, true, usable)
+  if (!(await ensurePointUsable(pointIds))) return;
+  const next = pointIdsAfterLessonTick(flow.pointIds.value, pointIds, true, usableByPoint.value)
     .sort((left, right) => compareKnowledgeIds(left, right, nodes.value));
   flow.setPointIds(next);
 }
 function setUnitChecked(unitId: string, checked: boolean) {
   const pointIds = unitPointIds(unitId);
-  if (!checked) {
-    collapseLessons(groupedLessons.value.filter((lesson) => lesson.unitId === unitId).map((lesson) => lesson.lessonId));
-  }
   const next = pointIdsAfterUnitTick(flow.pointIds.value, pointIds, checked)
     .sort((left, right) => compareKnowledgeIds(left, right, nodes.value));
   flow.setPointIds(next);
@@ -332,10 +324,26 @@ function lessonHasUsable(group: { points: { pointId: string }[] }) {
 function pointCounted(pointId: string) {
   return usableByPoint.value[pointId] != null || flow.scopePoints.value.some((row) => row.pointId === pointId);
 }
-function toggleLesson(lessonId: string) {
-  if (!flow.pointIds.value.some((pointId) => lessonPointIds(lessonId).includes(pointId))) return;
+function pointSelected(pointId: string) {
+  return flow.pointIds.value.includes(pointId);
+}
+function pointCountValue(pointId: string) {
+  return pointSelected(pointId) ? (flow.pointCounts.value[pointId] ?? 0) : 0;
+}
+async function changePointCount(pointId: string, value: number | undefined) {
+  const next = value ?? 0;
+  const selected = pointIdsAfterPointCount(flow.pointIds.value, pointId, next);
+  if (selected.length !== flow.pointIds.value.length) {
+    await flow.includePoint(pointId);
+  }
+  if (pointSelected(pointId)) flow.setPointCount(pointId, next);
+}
+async function toggleLesson(lessonId: string) {
   const next = new Set(expandedLessons.value);
-  if (!next.delete(lessonId)) next.add(lessonId);
+  if (!next.delete(lessonId)) {
+    next.add(lessonId);
+    await ensurePointUsable(lessonPointIds(lessonId));
+  }
   expandedLessons.value = next;
 }
 const listedBookIds = computed(() => new Set(groupedLessons.value.map((lesson) => lesson.bookId)));
@@ -348,13 +356,12 @@ const unitColumns = computed(() => {
     if (!last || last.key !== key) units.push({ key, unitId: lesson.unitId, bookName: lesson.bookName, unitName: lesson.unitName, lessons: [lesson] });
     else last.lessons.push(lesson);
   }
-  const selected = new Set(flow.pointIds.value);
   return units.map((unit) => ({
     key: unit.key,
     unitId: unit.unitId,
     bookName: unit.bookName,
     unitName: unit.unitName,
-    ...layoutLessonColumns(unit.lessons.map((lesson) => ({ ...lesson, points: lesson.points.filter((point) => selected.has(point.pointId)) })), expandedLessons.value),
+    ...layoutLessonColumns(unit.lessons, expandedLessons.value),
   }));
 });
 const previewGroups = computed(() => {
@@ -509,19 +516,19 @@ watch(
                     <span v-else class="lesson-usable"></span>
                   </div>
                   <div v-else :id="'lesson-points-' + item.lesson.lessonId" class="lesson-points">
-                    <div v-for="point in item.lesson.points.filter((row) => flow.pointIds.value.includes(row.pointId))" :key="point.pointId" class="point-count-row lesson-count-row" :class="{ empty: pointCounted(point.pointId) && point.usableCount <= 0 }">
+                    <div v-for="point in item.lesson.points" :key="point.pointId" class="point-count-row lesson-count-row" :class="{ empty: pointCounted(point.pointId) && point.usableCount <= 0 }">
                       <span class="point-name">{{ point.pointName }}</span>
                       <span v-if="pointCounted(point.pointId) && point.usableCount <= 0" class="point-empty">暂无题目</span>
                       <template v-else>
                         <span class="point-usable lesson-usable">可用 {{ point.usableCount }} 道</span>
                         <el-input-number
-                          :model-value="flow.pointCounts.value[point.pointId] ?? 0"
+                          :model-value="pointCountValue(point.pointId)"
                           :aria-label="point.pointName + '题数'"
                           :min="flow.locked.value.size ? Math.max(0, [...flow.locked.value].filter((id) => flow.drawn.value.find((row) => row.questionId === id)?.pointId === point.pointId).length) : 0"
                           :max="point.usableCount"
                           :value-on-clear="0"
                           :disabled="disabled"
-                          @change="(value: number | undefined) => flow.setPointCount(point.pointId, value ?? 0)"
+                          @change="(value: number | undefined) => changePointCount(point.pointId, value)"
                         />
                       </template>
                     </div>
