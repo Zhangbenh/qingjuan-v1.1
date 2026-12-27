@@ -166,6 +166,44 @@ def feasible_counts(pools, counts):
     return _CountMatcher(pools).feasible(counts)
 
 
+def max_drawable_counts(pools, counts):
+    """Largest drawable total that stays within each point count and never reuses a question."""
+    caps = {point: max(0, int(count)) for point, count in counts.items()}
+    current = {point: 0 for point in caps}
+    changed = True
+    while changed:
+        changed = False
+        for point in sorted(caps, key=str):
+            if current[point] >= caps[point]:
+                continue
+            trial = dict(current)
+            trial[point] += 1
+            if feasible_counts(pools, trial):
+                current = trial
+                changed = True
+    return sum(current.values())
+
+
+def shared_question_counts(pools, counts):
+    owners = defaultdict(int)
+    for point, count in counts.items():
+        if count <= 0:
+            continue
+        for question in pools.get(point, ()):
+            owners[question] += 1
+    return any(total > 1 for total in owners.values())
+
+
+def manual_count_limit_message(pools, counts, unique_total):
+    drawable = max_drawable_counts(pools, counts)
+    if shared_question_counts(pools, counts) and drawable < unique_total:
+        return (
+            f"按当前各知识点题数，最多只能抽出{drawable}道。"
+            "有的题目同时属于两个知识点，同一张试卷里一道题不能用两次。"
+        )
+    return f"按当前各知识点题数，去掉重复题目后最多只能抽出{drawable}道。"
+
+
 def assign_questions(pools, counts, rng):
     """Return a random feasible knowledge-point assignment, or None if impossible."""
     points = [point for point, count in counts.items() if count > 0]
@@ -489,7 +527,7 @@ class AssemblyService:
             field_error(
                 "pointCounts",
                 "too_few",
-                f"按当前各知识点题数，去掉重复题目后最多只能抽出{unique_total}道。",
+                manual_count_limit_message(pools, counts, unique_total),
             )
         return counts
 

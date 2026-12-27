@@ -159,6 +159,29 @@ class AutoAssemblyScopeRequest(StrictModel):
         return require_subject(value.strip()) if isinstance(value, str) else value
 
 
+class AutoAssemblyMasteryRequest(StrictModel):
+    subject: str = Field(min_length=1, max_length=64)
+    pointIds: list[Identifier] = Field(min_length=1, max_length=500)
+    excludeQuestionIds: list[Identifier] = Field(default_factory=list, max_length=999)
+    exceptPaperId: Identifier | None = None
+    gradeLevel: int = Field(ge=1, le=12)
+    scope: Literal["grade", "class"]
+    classId: Identifier | None = None
+
+    @field_validator("subject", mode="before")
+    @classmethod
+    def normalized_subject(cls, value):
+        return require_subject(value.strip()) if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def class_scope_needs_class(self):
+        if self.scope == "class" and self.classId is None:
+            raise ValueError("class scope requires classId")
+        if self.scope == "grade" and self.classId is not None:
+            raise ValueError("grade scope does not take classId")
+        return self
+
+
 class AutoAssemblyDrawRequest(StrictModel):
     subject: str = Field(min_length=1, max_length=64)
     pointCounts: list[PointCount] = Field(min_length=1, max_length=500)

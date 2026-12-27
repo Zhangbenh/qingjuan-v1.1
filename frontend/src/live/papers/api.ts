@@ -1,5 +1,5 @@
 import { useLiveSession } from "../session";
-import type { AutoAssemblyDraw, AutoAssemblyDrawBody, AutoAssemblyScope, AutoAssemblyScopeBody, PaperBody, PaperDetail, PaperFilters, PaperPage, PaperSaveResult } from "./types";
+import type { AutoAssemblyDraw, AutoAssemblyDrawBody, AutoAssemblyMastery, AutoAssemblyMasteryBody, AutoAssemblyScope, AutoAssemblyScopeBody, PaperBody, PaperDetail, PaperFilters, PaperPage, PaperSaveResult } from "./types";
 export function usePaperApi() {
   const session = useLiveSession();
   const path = (id: string) => `/teacher/papers/${encodeURIComponent(id)}`;
@@ -17,5 +17,6 @@ export function usePaperApi() {
     remove: (id: string, expectedUpdatedAt: string) => session.authorizedRequest<{ paperId: string; deleted: true }>(`${path(id)}?${new URLSearchParams({ expectedUpdatedAt })}`, { method: "DELETE" }),
     assemblyScope: (body: AutoAssemblyScopeBody, signal?: AbortSignal) => session.authorizedRequest<AutoAssemblyScope>("/teacher/papers/auto-assembly/scope", { method: "POST", body, signal }),
     assemblyDraw: (body: AutoAssemblyDrawBody, signal?: AbortSignal) => session.authorizedRequest<AutoAssemblyDraw>("/teacher/papers/auto-assembly/draw", { method: "POST", body, signal }),
+    assemblyMastery: (body: AutoAssemblyMasteryBody, signal?: AbortSignal) => session.authorizedRequest<AutoAssemblyMastery>("/teacher/papers/auto-assembly/mastery", { method: "POST", body, signal }),
   };
 }

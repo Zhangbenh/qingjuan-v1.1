@@ -103,8 +103,9 @@
 | A19 | DELETE | `/teacher/papers/{paperId}` | 删除尚未发布的草稿及卷内题目 |
 | A89 | POST | `/teacher/papers/auto-assembly/scope` | 只读统计自动组卷范围并给出默认分配 |
 | A90 | POST | `/teacher/papers/auto-assembly/draw` | 只读按知识点随机抽取可用题 |
+| A91 | POST | `/teacher/papers/auto-assembly/mastery` | 只读返回组卷用的知识点掌握情况 |
 
-复制时生成新的试卷和卷内题目编号，不复制任务、学生答案或评分。A89／A90不写试卷、题目或任务。
+复制时生成新的试卷和卷内题目编号，不复制任务、学生答案或评分。A89／A90／A91不写试卷、题目或任务。
 
 ### 2.5 班级与任教关系：8 个
 

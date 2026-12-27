@@ -45,3 +45,18 @@ export interface AutoAssemblyDrawItem {
   recentlyUsed?: { paperId: string; paperTitle: string } | null;
 }
 export interface AutoAssemblyDraw { items: AutoAssemblyDrawItem[]; total: number }
+export type AutoAssemblyMasteryScope = "grade" | "class";
+export type AutoAssemblyMasteryBand = "weak" | "consolidate" | "untested" | "strong";
+export interface AutoAssemblyMasteryBody {
+  subject: string; pointIds: string[]; gradeLevel: number;
+  scope: AutoAssemblyMasteryScope; classId?: string | null;
+  excludeQuestionIds?: string[]; exceptPaperId?: string | null;
+}
+export interface AutoAssemblyMasteryPoint {
+  pointId: string; usableCount: number; questionIds: string[]; scoreRate: number | null;
+  testedQuestionCount: number; answerCount: number; band: AutoAssemblyMasteryBand;
+}
+export interface AutoAssemblyMastery {
+  scope: AutoAssemblyMasteryScope; classId: string | null; gradeLevel: number; subject: string;
+  points: AutoAssemblyMasteryPoint[];
+}

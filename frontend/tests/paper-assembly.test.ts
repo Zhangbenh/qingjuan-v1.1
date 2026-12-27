@@ -82,7 +82,7 @@ beforeEach(() => {
   ctx.push.mockReset().mockResolvedValue(undefined);
   ctx.route = reactive({ params: {} as Record<string, string>, query: {} as Record<string, string>, path: "/live/teacher/papers/new", fullPath: "/live/teacher/papers/new" });
   ctx.session = reactive({ principalKey: "teacher:teacher", user: { id: "teacher" }, scopeEpoch: 1, checking: false, busy: false, error: "", state: { authenticated: true } });
-  ctx.api = { get: vi.fn(), create: vi.fn(), update: vi.fn(), copy: vi.fn(), archive: vi.fn(), remove: vi.fn(), assemblyScope: vi.fn(), assemblyDraw: vi.fn() };
+  ctx.api = { get: vi.fn(), create: vi.fn(), update: vi.fn(), copy: vi.fn(), archive: vi.fn(), remove: vi.fn(), assemblyScope: vi.fn(), assemblyDraw: vi.fn(), assemblyMastery: vi.fn() };
   ctx.questions = { get: vi.fn(), upload: vi.fn(), list: vi.fn(), catalog: vi.fn() };
   ctx.knowledge = { list: vi.fn() };
   ctx.historyState = {};

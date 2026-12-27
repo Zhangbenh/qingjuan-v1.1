@@ -501,6 +501,42 @@ def test_shortage_and_swap_without_alternative_are_explicit(client, records):
     assert "没有别的题目可以替换" in swap.json()["error"]["fieldErrors"][0]["message"]
 
 
+def test_shared_question_limit_reports_drawable_count_not_pool_size(client, records, database):
+    login(client)
+    _lesson_a, point_a = add_lesson(database, records["teacher_a"], name="共用题甲课")
+    _lesson_b, point_b = add_lesson(database, records["teacher_a"], name="共用题乙课")
+    _lesson_c, point_c = add_lesson(database, records["teacher_a"], name="共用题丙课")
+    shared = make_question(client, "两知识点共用题", [point_a, point_b])
+    exclusive = make_question(client, "丙点独占题", [point_c])
+    blocked = scope(
+        client,
+        pointIds=[str(point_a), str(point_b), str(point_c)],
+        totalCount=2,
+        pointCounts=[
+            {"pointId": str(point_a), "count": 1},
+            {"pointId": str(point_b), "count": 1},
+            {"pointId": str(point_c), "count": 0},
+        ],
+    )
+    assert_error(blocked, 422, "VALIDATION_ERROR")
+    message = blocked.json()["error"]["fieldErrors"][0]["message"]
+    assert "最多只能抽出1道" in message
+    assert "同时属于两个知识点" in message
+    assert "去掉重复题目后最多只能抽出2道" not in message
+    assert shared["id"] and exclusive["id"]
+    ok = scope(
+        client,
+        pointIds=[str(point_a), str(point_b), str(point_c)],
+        totalCount=2,
+        pointCounts=[
+            {"pointId": str(point_a), "count": 1},
+            {"pointId": str(point_b), "count": 0},
+            {"pointId": str(point_c), "count": 1},
+        ],
+    )
+    assert ok.status_code == 200, ok.text
+
+
 def test_manual_point_counts_cannot_exceed_or_silently_shrink(client, records, database):
     login(client)
     _lesson_b, point_b = add_lesson(database, records["teacher_a"])
