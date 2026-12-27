@@ -1,10 +1,62 @@
 import { compareKnowledgeIds, knowledgePath } from "../knowledge/ordering";
 import { displayKnowledgeTag, type KnowledgeNode } from "../knowledge/types";
+import { lessonCheckState, unitCheckState } from "./lesson-selection";
 
 export interface ScopeTag { id: string; label: string; kind: "book" | "unit" | "lesson" | "point" }
 
 export function catalogMap(nodes: readonly KnowledgeNode[]) {
   return new Map(nodes.map((node) => [node.id, node]));
+}
+
+export function paperAssemblyBooks(catalog: readonly KnowledgeNode[], subject: string, gradeLevel?: number | null) {
+  const nodes = catalogMap(catalog);
+  return catalog
+    .filter((node) => node.nodeType === "book" && node.subject === subject && (gradeLevel == null || node.gradeLevel === gradeLevel))
+    .sort((left, right) => compareKnowledgeIds(left.id, right.id, nodes));
+}
+
+export function defaultAssemblyPointIds(catalog: readonly KnowledgeNode[], subject: string, gradeLevel?: number | null) {
+  const nodes = catalogMap(catalog);
+  return pointsFromCheckedKeys(paperAssemblyBooks(catalog, subject, gradeLevel).map((book) => book.id), nodes);
+}
+
+export interface AssemblyCatalogLesson {
+  lessonId: string;
+  lessonName: string;
+  unitId: string;
+  unitName: string;
+  bookId: string;
+  bookName: string;
+  pointIds: string[];
+}
+
+export function assemblyCatalogLessons(catalog: readonly KnowledgeNode[], subject: string, gradeLevel?: number | null): AssemblyCatalogLesson[] {
+  const nodes = catalogMap(catalog);
+  const lessons: AssemblyCatalogLesson[] = [];
+  for (const book of paperAssemblyBooks(catalog, subject, gradeLevel)) {
+    const units = catalog
+      .filter((node) => node.nodeType === "unit" && node.parentId === book.id)
+      .sort((left, right) => compareKnowledgeIds(left.id, right.id, nodes));
+    for (const unit of units) {
+      const unitLessons = catalog
+        .filter((node) => node.nodeType === "lesson" && node.parentId === unit.id)
+        .sort((left, right) => compareKnowledgeIds(left.id, right.id, nodes));
+      for (const lesson of unitLessons) {
+        const points = descendantPoints(lesson.id, nodes, true);
+        if (!points.length && (lesson.status !== "active" || !lesson.effectiveActive)) continue;
+        lessons.push({
+          lessonId: lesson.id,
+          lessonName: lesson.name,
+          unitId: unit.id,
+          unitName: unit.name,
+          bookId: book.id,
+          bookName: book.name,
+          pointIds: points.map((point) => point.id),
+        });
+      }
+    }
+  }
+  return lessons;
 }
 
 export function isActivePath(id: string, nodes: ReadonlyMap<string, KnowledgeNode>) {
@@ -119,10 +171,13 @@ export function scopeSummary(pointIds: readonly string[], nodes: ReadonlyMap<str
   let fullUnits = 0, partialUnits = 0;
   const units = [...nodes.values()].filter((node) => node.nodeType === "unit");
   for (const unit of units) {
-    const unitPoints = descendantPoints(unit.id, nodes, true);
-    const ticked = unitPoints.filter((point) => selected.has(point.id)).length;
-    if (!ticked) continue;
-    if (ticked === unitPoints.length) fullUnits += 1;
+    const lessons = [...nodes.values()]
+      .filter((node) => node.nodeType === "lesson" && node.parentId === unit.id)
+      .map((lesson) => descendantPoints(lesson.id, nodes, true).map((point) => point.id))
+      .filter((lessonPointIds) => lessonPointIds.length);
+    const state = unitCheckState(lessons.map((lessonPointIds) => lessonCheckState(lessonPointIds, pointIds)));
+    if (state === "unchecked") continue;
+    if (state === "checked") fullUnits += 1;
     else partialUnits += 1;
   }
   const unitCount = fullUnits + partialUnits;
