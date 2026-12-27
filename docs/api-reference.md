@@ -122,6 +122,7 @@
 | [A88](#a88) | GET | `/teacher/classes/rollover/reminder` | 查询本夏季是否提醒管理员升年级 |
 | [A89](#a89) | POST | `/teacher/papers/auto-assembly/scope` | 统计自动组卷范围并给出默认分配 |
 | [A90](#a90) | POST | `/teacher/papers/auto-assembly/draw` | 按知识点随机抽取可用题 |
+| [A91](#a91) | POST | `/teacher/papers/auto-assembly/mastery` | 读取组卷用的知识点掌握情况 |
 
 ## A01
 
@@ -2830,6 +2831,40 @@ requestId在批次内稳定重放，同编号变参数409；acceptedRunId始终�
 | HTTP | 模型或内容 | 说明 |
 | --- | --- | --- |
 | 200 | [AutoAssemblyDraw](api-models.md#autoassemblydraw) | 成功，直接返回所述对象。 |
+
+本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`RESOURCE_NOT_FOUND`。
+
+声明的错误HTTP状态：400、401、403、404、409、413、415、422、500、503；相应通用会话、来源、字段及服务错误见 [错误码](api-errors.md)。
+
+## A91
+
+**读取自动组卷用的知识点掌握情况**　`POST /api/v1/teacher/papers/auto-assembly/mastery`
+
+只读，不写试卷、题目、任务或成绩。按本试卷学科和年级统计知识点得分率。`scope=grade` 使用该年级当前最新学年的在用班级；`scope=class` 只统计所选班级，且班级须属于该年级。只纳入已提交并已有正式分数的作答。同一学生同一来源题多次作答只保留最近一次。得分率为正式得分之和除以满分之和，四舍五入到两位。没有正式作答时 `scoreRate` 为空，界面显示未考过。只考过1道题，或得分率低于80%，为薄弱；80%到90%含两端为巩固；高于90%为掌握较好。班级范围要求管理员或当前任课教师。
+
+会话：须有效登录，并按对象范围检查权限。
+
+路径及查询参数：无。
+
+请求头：`X-CSRF-Token` 必填；`Origin` 按会话规则；`Referer` 按会话规则。
+
+请求体（application/json）：[AutoAssemblyMasteryRequest](api-models.md#autoassemblymasteryrequest)。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `pointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `500`；项目不可重复 |
+| `excludeQuestionIds` | 数组＜[UUID](api-models.md#uuid)＞ | 否 | 默认 `[]`；最多项 `999`；项目不可重复 |
+| `exceptPaperId` | [UUID](api-models.md#uuid) 或 null | 否 | 当前试卷，用于排除本卷已有题的可用数 |
+| `gradeLevel` | integer | 是 | 本试卷年级，1—12 |
+| `scope` | string | 是 | `grade` 或 `class` |
+| `classId` | [UUID](api-models.md#uuid) 或 null | 否 | `scope=class` 时必填 |
+
+成功返回：
+
+| HTTP | 模型或内容 | 说明 |
+| --- | --- | --- |
+| 200 | [AutoAssemblyMastery](api-models.md#autoassemblymastery) | 成功，直接返回所述对象。 |
 
 本接口业务错误：`FORBIDDEN`、`VALIDATION_ERROR`、`RESOURCE_NOT_FOUND`。
 

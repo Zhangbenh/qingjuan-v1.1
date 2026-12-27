@@ -8,8 +8,10 @@ from starlette.concurrency import run_in_threadpool
 from ...errors import ApiError
 from ...request_body import body_model
 from .assembly import AssemblyService
+from .mastery import MasteryService
 from .schemas import (
     AutoAssemblyDrawRequest,
+    AutoAssemblyMasteryRequest,
     AutoAssemblyScopeRequest,
     PaperCopyRequest,
     PaperCreateRequest,
@@ -30,6 +32,7 @@ def query_values(request):
 def build_router(service, settings):
     router = APIRouter(prefix="/api/v1/teacher")
     assembly = AssemblyService(service.auth)
+    mastery = MasteryService(service.auth)
 
     def raw(request):
         return request.cookies.get(settings.cookie_name)
@@ -50,6 +53,11 @@ def build_router(service, settings):
     async def auto_assembly_draw(request: Request):
         model = await body_model(request, AutoAssemblyDrawRequest)
         return await run_in_threadpool(assembly.draw, raw(request), csrf(request), model)
+
+    @router.post("/papers/auto-assembly/mastery", operation_id="A91")
+    async def auto_assembly_mastery(request: Request):
+        model = await body_model(request, AutoAssemblyMasteryRequest)
+        return await run_in_threadpool(mastery.mastery, raw(request), csrf(request), model)
 
     @router.get("/papers/{paperId}", operation_id="A14")
     def read_paper(request: Request, paperId: UUID):

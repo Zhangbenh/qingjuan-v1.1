@@ -7,6 +7,7 @@ import { useAutoAssembly } from "./auto-assembly-flow";
 import { layoutLessonColumns } from "./lesson-columns";
 import { lessonCheckState, pointIdsAfterLessonTick, pointIdsAfterPointCount, pointIdsAfterUnitTick, unitCheckState } from "./lesson-selection";
 import { assemblyCatalogLessons, catalogMap, descendantPoints } from "./scope-selection";
+import { formatMasteryRate, masteryScopePoints } from "./mastery-allocation";
 import type { AutoAssemblyDrawItem, AutoAssemblyPoint } from "./types";
 
 const props = defineProps<{
@@ -274,8 +275,11 @@ function lessonPointIds(lessonId: string) {
 function unitPointIds(unitId: string) {
   return descendantPoints(unitId, nodes.value, true).map((point) => point.id);
 }
+function checkedPointIds() {
+  return flow.mode.value === "mastery" ? flow.masteryScopeIds.value : flow.pointIds.value;
+}
 function lessonCheck(lessonId: string) {
-  return lessonCheckState(lessonPointIds(lessonId), flow.pointIds.value);
+  return lessonCheckState(lessonPointIds(lessonId), checkedPointIds());
 }
 function unitCheck(unitId: string) {
   return unitCheckState(groupedLessons.value.filter((lesson) => lesson.unitId === unitId).map((lesson) => lessonCheck(lesson.lessonId)));
@@ -292,17 +296,23 @@ async function ensurePointUsable(pointIds: readonly string[]) {
 async function setLessonChecked(lesson: LessonGroup, checked: boolean) {
   const pointIds = lessonPointIds(lesson.lessonId);
   if (!checked) {
-    flow.setPointIds(pointIdsAfterLessonTick(flow.pointIds.value, pointIds, false, usableByPoint.value));
+    flow.setPointIds(pointIdsAfterLessonTick(checkedPointIds(), pointIds, false, usableByPoint.value));
     return;
   }
   if (!(await ensurePointUsable(pointIds))) return;
-  const next = pointIdsAfterLessonTick(flow.pointIds.value, pointIds, true, usableByPoint.value)
+  const usable = flow.mode.value === "mastery" ? flow.masteryUsable() : usableByPoint.value;
+  const allowed = flow.mode.value === "mastery" ? masteryScopePoints(pointIds, flow.masteryBands(), usable) : pointIds;
+  const next = pointIdsAfterLessonTick(checkedPointIds(), allowed, true, usable)
     .sort((left, right) => compareKnowledgeIds(left, right, nodes.value));
   flow.setPointIds(next);
 }
 function setUnitChecked(unitId: string, checked: boolean) {
   const pointIds = unitPointIds(unitId);
-  const next = pointIdsAfterUnitTick(flow.pointIds.value, pointIds, checked)
+  const current = checkedPointIds();
+  const allowed = flow.mode.value === "mastery" && checked
+    ? masteryScopePoints(pointIds, flow.masteryBands(), flow.masteryUsable())
+    : pointIds;
+  const next = pointIdsAfterUnitTick(current, checked ? allowed : pointIds, checked)
     .sort((left, right) => compareKnowledgeIds(left, right, nodes.value));
   flow.setPointIds(next);
 }
@@ -392,7 +402,13 @@ function answerText(item: AutoAssemblyDrawItem) {
   return answer || "（留空）";
 }
 const drawDisabled = computed(() => props.disabled || flow.drawing.value || !!flow.drawBlockReason.value);
-const settingsNoticeVisible = computed(() => !!(flow.error.value || flow.notice.value || flow.clampHint.value || flow.allocationHint.value));
+const settingsNoticeVisible = computed(() => !!(flow.error.value || flow.notice.value || flow.clampHint.value || flow.allocationHint.value || flow.bucketNotice.value));
+function masteryRateText(pointId: string) {
+  if (flow.mode.value !== "mastery") return "";
+  const info = flow.masteryByPoint.value[pointId];
+  if (!info) return flow.masteryLoading.value ? "读取中" : "";
+  return formatMasteryRate(info);
+}
 const footerReason = computed(() => {
   if (flow.step.value !== "settings" || !drawDisabled.value || !flow.drawBlockReason.value) return "";
   if (flow.loading.value && !flow.hasDisplayedScope.value) return "";
@@ -401,7 +417,7 @@ const footerReason = computed(() => {
 });
 const reserveNotice = computed(() => {
   if (flow.step.value !== "settings") return "";
-  const current = [flow.error.value, flow.notice.value, flow.clampHint.value, flow.allocationHint.value].filter(Boolean).join(" ");
+  const current = [flow.error.value, flow.notice.value, flow.clampHint.value, flow.allocationHint.value, flow.bucketNotice.value].filter(Boolean).join(" ");
   if (current) return current;
   const eligible = flow.scopePoints.value.filter((point) => point.usableCount > 0).length;
   if (eligible > 1 && (flow.totalCount.value ?? 0) >= eligible) return `1个知识点未分到，至少需要${eligible}道`;
@@ -469,6 +485,40 @@ watch(
               <el-input v-model="flow.scoreEach.value" aria-label="自动组卷每题分值" :disabled="disabled" />
             </el-form-item>
           </div>
+          <div class="assembly-mode-fields">
+            <el-radio-group :model-value="flow.mode.value" aria-label="组卷方式" :disabled="disabled" @update:model-value="(value: string | number | boolean | undefined) => flow.setMode(value === 'mastery' ? 'mastery' : 'random')">
+              <el-radio-button value="random">随机组卷</el-radio-button>
+              <el-radio-button value="mastery">按掌握情况组卷</el-radio-button>
+            </el-radio-group>
+          </div>
+          <div v-if="flow.mode.value === 'mastery'" class="assembly-mastery-fields">
+            <el-radio-group :model-value="flow.masteryScope.value" aria-label="掌握情况范围" :disabled="disabled" @update:model-value="(value: string | number | boolean | undefined) => flow.setMasteryScope(value === 'class' ? 'class' : 'grade')">
+              <el-radio-button value="grade">按年级</el-radio-button>
+              <el-radio-button value="class">按班级</el-radio-button>
+            </el-radio-group>
+            <el-select
+              v-if="flow.masteryScope.value === 'class'"
+              :model-value="flow.masteryClassId.value"
+              aria-label="掌握情况班级"
+              placeholder="选择班级"
+              :disabled="disabled || !flow.masteryClasses.value.length"
+              @update:model-value="(value: string) => flow.setMasteryClass(value)"
+            >
+              <el-option v-for="item in flow.masteryClasses.value" :key="item.id" :value="item.id" :label="item.schoolYear + ' ' + item.name" />
+            </el-select>
+            <p v-if="flow.masteryScope.value === 'class' && !flow.masteryClasses.value.length" class="muted">没有可统计的本年级班级。</p>
+            <div class="assembly-settings-fields mastery-count-fields">
+              <el-form-item label="薄弱">
+                <el-input-number :model-value="flow.bucketWanted.value.weak" aria-label="薄弱题量" :min="0" :max="999" :value-on-clear="0" :disabled="disabled" @change="(value: number | undefined) => flow.setBucketCount('weak', value ?? 0)" />
+              </el-form-item>
+              <el-form-item label="巩固">
+                <el-input-number :model-value="flow.bucketWanted.value.consolidate" aria-label="巩固题量" :min="0" :max="999" :value-on-clear="0" :disabled="disabled" @change="(value: number | undefined) => flow.setBucketCount('consolidate', value ?? 0)" />
+              </el-form-item>
+              <el-form-item label="还没考过">
+                <el-input-number :model-value="flow.bucketWanted.value.untested" aria-label="还没考过题量" :min="0" :max="999" :value-on-clear="0" :disabled="disabled" @change="(value: number | undefined) => flow.setBucketCount('untested', value ?? 0)" />
+              </el-form-item>
+            </div>
+          </div>
         </el-form>
         <p v-if="flow.loading.value && !flow.hasDisplayedScope.value && !groupedLessons.length" role="status">正在统计可用题目…</p>
         <p v-else-if="!flow.catalogError.value && !groupedLessons.length && flow.books.value.length" class="muted">请先勾选出题范围。</p>
@@ -516,8 +566,9 @@ watch(
                     <span v-else class="lesson-usable"></span>
                   </div>
                   <div v-else :id="'lesson-points-' + item.lesson.lessonId" class="lesson-points">
-                    <div v-for="point in item.lesson.points" :key="point.pointId" class="point-count-row lesson-count-row" :class="{ empty: pointCounted(point.pointId) && point.usableCount <= 0 }">
+                    <div v-for="point in item.lesson.points" :key="point.pointId" class="point-count-row lesson-count-row" :class="{ empty: pointCounted(point.pointId) && point.usableCount <= 0, mastery: flow.mode.value === 'mastery' }">
                       <span class="point-name">{{ point.pointName }}</span>
+                      <span v-if="flow.mode.value === 'mastery'" class="point-rate" :class="flow.masteryByPoint.value[point.pointId]?.band">{{ masteryRateText(point.pointId) }}</span>
                       <span v-if="pointCounted(point.pointId) && point.usableCount <= 0" class="point-empty">暂无题目</span>
                       <template v-else>
                         <span class="point-usable lesson-usable">可用 {{ point.usableCount }} 道</span>
@@ -595,6 +646,7 @@ watch(
           <el-alert v-if="flow.notice.value" class="assembly-alert" :title="flow.notice.value" type="warning" :closable="false" role="status" />
           <el-alert v-if="flow.clampHint.value" class="assembly-alert" :title="flow.clampHint.value" type="warning" :closable="false" role="status" />
           <el-alert v-if="flow.allocationHint.value" class="assembly-alert" :title="flow.allocationHint.value" type="warning" :closable="false" role="status" />
+          <el-alert v-if="flow.bucketNotice.value" class="assembly-alert" :title="flow.bucketNotice.value" type="warning" :closable="false" role="status" />
         </div>
         <p v-if="footerReason" class="draw-block-reason" role="status">{{ footerReason }}</p>
         <el-button v-if="flow.step.value === 'settings'" type="primary" :disabled="drawDisabled" :loading="flow.drawing.value" @click="flow.startDraw">
@@ -637,6 +689,12 @@ watch(
 .assembly-steps li.done button:not(:disabled) .step-index { background: #176347; color: #fff; }
 .assembly-settings-fields { display: flex; flex-wrap: nowrap; gap: 8px 32px; align-items: flex-start; }
 .assembly-settings-fields :deep(.el-form-item) { margin-bottom: 12px; }
+.assembly-mode-fields, .assembly-mastery-fields { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0 0 12px; }
+.assembly-mastery-fields :deep(.el-select) { width: min(280px, 100%); }
+.mastery-count-fields { flex-wrap: wrap; }
+.point-rate { color: #536b70; font-size: 13px; white-space: nowrap; }
+.point-rate.weak { color: #8a5a12; }
+.point-rate.consolidate { color: #0f766e; }
 .lesson-counts { display: flex; flex-direction: column; gap: 12px; }
 .lesson-unit { min-width: 0; }
 .lesson-unit-head { display: flex; align-items: center; gap: 4px; margin: 0 0 8px; }
@@ -653,7 +711,9 @@ watch(
 .lesson-usable { color: #536b70; font-size: 13px; text-align: right; white-space: nowrap; }
 .lesson-points { display: flex; flex-direction: column; gap: 4px; margin: 2px 0 6px 6px; padding: 0 0 0 8px; border-left: 2px solid #d5e4e1; }
 .point-count-row, .lesson-count-row { display: grid; grid-template-columns: minmax(0, 1fr) 88px 132px; gap: 8px; align-items: center; }
+.point-count-row.mastery { grid-template-columns: minmax(0, 1fr) auto 88px 132px; }
 .point-count-row.empty { grid-template-columns: minmax(0, 1fr) auto; }
+.point-count-row.mastery.empty { grid-template-columns: minmax(0, 1fr) auto auto; }
 .point-name { min-width: 0; overflow-wrap: break-word; word-break: keep-all; }
 .point-usable { color: #536b70; font-size: 13px; text-align: right; }
 .point-empty { color: #8a5a12; font-size: 13px; }
@@ -712,9 +772,9 @@ watch(
   .lesson-columns { gap: 0 8px; }
   .lesson-scope-row { grid-template-columns: 32px 12px minmax(0, 1fr) auto; gap: 2px; }
   .lesson-check { width: 32px; height: 32px; }
-  .point-count-row, .lesson-count-row { grid-template-columns: minmax(0, 1fr); }
-  .point-count-row.empty { grid-template-columns: minmax(0, 1fr); }
-  .point-usable, .point-empty { text-align: left; }
+  .point-count-row, .lesson-count-row, .point-count-row.mastery { grid-template-columns: minmax(0, 1fr); }
+  .point-count-row.empty, .point-count-row.mastery.empty { grid-template-columns: minmax(0, 1fr); }
+  .point-usable, .point-empty, .point-rate { text-align: left; white-space: normal; }
   .point-count-row :deep(.el-input-number) { justify-self: end; }
   .assembly-steps button { min-height: 40px; }
 }

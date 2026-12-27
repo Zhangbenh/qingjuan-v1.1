@@ -4849,3 +4849,42 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 
 未知字段：拒绝。
 
+## AutoAssemblyMasteryRequest
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `subject` | string | 是 | 最短 `1`；最长 `64` |
+| `pointIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 最少项 `1`；最多项 `500` |
+| `excludeQuestionIds` | 数组＜[UUID](api-models.md#uuid)＞ | 否 | 默认 `[]` |
+| `exceptPaperId` | [UUID](api-models.md#uuid) 或 null | 否 | 当前试卷 |
+| `gradeLevel` | integer | 是 | 1—12 |
+| `scope` | string | 是 | `grade` 或 `class` |
+| `classId` | [UUID](api-models.md#uuid) 或 null | 否 | 按班级统计时必填 |
+
+未知字段：拒绝。
+
+## AutoAssemblyMasteryPoint
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `pointId` | [UUID](api-models.md#uuid) | 是 | 知识点编号 |
+| `usableCount` | integer | 是 | 当前可用题数 |
+| `scoreRate` | number 或 null | 是 | 得分率；未考过为空 |
+| `testedQuestionCount` | integer | 是 | 最近一次正式作答覆盖的题数 |
+| `answerCount` | integer | 是 | 计入的最近作答次数 |
+| `band` | string | 是 | `weak`、`consolidate`、`untested` 或 `strong` |
+
+未知字段：拒绝。
+
+## AutoAssemblyMastery
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `scope` | string | 是 | `grade` 或 `class` |
+| `classId` | [UUID](api-models.md#uuid) 或 null | 是 | 班级范围时的班级 |
+| `gradeLevel` | integer | 是 | 统计年级 |
+| `subject` | string | 是 | 学科 |
+| `points` | 数组＜[AutoAssemblyMasteryPoint](api-models.md#autoassemblymasterypoint)＞ | 是 | 各知识点掌握情况 |
+
+未知字段：拒绝。
+
