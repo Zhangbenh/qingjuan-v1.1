@@ -8,8 +8,10 @@ import { useLiveSession } from "../session";
 import { usePaperApi } from "./api";
 import {
   distributeBucket,
+  masteryBucketHint,
   masteryScopePoints,
   masteryWeight,
+  reduceCountsForOverlap,
   scaleBuckets,
   shortageNotice,
   suggestedPointCount,
@@ -62,6 +64,8 @@ export function useAutoAssembly(options: {
   const masteryByPoint = shallowRef<Record<string, MasteryPointRate>>({});
   const masteryScopeIds = ref<string[]>([]);
   const bucketWanted = ref({ weak: 0, consolidate: 0, untested: 0 });
+  const bucketHintMode = ref<{ weak: "suggested" | "allocated"; consolidate: "suggested" | "allocated"; untested: "suggested" | "allocated" }>({ weak: "suggested", consolidate: "suggested", untested: "suggested" });
+  const masteryLessonScope = ref<string[]>([]);
   const bucketNotice = ref("");
   const masteryLoading = ref(false);
   const catalog = shallowRef<KnowledgeNode[]>([]);
@@ -237,7 +241,9 @@ export function useAutoAssembly(options: {
     masteryClassId.value = null;
     masteryByPoint.value = {};
     masteryScopeIds.value = [];
+    masteryLessonScope.value = [];
     bucketWanted.value = { weak: 0, consolidate: 0, untested: 0 };
+    bucketHintMode.value = { weak: "suggested", consolidate: "suggested", untested: "suggested" };
     bucketNotice.value = "";
     masteryLoading.value = false;
     totalCount.value = wantedTotal.value;
@@ -447,6 +453,7 @@ export function useAutoAssembly(options: {
     return masteryByPoint.value[pointId] ?? {
       pointId,
       usableCount: usableCountFor(pointId),
+      questionIds: [],
       scoreRate: null,
       testedQuestionCount: 0,
       answerCount: 0,
@@ -474,6 +481,58 @@ export function useAutoAssembly(options: {
   function gradePointIds() {
     return defaultAssemblyPointIds(catalog.value, options.subject(), paperGrade());
   }
+  function lessonIdOf(pointId: string) {
+    return nodes.value.get(pointId)?.parentId ?? "";
+  }
+  function gradeLessonIds() {
+    return [...new Set(gradePointIds().map((pointId) => lessonIdOf(pointId)).filter(Boolean))];
+  }
+  function masteryPools() {
+    return Object.fromEntries(gradePointIds().map((pointId) => [pointId, masteryInfo(pointId).questionIds ?? []]));
+  }
+  function overlapDropOrder(left: string, right: string) {
+    const rank = { weak: 0, consolidate: 1, untested: 2, strong: 3 };
+    const bandDiff = rank[bandOf(right)] - rank[bandOf(left)];
+    if (bandDiff) return bandDiff;
+    const rateDiff = (masteryInfo(right).scoreRate ?? -1) - (masteryInfo(left).scoreRate ?? -1);
+    if (rateDiff) return rateDiff;
+    return right.localeCompare(left);
+  }
+  function applyOverlapReduction() {
+    const reduced = reduceCountsForOverlap(pointCounts.value, masteryPools(), overlapDropOrder);
+    const changedBands = new Set<"weak" | "consolidate" | "untested">();
+    for (const [pointId, count] of Object.entries(reduced)) {
+      if (count !== (pointCounts.value[pointId] ?? 0)) {
+        const band = bandOf(pointId);
+        if (band === "weak" || band === "consolidate" || band === "untested") changedBands.add(band);
+      }
+    }
+    if (!changedBands.size) return;
+    pointCounts.value = reduced;
+    pointIds.value = masteryScopeIds.value.filter((pointId) => (reduced[pointId] ?? 0) > 0);
+    const sum = pointIds.value.reduce((total, pointId) => total + (reduced[pointId] ?? 0), 0);
+    wantedTotal.value = sum > 0 ? sum : null;
+    totalCount.value = wantedTotal.value;
+    syncBucketsFromCounts();
+    bucketHintMode.value = {
+      ...bucketHintMode.value,
+      ...Object.fromEntries([...changedBands].map((band) => [band, "allocated"])),
+    };
+  }
+  function hintPoints(band: "weak" | "consolidate" | "untested") {
+    const lessons = new Set(masteryLessonScope.value);
+    return gradePointIds()
+      .filter((pointId) => bandOf(pointId) === band && lessons.has(lessonIdOf(pointId)))
+      .map((pointId) => ({
+        usableCount: masteryInfo(pointId).usableCount,
+        allocated: masteryScopeIds.value.includes(pointId) ? (pointCounts.value[pointId] ?? 0) : 0,
+      }));
+  }
+  const bucketHints = computed(() => ({
+    weak: masteryBucketHint("weak", hintPoints("weak"), bucketHintMode.value.weak),
+    consolidate: masteryBucketHint("consolidate", hintPoints("consolidate"), bucketHintMode.value.consolidate),
+    untested: masteryBucketHint("untested", hintPoints("untested"), bucketHintMode.value.untested),
+  }));
   function syncBucketsFromCounts() {
     const next = { weak: 0, consolidate: 0, untested: 0 };
     const scope = mode.value === "mastery" ? new Set(masteryScopeIds.value) : null;
@@ -492,11 +551,11 @@ export function useAutoAssembly(options: {
       floor: lockedCountFor(pointId),
     }));
   }
-  function applyBucketCounts(nextWanted: { weak: number; consolidate: number; untested: number }, keepStrong = true) {
+  function applyBucketCounts(nextWanted: { weak: number; consolidate: number; untested: number }, keepStrong = true, bands: readonly ("weak" | "consolidate" | "untested")[] = ["weak", "consolidate", "untested"]) {
     const notices: string[] = [];
     const nextCounts = { ...pointCounts.value };
     const selected = new Set(pointIds.value);
-    for (const band of ["weak", "consolidate", "untested"] as const) {
+    for (const band of bands) {
       const points = bucketPoints(band);
       const available = points.reduce((sum, point) => sum + point.cap, 0);
       const requested = Math.max(0, Math.floor(nextWanted[band]));
@@ -534,12 +593,15 @@ export function useAutoAssembly(options: {
     }
     pointCounts.value = nextCounts;
     masteryScopeIds.value = selected;
+    masteryLessonScope.value = gradeLessonIds();
     pointIds.value = selected;
     const sum = selected.reduce((total, pointId) => total + (nextCounts[pointId] ?? 0), 0);
     wantedTotal.value = sum > 0 ? sum : null;
     totalCount.value = wantedTotal.value;
     syncBucketsFromCounts();
+    bucketHintMode.value = { weak: "suggested", consolidate: "suggested", untested: "suggested" };
     bucketNotice.value = "";
+    applyOverlapReduction();
   }
   async function loadMasteryClasses() {
     const grade = paperGrade();
@@ -628,7 +690,8 @@ export function useAutoAssembly(options: {
     if (mode.value !== "mastery") return;
     const raw = readCount(value);
     const next = { ...bucketWanted.value, [band]: raw == null || raw < 0 ? 0 : Math.min(999, Math.floor(raw)) };
-    applyBucketCounts(next, true);
+    bucketHintMode.value = { ...bucketHintMode.value, [band]: "allocated" };
+    applyBucketCounts(next, true, [band]);
     if (selectedPointIds.value.length) scheduleScope(true);
   }
   function setPointIds(ids: string[]) {
@@ -641,7 +704,12 @@ export function useAutoAssembly(options: {
       drawn.value = drawn.value.filter((row) => !dropped.some((item) => item.questionId === row.questionId));
     } else if (notice.value.startsWith("取消勾选后将去掉")) notice.value = "";
     else clearLockedFloorNotice();
-    if (mode.value === "mastery") masteryScopeIds.value = ids;
+    if (mode.value === "mastery") {
+      masteryScopeIds.value = ids;
+      const keptLessons = new Set(ids.map((pointId) => lessonIdOf(pointId)));
+      masteryLessonScope.value = masteryLessonScope.value.filter((lessonId) => keptLessons.has(lessonId) || !gradePointIds().some((pointId) => lessonIdOf(pointId) === lessonId && masteryInfo(pointId).usableCount > 0));
+      for (const lessonId of keptLessons) if (lessonId && !masteryLessonScope.value.includes(lessonId)) masteryLessonScope.value = [...masteryLessonScope.value, lessonId];
+    }
     pointIds.value = ids;
     pendingManual = mode.value === "mastery";
     scopeFailed.value = false;
@@ -688,6 +756,7 @@ export function useAutoAssembly(options: {
         notice.value = lockedFloorNotice();
       } else clearLockedFloorNotice();
       const scaled = scaleBuckets(bucketWanted.value, Math.max(0, next - strong));
+      bucketHintMode.value = { weak: "allocated", consolidate: "allocated", untested: "allocated" };
       applyBucketCounts(scaled, true);
       if ((totalCount.value ?? 0) !== next && !bucketNotice.value) {
         bucketNotice.value = `题目数量已按三部分现有题量调整为${totalCount.value ?? 0}。`;
@@ -738,6 +807,8 @@ export function useAutoAssembly(options: {
     totalCount.value = wantedTotal.value;
     if (mode.value === "mastery") {
       syncBucketsFromCounts();
+      const band = bandOf(pointId);
+      if (band === "weak" || band === "consolidate" || band === "untested") bucketHintMode.value = { ...bucketHintMode.value, [band]: "allocated" };
       bucketNotice.value = "";
     }
     clearLockedFloorNotice();
@@ -914,7 +985,7 @@ export function useAutoAssembly(options: {
     open, step, catalog, books, pointIds, wantedTotal, totalCount, scoreEach,
     scopePoints, usableCount, maxCount, pointCounts, drawn, locked, loading, drawing, error, catalogError, notice,
     scopeReady, scopeFailed, hasDisplayedScope, selectedPointIds, countSum, lockedCount, totalFilled, summaryLine, allocationHint, clampHint, drawBlockReason, canReturnToPreview,
-    mode, masteryScope, masteryClassId, masteryClasses, masteryByPoint, masteryScopeIds, bucketWanted, bucketNotice, masteryLoading,
+    mode, masteryScope, masteryClassId, masteryClasses, masteryByPoint, masteryScopeIds, bucketWanted, bucketHints, bucketNotice, masteryLoading,
     applyingAllocation: () => applyingAllocation,
     openDrawer, close, loadCatalog, refreshScope, retryScope, readPointUsable, includePoint, setPointIds, setTotalCount, setPointCount, startDraw, toggleLock, swap, redraw, backToSettings, showPreview, resetPreview,
     setMode, setMasteryScope, setMasteryClass, setBucketCount, masteryInfo, masteryBands, masteryUsable,

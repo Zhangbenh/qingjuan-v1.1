@@ -24415,6 +24415,12 @@
             "type": "integer",
             "minimum": 0
           },
+          "questionIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          },
           "scoreRate": {
             "anyOf": [
               {
@@ -24446,6 +24452,7 @@
         "required": [
           "pointId",
           "usableCount",
+          "questionIds",
           "scoreRate",
           "testedQuestionCount",
           "answerCount",

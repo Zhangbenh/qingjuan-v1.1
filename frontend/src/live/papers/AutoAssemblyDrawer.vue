@@ -510,12 +510,15 @@ watch(
             <div class="assembly-settings-fields mastery-count-fields">
               <el-form-item label="薄弱">
                 <el-input-number :model-value="flow.bucketWanted.value.weak" aria-label="薄弱题量" :min="0" :max="999" :value-on-clear="0" :disabled="disabled" @change="(value: number | undefined) => flow.setBucketCount('weak', value ?? 0)" />
+                <p class="muted mastery-bucket-hint">{{ flow.bucketHints.value.weak }}</p>
               </el-form-item>
               <el-form-item label="巩固">
                 <el-input-number :model-value="flow.bucketWanted.value.consolidate" aria-label="巩固题量" :min="0" :max="999" :value-on-clear="0" :disabled="disabled" @change="(value: number | undefined) => flow.setBucketCount('consolidate', value ?? 0)" />
+                <p class="muted mastery-bucket-hint">{{ flow.bucketHints.value.consolidate }}</p>
               </el-form-item>
               <el-form-item label="还没考过">
                 <el-input-number :model-value="flow.bucketWanted.value.untested" aria-label="还没考过题量" :min="0" :max="999" :value-on-clear="0" :disabled="disabled" @change="(value: number | undefined) => flow.setBucketCount('untested', value ?? 0)" />
+                <p class="muted mastery-bucket-hint">{{ flow.bucketHints.value.untested }}</p>
               </el-form-item>
             </div>
           </div>
@@ -692,6 +695,9 @@ watch(
 .assembly-mode-fields, .assembly-mastery-fields { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0 0 12px; }
 .assembly-mastery-fields :deep(.el-select) { width: min(280px, 100%); }
 .mastery-count-fields { flex-wrap: wrap; }
+.mastery-count-fields :deep(.el-form-item) { flex: 1 1 180px; max-width: 100%; }
+.mastery-count-fields :deep(.el-form-item__content) { display: flex; flex-direction: column; align-items: flex-start; }
+.mastery-bucket-hint { margin: 6px 0 0; max-width: 240px; font-size: 12px; line-height: 1.45; }
 .point-rate { color: #536b70; font-size: 13px; white-space: nowrap; }
 .point-rate.weak { color: #8a5a12; }
 .point-rate.consolidate { color: #0f766e; }
@@ -769,6 +775,7 @@ watch(
 @media (max-width: 720px) {
   .assembly-summary { min-height: calc(1.45em * 2); }
   .assembly-settings-fields { gap: 8px 16px; }
+  .mastery-bucket-hint { max-width: 100%; }
   .lesson-columns { gap: 0 8px; }
   .lesson-scope-row { grid-template-columns: 32px 12px minmax(0, 1fr) auto; gap: 2px; }
   .lesson-check { width: 32px; height: 32px; }

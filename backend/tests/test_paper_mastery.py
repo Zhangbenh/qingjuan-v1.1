@@ -104,6 +104,8 @@ def test_strong_point_stays_above_ninety_and_untested_has_no_rate(client, record
     assert empty["testedQuestionCount"] == 0
     assert empty["band"] == "untested"
     assert empty["usableCount"] == 0
+    assert empty["questionIds"] == []
+    assert strong["questionIds"]
 
 
 def test_class_scope_ignores_other_classes_and_grade_scope_combines(client, records, database):

@@ -129,6 +129,7 @@ class MasteryService:
                     {
                         "pointId": key,
                         "usableCount": len(pools[row["id"]]),
+                        "questionIds": sorted(str(question_id) for question_id in pools[row["id"]]),
                         "scoreRate": rate,
                         "testedQuestionCount": tested,
                         "answerCount": bucket["answerCount"],

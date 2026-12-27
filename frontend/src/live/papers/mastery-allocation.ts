@@ -4,6 +4,7 @@ export type MasteryScope = "grade" | "class";
 export interface MasteryPointRate {
   pointId: string;
   usableCount: number;
+  questionIds?: string[];
   scoreRate: number | null;
   testedQuestionCount: number;
   answerCount: number;
@@ -130,6 +131,75 @@ export function scaleBuckets(parts: { weak: number; consolidate: number; unteste
     leftover -= 1;
   }
   return { weak: next[0]!, consolidate: next[1]!, untested: next[2]! };
+}
+
+export function countsAreFeasible(pools: Readonly<Record<string, readonly string[]>>, counts: Readonly<Record<string, number>>) {
+  const slots: string[] = [];
+  for (const [pointId, count] of Object.entries(counts)) {
+    for (let index = 0; index < Math.max(0, Math.floor(count)); index += 1) slots.push(pointId);
+  }
+  const owner = new Map<string, number>();
+  const assign = (slot: number, seen: Set<string>): boolean => {
+    for (const question of pools[slots[slot]!] ?? []) {
+      if (seen.has(question)) continue;
+      seen.add(question);
+      const previous = owner.get(question);
+      if (previous == null || assign(previous, seen)) {
+        owner.set(question, slot);
+        return true;
+      }
+    }
+    return false;
+  };
+  return slots.every((_, slot) => assign(slot, new Set()));
+}
+
+export function reduceCountsForOverlap(
+  counts: Readonly<Record<string, number>>,
+  pools: Readonly<Record<string, readonly string[]>>,
+  dropOrder: (left: string, right: string) => number,
+) {
+  const next = { ...counts };
+  let guard = 0;
+  while (!countsAreFeasible(pools, next) && guard < 1000) {
+    guard += 1;
+    const sharing = Object.keys(next).filter((pointId) => {
+      if ((next[pointId] ?? 0) <= 0) return false;
+      const own = new Set(pools[pointId] ?? []);
+      return Object.keys(next).some((other) => other !== pointId && (next[other] ?? 0) > 0 && (pools[other] ?? []).some((question) => own.has(question)));
+    });
+    if (!sharing.length) break;
+    sharing.sort(dropOrder);
+    const pointId = sharing[0]!;
+    next[pointId] = (next[pointId] ?? 0) - 1;
+  }
+  return next;
+}
+
+export function masteryBucketHint(
+  band: "weak" | "consolidate" | "untested",
+  points: readonly { usableCount: number; allocated: number }[],
+  mode: "suggested" | "allocated",
+) {
+  const label = masteryBandLabel(band);
+  const suggest = band === "weak" ? 2 : 1;
+  if (mode === "suggested") {
+    const onlyOne = points.filter((point) => point.usableCount === 1).length;
+    const none = points.filter((point) => point.usableCount <= 0).length;
+    let text = `${label}：${points.length} 个知识点，每个建议 ${suggest} 题。`;
+    const extras = [];
+    if (onlyOne) extras.push(`${onlyOne} 个只有 1 道可用题`);
+    if (none) extras.push(`${none} 个暂无可用题`);
+    if (extras.length) text += `其中 ${extras.join("，")}。`;
+    return text;
+  }
+  const grouped = new Map<number, number>();
+  for (const point of points) grouped.set(point.allocated, (grouped.get(point.allocated) ?? 0) + 1);
+  const parts = [...grouped.entries()].sort((left, right) => right[0] - left[0]).map(([count, total]) => `${total} 个分到 ${count} 题`);
+  const none = points.filter((point) => point.usableCount <= 0).length;
+  let text = `${label}：${points.length} 个知识点，${parts.join("，") || "0 个分到 0 题"}。`;
+  if (none) text += `其中 ${none} 个暂无可用题。`;
+  return text;
 }
 
 export function shortageNotice(band: MasteryBand, requested: number, available: number) {

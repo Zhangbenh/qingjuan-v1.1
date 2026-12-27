@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyMastery, distributeBucket, formatMasteryRate, masteryScopePoints, scaleBuckets, shortageNotice, suggestedPointCount } from "../src/live/papers/mastery-allocation";
+import { classifyMastery, countsAreFeasible, distributeBucket, formatMasteryRate, masteryBucketHint, masteryScopePoints, reduceCountsForOverlap, scaleBuckets, shortageNotice, suggestedPointCount } from "../src/live/papers/mastery-allocation";
 
 describe("按掌握情况分配题量", () => {
   it("按得分率和是否只考过一题划分薄弱、巩固、未考和掌握较好", () => {
@@ -39,5 +39,32 @@ describe("按掌握情况分配题量", () => {
   it("改题目总数时按三部分原有比例拆开", () => {
     expect(scaleBuckets({ weak: 4, consolidate: 2, untested: 2 }, 12)).toEqual({ weak: 6, consolidate: 3, untested: 3 });
     expect(scaleBuckets({ weak: 0, consolidate: 0, untested: 0 }, 5)).toEqual({ weak: 2, consolidate: 2, untested: 1 });
+  });
+
+  it("说明写出知识点数量、建议题量和暂无可用题，改题量后改写当前分配", () => {
+    expect(masteryBucketHint("weak", [
+      ...Array.from({ length: 50 }, () => ({ usableCount: 3, allocated: 2 })),
+      ...Array.from({ length: 6 }, () => ({ usableCount: 1, allocated: 1 })),
+      { usableCount: 0, allocated: 0 },
+    ], "suggested")).toBe("薄弱：57 个知识点，每个建议 2 题。其中 6 个只有 1 道可用题，1 个暂无可用题。");
+    expect(masteryBucketHint("consolidate", Array.from({ length: 11 }, () => ({ usableCount: 2, allocated: 1 })), "suggested")).toBe("巩固：11 个知识点，每个建议 1 题。");
+    expect(masteryBucketHint("untested", [
+      ...Array.from({ length: 34 }, () => ({ usableCount: 2, allocated: 1 })),
+      ...Array.from({ length: 26 }, () => ({ usableCount: 0, allocated: 0 })),
+    ], "suggested")).toBe("还没考过：60 个知识点，每个建议 1 题。其中 26 个暂无可用题。");
+    expect(masteryBucketHint("weak", [
+      { usableCount: 3, allocated: 1 },
+      { usableCount: 0, allocated: 0 },
+    ], "allocated")).toBe("薄弱：2 个知识点，1 个分到 1 题，1 个分到 0 题。其中 1 个暂无可用题。");
+  });
+
+  it("两个知识点共用唯一题目时，打开建议会减到可以抽出的题数", () => {
+    const pools = { left: ["shared"], right: ["shared"], other: ["own"] };
+    expect(countsAreFeasible(pools, { left: 1, right: 1, other: 1 })).toBe(false);
+    const reduced = reduceCountsForOverlap({ left: 1, right: 1, other: 1 }, pools, (a, b) => b.localeCompare(a));
+    expect(reduced.other).toBe(1);
+    expect((reduced.left ?? 0) + (reduced.right ?? 0)).toBe(1);
+    expect(countsAreFeasible(pools, reduced)).toBe(true);
+    expect(Object.values(reduced).reduce((sum, count) => sum + count, 0)).toBe(2);
   });
 });

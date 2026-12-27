@@ -4869,6 +4869,7 @@ answerId为空当且仅当尚无数据库答案记录；虚拟空答案按题型
 | --- | --- | --- | --- |
 | `pointId` | [UUID](api-models.md#uuid) | 是 | 知识点编号 |
 | `usableCount` | integer | 是 | 当前可用题数 |
+| `questionIds` | 数组＜[UUID](api-models.md#uuid)＞ | 是 | 当前可用题目编号，用于判断题目是否同时属于多个知识点 |
 | `scoreRate` | number 或 null | 是 | 得分率；未考过为空 |
 | `testedQuestionCount` | integer | 是 | 最近一次正式作答覆盖的题数 |
 | `answerCount` | integer | 是 | 计入的最近作答次数 |

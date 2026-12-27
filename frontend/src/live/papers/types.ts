@@ -53,7 +53,7 @@ export interface AutoAssemblyMasteryBody {
   excludeQuestionIds?: string[]; exceptPaperId?: string | null;
 }
 export interface AutoAssemblyMasteryPoint {
-  pointId: string; usableCount: number; scoreRate: number | null;
+  pointId: string; usableCount: number; questionIds: string[]; scoreRate: number | null;
   testedQuestionCount: number; answerCount: number; band: AutoAssemblyMasteryBand;
 }
 export interface AutoAssemblyMastery {
