@@ -8,6 +8,7 @@ import { useLiveSession } from "../session";
 import { useAiImportAdminApi, type AiBatchDetail, type AiBatchItem, type AiBatchPage, type AiKey } from "./api";
 import { BATCH_DRAWER_SIZE, batchSummaryColumns } from "./drawer-layout";
 import { plainStemSummary } from "./stem-preview";
+import { formatAiImportTime } from "./time";
 
 const api = useAiImportAdminApi();
 const session = useLiveSession();
@@ -40,7 +41,7 @@ const statusLabel: Record<string, string> = {
 };
 
 function when(value: string | null) {
-  return value ? value.replace("T", " ").replace("Z", "") : "—";
+  return formatAiImportTime(value);
 }
 
 function statusType(status: string) {
@@ -182,8 +183,14 @@ async function revoke(row: AiKey) {
         <el-table-column label="绑定管理员" min-width="180">
           <template #default="{ row }">{{ row.ownerName }}（{{ row.ownerLoginName }}）</template>
         </el-table-column>
-        <el-table-column label="最近使用" min-width="180">
+        <el-table-column label="最近使用" min-width="150">
           <template #default="{ row }">{{ when(row.lastUsedAt) }}</template>
+        </el-table-column>
+        <el-table-column label="创建" min-width="150">
+          <template #default="{ row }">{{ when(row.createdAt) }}</template>
+        </el-table-column>
+        <el-table-column label="作废" min-width="150">
+          <template #default="{ row }">{{ when(row.revokedAt) }}</template>
         </el-table-column>
         <el-table-column label="状态" width="110" align="center">
           <template #default="{ row }">
@@ -223,13 +230,13 @@ async function revoke(row: AiKey) {
         <el-table-column prop="skippedDuplicateCount" label="跳过重复" width="96" align="center" />
         <el-table-column prop="confirmedCount" label="已确认" width="84" align="center" />
         <el-table-column prop="withdrawnCount" label="已撤回" width="84" align="center" />
-        <el-table-column label="创建" min-width="168">
+        <el-table-column label="创建" min-width="150">
           <template #default="{ row }">{{ when(row.createdAt) }}</template>
         </el-table-column>
-        <el-table-column label="封批" min-width="168">
+        <el-table-column label="封批" min-width="150">
           <template #default="{ row }">{{ when(row.sealedAt) }}</template>
         </el-table-column>
-        <el-table-column label="确认" min-width="168">
+        <el-table-column label="确认" min-width="150">
           <template #default="{ row }">{{ when(row.confirmedAt) }}</template>
         </el-table-column>
       </el-table>

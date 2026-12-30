@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import socket
 import threading
 import time
@@ -19,6 +20,12 @@ from .question_support import image_bytes, question_payload
 from .support import ORIGIN
 from .test_ai_import import BOOK, auth_header, issue_key, submit_body
 from .test_foundation_api import API, assert_error, bootstrap, headers, login
+
+ISO_TIMESTAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$")
+
+
+def assert_iso_timestamp(value):
+    assert isinstance(value, str) and ISO_TIMESTAMP.match(value), value
 
 
 def test_stem_summary_strips_tags_and_marks_images():
@@ -48,6 +55,10 @@ def test_admin_lists_batches_and_manages_keys_once(client, database, records):
     assert listed[0]["name"] == "网页密钥"
     assert listed[0]["ownerName"]
     assert listed[0]["revoked"] is False
+    assert_iso_timestamp(body["createdAt"])
+    assert_iso_timestamp(listed[0]["createdAt"])
+    assert listed[0]["lastUsedAt"] is None
+    assert listed[0]["revokedAt"] is None
     raw = body["key"]
     client.cookies.clear()
     submitted = client.post(
@@ -63,6 +74,11 @@ def test_admin_lists_batches_and_manages_keys_once(client, database, records):
     assert batch["clientBatchId"] == "batch-01"
     assert batch["draftCount"] == 1
     assert batch["status"] == "draft"
+    assert_iso_timestamp(batch["createdAt"])
+    assert batch["sealedAt"] is None
+    assert batch["confirmedAt"] is None
+    used = client.get(API + "/admin/ai-import/keys").json()["items"][0]
+    assert_iso_timestamp(used["lastUsedAt"])
     detail = client.get(API + "/admin/ai-import/batches/" + batch["id"]).json()
     assert detail["items"][0]["importKey"] == "web-q1"
     assert detail["items"][0]["questionId"]
@@ -110,6 +126,9 @@ def test_admin_lists_batches_and_manages_keys_once(client, database, records):
         headers=headers(bootstrap(client)["csrfToken"]),
     )
     assert revoked.status_code == 200, revoked.text
+    revoked_key = client.get(API + "/admin/ai-import/keys").json()["items"][0]
+    assert revoked_key["revoked"] is True
+    assert_iso_timestamp(revoked_key["revokedAt"])
     client.cookies.clear()
     assert client.get(API + "/ai-import/me", headers=auth_header(raw)).status_code == 401
     login(client)
