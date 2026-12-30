@@ -9,7 +9,6 @@ import { questionLabels } from "./types";
 import QuestionPreview from "./QuestionPreview.vue";
 import PageHeading from "../../shared/components/PageHeading.vue";
 import SubjectSelect from "../SubjectSelect.vue";
-import QuestionImportDialog from "./QuestionImportDialog.vue";
 import QuestionBankBrowser from "./QuestionBankBrowser.vue";
 const route = useRoute();
 const session = useLiveSession();
@@ -19,12 +18,10 @@ const filteredLink = computed(() => route.query.bank !== "browse" &&
   ["keyword", "questionType", "subject", "status", "knowledgeNodeIds", "knowledgeTag", "page", "pageSize"].some((key) => key in route.query));
 const browser = ref<InstanceType<typeof QuestionBankBrowser>>();
 const { filters, form, data, paginationTotal, preview, loading, previewLoading, saving, error, previewError, notice, load, loadPreview, search, page, openPreview, closePreview, edit, setStatus } = useQuestionList(() => filteredLink.value, async () => browser.value?.refresh());
-const importer = ref<InstanceType<typeof QuestionImportDialog>>();
 </script>
 <template>
   <section class="question-list-page">
-    <PageHeading class="question-list-heading" title="题库" description="全校教师可以查看并选用题目。只有管理员可以新建、导入、修改和归档。"><template v-if="canEditBank" #actions><router-link to="/live/teacher/questions/imports"><el-button>导入校对</el-button></router-link><el-button @click="importer?.open()">批量导入</el-button><el-button type="primary" @click="edit()">新增题目</el-button></template></PageHeading>
-    <QuestionImportDialog ref="importer" />
+    <PageHeading class="question-list-heading" title="题库" description="全校教师可以查看并选用题目。只有管理员可以新建、导入、修改和归档。"><template v-if="canEditBank" #actions><router-link to="/live/teacher/questions/ai-import"><el-button>AI 导题</el-button></router-link><el-button type="primary" @click="edit()">新增题目</el-button></template></PageHeading>
     <el-alert v-if="notice" :title="notice" type="success" :closable="true" class="question-alert" @close="notice = ''" />
     <el-alert v-if="error" :title="error" type="error" :closable="false" class="question-alert"><el-button v-if="filteredLink" link type="primary" @click="load">重试读取题库</el-button></el-alert>
     <QuestionBankBrowser v-if="!filteredLink" ref="browser" :saving="saving" @preview="openPreview" @edit="edit" @status="setStatus" />

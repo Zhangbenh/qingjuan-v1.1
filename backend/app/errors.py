@@ -45,6 +45,8 @@ MESSAGES = {
     "INVALID_IMAGE": (422, "图片内容无效、为动图或超过像素限制"),
     "INVALID_IMPORT_PACKAGE": (422, "导入包格式或内容不符合要求"),
     "RECOGNITION_ARCHIVED": (503, "图片识题已归档，请使用手工录题或ZIP导入"),
+    "QUESTION_IMPORT_DISABLED": (410, "旧版批量导入已停用，请使用 AI 导题或手工新增题目"),
+    "RECOGNITION_DISABLED": (410, "图片识题入口已停用，请使用 AI 导题或手工新增题目"),
     "RECOGNITION_NOT_CONFIGURED": (503, "图片识题服务尚未配置"),
     "RECOGNITION_CONFLICT": (409, "识别请求编号已用于不同内容，请核对原任务"),
     "RECOGNITION_INVALID_RESULT": (422, "识别结果不完整或不符合题目结构，请人工处理"),

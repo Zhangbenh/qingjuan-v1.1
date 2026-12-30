@@ -60,6 +60,23 @@ class AiImportLimiter:
             self._key_active[key_id] += 1
             self._global_active += 1
 
+    def admit_media(self, key_id):
+        now = self.clock()
+        with self._lock:
+            media_hits = self._media_hits[key_id]
+            self._trim(media_hits, now)
+            if len(media_hits) >= MEDIA_LIMIT:
+                raise ApiError("RATE_LIMITED", retry_after=self._retry_after(media_hits, now))
+            if self._media_active >= MEDIA_CONCURRENCY:
+                raise ApiError("CONCURRENCY_LIMITED", retry_after=1)
+            media_hits.append(now)
+            self._media_active += 1
+
+    def release_media(self, key_id):
+        with self._lock:
+            if self._media_active > 0:
+                self._media_active -= 1
+
     def release(self, key_id, *, media=False):
         with self._lock:
             if self._key_active[key_id] > 0:

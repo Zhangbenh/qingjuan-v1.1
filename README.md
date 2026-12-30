@@ -11,7 +11,9 @@
 - [首轮收尾验收](docs/first-round-cleanup-acceptance.md)：个人截止提示、创建异常核对、统一时间及契约文档修正。
 - [题库与图片说明](docs/question-media.md)：图文编辑、私有文件、权限、保存补偿和只读核对。
 - [图片识题归档说明](docs/question-recognition-archive.md)：识题API、后台和入口已停用；现有草稿通过手工校对维护。
-- [批量导入说明](docs/question-import.md)：V3导入流程及已登记旧包的回执核对。
+- [批量导入说明](docs/question-import.md)：旧 V3 ZIP 流程及已登记旧包的回执核对。当前网页入口已关闭，接口返回 410。
+- [AI 导题 MCP](docs/ai-import-mcp.md)：用 Bearer 密钥连接 `/api/v1/ai-import/mcp`。
+- [016 上线与回退](docs/deploy-016-ai-question-import.md)：AI 导题、旧入口关闭和 Nginx 流式转发。
 - [试卷与组卷说明](docs/papers.md)：选题、卷内修改、整卷保存、复制及归档边界。
 - [发布任务说明](docs/tasks.md)：同科发布、固定名单、时间配置、派生状态、重复请求及手动结束。
 - [真实前端统一外壳](docs/frontend-shell-unification.md)：原设计基线、教师导航、布局适配及保护边界。
@@ -23,7 +25,7 @@
 - [API 的 GitHub 对照检查](docs/api-github-review.md)：Moodle、PrairieLearn、XZS、OES 的源码依据、差异与取舍。
 - [数据库验收记录](database/ACCEPTANCE.md)：实际建库与测试结果。
 
-真实入口已通过后端连接PostgreSQL。保留A01—A90共90个操作编号，其中85项当前可用，图片识题A62—A66共5项已归档；题库通过手工录题和标准ZIP导入维护。原完整演示仍使用IndexedDB。班级学情R02和年级学情R03已实现。同目录的OES、Moodle保留为参考项目。
+真实入口已通过后端连接PostgreSQL。保留A01—A90共90个操作编号，其中85项当前可用，图片识题A62—A66共5项已归档；题库通过手工录题和 AI 导题维护；旧 ZIP 导入和识题接口返回 410，代码与数据保留。原完整演示仍使用IndexedDB。班级学情R02和年级学情R03已实现。同目录的OES、Moodle保留为参考项目。
 
 任务时间基础支持计划开放、统一截止及个人时长配置。教师端根据服务器时间显示待开始、开放中、已截止或已结束；到期不自动改写任务status；真实学生可开始、保存、提交，后台按个人截止收取已保存答案并在重启后补偿。详见[学生答题](docs/student-tasks.md)。
 
@@ -31,4 +33,4 @@
 
 侧栏“学情分析”现为单次分析与成绩矩阵的主入口，先选择一次发布任务，任务详情继续保留快捷入口。仅正式评分计入统计，矩阵先只读核查，再明确进入阅卷改分；教师端学生分析已接入历次任务、成绩变化与冻结知识点表现，班级、年级分析继续占位。详见[单次分析说明](docs/task-analysis.md)、[学生分析说明](docs/student-analysis.md)和[学生分析验收](docs/student-analysis-acceptance.md)。
 
-V3 ZIP支持先保存草稿再AI匹配知识点，上传前选择年级及册书，教师校对后逐题确认。V3是新题批量导入的唯一上传格式。见[ZIP知识点匹配说明](docs/question-import-matching.md)。
+当前题库入口是「AI 导题」和「新增题目」。草稿在题库「待校对草稿」中确认。旧 V3 ZIP 说明见[ZIP知识点匹配说明](docs/question-import-matching.md)，对应接口当前返回 410。
