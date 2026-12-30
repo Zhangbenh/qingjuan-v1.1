@@ -52,6 +52,21 @@ def test_admin_lists_batches_and_manages_keys_once(client, database, records):
     detail = client.get(API + "/admin/ai-import/batches/" + batch["id"]).json()
     assert detail["items"][0]["importKey"] == "web-q1"
     assert detail["items"][0]["questionId"]
+    client.cookies.clear()
+    duplicate = client.post(
+        API + "/ai-import/questions",
+        headers=auth_header(raw),
+        json=submit_body("web-q-dup", stem="网页批次里的草稿题"),
+    )
+    assert duplicate.status_code == 200, duplicate.text
+    assert duplicate.json()["result"] == "duplicate"
+    login(client)
+    detail = client.get(API + "/admin/ai-import/batches/" + batch["id"]).json()
+    created = next(item for item in detail["items"] if item["importKey"] == "web-q1")
+    skipped = next(item for item in detail["items"] if item["importKey"] == "web-q-dup")
+    assert skipped["status"] == "skipped_duplicate"
+    assert skipped["duplicateInfo"]["questionId"] == created["questionId"]
+    assert skipped["stemPreview"]
     revoked = client.post(
         API + "/admin/ai-import/keys/" + body["id"] + "/revoke",
         headers=headers(bootstrap(client)["csrfToken"]),
@@ -154,7 +169,7 @@ def test_mcp_submit_seal_and_confirm(live_server, database, records, app):
                     await session.initialize()
                     tools = await session.list_tools()
                     names = {tool.name for tool in tools.tools}
-                    assert {
+                    assert names == {
                         "whoami",
                         "list_books",
                         "list_knowledge_points",
@@ -170,7 +185,8 @@ def test_mcp_submit_seal_and_confirm(live_server, database, records, app):
                         "seal_batch",
                         "confirm_batch",
                         "withdraw_batch",
-                    } <= names
+                    }
+                    assert "confire_batch" not in names
                     who = await session.call_tool("whoami", {})
                     assert who.is_error is False
                     payload = question_payload()

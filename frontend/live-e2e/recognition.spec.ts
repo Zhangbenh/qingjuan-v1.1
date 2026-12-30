@@ -13,15 +13,17 @@ async function login(page: Page) {
   await expect(page.getByTestId("live-identity")).toBeVisible();
 }
 
-test("题库只开放导入与手工录题，旧识题地址返回草稿列表且没有识题请求", async ({ page }) => {
+test("题库只开放 AI 导题与手工录题，旧识题地址返回草稿列表且没有识题请求", async ({ page }) => {
   const recognitionRequests: string[] = [];
   page.on("request", (request) => { if (request.url().includes("/api/v1/teacher/question-recognitions")) recognitionRequests.push(request.url()); });
   await login(page);
   await page.goto("/live/teacher/questions");
-  await expect(page.getByRole("button", { name: "批量导入", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "AI 导题", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "新增题目", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "批量导入", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "导入校对", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "图片识题", exact: true })).toHaveCount(0);
-  for (const path of ["/live/teacher/questions/recognitions", "/live/teacher/questions/recognitions/00000000-0000-4000-8000-000000000001"]) {
+  for (const path of ["/live/teacher/questions/recognitions", "/live/teacher/questions/recognitions/00000000-0000-4000-8000-000000000001", "/live/teacher/questions/imports"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/live\/teacher\/questions\?status=draft$/);
     await expect(page.getByRole("heading", { name: "题库", exact: true })).toBeVisible();

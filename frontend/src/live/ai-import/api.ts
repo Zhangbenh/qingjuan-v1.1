@@ -30,6 +30,7 @@ export interface AiBatchItem {
   stemPreview: string;
   sourceNote: string | null;
   warnings: unknown[];
+  duplicateInfo: { questionId?: string; status?: string; stemPreview?: string } | null;
 }
 
 export interface AiBatchDetail extends AiBatchSummary {

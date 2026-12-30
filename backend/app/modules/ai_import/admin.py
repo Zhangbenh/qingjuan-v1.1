@@ -80,7 +80,7 @@ class AiImportAdminService:
                 raise ApiError("RESOURCE_NOT_FOUND")
             items = conn.execute(
                 """SELECT item.import_key, item.status, item.question_id, item.warnings_json,
-                          item.source_note, q.stem, q.status AS question_status
+                          item.duplicate_info, item.source_note, q.stem, q.status AS question_status
                    FROM public.ai_import_items item
                    LEFT JOIN public.questions q ON q.id=item.question_id
                    WHERE item.batch_id=%s
@@ -167,6 +167,9 @@ class AiImportAdminService:
                 block.get("text", "") for block in item["stem"] if block.get("type") == "text"
             )
         warnings = item["warnings_json"] or []
+        duplicate = item["duplicate_info"]
+        if not stem and isinstance(duplicate, dict):
+            stem = str(duplicate.get("stemPreview") or "")
         return {
             "importKey": item["import_key"],
             "status": item["status"],
@@ -175,6 +178,7 @@ class AiImportAdminService:
             "stemPreview": stem[:180],
             "sourceNote": item["source_note"],
             "warnings": warnings,
+            "duplicateInfo": duplicate,
         }
 
     def _key_row(self, row):
