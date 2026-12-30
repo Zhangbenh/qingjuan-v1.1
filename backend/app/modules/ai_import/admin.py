@@ -1,5 +1,7 @@
 """Cookie-session admin views for AI import batches and keys. Plaintext keys are returned once."""
 
+import html
+import re
 from uuid import UUID
 
 from pydantic import Field
@@ -80,9 +82,12 @@ class AiImportAdminService:
                 raise ApiError("RESOURCE_NOT_FOUND")
             items = conn.execute(
                 """SELECT item.import_key, item.status, item.question_id, item.warnings_json,
-                          item.duplicate_info, item.source_note, q.stem, q.status AS question_status
+                          item.duplicate_info, item.source_note, q.stem, q.status AS question_status,
+                          dup.stem AS duplicate_stem
                    FROM public.ai_import_items item
                    LEFT JOIN public.questions q ON q.id=item.question_id
+                   LEFT JOIN public.questions dup
+                     ON dup.id = NULLIF(item.duplicate_info->>'questionId', '')::uuid
                    WHERE item.batch_id=%s
                    ORDER BY item.import_key""",
                 (batch_id,),
@@ -161,15 +166,16 @@ class AiImportAdminService:
         }
 
     def _item_row(self, item):
-        stem = ""
-        if item["stem"]:
-            stem = "".join(
-                block.get("text", "") for block in item["stem"] if block.get("type") == "text"
-            )
+        stem = stem_summary(item["stem"] or item.get("duplicate_stem"))
         warnings = item["warnings_json"] or []
         duplicate = item["duplicate_info"]
-        if not stem and isinstance(duplicate, dict):
-            stem = str(duplicate.get("stemPreview") or "")
+        if isinstance(duplicate, dict):
+            duplicate = {
+                **duplicate,
+                "stemPreview": plain_stem_text(str(duplicate.get("stemPreview") or ""))[:180],
+            }
+            if not stem:
+                stem = duplicate["stemPreview"]
         return {
             "importKey": item["import_key"],
             "status": item["status"],
@@ -193,6 +199,30 @@ class AiImportAdminService:
             "createdAt": timestamp(row["created_at"]),
             "revoked": row["revoked_at"] is not None,
         }
+
+
+_TAG = re.compile(r"</?[A-Za-z][^>]*>")
+_BREAK = re.compile(r"(?i)<br\s*/?>|</(?:p|div|li|h[1-6])\s*>")
+
+
+def plain_stem_text(value):
+    text = _BREAK.sub("\n", value or "")
+    text = html.unescape(_TAG.sub("", text))
+    text = re.sub(r"[ \t]+", " ", text)
+    text = re.sub(r"\n{2,}", "\n", text)
+    return text.strip()
+
+
+def stem_summary(stem):
+    parts = []
+    for block in stem or []:
+        if block.get("type") == "image":
+            parts.append("[图]")
+        elif block.get("type") == "text":
+            text = plain_stem_text(block.get("text") or "")
+            if text:
+                parts.append(text)
+    return "\n".join(parts)
 
 
 def parse_batch_id(value):

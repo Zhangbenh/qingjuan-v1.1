@@ -6,6 +6,7 @@ import TeacherBackLink from "../navigation/TeacherBackLink.vue";
 import { StaleSessionError, liveErrorMessage } from "../http";
 import { useLiveSession } from "../session";
 import { useAiImportAdminApi, type AiBatchDetail, type AiBatchItem, type AiBatchPage, type AiKey } from "./api";
+import { plainStemSummary } from "./stem-preview";
 
 const api = useAiImportAdminApi();
 const session = useLiveSession();
@@ -247,7 +248,7 @@ async function revoke(row: AiKey) {
             </el-table-column>
             <el-table-column label="题干摘要" min-width="280">
               <template #default="{ row }">
-                <div class="stem-preview">{{ row.stemPreview || "（无文字题干）" }}</div>
+                <div class="stem-preview">{{ plainStemSummary(row.stemPreview) || "（无文字题干）" }}</div>
               </template>
             </el-table-column>
             <el-table-column label="提示" width="120" align="center">

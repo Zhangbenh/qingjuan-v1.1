@@ -13,10 +13,24 @@ import uvicorn
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
+from app.modules.ai_import.admin import stem_summary
+
 from .question_support import image_bytes, question_payload
 from .support import ORIGIN
 from .test_ai_import import BOOK, auth_header, issue_key, submit_body
 from .test_foundation_api import API, assert_error, bootstrap, headers, login
+
+
+def test_stem_summary_strips_tags_and_marks_images():
+    assert (
+        stem_summary(
+            [
+                {"type": "text", "text": "<p>观察下图中的实验装置，哪一项操作更合理？</p>"},
+                {"type": "image", "media_id": "media"},
+            ]
+        )
+        == "观察下图中的实验装置，哪一项操作更合理？\n[图]"
+    )
 
 
 def test_admin_lists_batches_and_manages_keys_once(client, database, records):
@@ -67,6 +81,30 @@ def test_admin_lists_batches_and_manages_keys_once(client, database, records):
     assert skipped["status"] == "skipped_duplicate"
     assert skipped["duplicateInfo"]["questionId"] == created["questionId"]
     assert skipped["stemPreview"]
+    client.cookies.clear()
+    html_stem = "<p>观察蚕豆种子的外形，首先应该记录什么？</p>"
+    html_body = submit_body("web-q-html", stem=html_stem)
+    submitted_html = client.post(
+        API + "/ai-import/questions",
+        headers=auth_header(raw),
+        json=html_body,
+    )
+    assert submitted_html.status_code == 201, submitted_html.text
+    duplicate_html = client.post(
+        API + "/ai-import/questions",
+        headers=auth_header(raw),
+        json=submit_body("web-q-html-dup", stem=html_stem),
+    )
+    assert duplicate_html.status_code == 200, duplicate_html.text
+    login(client)
+    detail = client.get(API + "/admin/ai-import/batches/" + batch["id"]).json()
+    html_item = next(item for item in detail["items"] if item["importKey"] == "web-q-html")
+    html_dup = next(item for item in detail["items"] if item["importKey"] == "web-q-html-dup")
+    assert html_item["stemPreview"] == "观察蚕豆种子的外形，首先应该记录什么？"
+    assert "<" not in html_item["stemPreview"]
+    assert html_dup["status"] == "skipped_duplicate"
+    assert html_dup["stemPreview"] == "观察蚕豆种子的外形，首先应该记录什么？"
+    assert html_dup["duplicateInfo"]["stemPreview"] == "观察蚕豆种子的外形，首先应该记录什么？"
     revoked = client.post(
         API + "/admin/ai-import/keys/" + body["id"] + "/revoke",
         headers=headers(bootstrap(client)["csrfToken"]),
