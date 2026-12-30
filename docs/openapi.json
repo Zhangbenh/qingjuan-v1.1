@@ -11010,7 +11010,21 @@
                   "MATCHING_RUN_LIMIT",
                   "MATCHING_NOT_CONFIGURED",
                   "ROLLOVER_OUTSIDE_WINDOW",
-                  "ROLLOVER_YEAR_MISMATCH"
+                  "ROLLOVER_YEAR_MISMATCH",
+                  "CONCURRENCY_LIMITED",
+                  "KEY_REQUIRED",
+                  "KEY_INVALID",
+                  "COOKIE_NOT_ALLOWED",
+                  "IMPORT_KEY_CONFLICT",
+                  "BATCH_BOOK_CONFLICT",
+                  "BATCH_SOURCE_CONFLICT",
+                  "BATCH_FULL",
+                  "BATCH_SEALED",
+                  "BATCH_ITEMS_MISMATCH",
+                  "NOTHING_TO_CONFIRM",
+                  "REVIEW_CHANGED",
+                  "DUPLICATE_QUESTION",
+                  "BATCH_CLOSED"
                 ]
               },
               "message": {

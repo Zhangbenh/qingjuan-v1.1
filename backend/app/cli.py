@@ -24,9 +24,14 @@ def main():
             "cleanup-sessions",
             "revoke-restored-sessions",
             "check-media",
+            "create-ai-import-key",
+            "revoke-ai-import-key",
         ],
     )
     parser.add_argument("--admin", action="store_true", help="创建教师时同时设为管理员")
+    parser.add_argument("--name", help="导题密钥名称")
+    parser.add_argument("--admin-login", help="绑定的管理员登录名")
+    parser.add_argument("--key-id", help="要作废的导题密钥编号")
     args = parser.parse_args()
     try:
         settings = Settings.from_env()
@@ -99,6 +104,42 @@ def main():
                     result = conn.execute("""UPDATE auth.sessions SET revoked_at=clock_timestamp(),
                         revoked_reason='restored' WHERE revoked_at IS NULL""")
                 print(f"已撤销 {result.rowcount} 条恢复出的会话。")
+            elif args.command == "create-ai-import-key":
+                from .modules.ai_import.keys import create_key
+
+                name = (args.name or input("密钥名称：")).strip()
+                login_name = (args.admin_login or input("管理员登录名：")).strip()
+                with db.transaction() as conn:
+                    owner = conn.execute(
+                        """SELECT id FROM public.users
+                           WHERE lower(login_name)=lower(%s) AND role='teacher'
+                             AND status='active' AND is_admin""",
+                        (login_name,),
+                    ).fetchone()
+                    if owner is None:
+                        raise ValueError("没有找到可绑定的启用管理员")
+                    row, raw = create_key(conn, name, owner["id"], owner["id"])
+                print(f"密钥编号：{row['id']}")
+                print("请立即保存下面的密钥原文，之后无法再次查看：")
+                print(raw)
+            elif args.command == "revoke-ai-import-key":
+                from uuid import UUID
+
+                from .modules.ai_import.keys import revoke_key
+
+                key_id = UUID(args.key_id or input("密钥编号：").strip())
+                login_name = (args.admin_login or input("操作管理员登录名：")).strip()
+                with db.transaction() as conn:
+                    actor = conn.execute(
+                        """SELECT id FROM public.users
+                           WHERE lower(login_name)=lower(%s) AND role='teacher'
+                             AND status='active' AND is_admin""",
+                        (login_name,),
+                    ).fetchone()
+                    if actor is None:
+                        raise ValueError("没有找到可执行作废的启用管理员")
+                    revoke_key(conn, key_id, actor["id"])
+                print("密钥已作废。")
             else:
                 from .modules.media.audit import audit_storage
 

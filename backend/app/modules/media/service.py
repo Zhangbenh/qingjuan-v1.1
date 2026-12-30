@@ -29,6 +29,49 @@ class MediaService:
     def __init__(self, auth, media_root):
         self.auth, self.media_root = auth, Path(media_root)
 
+    def store_for_actor(self, conn, actor_id, filename, data):
+        name = original_name(filename)
+        mime_type, extension = inspect_image(data)
+        media_id = uuid4()
+        storage_key = storage.store_original(self.media_root, media_id, extension, data)
+        try:
+            record = repository.insert_media(
+                conn,
+                {
+                    "id": media_id,
+                    "original_name": name,
+                    "storage_key": storage_key,
+                    "mime_type": mime_type,
+                    "size_bytes": len(data),
+                    "uploaded_by": actor_id,
+                },
+            )
+        except Exception:
+            storage.remove_original(self.media_root, storage_key)
+            raise
+        result = {
+            "mediaId": str(record["id"]),
+            "originalName": record["original_name"],
+            "mimeType": record["mime_type"],
+            "sizeBytes": record["size_bytes"],
+            "contentUrl": f"{self.auth.settings.external_path_prefix}/api/v1/media/{record['id']}/content",
+            "createdAt": timestamp(record["created_at"]),
+        }
+        result["_storage_key"] = storage_key
+        return result
+
+    def read_record(self, record):
+        try:
+            data = storage.read_original(
+                self.media_root, record["storage_key"], record["size_bytes"]
+            )
+            mime_type, extension = inspect_image(data)
+            if mime_type != record["mime_type"]:
+                raise ApiError("DEPENDENCY_UNAVAILABLE")
+        except (OSError, ValueError, ApiError):
+            raise ApiError("DEPENDENCY_UNAVAILABLE") from None
+        return MediaContent(data, mime_type, f"{record['id']}.{extension}")
+
     def upload(self, raw, csrf, filename, data):
         name = original_name(filename)
         mime_type, extension = inspect_image(data)
@@ -81,13 +124,4 @@ class MediaService:
             record = repository.find_media(conn, media_id)
             if record is None or not repository.can_read(conn, record, user):
                 raise ApiError("RESOURCE_NOT_FOUND")
-            try:
-                data = storage.read_original(
-                    self.media_root, record["storage_key"], record["size_bytes"]
-                )
-                mime_type, extension = inspect_image(data)
-                if mime_type != record["mime_type"]:
-                    raise ApiError("DEPENDENCY_UNAVAILABLE")
-            except (OSError, ValueError, ApiError):
-                raise ApiError("DEPENDENCY_UNAVAILABLE") from None
-            return MediaContent(data, mime_type, f"{record['id']}.{extension}")
+            return self.read_record(record)

@@ -23,7 +23,13 @@ class OperationPolicy:
 
     @property
     def authenticated(self):
-        return self.operation_id not in {"A01", "A02", "A03", "P01", "P02", "P03"}
+        return self.operation_id not in {"A01", "A02", "A03", "P01", "P02", "P03"} and not (
+            self.operation_id.startswith("AI")
+        )
+
+    @property
+    def ai_import(self):
+        return self.path.startswith("/api/v1/ai-import")
 
     @property
     def teacher(self):
@@ -55,6 +61,21 @@ def policy(operation_id, method, path, *, body=False, query=""):
 
 
 POLICIES = (
+    policy("AI01", "GET", "/ai-import/me"),
+    policy("AI02", "GET", "/ai-import/books"),
+    policy("AI03", "GET", "/ai-import/books/{bookId}/knowledge-points"),
+    policy("AI04", "POST", "/ai-import/duplicate-checks", body=True),
+    policy("AI05", "POST", "/ai-import/media", body="multipart"),
+    policy("AI06", "GET", "/ai-import/media/{mediaId}"),
+    policy("AI07", "POST", "/ai-import/questions", body=True),
+    policy("AI08", "GET", "/ai-import/batches", query="page pageSize"),
+    policy("AI09", "GET", "/ai-import/batches/{clientBatchId}"),
+    policy("AI10", "GET", "/ai-import/batches/{clientBatchId}/questions/{importKey}"),
+    policy("AI11", "PUT", "/ai-import/batches/{clientBatchId}/questions/{importKey}", body=True),
+    policy("AI12", "DELETE", "/ai-import/batches/{clientBatchId}/questions/{importKey}"),
+    policy("AI13", "POST", "/ai-import/batches/{clientBatchId}/seal", body=True),
+    policy("AI14", "POST", "/ai-import/batches/{clientBatchId}/confirm", body=True),
+    policy("AI15", "POST", "/ai-import/batches/{clientBatchId}/withdraw", body=True),
     policy("A69", "POST", "/teacher/question-import-jobs", body="multipart"),
     policy("A70", "GET", "/teacher/question-import-jobs", query="page pageSize bookId status"),
     policy("A71", "GET", "/teacher/question-import-jobs/{jobId}"),

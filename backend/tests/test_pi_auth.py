@@ -200,7 +200,8 @@ def test_pi_operations_have_separate_exact_registry_and_keep_web_inventory(app):
     assert {
         (p.operation_id, p.method, p.path) for p in POLICIES if p.operation_id.startswith("P")
     } == expected
-    assert len([p for p in POLICIES if p.operation_id.startswith("A")]) == 91
+    assert len([p for p in POLICIES if p.operation_id[:1] == "A" and p.operation_id[1:2].isdigit()]) == 91
+    assert len([p for p in POLICIES if p.operation_id.startswith("AI")]) == 15
     all_registered = {
         (operation["operationId"], method.upper(), path)
         for path, methods in app.openapi()["paths"].items()
@@ -208,7 +209,7 @@ def test_pi_operations_have_separate_exact_registry_and_keep_web_inventory(app):
         for method, operation in methods.items()
         if method.upper() in {"GET", "POST", "PUT", "PATCH", "DELETE"}
     }
-    assert len(all_registered) == 98
+    assert len(all_registered) == 113
     assert all_registered == {(p.operation_id, p.method, p.path) for p in POLICIES}
 
 

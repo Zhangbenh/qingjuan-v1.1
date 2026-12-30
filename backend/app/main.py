@@ -22,6 +22,9 @@ from .config import Settings
 from .db import Database
 from .errors import ApiError
 from .modules.admin_accounts.router import build_router as admin_router
+from .modules.ai_import.limiter import AiImportLimiter
+from .modules.ai_import.router import build_router as ai_import_router
+from .modules.ai_import.service import AiImportService
 from .modules.analytics.router import build_router as analytics_router
 from .modules.analytics.service import AnalyticsService
 from .modules.auth.credentials import resolve_credential
@@ -110,8 +113,9 @@ def validation_error(errors):
 
 
 class RequestBoundary:
-    def __init__(self, app, settings, auth):
+    def __init__(self, app, settings, auth, ai_limiter):
         self.app, self.settings, self.auth = app, settings, auth
+        self.ai_limiter = ai_limiter
         self.import_gate = Lock()
 
     async def __call__(self, scope, receive, send):
@@ -130,6 +134,7 @@ class RequestBoundary:
         importing = operation is not None and operation.operation_id in {"A55", "A69"}
         recognizing = operation is not None and operation.operation_id == "A62"
         admitted = False
+        admitted_ai = None
         spool = None
 
         async def traced_send(message):
@@ -156,14 +161,30 @@ class RequestBoundary:
             await send(message)
 
         try:
+            ai_import = operation is not None and operation.ai_import
             credential = (
-                resolve_credential(request, self.settings) if operation is not None else None
+                resolve_credential(request, self.settings)
+                if operation is not None and not ai_import
+                else None
             )
             is_write = method in {"POST", "PUT", "PATCH", "DELETE"}
-            if is_write:
+            if is_write and not ai_import:
                 if len(headers.getlist("origin")) > 1:
                     raise ApiError("ORIGIN_NOT_ALLOWED")
                 check_origin(headers, self.settings.allowed_origins)
+            if ai_import:
+                if request.cookies.get(self.settings.cookie_name) or request.cookies.get(
+                    self.settings.pi_cookie_name
+                ):
+                    raise ApiError("COOKIE_NOT_ALLOWED")
+                header = headers.get("authorization") or ""
+                scheme, _, token = header.partition(" ")
+                if scheme.lower() == "bearer" and token.strip():
+                    from hashlib import sha256
+
+                    limit_key = sha256(token.strip().encode()).hexdigest()
+                    self.ai_limiter.admit(limit_key, media=operation.operation_id == "AI05")
+                    admitted_ai = (limit_key, operation.operation_id == "AI05")
             if operation is not None:
                 if len(headers.getlist("x-csrf-token")) > 1:
                     raise ApiError("CSRF_INVALID")
@@ -296,6 +317,8 @@ class RequestBoundary:
                     LOGGER.warning("import_spool_cleanup_failed trace=%s", trace)
             if admitted:
                 self.import_gate.release()
+            if admitted_ai:
+                self.ai_limiter.release(admitted_ai[0], media=admitted_ai[1])
             # Never include query strings, body values, Cookie, or database exceptions.
             LOGGER.info(
                 "request trace=%s method=%s status=%s duration_ms=%.1f",
@@ -363,6 +386,8 @@ def create_app(settings: Settings | None = None):
     tasks = TaskService(auth)
     app.state.tasks = tasks
     app.state.knowledge = KnowledgeService(auth, settings.knowledge_maintainer_ids)
+    ai_limiter = AiImportLimiter()
+    app.state.ai_import = AiImportService(auth, media, ai_limiter)
     app.state.student_tasks = StudentTaskService(auth)
     app.state.grading = GradingService(auth)
     app.state.analytics = AnalyticsService(auth)
@@ -394,9 +419,10 @@ def create_app(settings: Settings | None = None):
     app.include_router(recognitions_router(app.state.recognitions, settings))
     app.include_router(questions_router(questions, settings))
     app.include_router(media_router(media, settings))
+    app.include_router(ai_import_router(app.state.ai_import))
     app.include_router(papers_router(papers, settings))
     app.include_router(tasks_router(tasks, settings))
-    app.add_middleware(RequestBoundary, settings=settings, auth=auth)
+    app.add_middleware(RequestBoundary, settings=settings, auth=auth, ai_limiter=ai_limiter)
 
     @app.exception_handler(ApiError)
     async def api_error(request: Request, error: ApiError):

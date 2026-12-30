@@ -2,7 +2,7 @@
 
 本目录提供独立的 PostgreSQL 17 本地数据库、建表迁移与验证工具。
 
-- **16张表位于`public`**：10张核心业务表负责账号、班级、题库、试卷、任务和作答评分；2张知识业务表为`knowledge_nodes`、`question_knowledge_links`；4张辅助表为导入成功回执、历史图片识题任务及ZIP匹配批次／题目映射。
+- **`public`业务表**：核心业务表负责账号、班级、题库、试卷、任务和作答评分；知识业务表为`knowledge_nodes`、`question_knowledge_links`；辅助表包括导入成功回执、历史图片识题任务、ZIP匹配批次／题目映射、管理员操作记录，以及AI导题的`ai_import_keys`、`ai_import_batches`、`ai_import_items`。
 - `infra.schema_migrations` 是一张技术记录表，仅记录已执行迁移及文件校验值，不参与业务。
 - `auth.sessions`是`public`之外的技术会话表，保存匿名CSRF引导和真实登录状态。
 - `public.question_imports`保存教师／包编号、内容摘要与题目编号映射。应用只能读取和追加，不能修改、删除或清空。
@@ -73,6 +73,7 @@ python3 database/manage.py test
 - `012_task_recipient_mode`为tasks增加`recipient_mode`，取值`class`或`students`，默认`class`。旧任务不回填名单，发布后该列不可修改。
 - `013_question_explanation`为questions增加可选`explanation`，`text NOT NULL DEFAULT ''`，最长10000字符。旧题保持空串。该列不加入题目校验必填键。
 - `015_paper_grade_level`为papers增加可空`grade_level`（1—12）。旧卷按已发布任务快照年级回填；任务年级不一致时取最近一次单一年级任务；仍空则按标题中的中文或阿拉伯数字年级及初一至高三匹配。不删除、不清空已有数据。
+- `016_ai_question_import`新增`ai_import_keys`、`ai_import_batches`、`ai_import_items`。应用可读取、新增、更新，不可删除或清空。生产库若已有015结构但迁移记录未登记，须先只补记015再执行016，见[016上线备注](../docs/deploy-016-ai-question-import.md)。
 - 已发布试卷、历史作答及仍被引用的图片，通过约束与契约保护，日常操作使用归档。
 
 ## 备份
