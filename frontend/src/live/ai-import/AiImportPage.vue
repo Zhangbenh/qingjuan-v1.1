@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { onUnmounted, ref, shallowRef, watch } from "vue";
+import { onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
 import { ElMessageBox } from "element-plus";
 import PageHeading from "../../shared/components/PageHeading.vue";
 import TeacherBackLink from "../navigation/TeacherBackLink.vue";
 import { StaleSessionError, liveErrorMessage } from "../http";
 import { useLiveSession } from "../session";
 import { useAiImportAdminApi, type AiBatchDetail, type AiBatchItem, type AiBatchPage, type AiKey } from "./api";
+import { BATCH_DRAWER_SIZE, batchSummaryColumns } from "./drawer-layout";
 import { plainStemSummary } from "./stem-preview";
 
 const api = useAiImportAdminApi();
@@ -22,8 +23,13 @@ const keyName = ref("");
 const creating = ref(false);
 const createdKey = ref("");
 const createdName = ref("");
+const summaryColumns = ref(batchSummaryColumns(typeof window === "undefined" ? 1440 : window.innerWidth));
 let sequence = 0;
 let controller: AbortController | undefined;
+
+function syncViewport() {
+  summaryColumns.value = batchSummaryColumns(window.innerWidth);
+}
 
 const statusLabel: Record<string, string> = {
   draft: "草稿",
@@ -78,7 +84,16 @@ async function load() {
 }
 
 watch(() => [page.value, session.user?.id], load, { immediate: true });
-onUnmounted(() => { sequence++; controller?.abort(); createdKey.value = ""; });
+onMounted(() => {
+  syncViewport();
+  window.addEventListener("resize", syncViewport);
+});
+onUnmounted(() => {
+  sequence++;
+  controller?.abort();
+  createdKey.value = "";
+  window.removeEventListener("resize", syncViewport);
+});
 
 async function openBatch(id: string) {
   error.value = "";
@@ -200,7 +215,7 @@ async function revoke(row: AiKey) {
         <el-table-column prop="bookName" label="册书" min-width="140" />
         <el-table-column label="状态" width="110" align="center">
           <template #default="{ row }">
-            <el-tag :type="statusType(row.status)">{{ statusLabel[row.status] || row.status }}</el-tag>
+            <el-tag class="ai-status-tag" :type="statusType(row.status)">{{ statusLabel[row.status] || row.status }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="totalCount" label="合计" width="72" align="center" />
@@ -221,14 +236,14 @@ async function revoke(row: AiKey) {
       <el-pagination v-if="batches" class="ai-pagination" :current-page="page" :page-size="20" :total="batches.total" layout="total, prev, pager, next" @current-change="(value: number) => page = value" />
     </el-card>
 
-    <el-drawer :model-value="detail !== null" title="批次题目" size="78%" class="ai-batch-drawer" @close="detail = null">
-      <div v-loading="detailLoading">
+    <el-drawer :model-value="detail !== null" title="批次题目" :size="BATCH_DRAWER_SIZE" class="ai-batch-drawer" @close="detail = null">
+      <div v-loading="detailLoading" class="ai-drawer-body">
         <template v-if="detail">
-          <el-descriptions :column="3" border class="ai-detail-summary">
+          <el-descriptions :column="summaryColumns" border class="ai-detail-summary">
             <el-descriptions-item label="批次">{{ detail.clientBatchId }}</el-descriptions-item>
             <el-descriptions-item label="册书">{{ detail.bookName }}</el-descriptions-item>
             <el-descriptions-item label="状态">
-              <el-tag :type="statusType(detail.status)">{{ statusLabel[detail.status] || detail.status }}</el-tag>
+              <el-tag class="ai-status-tag" :type="statusType(detail.status)">{{ statusLabel[detail.status] || detail.status }}</el-tag>
             </el-descriptions-item>
             <el-descriptions-item label="合计">{{ detail.totalCount }}</el-descriptions-item>
             <el-descriptions-item label="草稿">{{ detail.draftCount }}</el-descriptions-item>
@@ -239,25 +254,25 @@ async function revoke(row: AiKey) {
             <el-descriptions-item label="封批">{{ when(detail.sealedAt) }}</el-descriptions-item>
             <el-descriptions-item label="确认">{{ when(detail.confirmedAt) }}</el-descriptions-item>
           </el-descriptions>
-          <el-table :data="detail.items" empty-text="这个批次还没有题目" row-key="importKey" class="ai-table ai-item-table">
-            <el-table-column prop="importKey" label="题目编号" width="130" />
-            <el-table-column label="状态" width="120" align="center">
+          <el-table :data="detail.items" empty-text="这个批次还没有题目" row-key="importKey" table-layout="fixed" class="ai-table ai-item-table">
+            <el-table-column prop="importKey" label="题目编号" width="112" />
+            <el-table-column label="状态" width="108" align="center">
               <template #default="{ row }">
-                <el-tag :type="statusType(row.status)">{{ statusLabel[row.status] || row.status }}</el-tag>
+                <el-tag class="ai-status-tag" :type="statusType(row.status)">{{ statusLabel[row.status] || row.status }}</el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="题干摘要" min-width="280">
+            <el-table-column label="题干摘要" min-width="160">
               <template #default="{ row }">
                 <div class="stem-preview">{{ plainStemSummary(row.stemPreview) || "（无文字题干）" }}</div>
               </template>
             </el-table-column>
-            <el-table-column label="提示" width="120" align="center">
+            <el-table-column label="提示" width="104" align="center">
               <template #default="{ row }">
-                <el-tag v-if="hintText(row) !== '—'" :type="hintText(row) === '完全重复' ? 'info' : 'warning'">{{ hintText(row) }}</el-tag>
+                <el-tag v-if="hintText(row) !== '—'" class="ai-status-tag" :type="hintText(row) === '完全重复' ? 'info' : 'warning'">{{ hintText(row) }}</el-tag>
                 <span v-else class="ai-muted">—</span>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="120" align="center">
+            <el-table-column label="操作" width="96" align="center">
               <template #default="{ row }">
                 <router-link v-if="questionTarget(row)" :to="questionTarget(row)!">查看题目</router-link>
                 <span v-else class="ai-muted">—</span>
@@ -289,9 +304,22 @@ async function revoke(row: AiKey) {
 .key-form { display: flex; gap: 12px; min-width: min(100%, 360px); }
 .key-form .el-input { width: 220px; }
 .ai-pagination { justify-content: flex-end; margin-top: 16px; }
-.ai-detail-summary { margin-bottom: 16px; }
+.ai-detail-summary { margin-bottom: 16px; width: 100%; }
 .ai-muted { color: #8aa09a; }
 .ai-table :deep(.cell) { white-space: normal; line-height: 1.55; }
+.ai-item-table { width: 100%; }
 .stem-preview { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ai-status-tag { font-weight: 600; }
+.ai-status-tag.el-tag--warning { --el-tag-text-color: #8a4b08; --el-tag-bg-color: #fff4de; --el-tag-border-color: #f0d2a0; }
+.ai-status-tag.el-tag--success { --el-tag-text-color: #1d6b45; --el-tag-bg-color: #e7f6ee; --el-tag-border-color: #b7dfc8; }
+.ai-status-tag.el-tag--info { --el-tag-text-color: #3d524c; --el-tag-bg-color: #eef3f1; --el-tag-border-color: #c9d7d2; }
+.ai-status-tag.el-tag--primary { --el-tag-text-color: #0f5f78; --el-tag-bg-color: #e7f4f8; --el-tag-border-color: #b7d7e2; }
 a { color: #0f766e; }
+:global(.ai-batch-drawer.el-drawer) { max-width: 100%; }
+:global(.ai-batch-drawer .el-drawer__body) { min-width: 0; overflow: auto; }
+:global(.ai-batch-drawer .ai-drawer-body) { min-width: 0; max-width: 100%; }
+:global(.ai-batch-drawer .ai-detail-summary .el-descriptions__table) { width: 100%; table-layout: fixed; }
+:global(.ai-batch-drawer .ai-detail-summary .el-descriptions__cell) { overflow-wrap: anywhere; }
+:global(.ai-batch-drawer .ai-item-table .el-table__inner-wrapper),
+:global(.ai-batch-drawer .ai-item-table .el-scrollbar__wrap) { max-width: 100%; }
 </style>
