@@ -202,3 +202,17 @@ export function allocationNotice(
   }
   return parts.join("。");
 }
+
+export function stickyTotalRaisedNotice(total: number) {
+  return `总题数已改为 ${total}`;
+}
+
+export function stickyCapacityNotice(total: number) {
+  return `可用题不足，最多 ${total} 道`;
+}
+
+export function stickyFixedFloorNotice(fixedSum: number, floors: number) {
+  return floors > 0
+    ? `已定知识点题数合计为${fixedSum}道，锁定题至少需要${floors}道，题目数量不能再少。`
+    : `已定知识点题数合计为${fixedSum}道，题目数量不能再少。`;
+}

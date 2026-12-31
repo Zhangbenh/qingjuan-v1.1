@@ -38,4 +38,30 @@ describe("自动组卷设置页布局", () => {
     expect(drawer).toContain("changePointCount(point.pointId, value)");
     expect(drawer).toContain("unitCheckState(groupedLessons.value.filter((lesson) => lesson.unitId === unitId).map((lesson) => lessonCheck(lesson.lessonId)))");
   });
+
+  it("随机组卷显示自动合计和已定标记，并可全部重新分配", () => {
+    expect(drawer).toContain("flow.totalModeLabel.value");
+    expect(drawer).toContain("全部重新分配");
+    expect(drawer).toContain("flow.releaseTotalFixed()");
+    expect(drawer).toContain("flow.releasePointFixed(point.pointId)");
+    expect(drawer).toContain("flow.redistributeAll()");
+    expect(drawer).toContain('content="点击取消已定，改回自动分配"');
+    expect(drawer).toContain("点击改回自动合计");
+    expect(drawer).toContain("题数等于各知识点之和，修改题目数量后变为已定");
+    expect(drawer).toContain('content="清除所有知识点的已定，按当前题目数量重新分配"');
+    expect(drawer).toContain("<el-tooltip");
+    expect(drawer).toContain(".count-mode-tag.fixed { border-color: #0f766e; background: #e7f4ef; cursor: pointer; }");
+  });
+
+  it("知识点已定标记单行显示，并给步进器留出固定宽度", () => {
+    expect(drawer).toContain(".count-mode-tag { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;");
+    expect(drawer).toContain("white-space: nowrap; cursor: default; }");
+    expect(drawer).toContain(".count-mode-slot { flex: 0 0 52px; width: 52px;");
+    expect(drawer).toContain("flex-shrink: 0; white-space: nowrap; }");
+    expect(drawer).toContain(".point-count-controls { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 190px; flex-shrink: 0; flex-wrap: nowrap; }");
+    expect(drawer).toContain(".point-count-row, .lesson-count-row { display: grid; grid-template-columns: minmax(0, 1fr) 88px minmax(196px, auto);");
+    expect(drawer).toContain("container-name: assembly-drawer;");
+    expect(drawer).toContain("@container assembly-drawer (max-width: 710px)");
+    expect(drawer).not.toContain(".count-mode-slot { flex: 0 0 40px; width: 40px;");
+  });
 });
