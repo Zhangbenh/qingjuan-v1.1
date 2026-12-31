@@ -26,7 +26,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tests.analytics_browser_support import seed_analytics_browser_fixture
 from tests.dashboard_browser_support import seed_dashboard_browser_fixture
 from tests.grading_browser_support import seed_grading_browser_fixture
-from tests.import_review_browser_support import seed_import_review_browser_fixture
 from tests.knowledge_support import seed_legacy_browser_paper
 from tests.student_analysis_browser_support import seed_student_analysis_browser_fixture
 from tests.student_browser_support import seed_student_browser_fixture
@@ -88,14 +87,8 @@ def run_environment(playwright_arguments):
         tempfile.TemporaryDirectory(prefix="qingjuan-e2e-recognition-") as recognition_directory,
     ):
         records = seed_records(database)
-        import_review_group = bool(playwright_arguments) and any(
-            Path(value).name == "import-job-review.spec.ts" for value in playwright_arguments
-        )
-        import_review_fixture = (
-            seed_import_review_browser_fixture(database, records, Path(media_directory))
-            if import_review_group
-            else None
-        )
+        # 旧导入校对页已从界面撤下，对应浏览器验收不再依赖 ZIP 导入夹具。
+        import_review_fixture = None
         dashboard_group = bool(playwright_arguments) and any(
             Path(value).name == "workbench.spec.ts" for value in playwright_arguments
         )

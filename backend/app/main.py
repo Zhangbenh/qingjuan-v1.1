@@ -22,6 +22,18 @@ from .config import Settings
 from .db import Database
 from .errors import ApiError
 from .modules.admin_accounts.router import build_router as admin_router
+from .modules.ai_import.limiter import AiImportLimiter
+from .legacy_routes import (
+    DISABLED_IMPORT_OPERATIONS,
+    DISABLED_RECOGNITION_OPERATIONS,
+    LEGACY_IMPORT_HTTP_ENABLED,
+    LEGACY_RECOGNITION_HTTP_ENABLED,
+)
+from .modules.ai_import.admin import AiImportAdminService
+from .modules.ai_import.admin_router import build_router as ai_import_admin_router
+from .modules.ai_import.mcp_server import MCP_BODY_LIMIT, build_mcp, current_request, transport_security
+from .modules.ai_import.router import build_router as ai_import_router
+from .modules.ai_import.service import AiImportService
 from .modules.analytics.router import build_router as analytics_router
 from .modules.analytics.service import AnalyticsService
 from .modules.auth.credentials import resolve_credential
@@ -110,8 +122,9 @@ def validation_error(errors):
 
 
 class RequestBoundary:
-    def __init__(self, app, settings, auth):
+    def __init__(self, app, settings, auth, ai_limiter):
         self.app, self.settings, self.auth = app, settings, auth
+        self.ai_limiter = ai_limiter
         self.import_gate = Lock()
 
     async def __call__(self, scope, receive, send):
@@ -130,6 +143,7 @@ class RequestBoundary:
         importing = operation is not None and operation.operation_id in {"A55", "A69"}
         recognizing = operation is not None and operation.operation_id == "A62"
         admitted = False
+        admitted_ai = None
         spool = None
 
         async def traced_send(message):
@@ -156,14 +170,33 @@ class RequestBoundary:
             await send(message)
 
         try:
+            ai_import = operation is not None and operation.ai_import
             credential = (
-                resolve_credential(request, self.settings) if operation is not None else None
+                resolve_credential(request, self.settings)
+                if operation is not None and not ai_import
+                else None
             )
             is_write = method in {"POST", "PUT", "PATCH", "DELETE"}
-            if is_write:
+            if is_write and not ai_import:
                 if len(headers.getlist("origin")) > 1:
                     raise ApiError("ORIGIN_NOT_ALLOWED")
                 check_origin(headers, self.settings.allowed_origins)
+            if ai_import:
+                if request.cookies.get(self.settings.cookie_name) or request.cookies.get(
+                    self.settings.pi_cookie_name
+                ):
+                    raise ApiError("COOKIE_NOT_ALLOWED")
+                header = headers.get("authorization") or ""
+                scheme, _, token = header.partition(" ")
+                if scheme.lower() == "bearer" and token.strip():
+                    from hashlib import sha256
+
+                    limit_key = sha256(token.strip().encode()).hexdigest()
+                    request.state.ai_import_limit_key = limit_key
+                    # Session stream maintenance is not a tool call, so it does not occupy a write slot.
+                    if operation.operation_id not in {"AI17", "AI18"}:
+                        self.ai_limiter.admit(limit_key, media=operation.operation_id == "AI05")
+                        admitted_ai = (limit_key, operation.operation_id == "AI05")
             if operation is not None:
                 if len(headers.getlist("x-csrf-token")) > 1:
                     raise ApiError("CSRF_INVALID")
@@ -180,15 +213,20 @@ class RequestBoundary:
                         student=operation.student,
                         admin=operation.admin,
                     )
-                if self.settings.recognition_archived and operation.operation_id in {
-                    "A62",
-                    "A63",
-                    "A64",
-                    "A65",
-                    "A66",
-                }:
+                if (
+                    not LEGACY_IMPORT_HTTP_ENABLED
+                    and operation.operation_id in DISABLED_IMPORT_OPERATIONS
+                ):
+                    raise ApiError("QUESTION_IMPORT_DISABLED")
+                if operation.operation_id in DISABLED_RECOGNITION_OPERATIONS and (
+                    not LEGACY_RECOGNITION_HTTP_ENABLED or self.settings.recognition_archived
+                ):
                     # Refuse before reading uploads, validating archived request DTOs or touching jobs.
-                    raise ApiError("RECOGNITION_ARCHIVED")
+                    raise ApiError(
+                        "RECOGNITION_DISABLED"
+                        if not LEGACY_RECOGNITION_HTTP_ENABLED
+                        else "RECOGNITION_ARCHIVED"
+                    )
                 pairs = request.query_params.multi_items()
                 if len({key for key, _ in pairs}) != len(pairs) or any(
                     key not in operation.query_fields for key, _ in pairs
@@ -226,6 +264,8 @@ class RequestBoundary:
                 if recognizing
                 else self.settings.import_max_body_bytes
                 if importing
+                else MCP_BODY_LIMIT
+                if operation is not None and operation.operation_id == "AI16"
                 else self.settings.upload_max_body_bytes
                 if operation is not None and operation.body_kind == "multipart"
                 else self.settings.max_body_bytes
@@ -296,6 +336,8 @@ class RequestBoundary:
                     LOGGER.warning("import_spool_cleanup_failed trace=%s", trace)
             if admitted:
                 self.import_gate.release()
+            if admitted_ai:
+                self.ai_limiter.release(admitted_ai[0], media=admitted_ai[1])
             # Never include query strings, body values, Cookie, or database exceptions.
             LOGGER.info(
                 "request trace=%s method=%s status=%s duration_ms=%.1f",
@@ -330,9 +372,24 @@ def create_app(settings: Settings | None = None):
                 await app.state.auto_submit.start()
             if app.state.recognitions.configured:
                 await app.state.recognition_worker.start()
-            if app.state.question_import_jobs.configured:
+            # Old ZIP matching stays in the codebase, but nothing can enqueue while its HTTP routes are closed.
+            if LEGACY_IMPORT_HTTP_ENABLED and app.state.question_import_jobs.configured:
                 await app.state.matching_worker.start()
-            yield
+            # Nested test clients re-enter lifespan. The MCP session manager can run only once,
+            # so overlapping lifespans share one manager and a later restart gets a new one.
+            if app.state.mcp_lifespan_depth == 0:
+                if app.state.mcp_manager_started:
+                    rebuild_mcp(app)
+                app.state.mcp_lifespan = app.state.ai_import_mcp.session_manager.run()
+                await app.state.mcp_lifespan.__aenter__()
+                app.state.mcp_manager_started = True
+            app.state.mcp_lifespan_depth += 1
+            try:
+                yield
+            finally:
+                app.state.mcp_lifespan_depth -= 1
+                if app.state.mcp_lifespan_depth == 0:
+                    await app.state.mcp_lifespan.__aexit__(None, None, None)
         finally:
             await app.state.recognition_worker.stop()
             await app.state.matching_worker.stop()
@@ -363,6 +420,21 @@ def create_app(settings: Settings | None = None):
     tasks = TaskService(auth)
     app.state.tasks = tasks
     app.state.knowledge = KnowledgeService(auth, settings.knowledge_maintainer_ids)
+    ai_limiter = AiImportLimiter()
+    app.state.ai_import = AiImportService(auth, media, ai_limiter)
+    app.state.ai_import_admin = AiImportAdminService(auth)
+    app.state.mcp_lifespan_depth = 0
+    app.state.mcp_manager_started = False
+
+    def rebuild_mcp(target):
+        target.state.ai_import_mcp = build_mcp(target.state.ai_import)
+        target.state.ai_import_mcp_app = target.state.ai_import_mcp.streamable_http_app(
+            streamable_http_path="/mcp",
+            max_request_body_size=MCP_BODY_LIMIT,
+            transport_security=transport_security(),
+        )
+
+    rebuild_mcp(app)
     app.state.student_tasks = StudentTaskService(auth)
     app.state.grading = GradingService(auth)
     app.state.analytics = AnalyticsService(auth)
@@ -394,9 +466,31 @@ def create_app(settings: Settings | None = None):
     app.include_router(recognitions_router(app.state.recognitions, settings))
     app.include_router(questions_router(questions, settings))
     app.include_router(media_router(media, settings))
+    app.include_router(ai_import_router(app.state.ai_import))
+    app.include_router(ai_import_admin_router(app.state.ai_import_admin, settings))
+
+    async def mcp_gateway(scope, receive, send):
+        if scope["type"] != "http":
+            await app.state.ai_import_mcp_app(scope, receive, send)
+            return
+        request = StarletteRequest(scope, receive)
+        token = current_request.set(request)
+        try:
+            def authenticate():
+                with app.state.auth.db.transaction() as conn:
+                    app.state.ai_import.authenticate(request, conn)
+
+            await run_in_threadpool(authenticate)
+            await app.state.ai_import_mcp_app(scope, receive, send)
+        except ApiError as error:
+            await error_response(request, error, settings)(scope, receive, send)
+        finally:
+            current_request.reset(token)
+
+    app.mount("/api/v1/ai-import", mcp_gateway)
     app.include_router(papers_router(papers, settings))
     app.include_router(tasks_router(tasks, settings))
-    app.add_middleware(RequestBoundary, settings=settings, auth=auth)
+    app.add_middleware(RequestBoundary, settings=settings, auth=auth, ai_limiter=ai_limiter)
 
     @app.exception_handler(ApiError)
     async def api_error(request: Request, error: ApiError):

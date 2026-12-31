@@ -47,7 +47,7 @@ def test_archived_http_operations_reject_without_provider_or_body_parsing(
     fake = FakeProvider()
     app.state.recognitions.provider = fake
     response = client.request(method, API + path, headers=headers(bootstrap(client)["csrfToken"]))
-    assert_error(response, 503, "RECOGNITION_ARCHIVED")
+    assert_error(response, 410, "RECOGNITION_DISABLED")
     assert not app.state.recognitions.configured
     assert app.state.recognition_worker._task is None
     asyncio.run(app.state.recognition_worker.start())
@@ -103,6 +103,8 @@ def test_legacy_provider_environment_is_ignored_without_reading_private_ai_confi
 @pytest.fixture
 def historical_draft(settings, database):
     # Explicitly isolated historical feature setup. Production from_env cannot opt out.
+    monkeypatch = pytest.MonkeyPatch()
+    monkeypatch.setattr("app.main.LEGACY_RECOGNITION_HTTP_ENABLED", True)
     historic_app = create_app(
         replace(settings, recognition_archived=False, ai_api_key="", recognition_enabled=True)
     )
@@ -117,6 +119,7 @@ def historical_draft(settings, database):
         question_id = job["items"][0]["questionId"]
         detail = connection.get(API + "/teacher/questions/" + question_id).json()
         assert detail["recognition"]["quality"]
+    monkeypatch.undo()
     before = snapshot_rows(
         database, "SELECT items FROM public.question_recognition_jobs WHERE id=%s", (job_id,)
     )
@@ -133,7 +136,7 @@ def test_historical_draft_is_readable_editable_and_confirmable_without_archived_
     read = client.get(API + "/teacher/questions/" + question_id)
     assert read.status_code == 200 and read.json()["content"] == historic["content"]
     assert "recognition" not in read.json()
-    assert_error(client.get(source), 503, "RECOGNITION_ARCHIVED")
+    assert_error(client.get(source), 410, "RECOGNITION_DISABLED")
     picture = next(b for b in historic["content"]["stem"] if b["type"] == "image")
     assert client.get(API + "/media/" + picture["mediaId"] + "/content").status_code == 200
     body = question_payload()

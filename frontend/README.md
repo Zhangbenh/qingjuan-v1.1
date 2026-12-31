@@ -1,6 +1,6 @@
 # 青卷 · 教师主导的刷题前端
 
-真实题库支持手工录题和版本3 ZIP导入。上传前选择学科、年级和册书，题目保存为草稿，AI在所选册书中推荐知识点。教师校对后逐题确认为可用。格式及恢复规则见[ZIP知识点匹配](../docs/question-import-matching.md)。手工草稿可暂缺题型、答案、分值和知识点，确认后保留原题号用于组卷。图片识题于2026-11-17暂时归档。历史37题登记见[批量导入说明](../docs/question-import.md)。
+真实题库支持手工录题和 AI 导题。管理员在题库页使用「AI 导题」和「新增题目」。AI 草稿和手工草稿都在「待校对草稿」中确认。手工草稿可暂缺题型、答案、分值和知识点，确认后保留原题号用于组卷。旧版 ZIP 批量导入和图片识题入口已关闭，对应接口返回 410。历史说明见[批量导入说明](../docs/question-import.md)和[ZIP知识点匹配](../docs/question-import-matching.md)。MCP 连接见[AI 导题 MCP](../docs/ai-import-mcp.md)。
 
 独立的 Vue 桌面前端，使用虚构班级、学生与试卷，在同一浏览器中演示：
 
@@ -103,9 +103,9 @@ npm run build
 
 ## 题库草稿与识题归档
 
-题库继续提供“批量导入”和“新增题目”，已有手工草稿及识题来源草稿均可手工编辑和确认。保存草稿可不完整，确认时检查题型、答案、分值、媒体和知识点。组卷只选择可用题。
+题库提供“AI 导题”和“新增题目”，已有手工草稿及 AI 草稿均可手工编辑和确认。保存草稿可不完整，确认时检查题型、答案、分值、媒体和知识点。组卷只选择可用题。
 
-图片识题按钮、任务页面、AI建议、质量复核和识题原图裁切入口已停用。旧 `/live/teacher/questions/recognitions` 及任务深链转回草稿列表；题目编辑页使用普通手工流程。识题数据及旧质量记录保留，A62—A66在后端统一返回503 `RECOGNITION_ARCHIVED`。当前85项业务可用、5项识题接口归档，班级学情和年级学情已实现，详见[班级与年级分析](../docs/class-grade-analysis.md)。
+旧的批量导入、导入校对和图片识题页面不再提供入口。旧 `/live/teacher/questions/imports`、`/live/teacher/questions/recognitions` 及任务深链转回草稿列表；题目编辑页使用普通手工流程。旧导入和识题数据保留，对应 HTTP 接口返回 410。班级学情和年级学情已实现，详见[班级与年级分析](../docs/class-grade-analysis.md)。
 
 识题组件及客户端源代码保留在 `frontend/src/live/recognitions/`，供之后恢复与复核；当前路由不加载这些任务页面。2026-11-13的单题云端验证记录作为[历史验收](../docs/question-recognition-acceptance.md#2026-11-13真实云端验收)保留，当前归档验证见[归档验收](../docs/question-recognition-archive-acceptance.md)。
 
@@ -119,10 +119,8 @@ npm run build
 
 真实任务详情的“分析”提供统计概览与学生成绩矩阵；每组20题，矩阵先只读核查答案，需要改分再进入原阅卷。详见[单次分析说明](../docs/task-analysis.md)。
 
-## V3 ZIP草稿匹配入口
+## AI 导题入口
 
-在“我的题库”点“批量导入”，选择学科、年级和册书，再选择版本3 ZIP。包内须提供完整题干、答案及分值，有配图时请一并放入 ZIP。知识点由系统推荐，教师校对时也可以手选。选好文件后点“确认导入”。[下载五题型示例](public/templates/question-import-v3.zip)
+管理员在“我的题库”点“AI 导题”，查看批次并创建或作废导题密钥。密钥明文只显示一次。客户端用 Bearer 密钥调用导题接口或 MCP。提交后的草稿出现在题库“待校对草稿”，确认后成为可用题。网页批次列表只读。
 
-上传成功即保存普通题库草稿，批次页展示逐题建议、疑点和进度。打开草稿后采用适当建议或手选同册知识点，再保存和逐题确认。失败或服务未配置仍可手工完成。原包重试返回原题号，不重复建题或启动AI；主动重试使用独立requestId。
-
-真实模块使用独立HTTP数据访问，不调用IndexedDB导入。A07的importMatching在题面之外，A09明确采用建议时带runId与题目基线，A10重新完整检查。旧图片识题、OCR和自动裁图继续归档。完整合同见[API字段](../docs/api-reference.md)及[使用说明](../docs/question-import-matching.md)。
+旧版 ZIP 批量导入页面已关闭。历史格式见[ZIP知识点匹配](../docs/question-import-matching.md)，示例包仍可[下载](public/templates/question-import-v3.zip)。

@@ -35,6 +35,18 @@ def settings(database, records, tmp_path):
     )
 
 
+CLOSED_ROUTE_TESTS = {"test_ai_import_admin_mcp", "test_recognition_archived"}
+
+
+@pytest.fixture(autouse=True)
+def retained_legacy_http(request, monkeypatch):
+    """Keep retained import and recognition logic reachable, except in the closed-route tests."""
+    module = request.module.__name__.rsplit(".", 1)[-1]
+    if module not in CLOSED_ROUTE_TESTS:
+        monkeypatch.setattr("app.main.LEGACY_IMPORT_HTTP_ENABLED", True)
+        monkeypatch.setattr("app.main.LEGACY_RECOGNITION_HTTP_ENABLED", True)
+
+
 @pytest.fixture
 def app(settings):
     return create_app(settings)

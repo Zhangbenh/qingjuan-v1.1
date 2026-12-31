@@ -119,9 +119,9 @@ def authorize_references(conn, actor_id, content, previous_ids=frozenset(), *, a
     if not foreign:
         return
     # Administrators may reuse an image already stored on any bank question.
-    if admin and media_repository.referenced_by_questions(conn, foreign, include_drafts=True) >= set(
-        foreign
-    ):
+    if admin and media_repository.referenced_by_questions(
+        conn, foreign, include_drafts=True
+    ) >= set(foreign):
         return
     raise ApiError("RESOURCE_NOT_FOUND")
 
@@ -276,7 +276,12 @@ class QuestionService:
                     conn, user["id"], model.content.model_dump(mode="json"), model.defaultScore
                 )
                 write_audit(
-                    conn, user["id"], "question.create", "question", record["id"], {"status": "draft"}
+                    conn,
+                    user["id"],
+                    "question.create",
+                    "question",
+                    record["id"],
+                    {"status": "draft"},
                 )
                 return question_detail(
                     conn,
@@ -344,6 +349,9 @@ class QuestionService:
 
             if is_draft:
                 check_draft_scope(conn, record, content, matching_review)
+                from ..ai_import.hooks import check_web_scope
+
+                check_web_scope(conn, record, content)
             authorize_references(
                 conn, user["id"], content, media_ids(to_public(record)), admin=True
             )
@@ -354,9 +362,7 @@ class QuestionService:
             record["knowledge_projection"] = projection
             old_content = {
                 key: value
-                for key, value in writable(
-                    to_public(knowledge.attach(conn, [record])[0])
-                ).items()
+                for key, value in writable(to_public(knowledge.attach(conn, [record])[0])).items()
                 if key != "explanation"
             }
             content_for_compare = {
@@ -369,8 +375,7 @@ class QuestionService:
             )
             explanation_changed = kept_explanation != record["explanation"]
             changed = (
-                old_content != content_for_compare
-                or record["default_score"] != model.defaultScore
+                old_content != content_for_compare or record["default_score"] != model.defaultScore
             )
             quality_changed = False
             if is_draft and item is not None and not self.auth.settings.recognition_archived:
@@ -417,11 +422,16 @@ class QuestionService:
                     matching_available=self.auth.settings.matching_enabled
                     and bool(self.auth.settings.matching_api_key),
                 )
-            if {key: value for key, value in old_content.items() if key != "knowledgePointIds"} != {
-                key: value
-                for key, value in content_for_compare.items()
-                if key != "knowledgePointIds"
-            } or record["default_score"] != model.defaultScore or explanation_changed:
+            if (
+                {key: value for key, value in old_content.items() if key != "knowledgePointIds"}
+                != {
+                    key: value
+                    for key, value in content_for_compare.items()
+                    if key != "knowledgePointIds"
+                }
+                or record["default_score"] != model.defaultScore
+                or explanation_changed
+            ):
                 stored = to_database(content_for_compare)
                 stored["explanation"] = kept_explanation
                 repository.update_question(conn, question_id, stored, model.defaultScore)
@@ -431,6 +441,10 @@ class QuestionService:
                 conn, question_id, content["knowledgePointIds"], user["id"], previous
             )
             saved = repository.find_question(conn, question_id)
+            if is_draft:
+                from ..ai_import.hooks import on_web_update
+
+                on_web_update(conn, saved, content)
             write_audit(
                 conn,
                 user["id"],
@@ -490,6 +504,9 @@ class QuestionService:
                 from ..question_import_jobs.service import check_draft_scope
 
                 check_draft_scope(conn, record, content)
+                from ..ai_import.hooks import check_web_scope
+
+                check_web_scope(conn, record, content)
                 if item is not None and not self.auth.settings.recognition_archived:
                     if item["status"] in {"pending", "running"}:
                         raise ApiError(
@@ -513,10 +530,18 @@ class QuestionService:
             if record["status"] != model.status:
                 previous_status = record["status"]
                 record = repository.change_status(conn, question_id, model.status)
+                if confirming_draft and model.status == "active":
+                    from ..ai_import.hooks import on_web_activate
+
+                    on_web_activate(conn, record, user["id"])
                 write_audit(
                     conn,
                     user["id"],
-                    "question.restore" if model.status == "active" and previous_status == "archived" else "question.archive" if model.status == "archived" else "question.activate",
+                    "question.restore"
+                    if model.status == "active" and previous_status == "archived"
+                    else "question.archive"
+                    if model.status == "archived"
+                    else "question.activate",
                     "question",
                     question_id,
                     {"status": model.status},
@@ -531,7 +556,9 @@ class QuestionService:
                         import_jobs.set_item(conn, linked["id"], status="confirmed")
                     from ..question_import_jobs.service import settle_job
 
-                    matching_job = import_jobs.find_job(conn, linked["job_id"], record["created_by"])
+                    matching_job = import_jobs.find_job(
+                        conn, linked["job_id"], record["created_by"]
+                    )
                     # Do not clear an unrelated item in flight's lease.
                     if not any(
                         i["status"] in {"queued", "running"}
@@ -570,6 +597,9 @@ class QuestionService:
                 from ..question_recognitions.repository import discard_item
 
                 discard_item(conn, job_id, record["source_item_key"], question_id)
+            from ..ai_import.hooks import on_web_delete
+
+            on_web_delete(conn, question_id, user["id"])
             repository.delete_draft(conn, question_id)
             write_audit(conn, user["id"], "question.delete_draft", "question", question_id, {})
             from ..question_import_jobs import repository as import_jobs

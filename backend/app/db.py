@@ -84,3 +84,12 @@ class Database:
                 "SELECT id, teacher_id, package_id, content_hash, result_json, created_at "
                 "FROM public.question_imports LIMIT 0"
             )
+            connection.execute(
+                "SELECT id, key_hash, owner_admin_id FROM public.ai_import_keys LIMIT 0"
+            )
+            connection.execute(
+                "SELECT id, key_id, client_batch_id, status FROM public.ai_import_batches LIMIT 0"
+            )
+            connection.execute(
+                "SELECT id, batch_id, import_key, request_hash FROM public.ai_import_items LIMIT 0"
+            )

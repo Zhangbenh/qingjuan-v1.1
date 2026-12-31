@@ -178,6 +178,15 @@ BEGIN
     REVOKE UPDATE, DELETE, TRUNCATE ON public.admin_audit_log FROM {APP};
     GRANT SELECT, INSERT ON public.admin_audit_log TO {APP};
   END IF;
+  IF to_regclass('public.ai_import_keys') IS NOT NULL THEN
+    REVOKE ALL ON public.ai_import_keys, public.ai_import_batches, public.ai_import_items FROM PUBLIC;
+    REVOKE DELETE, TRUNCATE ON public.ai_import_keys, public.ai_import_batches, public.ai_import_items FROM {APP};
+    GRANT SELECT, INSERT, UPDATE ON public.ai_import_keys, public.ai_import_batches, public.ai_import_items TO {APP};
+  END IF;
+  IF to_regclass('public.qj_question_import_sources') IS NOT NULL THEN
+    REVOKE ALL ON public.qj_question_import_sources FROM PUBLIC, {APP};
+    GRANT SELECT ON public.qj_question_import_sources TO {APP};
+  END IF;
 END $permissions$;
 REVOKE ALL ON SCHEMA auth FROM PUBLIC;
 GRANT USAGE ON SCHEMA auth TO {APP};
@@ -253,12 +262,28 @@ def verify_app_login(database: str) -> None:
         AND NOT has_table_privilege(current_user,'public.admin_audit_log','UPDATE')
         AND NOT has_table_privilege(current_user,'public.admin_audit_log','DELETE')
         AND NOT has_table_privilege(current_user,'public.admin_audit_log','TRUNCATE') END;
+      SELECT CASE WHEN to_regclass('public.ai_import_keys') IS NULL THEN true ELSE
+        has_table_privilege(current_user,'public.ai_import_keys','SELECT')
+        AND has_table_privilege(current_user,'public.ai_import_keys','INSERT')
+        AND has_table_privilege(current_user,'public.ai_import_keys','UPDATE')
+        AND NOT has_table_privilege(current_user,'public.ai_import_keys','DELETE')
+        AND NOT has_table_privilege(current_user,'public.ai_import_keys','TRUNCATE')
+        AND has_table_privilege(current_user,'public.ai_import_batches','SELECT')
+        AND has_table_privilege(current_user,'public.ai_import_batches','INSERT')
+        AND has_table_privilege(current_user,'public.ai_import_batches','UPDATE')
+        AND NOT has_table_privilege(current_user,'public.ai_import_batches','DELETE')
+        AND NOT has_table_privilege(current_user,'public.ai_import_batches','TRUNCATE')
+        AND has_table_privilege(current_user,'public.ai_import_items','SELECT')
+        AND has_table_privilege(current_user,'public.ai_import_items','INSERT')
+        AND has_table_privilege(current_user,'public.ai_import_items','UPDATE')
+        AND NOT has_table_privilege(current_user,'public.ai_import_items','DELETE')
+        AND NOT has_table_privilege(current_user,'public.ai_import_items','TRUNCATE') END;
 """
     output = run(COMPOSE + ["exec", "-T", "postgres", "sh", "-c", 'PGPASSWORD="$QINGJUAN_APP_PASSWORD" exec psql -X -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -U qingjuan_app -d "$1"', "sh", database], data=query, capture=True)
     lines = output.strip().splitlines()
     parts = lines[0].split("|") if lines else []
     expected = ["f", "f", "f", "t", "f", "t", "t", "t", "t", "f", "t", "t", "f", "f", "f"]
-    if len(lines) != 7 or len(parts) != 17 or parts[0] != APP or parts[2:] != expected or not all(line.isdigit() for line in lines[1:3]) or lines[3:] != ['t','t','t','t']:
+    if len(lines) != 8 or len(parts) != 17 or parts[0] != APP or parts[2:] != expected or not all(line.isdigit() for line in lines[1:3]) or lines[3:] != ['t','t','t','t','t']:
         raise RuntimeError("Application login or privilege verification failed")
     negative = subprocess.run(COMPOSE + ["exec", "-T", "postgres", "sh", "-c", 'PGPASSWORD="intentional-invalid-test-password" exec psql -X -qAt -h 127.0.0.1 -U qingjuan_app -d "$1" -c "SELECT 1"', "sh", database], capture_output=True, text=True)
     if negative.returncode == 0 or "password authentication failed" not in negative.stderr:

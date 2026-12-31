@@ -11005,12 +11005,28 @@
                   "QUESTION_REVIEW_REQUIRED",
                   "QUALITY_REVIEW_CONFLICT",
                   "RECOGNITION_ARCHIVED",
+                  "QUESTION_IMPORT_DISABLED",
+                  "RECOGNITION_DISABLED",
                   "MATCHING_REVIEW_CONFLICT",
                   "MATCHING_RUN_CONFLICT",
                   "MATCHING_RUN_LIMIT",
                   "MATCHING_NOT_CONFIGURED",
                   "ROLLOVER_OUTSIDE_WINDOW",
-                  "ROLLOVER_YEAR_MISMATCH"
+                  "ROLLOVER_YEAR_MISMATCH",
+                  "CONCURRENCY_LIMITED",
+                  "KEY_REQUIRED",
+                  "KEY_INVALID",
+                  "COOKIE_NOT_ALLOWED",
+                  "IMPORT_KEY_CONFLICT",
+                  "BATCH_BOOK_CONFLICT",
+                  "BATCH_SOURCE_CONFLICT",
+                  "BATCH_FULL",
+                  "BATCH_SEALED",
+                  "BATCH_ITEMS_MISMATCH",
+                  "NOTHING_TO_CONFIRM",
+                  "REVIEW_CHANGED",
+                  "DUPLICATE_QUESTION",
+                  "BATCH_CLOSED"
                 ]
               },
               "message": {
@@ -24808,6 +24824,16 @@
       "httpStatus": 503,
       "message": "图片识题已归档，请使用手工录题或ZIP导入",
       "clientAction": "返回题库，使用手工录题或标准ZIP导入；当前版本不重试识别。已有草稿可按普通手工草稿校对、保存和确认。"
+    },
+    "QUESTION_IMPORT_DISABLED": {
+      "httpStatus": 410,
+      "message": "旧版批量导入已停用，请使用 AI 导题或手工新增题目",
+      "clientAction": "返回题库，使用 AI 导题或手工新增题目。已有草稿仍可在待校对草稿中确认。"
+    },
+    "RECOGNITION_DISABLED": {
+      "httpStatus": 410,
+      "message": "图片识题入口已停用，请使用 AI 导题或手工新增题目",
+      "clientAction": "返回题库，使用 AI 导题或手工新增题目。已有草稿仍可继续校对。"
     },
     "MATCHING_REVIEW_CONFLICT": {
       "httpStatus": 409,
