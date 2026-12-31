@@ -1151,6 +1151,74 @@ test("自动组卷逐个给知识点加题时保留其他知识点已填题数",
   await expect(drawer.getByRole("button", { name: "开始抽题", exact: true })).toBeEnabled({ timeout: 15_000 });
 });
 
+async function expectPointFixedTagSingleLine(drawer: Locator, pointName: string) {
+  const row = drawer.locator(".lesson-count-row").filter({ hasText: pointName }).first();
+  const tag = row.getByRole("button", { name: "取消" + pointName + "的已定", exact: true });
+  const usable = row.locator(".point-usable");
+  const stepper = row.locator(".el-input-number");
+  await tag.scrollIntoViewIfNeeded();
+  await expect(tag).toBeVisible();
+  const tagBox = await tag.boundingBox();
+  const usableBox = await usable.boundingBox();
+  const stepperBox = await stepper.boundingBox();
+  const rowBox = await row.boundingBox();
+  expect(tagBox && usableBox && stepperBox && rowBox).toBeTruthy();
+  expect(tagBox!.width).toBeGreaterThan(tagBox!.height);
+  expect(tagBox!.height).toBeLessThanOrEqual(24);
+  expect(Math.abs((tagBox!.y + tagBox!.height / 2) - (usableBox!.y + usableBox!.height / 2))).toBeLessThanOrEqual(4);
+  expect(Math.abs((tagBox!.y + tagBox!.height / 2) - (stepperBox!.y + stepperBox!.height / 2))).toBeLessThanOrEqual(4);
+  expect(tagBox!.x).toBeGreaterThanOrEqual(rowBox!.x - 0.5);
+  expect(tagBox!.x + tagBox!.width).toBeLessThanOrEqual(rowBox!.x + rowBox!.width + 0.5);
+  expect(await tag.evaluate((element) => getComputedStyle(element).whiteSpace)).toBe("nowrap");
+  expect(await tag.evaluate((element) => getComputedStyle(element).flexShrink)).toBe("0");
+}
+
+test("自动组卷知识点已定标记在宽窄抽屉里都单行显示", async ({ page }) => {
+  test.setTimeout(180_000);
+  await login(page);
+  const fixture = await isolatedAssemblyScope(page, "科学", 2, 3);
+  const longName = "简易放大镜的设计与检验";
+  const authentication = await headers(page);
+  const current = await page.request.get(`/api/v1/teacher/knowledge-nodes/${fixture.points[0]!.id}`);
+  expect(current.status()).toBe(200);
+  const point = await current.json() as KnowledgeNode & { updatedAt: string; description?: string; boundary?: string; sourceRefs?: unknown; contentScope?: string; sortOrder?: number; status?: string };
+  const renamed = await page.request.patch(`/api/v1/teacher/knowledge-nodes/${fixture.points[0]!.id}`, {
+    headers: authentication,
+    data: {
+      name: longName,
+      status: point.status,
+      sortOrder: point.sortOrder,
+      description: point.description,
+      boundary: point.boundary,
+      sourceRefs: point.sourceRefs,
+      contentScope: point.contentScope,
+      expectedUpdatedAt: point.updatedAt,
+    },
+  });
+  expect(renamed.status(), await renamed.text()).toBe(200);
+  await startAuto(page, `自动组卷已定单行-${suffix}`, "科学");
+  const drawer = page.getByRole("dialog", { name: "自动组卷", exact: true });
+  await keepOnlyUnit(page, fixture.unit.name);
+  await expandAssemblyLessons(drawer, fixture.unit.name);
+  const names = [longName, fixture.points[1]!.name];
+  for (const name of names) {
+    const row = drawer.locator(".lesson-count-row").filter({ hasText: name }).first();
+    await row.locator(".el-input-number__increase").click();
+    await expect(row.getByRole("button", { name: "取消" + name + "的已定", exact: true })).toBeVisible();
+  }
+  await expect(drawer.getByRole("button", { name: "题目数量自动合计" })).toBeVisible();
+  for (const size of [{ width: 1280, height: 800 }, { width: 1024, height: 768 }]) {
+    await page.setViewportSize(size);
+    await expect(drawer.locator(".lesson-count-row").filter({ hasText: longName })).toBeVisible();
+    for (const name of names) await expectPointFixedTagSingleLine(drawer, name);
+    const totalTag = drawer.getByRole("button", { name: "题目数量自动合计" });
+    const totalBox = await totalTag.boundingBox();
+    const pointBox = await drawer.getByRole("button", { name: "取消" + longName + "的已定", exact: true }).boundingBox();
+    expect(totalBox && pointBox).toBeTruthy();
+    expect(pointBox!.height).toBeLessThanOrEqual(totalBox!.height + 2);
+  }
+});
+
 test("自动组卷抽屉打开时页面不跟着滚动", async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 520 });

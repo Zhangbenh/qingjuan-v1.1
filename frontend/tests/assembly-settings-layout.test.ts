@@ -46,4 +46,16 @@ describe("自动组卷设置页布局", () => {
     expect(drawer).toContain("flow.releasePointFixed(point.pointId)");
     expect(drawer).toContain("flow.redistributeAll()");
   });
+
+  it("知识点已定标记单行显示，并给步进器留出固定宽度", () => {
+    expect(drawer).toContain(".count-mode-tag { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;");
+    expect(drawer).toContain("white-space: nowrap; cursor: default; }");
+    expect(drawer).toContain(".count-mode-slot { flex: 0 0 52px; width: 52px;");
+    expect(drawer).toContain("flex-shrink: 0; white-space: nowrap; }");
+    expect(drawer).toContain(".point-count-controls { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 190px; flex-shrink: 0; flex-wrap: nowrap; }");
+    expect(drawer).toContain(".point-count-row, .lesson-count-row { display: grid; grid-template-columns: minmax(0, 1fr) 88px minmax(196px, auto);");
+    expect(drawer).toContain("container-name: assembly-drawer;");
+    expect(drawer).toContain("@container assembly-drawer (max-width: 710px)");
+    expect(drawer).not.toContain(".count-mode-slot { flex: 0 0 40px; width: 40px;");
+  });
 });

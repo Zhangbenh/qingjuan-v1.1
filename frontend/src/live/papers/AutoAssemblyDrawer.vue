@@ -713,7 +713,7 @@ watch(
 </template>
 
 <style scoped>
-.assembly-drawer { display: flex; flex-direction: column; gap: 12px; min-width: 0; flex: 0 0 auto; }
+.assembly-drawer { display: flex; flex-direction: column; gap: 12px; min-width: 0; flex: 0 0 auto; container-type: inline-size; container-name: assembly-drawer; }
 .assembly-drawer > *,
 .assembly-notices,
 .assembly-alert { flex: 0 0 auto; }
@@ -736,15 +736,15 @@ watch(
 .assembly-settings-fields { display: flex; flex-wrap: nowrap; gap: 8px 32px; align-items: flex-start; }
 .assembly-settings-fields :deep(.el-form-item) { margin-bottom: 12px; }
 .total-count-field { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.count-mode-tag { display: inline-flex; align-items: center; justify-content: center; min-height: 22px; margin: 0; padding: 0 8px; border: 1px solid #b7cdc8; border-radius: 999px; background: #f3f8f6; color: #0f766e; font: inherit; font-size: 12px; line-height: 1; cursor: default; }
+.count-mode-tag { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-height: 22px; margin: 0; padding: 0 8px; border: 1px solid #b7cdc8; border-radius: 999px; background: #f3f8f6; color: #0f766e; font: inherit; font-size: 12px; line-height: 1; white-space: nowrap; cursor: default; }
 .count-mode-tag.fixed { border-color: #0f766e; background: #e7f4ef; cursor: pointer; }
 .count-mode-tag:disabled { cursor: default; }
 .count-mode-tag:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
 .assembly-count-toolbar { display: flex; justify-content: flex-end; margin: 0 0 4px; }
 .assembly-count-toolbar :deep(.el-button) { padding: 0; height: auto; font-size: 13px; }
-.point-count-controls { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; flex-wrap: nowrap; }
-.count-mode-slot { flex: 0 0 40px; width: 40px; display: inline-flex; justify-content: center; }
-.point-count-controls :deep(.el-input-number) { flex: 0 0 132px; }
+.point-count-controls { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 190px; flex-shrink: 0; flex-wrap: nowrap; }
+.count-mode-slot { flex: 0 0 52px; width: 52px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; white-space: nowrap; }
+.point-count-controls :deep(.el-input-number) { flex: 0 0 132px; flex-shrink: 0; }
 .assembly-mode-fields, .assembly-mastery-fields { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0 0 12px; }
 .assembly-mastery-fields :deep(.el-select) { width: min(280px, 100%); }
 .mastery-count-fields { flex-wrap: wrap; }
@@ -759,6 +759,9 @@ watch(
 .lesson-unit-head { display: flex; align-items: center; gap: 4px; margin: 0 0 8px; }
 .lesson-unit h3 { margin: 0; font-size: 14px; }
 .lesson-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; align-items: start; }
+@container assembly-drawer (max-width: 710px) {
+  .lesson-columns { grid-template-columns: minmax(0, 1fr); }
+}
 .lesson-column { display: flex; flex-direction: column; min-width: 0; }
 .lesson-scope-row { display: grid; grid-template-columns: auto 14px minmax(0, 1fr) auto; gap: 4px; align-items: center; width: 100%; margin: 0; padding: 4px 0; }
 .lesson-check { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin: 0; }
@@ -769,7 +772,7 @@ watch(
 .lesson-name { min-width: 0; overflow-wrap: break-word; word-break: keep-all; }
 .lesson-usable { color: #536b70; font-size: 13px; text-align: right; white-space: nowrap; }
 .lesson-points { display: flex; flex-direction: column; gap: 4px; margin: 2px 0 6px 6px; padding: 0 0 0 8px; border-left: 2px solid #d5e4e1; }
-.point-count-row, .lesson-count-row { display: grid; grid-template-columns: minmax(0, 1fr) 88px minmax(180px, auto); gap: 8px; align-items: center; }
+.point-count-row, .lesson-count-row { display: grid; grid-template-columns: minmax(0, 1fr) 88px minmax(196px, auto); gap: 8px; align-items: center; }
 .point-count-row.mastery { grid-template-columns: minmax(0, 1fr) auto 88px 132px; }
 .point-count-row.empty { grid-template-columns: minmax(0, 1fr) auto; }
 .point-count-row.mastery.empty { grid-template-columns: minmax(0, 1fr) auto auto; }
