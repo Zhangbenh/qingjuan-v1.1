@@ -3,8 +3,8 @@ import { effectScope, nextTick, reactive, type EffectScope } from "vue";
 import { LiveApiError } from "../src/live/http";
 import { newQuestion } from "../src/live/questions/model";
 import { itemFromQuestion, serializePaper } from "../src/live/papers/model";
-import { paperKnowledgeCounts, paperStepState } from "../src/live/papers/counts";
-import { allocationNotice, applyScopeTick, assemblyCatalogLessons, collapsedScopeTags, defaultAssemblyPointIds, pointsFromCheckedKeys, scopeBoxLabel, scopeSummary } from "../src/live/papers/scope-selection";
+import { giveToAutoPreferUsable, paperKnowledgeCounts, paperStepState, takeFromLargestAuto } from "../src/live/papers/counts";
+import { allocationNotice, applyScopeTick, assemblyCatalogLessons, collapsedScopeTags, defaultAssemblyPointIds, pointsFromCheckedKeys, scopeBoxLabel, scopeSummary, stickyCapacityNotice, stickyTotalRaisedNotice } from "../src/live/papers/scope-selection";
 import type { DraftPaperItem, PaperBody, PaperSaveResult } from "../src/live/papers/types";
 import type { KnowledgeNode } from "../src/live/knowledge/types";
 
@@ -539,8 +539,12 @@ describe("组卷统计、步骤和自动组卷", () => {
     }));
     await flow.retryScope();
     flow.setTotalCount(null);
-    expect(flow.totalCount.value).toBeNull();
-    expect(flow.pointCounts.value[point1.id]).toBe(0);
+    expect(flow.totalFixed.value).toBe(false);
+    expect(flow.totalCount.value).toBe(2);
+    expect(flow.pointCounts.value[point1.id]).toBe(2);
+    expect(flow.countSum.value).toBe(2);
+    flow.setPointCount(point1.id, 0);
+    expect(flow.totalCount.value).toBe(0);
     expect(flow.countSum.value).toBe(0);
     vi.runAllTimers();
     await flush();
@@ -548,9 +552,6 @@ describe("组卷统计、步骤和自动组卷", () => {
     expect(flow.drawBlockReason.value).toBe("请填写题目数量");
     await flow.startDraw();
     expect(flow.error.value).toBe("请填写题目数量");
-    flow.setPointCount(point1.id, 0);
-    expect(flow.totalCount.value).toBeNull();
-    expect(flow.countSum.value).toBe(0);
   });
 
   it("可用题少于题目数量时下调总数，零可用题时说明原因", async () => {
@@ -564,9 +565,9 @@ describe("组卷统计、步骤和自动组卷", () => {
     await flow.openDrawer();
     flow.setPointIds([point1.id, point2.id, point3.id]);
     await flow.refreshScope();
-    expect(flow.wantedTotal.value).toBe(10);
+    expect(flow.totalFixed.value).toBe(false);
     expect(flow.totalCount.value).toBe(3);
-    expect(flow.clampHint.value).toBe("所选范围只有3道可用题，题目数量已调整为3。");
+    expect(flow.clampHint.value).toBe("");
     expect(flow.countSum.value).toBe(3);
     flow.setTotalCount(9);
     expect(flow.wantedTotal.value).toBe(9);
@@ -601,9 +602,9 @@ describe("组卷统计、步骤和自动组卷", () => {
     await flow.openDrawer();
     flow.setPointIds([point1.id]);
     await flow.refreshScope();
-    expect(flow.wantedTotal.value).toBe(10);
+    expect(flow.totalFixed.value).toBe(false);
     expect(flow.totalCount.value).toBe(1);
-    expect(flow.clampHint.value).toBe("所选范围只有1道可用题，题目数量已调整为1。");
+    expect(flow.clampHint.value).toBe("");
     flow.setPointIds([point1.id, point2.id]);
     await flow.refreshScope();
     expect(flow.totalCount.value).toBe(2);
@@ -611,6 +612,12 @@ describe("组卷统计、步骤和自动组卷", () => {
     await flow.refreshScope();
     expect(flow.totalCount.value).toBe(3);
     expect(flow.countSum.value).toBe(3);
+    flow.setTotalCount(10);
+    await flow.refreshScope();
+    expect(flow.totalFixed.value).toBe(true);
+    expect(flow.wantedTotal.value).toBe(10);
+    expect(flow.totalCount.value).toBe(3);
+    expect(flow.clampHint.value).toBe("所选范围只有3道可用题，题目数量已调整为3。");
     flow.setPointIds([point1.id, point2.id, point3.id, ...extra]);
     await flow.refreshScope();
     expect(flow.wantedTotal.value).toBe(10);
@@ -629,24 +636,22 @@ describe("组卷统计、步骤和自动组卷", () => {
     await flow.refreshScope();
     expect(flow.clampHint.value).toBe("");
     flow.setTotalCount(null);
-    expect(flow.wantedTotal.value).toBeNull();
-    expect(flow.totalCount.value).toBeNull();
+    expect(flow.totalFixed.value).toBe(false);
+    expect(flow.totalCount.value).toBe(2);
     flow.setPointIds([point1.id, point2.id]);
     await flow.refreshScope();
-    expect(flow.wantedTotal.value).toBeNull();
-    expect(flow.totalCount.value).toBeNull();
+    expect(flow.totalFixed.value).toBe(false);
+    expect(flow.totalCount.value).toBe(2);
     flow.close();
-    expect(flow.wantedTotal.value).toBeNull();
+    expect(flow.totalCount.value).toBe(0);
     await flow.openDrawer();
     flow.setTotalCount(10);
     flow.setPointIds([point1.id]);
     await flow.refreshScope();
     expect(flow.totalCount.value).toBe(1);
     flow.close();
-    expect(flow.wantedTotal.value).toBe(10);
-    expect(flow.totalCount.value).toBe(10);
     await flow.openDrawer();
-    expect(flow.wantedTotal.value).toBe(10);
+    expect(flow.totalFixed.value).toBe(false);
     expect(flow.totalCount.value).toBe(1);
     expect(flow.scopePoints.value).toHaveLength(1);
   });
@@ -746,7 +751,7 @@ describe("组卷统计、步骤和自动组卷", () => {
     expect(ctx.api.assemblyScope.mock.calls.length).toBeGreaterThan(calls);
     expect(flow.scopeReady.value).toBe(true);
     expect(flow.scopePoints.value.map((item) => item.pointId)).toEqual([point1.id]);
-    expect(flow.wantedTotal.value).toBe(10);
+    expect(flow.totalFixed.value).toBe(false);
     expect(flow.totalCount.value).toBe(1);
     expect(flow.loading.value).toBe(false);
 
@@ -808,8 +813,8 @@ describe("组卷统计、步骤和自动组卷", () => {
     flow.setPointIds([]);
     await flush();
     expect(flow.selectedPointIds.value).toEqual([]);
-    expect(flow.wantedTotal.value).toBe(10);
-    expect(flow.totalCount.value).toBe(10);
+    expect(flow.totalFixed.value).toBe(false);
+    expect(flow.totalCount.value).toBe(0);
     expect(flow.loading.value).toBe(false);
     expect(flow.drawBlockReason.value).toBe("请先勾选出题范围。");
     flow.close();
@@ -821,8 +826,8 @@ describe("组卷统计、步骤和自动组卷", () => {
     flow.setPointIds([point1.id]);
     await flow.refreshScope();
     flow.setPointIds([]);
-    expect(flow.wantedTotal.value).toBeNull();
-    expect(flow.totalCount.value).toBeNull();
+    expect(flow.totalFixed.value).toBe(false);
+    expect(flow.totalCount.value).toBe(0);
   });
 
   it("五年级试卷只显示本年级册书，全部搜索带年级，六年级阅读位置不会打开", async () => {
@@ -966,8 +971,11 @@ describe("组卷统计、步骤和自动组卷", () => {
     expect(ctx.api.assemblyScope.mock.calls.at(-1)?.[0].pointIds).toHaveLength(ids.length);
     expect(flow.scopePoints.value).toHaveLength(ids.length);
     flow.setPointCount(point1.id, 2);
-    expect(flow.totalCount.value).toBe(2);
+    expect(flow.totalCount.value).toBe(ids.length + 1);
     expect(flow.pointCounts.value[point1.id]).toBe(2);
+    expect(flow.isPointFixed(point1.id)).toBe(true);
+    flow.setTotalCount(2);
+    await flow.refreshScope();
     const drawn = [drawnItem(1, point1, lesson1, unit1, "来源题1"), drawnItem(2, point1, lesson1, unit1, "来源题2")];
     ctx.api.assemblyDraw.mockResolvedValue({ items: drawn, total: 2 });
     await flow.startDraw();
@@ -975,6 +983,261 @@ describe("组卷统计、步骤和自动组卷", () => {
     flow.backToSettings();
     flow.setPointCount(point1.id, 0);
     expect(flow.pointCounts.value[point1.id]).toBe(1);
-    expect(flow.totalCount.value).toBe(1);
+  });
+
+  it("随机组卷逐个加题不会重分其他知识点，总数保持自动合计", async () => {
+    const point4 = node({ id: uuid(26), nodeType: "point", name: "第四点", parentId: lesson1.id, sortOrder: 3 });
+    const items = [...catalog, point4];
+    ctx.knowledge.list.mockResolvedValue({ items, permissions: { canManage: false } });
+    const points = [point1, point2, point3, point4];
+    ctx.api.assemblyScope.mockImplementation(async (body: { pointIds: string[]; totalCount?: number | null }) => ({
+      usableCount: body.pointIds.length * 4, maxCount: body.pointIds.length * 4,
+      points: body.pointIds.map((pointId) => ({ pointId, pointName: pointId, lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 4 })),
+      allocation: body.totalCount ? body.pointIds.map((pointId) => ({ pointId, count: 1 })) : null,
+    }));
+    const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => 5, paperId: () => "", excludeIds: () => [] }))!;
+    await flow.openDrawer();
+    flow.setPointIds([]);
+    await flush();
+    expect(flow.totalCount.value).toBe(0);
+    expect(flow.totalFixed.value).toBe(false);
+    for (const point of points) {
+      flow.setPointCount(point.id, 1);
+      flow.setPointCount(point.id, 2);
+    }
+    await flow.refreshScope(true);
+    expect(points.map((point) => flow.pointCounts.value[point.id])).toEqual([2, 2, 2, 2]);
+    expect(flow.totalCount.value).toBe(8);
+    expect(flow.totalFixed.value).toBe(false);
+    expect(flow.totalModeLabel.value).toBe("自动合计");
+  });
+
+  it("总数已定时按可用题分配，改范围后仍保持总数", async () => {
+    ctx.knowledge.list.mockResolvedValue({ items: catalog, permissions: { canManage: false } });
+    ctx.api.assemblyScope.mockImplementation(async (body: { pointIds: string[]; totalCount?: number | null }) => {
+      const usable = Object.fromEntries(body.pointIds.map((pointId, index) => [pointId, index === 0 ? 6 : 2]));
+      const total = body.totalCount ?? 0;
+      const allocation = body.pointIds.map((pointId) => ({ pointId, count: 0 }));
+      let left = total;
+      for (const row of allocation) {
+        if (left <= 0) break;
+        row.count = 1;
+        left -= 1;
+      }
+      for (const row of allocation) {
+        const extra = Math.min(left, (usable[row.pointId] ?? 0) - row.count);
+        row.count += extra;
+        left -= extra;
+      }
+      return {
+        usableCount: body.pointIds.reduce((sum, pointId) => sum + (usable[pointId] ?? 0), 0),
+        maxCount: body.pointIds.reduce((sum, pointId) => sum + (usable[pointId] ?? 0), 0),
+        points: body.pointIds.map((pointId) => ({ pointId, pointName: pointId, lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: usable[pointId] ?? 0 })),
+        allocation: body.totalCount ? allocation : null,
+      };
+    });
+    const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => 5, paperId: () => "", excludeIds: () => [] }))!;
+    await flow.openDrawer();
+    flow.setPointIds([point1.id, point2.id]);
+    await flow.refreshScope();
+    flow.setTotalCount(5);
+    await flow.refreshScope();
+    expect(flow.totalFixed.value).toBe(true);
+    expect(flow.totalCount.value).toBe(5);
+    expect(flow.pointCounts.value[point1.id]).toBeGreaterThan(flow.pointCounts.value[point2.id] ?? 0);
+    expect(flow.countSum.value).toBe(5);
+    flow.setPointIds([point1.id, point2.id, point3.id]);
+    await flow.refreshScope();
+    expect(flow.totalCount.value).toBe(5);
+    expect(flow.countSum.value).toBe(5);
+    flow.setTotalCount(1);
+    await flow.refreshScope();
+    expect(flow.allocationHint.value).toContain("至少需要3道");
+  });
+
+  it("总数已定后改一个知识点只做最小调整，改总数也只动自动知识点", async () => {
+    const extras = [uuid(61), uuid(62), uuid(63)];
+    ctx.knowledge.list.mockResolvedValue({ items: catalog, permissions: { canManage: false } });
+    const ids = [point1.id, point2.id, point3.id, ...extras];
+    const usable = { [point1.id]: 20, [point2.id]: 20, [point3.id]: 20, [extras[0]!]: 20, [extras[1]!]: 20, [extras[2]!]: 20 };
+    ctx.api.assemblyScope.mockImplementation(async (body: { pointIds: string[]; totalCount?: number | null }) => {
+      const allocation = body.pointIds.map((pointId) => ({ pointId, count: 0 }));
+      let left = body.totalCount ?? 0;
+      for (const row of allocation) {
+        if (left <= 0) break;
+        row.count = 1;
+        left -= 1;
+      }
+      let index = 0;
+      while (left > 0 && allocation.length) {
+        const row = allocation[index % allocation.length]!;
+        if (row.count < (usable[row.pointId as keyof typeof usable] ?? 20)) {
+          row.count += 1;
+          left -= 1;
+        }
+        index += 1;
+        if (index > 400) break;
+      }
+      return {
+        usableCount: body.pointIds.length * 20, maxCount: body.pointIds.length * 20,
+        points: body.pointIds.map((pointId) => ({ pointId, pointName: pointId, lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 20 })),
+        allocation: body.totalCount ? allocation : null,
+      };
+    });
+    const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => 5, paperId: () => "", excludeIds: () => [] }))!;
+    await flow.openDrawer();
+    flow.setPointIds(ids);
+    await flow.refreshScope();
+    flow.setTotalCount(50);
+    await flow.refreshScope();
+    expect(flow.pointCounts.value[point1.id]).toBeGreaterThanOrEqual(2);
+    const target = point1.id;
+    flow.setPointCount(target, 2);
+    expect(flow.pointCounts.value[target]).toBe(2);
+    expect(flow.totalCount.value).toBe(50);
+    const beforeIncrease = { ...flow.pointCounts.value };
+    flow.setPointCount(target, 5);
+    expect(flow.isPointFixed(target)).toBe(true);
+    expect(flow.pointCounts.value[target]).toBe(5);
+    expect(flow.totalCount.value).toBe(50);
+    expect(flow.countSum.value).toBe(50);
+    const expected = takeFromLargestAuto(beforeIncrease, ids.filter((id) => id !== target), 3, () => 0);
+    for (const id of ids.filter((item) => item !== target)) {
+      expect(flow.pointCounts.value[id]).toBe(expected.counts[id]);
+    }
+    const afterIncrease = { ...flow.pointCounts.value };
+    flow.setTotalCount(60);
+    expect(flow.pointCounts.value[target]).toBe(5);
+    expect(flow.totalCount.value).toBe(60);
+    expect(flow.countSum.value).toBe(60);
+    for (const id of ids.filter((item) => item !== target)) {
+      expect(flow.pointCounts.value[id]).toBeGreaterThanOrEqual(afterIncrease[id] ?? 0);
+    }
+    flow.setTotalCount(50);
+    expect(flow.pointCounts.value[target]).toBe(5);
+    expect(flow.totalCount.value).toBe(50);
+    expect(flow.countSum.value).toBe(50);
+    flow.releasePointFixed(target);
+    expect(flow.isPointFixed(target)).toBe(false);
+    flow.setPointCount(point2.id, 4);
+    flow.redistributeAll();
+    await flow.refreshScope();
+    expect(flow.fixedPointIds.value).toEqual([]);
+    expect(flow.totalCount.value).toBe(50);
+    flow.setPointCount(point3.id, 3);
+    flow.setPointIds(ids.filter((id) => id !== point3.id));
+    expect(flow.isPointFixed(point3.id)).toBe(false);
+  });
+
+  it("自动知识点顶满时抬高总数，超过上限时停在最大并提示", async () => {
+    ctx.knowledge.list.mockResolvedValue({ items: catalog, permissions: { canManage: false } });
+    ctx.api.assemblyScope.mockImplementation(async (body: { pointIds: string[]; totalCount?: number | null }) => ({
+      usableCount: body.pointIds.length * 3, maxCount: body.pointIds.length * 3,
+      points: body.pointIds.map((pointId) => ({ pointId, pointName: pointId, lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 3 })),
+      allocation: body.totalCount ? body.pointIds.map((pointId, index) => ({ pointId, count: index === 0 ? Math.min(3, body.totalCount ?? 0) : Math.max(0, Math.min(3, (body.totalCount ?? 0) - 3)) })) : null,
+    }));
+    const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => 5, paperId: () => "", excludeIds: () => [] }))!;
+    await flow.openDrawer();
+    flow.setPointIds([point1.id, point2.id]);
+    await flow.refreshScope();
+    flow.setTotalCount(4);
+    await flow.refreshScope();
+    flow.setPointCount(point1.id, 3);
+    flow.setPointCount(point2.id, 3);
+    expect(flow.totalCount.value).toBe(6);
+    expect(flow.notice.value).toBe(stickyTotalRaisedNotice(6));
+    flow.setTotalCount(20);
+    expect(flow.totalCount.value).toBe(6);
+    expect(flow.notice.value).toBe(stickyTotalRaisedNotice(6));
+    flow.setTotalCount(2);
+    expect(flow.totalCount.value).toBe(6);
+    expect(flow.notice.value).toBe(stickyTotalRaisedNotice(6));
+    flow.redistributeAll();
+    expect(flow.notice.value).toBe("");
+  });
+
+  it("过期自动分配不会覆盖手动题数，加载中的知识点连按两次加号得到2", async () => {
+    ctx.knowledge.list.mockResolvedValue({ items: catalog, permissions: { canManage: false } });
+    ctx.api.assemblyScope.mockImplementation(async (body: { pointIds: string[]; totalCount?: number | null }) => ({
+      usableCount: body.pointIds.length * 5, maxCount: body.pointIds.length * 5,
+      points: body.pointIds.map((pointId) => ({ pointId, pointName: pointId, lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 5 })),
+      allocation: body.totalCount ? body.pointIds.map((pointId) => ({ pointId, count: 1 })) : null,
+    }));
+    const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => 5, paperId: () => "", excludeIds: () => [] }))!;
+    await flow.openDrawer();
+    flow.setPointIds([point1.id, point2.id]);
+    await flow.refreshScope();
+    flow.setTotalCount(6);
+    const stale = deferred<any>();
+    ctx.api.assemblyScope.mockImplementationOnce(() => stale.promise);
+    const pending = flow.refreshScope();
+    await flush();
+    flow.setPointCount(point1.id, 4);
+    expect(flow.pointCounts.value[point1.id]).toBe(4);
+    stale.resolve({
+      usableCount: 10, maxCount: 10,
+      points: [
+        { pointId: point1.id, pointName: point1.name, lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 5 },
+        { pointId: point2.id, pointName: point2.name, lessonId: lesson2.id, lessonName: lesson2.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 5 },
+      ],
+      allocation: [{ pointId: point1.id, count: 1 }, { pointId: point2.id, count: 5 }],
+    });
+    await pending;
+    await flush();
+    expect(flow.pointCounts.value[point1.id]).toBe(4);
+    expect(flow.isPointFixed(point1.id)).toBe(true);
+
+    flow.setPointIds([]);
+    await flush();
+    const loading = deferred<any>();
+    ctx.api.assemblyScope.mockImplementation(() => loading.promise);
+    flow.setPointCount(point3.id, 1);
+    flow.setPointCount(point3.id, 2);
+    expect(flow.pointCounts.value[point3.id]).toBe(2);
+    loading.resolve({
+      usableCount: 5, maxCount: 5,
+      points: [{ pointId: point3.id, pointName: point3.name, lessonId: lesson3.id, lessonName: lesson3.name, unitId: unit2.id, unitName: unit2.name, bookId: book.id, bookName: book.name, usableCount: 5 }],
+      allocation: null,
+    });
+    await flow.refreshScope(true);
+    expect(flow.pointCounts.value[point3.id]).toBe(2);
+    expect(flow.totalCount.value).toBe(2);
+  });
+
+  it("锁定题仍是知识点下限，取消勾选会去掉已定", async () => {
+    ctx.knowledge.list.mockResolvedValue({ items: catalog, permissions: { canManage: false } });
+    ctx.api.assemblyScope.mockImplementation(async (body: { pointIds: string[]; totalCount?: number | null }) => ({
+      usableCount: body.pointIds.length * 4, maxCount: body.pointIds.length * 4,
+      points: body.pointIds.map((pointId) => ({ pointId, pointName: pointId, lessonId: lesson1.id, lessonName: lesson1.name, unitId: unit1.id, unitName: unit1.name, bookId: book.id, bookName: book.name, usableCount: 4 })),
+      allocation: body.totalCount ? body.pointIds.map((pointId) => ({ pointId, count: Math.min(2, body.totalCount ?? 0) })) : null,
+    }));
+    const drawn = [drawnItem(1, point1, lesson1, unit1, "来源题1"), drawnItem(2, point1, lesson1, unit1, "来源题2")];
+    ctx.api.assemblyDraw.mockResolvedValue({ items: drawn, total: 2 });
+    const flow = scope.run(() => useAutoAssembly({ subject: () => "科学", gradeLevel: () => 5, paperId: () => "", excludeIds: () => [] }))!;
+    await flow.openDrawer();
+    flow.setPointIds([point1.id]);
+    flow.setTotalCount(2);
+    await flow.refreshScope();
+    await flow.startDraw();
+    flow.toggleLock(uuid(1));
+    flow.toggleLock(uuid(2));
+    flow.backToSettings();
+    flow.setPointCount(point1.id, 0);
+    expect(flow.pointCounts.value[point1.id]).toBe(2);
+    flow.setPointCount(point1.id, 3);
+    expect(flow.isPointFixed(point1.id)).toBe(true);
+    flow.setPointIds([]);
+    expect(flow.isPointFixed(point1.id)).toBe(false);
+  });
+});
+
+describe("随机组卷最小调整", () => {
+  it("从最大自动知识点轮流减一，并优先补给可用更多且已分更少的知识点", () => {
+    const taken = takeFromLargestAuto({ a: 4, b: 4, c: 2 }, ["a", "b", "c"], 3, () => 0);
+    expect(taken.counts).toEqual({ a: 2, b: 3, c: 2 });
+    expect(taken.taken).toBe(3);
+    const given = giveToAutoPreferUsable({ a: 1, b: 1 }, ["a", "b"], 2, (id) => id === "a" ? 5 : 3);
+    expect(given.counts.a).toBe(3);
+    expect(given.counts.b).toBe(1);
   });
 });

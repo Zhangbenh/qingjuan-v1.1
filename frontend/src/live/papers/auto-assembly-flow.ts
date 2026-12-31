@@ -19,7 +19,8 @@ import {
   type MasteryPointRate,
   type MasteryScope,
 } from "./mastery-allocation";
-import { allocationNotice, catalogMap, defaultAssemblyPointIds, scopeSummary } from "./scope-selection";
+import { allocateByUsable, giveToAutoPreferUsable, takeFromLargestAuto } from "./counts";
+import { allocationNotice, catalogMap, defaultAssemblyPointIds, scopeSummary, stickyCapacityNotice, stickyFixedFloorNotice, stickyTotalRaisedNotice } from "./scope-selection";
 import type { AutoAssemblyDrawItem, AutoAssemblyPoint, PointCount } from "./types";
 
 const SCOPE_FAIL_MESSAGE = "可用题数没有统计成功，请重试。";
@@ -75,6 +76,10 @@ export function useAutoAssembly(options: {
   const totalCount = ref<number | null>(10), scoreEach = ref("2");
   const scopePoints = shallowRef<AutoAssemblyPoint[]>([]), usableCount = ref(0), maxCount = ref(0);
   const pointCounts = ref<Record<string, number>>({});
+  const totalFixed = ref(false);
+  const fixedPointIds = ref<string[]>([]);
+  const usableCache = ref<Record<string, number>>({});
+  const pendingPointCounts = ref<Record<string, number>>({});
   const drawn = shallowRef<AutoAssemblyDrawItem[]>([]);
   const locked = ref(new Set<string>());
   const loading = ref(false), drawing = ref(false), error = ref(""), catalogError = ref(""), notice = ref("");
@@ -122,12 +127,18 @@ export function useAutoAssembly(options: {
   const summaryLine = computed(() => hasDisplayedScope.value ? scopeSummary(selectedPointIds.value, nodes.value, usableCount.value) : "");
   const allocationHint = computed(() => hasDisplayedScope.value ? allocationNotice(scopePoints.value, pointCounts.value, totalCount.value) : "");
   const clampHint = computed(() => {
-    if (!hasDisplayedScope.value || !wantedFilled.value || maxCount.value <= 0) return "";
+    if (!hasDisplayedScope.value || maxCount.value <= 0) return "";
+    if (mode.value !== "mastery" && !totalFixed.value) return "";
+    if (!wantedFilled.value) return "";
     if ((wantedTotal.value ?? 0) > maxCount.value && maxCount.value >= lockedCount.value && totalCount.value === maxCount.value) {
       return `所选范围只有${maxCount.value}道可用题，题目数量已调整为${maxCount.value}。`;
     }
     return "";
   });
+  const totalModeLabel = computed(() => mode.value === "mastery" ? "" : (totalFixed.value ? "已定" : "自动合计"));
+  function isPointFixed(pointId: string) {
+    return mode.value !== "mastery" && fixedPointIds.value.includes(pointId);
+  }
   const drawBlockReason = computed(() => {
     if (drawing.value) return "";
     if (!hasDisplayedScope.value && (loading.value || (selectedPointIds.value.length && !scopeReady.value && !scopeFailed.value))) return "正在统计可用题目…";
@@ -154,6 +165,212 @@ export function useAutoAssembly(options: {
   }
   function lockedCountFor(pointId: string) {
     return lockedRows.value.filter((row) => row.pointId === pointId).length;
+  }
+  function usableKnown(pointId: string) {
+    return scopePoints.value.some((point) => point.pointId === pointId) || usableCache.value[pointId] != null;
+  }
+  function usableOf(pointId: string) {
+    return scopePoints.value.find((point) => point.pointId === pointId)?.usableCount
+      ?? usableCache.value[pointId]
+      ?? 0;
+  }
+  function rememberUsable(points: readonly { pointId: string; usableCount: number }[]) {
+    const next = { ...usableCache.value };
+    for (const point of points) next[point.pointId] = point.usableCount;
+    usableCache.value = next;
+  }
+  function pointFloor(pointId: string) {
+    return lockedCountFor(pointId);
+  }
+  function autoPointIds(ids = selectedPointIds.value) {
+    const fixed = new Set(fixedPointIds.value);
+    return ids.filter((pointId) => !fixed.has(pointId));
+  }
+  function countSumOf(ids: readonly string[], counts = pointCounts.value) {
+    return ids.reduce((sum, pointId) => sum + (counts[pointId] ?? 0), 0);
+  }
+  function resetRandomSticky() {
+    totalFixed.value = false;
+    fixedPointIds.value = [];
+    pendingPointCounts.value = {};
+    usableCache.value = {};
+  }
+  function dropFixed(ids: readonly string[]) {
+    const allowed = new Set(ids);
+    fixedPointIds.value = fixedPointIds.value.filter((pointId) => allowed.has(pointId));
+    const pending = { ...pendingPointCounts.value };
+    let changed = false;
+    for (const pointId of Object.keys(pending)) {
+      if (!allowed.has(pointId)) {
+        delete pending[pointId];
+        changed = true;
+      }
+    }
+    if (changed) pendingPointCounts.value = pending;
+  }
+  function markPointFixed(pointId: string) {
+    if (!fixedPointIds.value.includes(pointId)) fixedPointIds.value = [...fixedPointIds.value, pointId];
+  }
+  function syncRandomAutoTotal() {
+    const sum = countSumOf(selectedPointIds.value);
+    totalCount.value = sum;
+    wantedTotal.value = sum;
+  }
+  function applyPendingCounts() {
+    const pending = { ...pendingPointCounts.value };
+    const next = { ...pointCounts.value };
+    let changed = false;
+    for (const [pointId, value] of Object.entries(pending)) {
+      if (!usableKnown(pointId)) continue;
+      const floor = pointFloor(pointId);
+      next[pointId] = Math.max(floor, Math.min(usableOf(pointId), value));
+      delete pending[pointId];
+      changed = true;
+    }
+    if (changed) {
+      pendingPointCounts.value = pending;
+      pointCounts.value = next;
+    }
+  }
+  function clampKnownCounts() {
+    const next = { ...pointCounts.value };
+    let changed = false;
+    for (const pointId of selectedPointIds.value) {
+      if (!usableKnown(pointId) || pendingPointCounts.value[pointId] != null) continue;
+      const floor = pointFloor(pointId);
+      const clamped = Math.max(floor, Math.min(usableOf(pointId), next[pointId] ?? 0));
+      if (clamped !== (next[pointId] ?? 0)) {
+        next[pointId] = clamped;
+        changed = true;
+      }
+    }
+    if (changed) pointCounts.value = next;
+  }
+  function defaultNewAutoCounts() {
+    const next = { ...pointCounts.value };
+    let changed = false;
+    for (const pointId of selectedPointIds.value) {
+      if (next[pointId] != null || pendingPointCounts.value[pointId] != null) continue;
+      if (!usableKnown(pointId)) {
+        next[pointId] = Math.max(pointFloor(pointId), 1);
+        changed = true;
+        continue;
+      }
+      next[pointId] = usableOf(pointId) > 0 ? Math.max(1, pointFloor(pointId)) : pointFloor(pointId);
+      changed = true;
+    }
+    if (changed) pointCounts.value = next;
+  }
+  function stickyAutoPoints(ids = autoPointIds()) {
+    return ids.map((pointId) => ({
+      pointId,
+      usableCount: usableKnown(pointId) ? usableOf(pointId) : 999,
+      floor: pointFloor(pointId),
+    }));
+  }
+  function autoCapacity(ids = autoPointIds()) {
+    return ids.reduce((sum, pointId) => sum + (usableKnown(pointId) ? usableOf(pointId) : 0), 0);
+  }
+  function autoFloorSum(ids = autoPointIds()) {
+    return ids.reduce((sum, pointId) => sum + pointFloor(pointId), 0);
+  }
+  function applyCounts(next: Record<string, number>) {
+    applyingAllocation = true;
+    pointCounts.value = next;
+    applyingAllocation = false;
+  }
+  function redistributeRemaining(remaining: number) {
+    const autoIds = autoPointIds();
+    const allocated = allocateByUsable(stickyAutoPoints(autoIds), Math.max(0, remaining));
+    const next = { ...pointCounts.value };
+    for (const pointId of autoIds) next[pointId] = allocated[pointId] ?? pointFloor(pointId);
+    applyCounts(next);
+  }
+  function settleFixedTotal() {
+    if (mode.value === "mastery" || !totalFixed.value) return;
+    const selected = selectedPointIds.value;
+    if (!selected.length) {
+      totalCount.value = 0;
+      return;
+    }
+    const fixedIds = selected.filter((pointId) => fixedPointIds.value.includes(pointId));
+    const autoIds = autoPointIds(selected);
+    const fixedSum = countSumOf(fixedIds);
+    const floors = autoFloorSum(autoIds);
+    if (fixedIds.length === selected.length) {
+      if ((wantedTotal.value ?? 0) !== fixedSum || (totalCount.value ?? 0) !== fixedSum) {
+        totalCount.value = fixedSum;
+        wantedTotal.value = fixedSum;
+        notice.value = stickyTotalRaisedNotice(fixedSum);
+      }
+      return;
+    }
+    const minTotal = fixedSum + floors;
+    let target = Math.max(wantedTotal.value ?? 0, minTotal);
+    if ((wantedTotal.value ?? 0) < minTotal) {
+      target = minTotal;
+      notice.value = stickyFixedFloorNotice(fixedSum, floors);
+    }
+    const capacity = autoIds.every((pointId) => usableKnown(pointId))
+      ? fixedSum + autoCapacity(autoIds)
+      : Number.POSITIVE_INFINITY;
+    if (target > capacity) {
+      target = capacity;
+      notice.value = stickyCapacityNotice(capacity);
+    }
+    totalCount.value = target;
+    if ((wantedTotal.value ?? 0) < minTotal) wantedTotal.value = minTotal;
+    const remaining = target - fixedSum;
+    const currentAuto = countSumOf(autoIds);
+    if (currentAuto === remaining) return;
+    if (currentAuto < remaining) {
+      const given = giveToAutoPreferUsable(pointCounts.value, autoIds, remaining - currentAuto, (pointId) => usableKnown(pointId) ? usableOf(pointId) : 999);
+      applyCounts(given.counts);
+      if (given.given < remaining - currentAuto) {
+        const sum = countSumOf(selected);
+        totalCount.value = sum;
+        wantedTotal.value = sum;
+        notice.value = stickyCapacityNotice(sum);
+      }
+      return;
+    }
+    const taken = takeFromLargestAuto(pointCounts.value, autoIds, currentAuto - remaining, pointFloor);
+    applyCounts(taken.counts);
+    if (taken.taken < currentAuto - remaining) {
+      const sum = countSumOf(selected);
+      totalCount.value = sum;
+      wantedTotal.value = sum;
+      notice.value = stickyTotalRaisedNotice(sum);
+    }
+  }
+  function adjustAutoForFixedDelta(delta: number) {
+    if (!delta) return;
+    const autoIds = autoPointIds();
+    if (!autoIds.length) return;
+    if (delta > 0) {
+      const taken = takeFromLargestAuto(pointCounts.value, autoIds, delta, pointFloor);
+      applyCounts(taken.counts);
+      if (taken.taken < delta) {
+        const sum = countSumOf(selectedPointIds.value);
+        totalCount.value = sum;
+        wantedTotal.value = sum;
+        notice.value = stickyTotalRaisedNotice(sum);
+      }
+      return;
+    }
+    const given = giveToAutoPreferUsable(pointCounts.value, autoIds, -delta, (pointId) => usableKnown(pointId) ? usableOf(pointId) : 999);
+    applyCounts(given.counts);
+    if (given.given < -delta) {
+      const sum = countSumOf(selectedPointIds.value);
+      totalCount.value = sum;
+      wantedTotal.value = sum;
+      notice.value = stickyCapacityNotice(sum);
+    }
+  }
+  function invalidateManualEdit() {
+    sequence++;
+    scopeController?.abort();
+    scopeController = undefined;
   }
   function droppedLocks(nextPointIds: string[]) {
     const allowed = new Set(nextPointIds);
@@ -215,6 +432,7 @@ export function useAutoAssembly(options: {
       }
     }
     if (changed) pointCounts.value = nextCounts;
+    dropFixed(ids);
   }
   function close() {
     sequence++;
@@ -236,6 +454,7 @@ export function useAutoAssembly(options: {
       pointIds.value = [];
       wantedTotal.value = 10;
     }
+    resetRandomSticky();
     mode.value = "random";
     masteryScope.value = "grade";
     masteryClassId.value = null;
@@ -246,7 +465,7 @@ export function useAutoAssembly(options: {
     bucketHintMode.value = { weak: "suggested", consolidate: "suggested", untested: "suggested" };
     bucketNotice.value = "";
     masteryLoading.value = false;
-    totalCount.value = wantedTotal.value;
+    totalCount.value = 0;
     pointCounts.value = {};
   }
   async function loadCatalog() {
@@ -263,7 +482,13 @@ export function useAutoAssembly(options: {
     open.value = true;
     error.value = "";
     notice.value = "";
-    totalCount.value = wantedTotal.value;
+    if (mode.value !== "mastery") {
+      resetRandomSticky();
+      totalCount.value = 0;
+      wantedTotal.value = 0;
+    } else {
+      totalCount.value = wantedTotal.value;
+    }
     if (!catalog.value.length) await loadCatalog();
     if (!open.value) return;
     applyPaperGrade();
@@ -285,9 +510,19 @@ export function useAutoAssembly(options: {
   function applyAllocation(allocation: PointCount[] | null | undefined) {
     if (!allocation) return;
     applyingAllocation = true;
-    pointCounts.value = Object.fromEntries(allocation.map((item) => [item.pointId, item.count]));
-    const sum = allocation.reduce((total, item) => total + item.count, 0);
-    if (totalFilled.value) totalCount.value = sum;
+    if (mode.value === "mastery" || (!totalFixed.value && !fixedPointIds.value.length)) {
+      pointCounts.value = Object.fromEntries(allocation.map((item) => [item.pointId, item.count]));
+      const sum = allocation.reduce((total, item) => total + item.count, 0);
+      if (totalFilled.value) totalCount.value = sum;
+    } else {
+      const next = { ...pointCounts.value };
+      const fixed = new Set(fixedPointIds.value);
+      for (const item of allocation) {
+        if (fixed.has(item.pointId)) continue;
+        next[item.pointId] = item.count;
+      }
+      pointCounts.value = next;
+    }
     applyingAllocation = false;
   }
   function zeroPointCounts(points: AutoAssemblyPoint[]) {
@@ -300,6 +535,9 @@ export function useAutoAssembly(options: {
   }
   function clearLockedFloorNotice() {
     if (notice.value.includes("题目数量不能少于")) notice.value = "";
+  }
+  function clearStickyNotice() {
+    if (notice.value.startsWith("总题数已改为") || notice.value.startsWith("可用题不足") || notice.value.startsWith("已定知识点题数合计")) notice.value = "";
   }
   function syncEffectiveTotal(max: number, ready: boolean) {
     if (!wantedFilled.value) {
@@ -319,7 +557,12 @@ export function useAutoAssembly(options: {
       clearScopeResult();
       pointCounts.value = {};
       scopeFailed.value = false;
-      totalCount.value = wantedTotal.value;
+      if (mode.value === "mastery") totalCount.value = wantedTotal.value;
+      else if (totalFixed.value) totalCount.value = wantedTotal.value ?? 0;
+      else {
+        totalCount.value = 0;
+        wantedTotal.value = 0;
+      }
       if (!scopeRunning) loading.value = false;
       return;
     }
@@ -382,7 +625,14 @@ export function useAutoAssembly(options: {
       scopePoints.value = summary.points;
       usableCount.value = summary.usableCount;
       maxCount.value = summary.maxCount;
+      rememberUsable(summary.points);
+      applyPendingCounts();
+      clampKnownCounts();
       if (mode.value === "mastery") manual = true;
+      else {
+        await finishRandomScope(manual, ticket, abort, base, summary, pointIdsNow);
+        return;
+      }
       if (!wantedFilled.value) {
         totalCount.value = lockedCount.value > 0 ? lockedCount.value : null;
         if (!manual) zeroPointCounts(summary.points);
@@ -431,7 +681,103 @@ export function useAutoAssembly(options: {
       markScopeFailed(failure);
     }
   }
+  async function finishRandomScope(
+    manual: boolean,
+    ticket: number,
+    abort: AbortController,
+    base: {
+      subject: string;
+      pointIds: string[];
+      excludeQuestionIds: string[];
+      exceptPaperId: string | null;
+      lockedQuestions: { questionId: string; pointId: string }[];
+      gradeLevel?: number | null;
+    },
+    summary: { points: AutoAssemblyPoint[]; usableCount: number; maxCount: number },
+    pointIdsNow: string[],
+  ) {
+    if (!totalFixed.value) {
+      defaultNewAutoCounts();
+      applyPendingCounts();
+      clampKnownCounts();
+      syncRandomAutoTotal();
+      confirmedPointKey = pointKey(pointIdsNow);
+      scopeReady.value = true;
+      scopeFailed.value = false;
+      return;
+    }
+    if (summary.maxCount <= 0) {
+      syncEffectiveTotal(summary.maxCount, true);
+      zeroPointCounts(summary.points);
+      confirmedPointKey = pointKey(pointIdsNow);
+      scopeReady.value = true;
+      scopeFailed.value = false;
+      return;
+    }
+    const autoIds = autoPointIds(pointIdsNow);
+    const fixedIds = pointIdsNow.filter((pointId) => fixedPointIds.value.includes(pointId));
+    if (!fixedIds.length) {
+      syncEffectiveTotal(summary.maxCount, true);
+      const requestedTotal = totalCount.value ?? 0;
+      if (requestedTotal > summary.maxCount) {
+        confirmedPointKey = pointKey(pointIdsNow);
+        scopeReady.value = true;
+        scopeFailed.value = false;
+        return;
+      }
+      const result = await api.assemblyScope({
+        ...base,
+        totalCount: requestedTotal,
+      }, scopeRequestSignal(abort));
+      if (ticket !== sequence) return;
+      scopePoints.value = result.points;
+      usableCount.value = result.usableCount;
+      maxCount.value = result.maxCount;
+      rememberUsable(result.points);
+      applyPendingCounts();
+      syncEffectiveTotal(result.maxCount, true);
+      applyAllocation(result.allocation);
+      confirmedPointKey = pointKey(pointIdsNow);
+      scopeReady.value = true;
+      scopeFailed.value = false;
+      return;
+    }
+    if (!manual) {
+      defaultNewAutoCounts();
+      settleFixedTotal();
+      const remaining = Math.max(0, (totalCount.value ?? 0) - countSumOf(fixedIds));
+      if (autoIds.length && remaining >= 0 && autoIds.every((pointId) => usableKnown(pointId))) {
+        const autoMax = autoCapacity(autoIds);
+        if (remaining > 0 && autoMax > 0) {
+          const result = await api.assemblyScope({
+            ...base,
+            pointIds: autoIds,
+            totalCount: Math.min(remaining, autoMax),
+            lockedQuestions: lockedPayload().filter((row) => autoIds.includes(row.pointId)),
+          }, scopeRequestSignal(abort));
+          if (ticket !== sequence) return;
+          rememberUsable(result.points);
+          applyPendingCounts();
+          if (result.allocation) applyAllocation(result.allocation);
+          settleFixedTotal();
+        } else {
+          const next = { ...pointCounts.value };
+          for (const pointId of autoIds) next[pointId] = pointFloor(pointId);
+          applyCounts(next);
+          settleFixedTotal();
+        }
+      }
+    } else {
+      applyPendingCounts();
+      clampKnownCounts();
+      settleFixedTotal();
+    }
+    confirmedPointKey = pointKey(pointIdsNow);
+    scopeReady.value = true;
+    scopeFailed.value = false;
+  }
   function scheduleScope(manual = false) {
+    invalidateManualEdit();
     clearTimers();
     pendingManual = manual;
     loading.value = true;
@@ -447,6 +793,7 @@ export function useAutoAssembly(options: {
       exceptPaperId: options.paperId() || null,
       ...(paperGrade() ? { gradeLevel: paperGrade() } : {}),
     });
+    rememberUsable(summary.points);
     return Object.fromEntries(summary.points.map((point) => [point.pointId, point.usableCount]));
   }
   function masteryInfo(pointId: string): MasteryPointRate {
@@ -660,8 +1007,9 @@ export function useAutoAssembly(options: {
     if (next === "random") {
       masteryByPoint.value = {};
       masteryScopeIds.value = [];
-      wantedTotal.value = 10;
-      totalCount.value = 10;
+      resetRandomSticky();
+      wantedTotal.value = 0;
+      totalCount.value = 0;
       const defaults = defaultAssemblyPointIds(catalog.value, options.subject(), paperGrade());
       pointIds.value = defaults;
       pointCounts.value = {};
@@ -717,7 +1065,12 @@ export function useAutoAssembly(options: {
       scopeReady.value = false;
       clearScopeResult();
       pointCounts.value = {};
+      dropFixed([]);
       if (mode.value === "mastery") syncBucketsFromCounts();
+      else if (!totalFixed.value) {
+        totalCount.value = 0;
+        wantedTotal.value = 0;
+      }
     } else {
       scopeReady.value = false;
       retainSelectedPoints(ids);
@@ -764,20 +1117,20 @@ export function useAutoAssembly(options: {
       if (selectedPointIds.value.length) scheduleScope(true);
       return;
     }
+    invalidateManualEdit();
+    clearStickyNotice();
     const raw = readCount(value);
     if (raw == null || raw <= 0) {
       if (lockedCount.value > 0) {
+        totalFixed.value = true;
         wantedTotal.value = lockedCount.value;
         totalCount.value = lockedCount.value;
         notice.value = lockedFloorNotice();
-        scheduleScope(false);
+        scheduleScope(true);
         return;
       }
-      wantedTotal.value = null;
-      totalCount.value = null;
-      applyingAllocation = true;
-      pointCounts.value = Object.fromEntries(selectedPointIds.value.map((pointId) => [pointId, 0]));
-      applyingAllocation = false;
+      totalFixed.value = false;
+      syncRandomAutoTotal();
       if (selectedPointIds.value.length) scheduleScope(true);
       return;
     }
@@ -786,30 +1139,93 @@ export function useAutoAssembly(options: {
       next = lockedCount.value;
       notice.value = lockedFloorNotice();
     } else clearLockedFloorNotice();
+    const previous = totalCount.value ?? 0;
+    const hadFixedPoints = fixedPointIds.value.length > 0;
+    totalFixed.value = true;
     wantedTotal.value = next;
-    syncEffectiveTotal(maxCount.value, scopeReady.value);
-    scheduleScope(false);
+    if (!hadFixedPoints) {
+      syncEffectiveTotal(maxCount.value, scopeReady.value);
+      scheduleScope(false);
+      return;
+    }
+    totalCount.value = next;
+    adjustAutoForFixedDelta(previous - next);
+    settleFixedTotal();
+    scheduleScope(true);
+  }
+  function releaseTotalFixed() {
+    if (mode.value === "mastery" || !totalFixed.value) return;
+    invalidateManualEdit();
+    totalFixed.value = false;
+    syncRandomAutoTotal();
+    if (selectedPointIds.value.length) scheduleScope(true);
+  }
+  function releasePointFixed(pointId: string) {
+    if (mode.value === "mastery" || !fixedPointIds.value.includes(pointId)) return;
+    invalidateManualEdit();
+    fixedPointIds.value = fixedPointIds.value.filter((id) => id !== pointId);
+    if (totalFixed.value && selectedPointIds.value.length) scheduleScope(false);
+    else if (selectedPointIds.value.length) scheduleScope(true);
+  }
+  function redistributeAll() {
+    if (mode.value === "mastery") return;
+    invalidateManualEdit();
+    clearStickyNotice();
+    fixedPointIds.value = [];
+    pendingPointCounts.value = {};
+    const current = totalCount.value ?? countSumOf(selectedPointIds.value);
+    totalFixed.value = true;
+    wantedTotal.value = current;
+    totalCount.value = current;
+    if (selectedPointIds.value.length) void refreshScope(false);
   }
   async function includePoint(pointId: string) {
     const current = mode.value === "mastery" ? masteryScopeIds.value : pointIds.value;
     if (!current.includes(pointId)) setPointIds([...current, pointId]);
-    if (pointIds.value.length) await refreshScope();
+    if (pointIds.value.length) await refreshScope(mode.value === "mastery" || fixedPointIds.value.length > 0);
   }
   function setPointCount(pointId: string, value: number | string | null | undefined) {
     const floor = lockedCountFor(pointId);
-    const point = scopePoints.value.find((item) => item.pointId === pointId);
     const raw = readCount(value);
-    const next = Math.max(floor, Math.min(point?.usableCount ?? 0, raw == null || raw < 0 ? 0 : Math.floor(raw)));
-    if (next === (pointCounts.value[pointId] ?? 0) && countSum.value === (totalCount.value ?? 0)) return;
-    pointCounts.value = { ...pointCounts.value, [pointId]: next };
-    const sum = Object.values(pointCounts.value).reduce((total, item) => total + item, 0);
-    wantedTotal.value = sum > 0 ? sum : null;
-    totalCount.value = wantedTotal.value;
+    const requested = raw == null || raw < 0 ? 0 : Math.floor(raw);
     if (mode.value === "mastery") {
+      const point = scopePoints.value.find((item) => item.pointId === pointId);
+      const next = Math.max(floor, Math.min(point?.usableCount ?? 0, requested));
+      if (next === (pointCounts.value[pointId] ?? 0) && countSum.value === (totalCount.value ?? 0)) return;
+      pointCounts.value = { ...pointCounts.value, [pointId]: next };
+      const sum = Object.values(pointCounts.value).reduce((total, item) => total + item, 0);
+      wantedTotal.value = sum > 0 ? sum : null;
+      totalCount.value = wantedTotal.value;
       syncBucketsFromCounts();
       const band = bandOf(pointId);
       if (band === "weak" || band === "consolidate" || band === "untested") bucketHintMode.value = { ...bucketHintMode.value, [band]: "allocated" };
       bucketNotice.value = "";
+      clearLockedFloorNotice();
+      scheduleScope(true);
+      return;
+    }
+    invalidateManualEdit();
+    if (requested > 0 && !pointIds.value.includes(pointId)) {
+      pointIds.value = [...pointIds.value, pointId];
+    }
+    const known = usableKnown(pointId);
+    const next = known
+      ? Math.max(floor, Math.min(usableOf(pointId), requested))
+      : Math.max(floor, requested);
+    if (!known) pendingPointCounts.value = { ...pendingPointCounts.value, [pointId]: requested };
+    else {
+      const pending = { ...pendingPointCounts.value };
+      delete pending[pointId];
+      pendingPointCounts.value = pending;
+    }
+    const previous = pointCounts.value[pointId] ?? 0;
+    if (next === previous && countSum.value === (totalCount.value ?? 0) && fixedPointIds.value.includes(pointId)) return;
+    pointCounts.value = { ...pointCounts.value, [pointId]: next };
+    markPointFixed(pointId);
+    if (!totalFixed.value) syncRandomAutoTotal();
+    else {
+      adjustAutoForFixedDelta(next - previous);
+      settleFixedTotal();
     }
     clearLockedFloorNotice();
     scheduleScope(true);
@@ -986,8 +1402,10 @@ export function useAutoAssembly(options: {
     scopePoints, usableCount, maxCount, pointCounts, drawn, locked, loading, drawing, error, catalogError, notice,
     scopeReady, scopeFailed, hasDisplayedScope, selectedPointIds, countSum, lockedCount, totalFilled, summaryLine, allocationHint, clampHint, drawBlockReason, canReturnToPreview,
     mode, masteryScope, masteryClassId, masteryClasses, masteryByPoint, masteryScopeIds, bucketWanted, bucketHints, bucketNotice, masteryLoading,
+    totalFixed, fixedPointIds, totalModeLabel, isPointFixed,
     applyingAllocation: () => applyingAllocation,
     openDrawer, close, loadCatalog, refreshScope, retryScope, readPointUsable, includePoint, setPointIds, setTotalCount, setPointCount, startDraw, toggleLock, swap, redraw, backToSettings, showPreview, resetPreview,
     setMode, setMasteryScope, setMasteryClass, setBucketCount, masteryInfo, masteryBands, masteryUsable,
+    releaseTotalFixed, releasePointFixed, redistributeAll,
   };
 }

@@ -36,6 +36,88 @@ export function paperKnowledgeCounts(items: DraftPaperItem[]) {
   };
 }
 
+export interface StickyAutoPoint {
+  pointId: string;
+  usableCount: number;
+  floor: number;
+}
+
+export function takeFromLargestAuto(
+  counts: Record<string, number>,
+  autoIds: readonly string[],
+  amount: number,
+  floorOf: (pointId: string) => number,
+) {
+  const next = { ...counts };
+  let left = Math.max(0, Math.floor(amount));
+  while (left > 0) {
+    let best: string | null = null;
+    let bestCount = -1;
+    for (const pointId of autoIds) {
+      const count = next[pointId] ?? 0;
+      if (count <= floorOf(pointId)) continue;
+      if (count > bestCount) {
+        best = pointId;
+        bestCount = count;
+      }
+    }
+    if (!best) break;
+    next[best] = (next[best] ?? 0) - 1;
+    left -= 1;
+  }
+  return { counts: next, taken: Math.max(0, Math.floor(amount)) - left };
+}
+
+export function giveToAutoPreferUsable(
+  counts: Record<string, number>,
+  autoIds: readonly string[],
+  amount: number,
+  usableOf: (pointId: string) => number,
+) {
+  const next = { ...counts };
+  let left = Math.max(0, Math.floor(amount));
+  while (left > 0) {
+    let best: string | null = null;
+    let bestUsable = -1;
+    let bestAssigned = Number.POSITIVE_INFINITY;
+    for (const pointId of autoIds) {
+      const usable = usableOf(pointId);
+      const assigned = next[pointId] ?? 0;
+      if (assigned >= usable) continue;
+      if (usable > bestUsable || (usable === bestUsable && assigned < bestAssigned)) {
+        best = pointId;
+        bestUsable = usable;
+        bestAssigned = assigned;
+      }
+    }
+    if (!best) break;
+    next[best] = (next[best] ?? 0) + 1;
+    left -= 1;
+  }
+  return { counts: next, given: Math.max(0, Math.floor(amount)) - left };
+}
+
+export function allocateByUsable(points: readonly StickyAutoPoint[], total: number) {
+  const counts: Record<string, number> = {};
+  for (const point of points) counts[point.pointId] = Math.min(point.usableCount, Math.max(0, point.floor));
+  const eligible = points.filter((point) => point.usableCount > 0);
+  let remaining = Math.max(0, Math.floor(total) - Object.values(counts).reduce((sum, value) => sum + value, 0));
+  if (remaining <= 0 || !eligible.length) return counts;
+  if (Math.floor(total) < eligible.length) {
+    const chosen = [...eligible].sort((left, right) => right.usableCount - left.usableCount || left.pointId.localeCompare(right.pointId)).slice(0, Math.floor(total));
+    const picked = new Set(chosen.map((point) => point.pointId));
+    for (const point of eligible) counts[point.pointId] = picked.has(point.pointId) ? Math.max(1, counts[point.pointId] ?? 0) : (counts[point.pointId] ?? 0);
+    return counts;
+  }
+  for (const point of eligible) {
+    if ((counts[point.pointId] ?? 0) < 1 && point.usableCount >= 1) {
+      counts[point.pointId] = 1;
+      remaining -= 1;
+    }
+  }
+  return giveToAutoPreferUsable(counts, eligible.map((point) => point.pointId), remaining, (pointId) => points.find((point) => point.pointId === pointId)?.usableCount ?? 0).counts;
+}
+
 export function paperStepState(input: { itemCount: number; dirty: boolean; isNew: boolean; saved: boolean; published: boolean }) {
   const selecting = input.itemCount === 0;
   const adjusting = input.itemCount > 0 && (input.dirty || input.isNew || !input.saved);

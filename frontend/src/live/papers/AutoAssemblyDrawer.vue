@@ -340,13 +340,30 @@ function pointSelected(pointId: string) {
 function pointCountValue(pointId: string) {
   return pointSelected(pointId) ? (flow.pointCounts.value[pointId] ?? 0) : 0;
 }
+let totalEdited = false;
+function commitTotalEdit(event: FocusEvent) {
+  if (!totalEdited || flow.mode.value === "mastery") return;
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement)) return;
+  totalEdited = false;
+  const value = Number(input.value);
+  flow.setTotalCount(Number.isFinite(value) ? value : 0);
+}
 async function changePointCount(pointId: string, value: number | undefined) {
   const next = value ?? 0;
+  if (flow.mode.value !== "mastery") {
+    flow.setPointCount(pointId, next);
+    return;
+  }
   const selected = pointIdsAfterPointCount(flow.pointIds.value, pointId, next);
   if (selected.length !== flow.pointIds.value.length) {
     await flow.includePoint(pointId);
   }
   if (pointSelected(pointId)) flow.setPointCount(pointId, next);
+}
+function pointMax(point: { pointId: string; usableCount: number }) {
+  if (!pointCounted(point.pointId)) return 999;
+  return point.usableCount;
 }
 async function toggleLesson(lessonId: string) {
   const next = new Set(expandedLessons.value);
@@ -471,15 +488,26 @@ watch(
         <el-form v-else label-position="top" @submit.prevent>
           <div class="assembly-settings-fields">
             <el-form-item label="题目数量">
-              <el-input-number
-                :model-value="flow.totalCount.value"
-                aria-label="自动组卷题目数量"
-                :min="0"
-                :max="999"
-                :value-on-clear="null"
-                :disabled="disabled"
-                @change="(value: number | undefined) => flow.setTotalCount(value ?? null)"
-              />
+              <div class="total-count-field" @input="totalEdited = true" @focusout="commitTotalEdit">
+                <el-input-number
+                  :model-value="flow.totalCount.value ?? 0"
+                  aria-label="自动组卷题目数量"
+                  :min="0"
+                  :max="999"
+                  :value-on-clear="0"
+                  :disabled="disabled"
+                  @change="(value: number | undefined) => { totalEdited = false; flow.setTotalCount(value ?? 0); }"
+                />
+                <button
+                  v-if="flow.mode.value !== 'mastery'"
+                  type="button"
+                  class="count-mode-tag"
+                  :class="{ fixed: flow.totalFixed.value }"
+                  :aria-label="flow.totalFixed.value ? '题目数量已定，点击改为自动合计' : '题目数量自动合计'"
+                  :disabled="disabled || !flow.totalFixed.value"
+                  @click="flow.releaseTotalFixed()"
+                >{{ flow.totalModeLabel.value }}</button>
+              </div>
             </el-form-item>
             <el-form-item label="每题分值">
               <el-input v-model="flow.scoreEach.value" aria-label="自动组卷每题分值" :disabled="disabled" />
@@ -528,6 +556,9 @@ watch(
         <p v-else-if="flow.scopeFailed.value && !groupedLessons.length" class="muted">当前勾选的可用题数尚未统计成功。</p>
         <p v-else-if="flow.hasDisplayedScope.value" class="assembly-summary" role="status">{{ flow.summaryLine.value }}</p>
         <p v-else-if="!flow.selectedPointIds.value.length && groupedLessons.length" class="muted">请先勾选出题范围。</p>
+        <div v-if="groupedLessons.length && flow.mode.value !== 'mastery'" class="assembly-count-toolbar">
+          <el-button link type="primary" :disabled="disabled || !flow.selectedPointIds.value.length" @click="flow.redistributeAll()">全部重新分配</el-button>
+        </div>
         <div v-if="groupedLessons.length" class="lesson-counts">
           <section v-for="unit in unitColumns" :key="unit.key" class="lesson-unit">
             <div class="lesson-unit-head">
@@ -574,16 +605,28 @@ watch(
                       <span v-if="flow.mode.value === 'mastery'" class="point-rate" :class="flow.masteryByPoint.value[point.pointId]?.band">{{ masteryRateText(point.pointId) }}</span>
                       <span v-if="pointCounted(point.pointId) && point.usableCount <= 0" class="point-empty">暂无题目</span>
                       <template v-else>
-                        <span class="point-usable lesson-usable">可用 {{ point.usableCount }} 道</span>
-                        <el-input-number
-                          :model-value="pointCountValue(point.pointId)"
-                          :aria-label="point.pointName + '题数'"
-                          :min="flow.locked.value.size ? Math.max(0, [...flow.locked.value].filter((id) => flow.drawn.value.find((row) => row.questionId === id)?.pointId === point.pointId).length) : 0"
-                          :max="point.usableCount"
-                          :value-on-clear="0"
-                          :disabled="disabled"
-                          @change="(value: number | undefined) => changePointCount(point.pointId, value)"
-                        />
+                        <span class="point-usable lesson-usable">可用 {{ pointCounted(point.pointId) ? point.usableCount : "…" }} 道</span>
+                        <div class="point-count-controls">
+                          <span v-if="flow.mode.value !== 'mastery'" class="count-mode-slot">
+                            <button
+                              v-if="flow.isPointFixed(point.pointId)"
+                              type="button"
+                              class="count-mode-tag fixed"
+                              :aria-label="'取消' + point.pointName + '的已定'"
+                              :disabled="disabled"
+                              @click="flow.releasePointFixed(point.pointId)"
+                            >已定</button>
+                          </span>
+                          <el-input-number
+                            :model-value="pointCountValue(point.pointId)"
+                            :aria-label="point.pointName + '题数'"
+                            :min="flow.locked.value.size ? Math.max(0, [...flow.locked.value].filter((id) => flow.drawn.value.find((row) => row.questionId === id)?.pointId === point.pointId).length) : 0"
+                            :max="pointMax(point)"
+                            :value-on-clear="0"
+                            :disabled="disabled"
+                            @change="(value: number | undefined) => changePointCount(point.pointId, value)"
+                          />
+                        </div>
                       </template>
                     </div>
                   </div>
@@ -692,6 +735,16 @@ watch(
 .assembly-steps li.done button:not(:disabled) .step-index { background: #176347; color: #fff; }
 .assembly-settings-fields { display: flex; flex-wrap: nowrap; gap: 8px 32px; align-items: flex-start; }
 .assembly-settings-fields :deep(.el-form-item) { margin-bottom: 12px; }
+.total-count-field { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.count-mode-tag { display: inline-flex; align-items: center; justify-content: center; min-height: 22px; margin: 0; padding: 0 8px; border: 1px solid #b7cdc8; border-radius: 999px; background: #f3f8f6; color: #0f766e; font: inherit; font-size: 12px; line-height: 1; cursor: default; }
+.count-mode-tag.fixed { border-color: #0f766e; background: #e7f4ef; cursor: pointer; }
+.count-mode-tag:disabled { cursor: default; }
+.count-mode-tag:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
+.assembly-count-toolbar { display: flex; justify-content: flex-end; margin: 0 0 4px; }
+.assembly-count-toolbar :deep(.el-button) { padding: 0; height: auto; font-size: 13px; }
+.point-count-controls { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; flex-wrap: nowrap; }
+.count-mode-slot { flex: 0 0 40px; width: 40px; display: inline-flex; justify-content: center; }
+.point-count-controls :deep(.el-input-number) { flex: 0 0 132px; }
 .assembly-mode-fields, .assembly-mastery-fields { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0 0 12px; }
 .assembly-mastery-fields :deep(.el-select) { width: min(280px, 100%); }
 .mastery-count-fields { flex-wrap: wrap; }
@@ -716,7 +769,7 @@ watch(
 .lesson-name { min-width: 0; overflow-wrap: break-word; word-break: keep-all; }
 .lesson-usable { color: #536b70; font-size: 13px; text-align: right; white-space: nowrap; }
 .lesson-points { display: flex; flex-direction: column; gap: 4px; margin: 2px 0 6px 6px; padding: 0 0 0 8px; border-left: 2px solid #d5e4e1; }
-.point-count-row, .lesson-count-row { display: grid; grid-template-columns: minmax(0, 1fr) 88px 132px; gap: 8px; align-items: center; }
+.point-count-row, .lesson-count-row { display: grid; grid-template-columns: minmax(0, 1fr) 88px minmax(180px, auto); gap: 8px; align-items: center; }
 .point-count-row.mastery { grid-template-columns: minmax(0, 1fr) auto 88px 132px; }
 .point-count-row.empty { grid-template-columns: minmax(0, 1fr) auto; }
 .point-count-row.mastery.empty { grid-template-columns: minmax(0, 1fr) auto auto; }
@@ -783,6 +836,8 @@ watch(
   .point-count-row.empty, .point-count-row.mastery.empty { grid-template-columns: minmax(0, 1fr); }
   .point-usable, .point-empty, .point-rate { text-align: left; white-space: normal; }
   .point-count-row :deep(.el-input-number) { justify-self: end; }
+  .point-count-controls { justify-content: flex-end; }
+  .total-count-field { flex-wrap: wrap; }
   .assembly-steps button { min-height: 40px; }
 }
 </style>

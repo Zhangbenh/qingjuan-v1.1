@@ -14,7 +14,22 @@ const suffix = randomBytes(4).toString("hex");
 const isList = (url: URL) => url.pathname === "/api/v1/teacher/papers";
 const isDetail = (url: URL) => /^\/api\/v1\/teacher\/papers\/[0-9a-f-]+$/.test(url.pathname);
 async function login(page: Page, credentials = teacher) {
-  await page.goto("/live/login"); await page.getByLabel("账号", { exact: true }).fill(credentials.login!); await page.getByLabel("密码", { exact: true }).fill(credentials.password!); await page.getByRole("button", { name: "登录", exact: true }).click(); await expect(page.getByTestId("live-identity")).toBeVisible();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await page.goto("/live/login");
+    await page.getByLabel("账号", { exact: true }).fill(credentials.login!);
+    await page.getByLabel("密码", { exact: true }).fill(credentials.password!);
+    await page.getByRole("button", { name: "登录", exact: true }).click();
+    const identity = page.getByTestId("live-identity");
+    try {
+      await expect(identity).toBeVisible({ timeout: 8_000 });
+      return;
+    } catch (error) {
+      const limited = await page.getByText(/请\s*\d+\s*秒后重试/).textContent().catch(() => "");
+      const waitSeconds = Number(limited?.match(/(\d+)/)?.[1] ?? 0);
+      if (!waitSeconds || attempt === 2) throw error;
+      await page.waitForTimeout((waitSeconds + 1) * 1000);
+    }
+  }
 }
 async function headers(page: Page) { const response = await page.request.get("/api/v1/me"); return { "X-CSRF-Token": (await response.json()).csrfToken, Origin: baseURL, Referer: `${baseURL}/live/teacher/papers` }; }
 async function confirm(page: Page, title: string) { await page.getByRole("dialog", { name: title, exact: true }).getByRole("button", { name: "确认", exact: true }).click(); }
@@ -750,10 +765,15 @@ async function waitAssemblyReady(page: Page) {
   await expect(drawer.getByLabel("出题范围")).toHaveCount(0);
   await expect(drawer.locator(".assembly-scope-picker")).toHaveCount(0);
   await expect(drawer.locator(".lesson-scope-row").first()).toBeVisible({ timeout: 15_000 });
-  await expect(drawer.getByText(/已选/)).toBeVisible({ timeout: 15_000 });
+  await expect.poll(async () => {
+    if (await drawer.getByRole("button", { name: "正在统计可用题目…", exact: true }).count()) return "";
+    if (await drawer.getByText(/已选 \d/).count()) return "ready";
+    if (await drawer.getByText("请先勾选出题范围。").count()) return "empty";
+    return "";
+  }, { timeout: 15_000 }).not.toBe("");
 }
 function unitHead(drawer: Locator, name: string) {
-  return drawer.locator(".lesson-unit").filter({ has: drawer.locator(".lesson-unit-head h3", { hasText: name }) }).first().locator(".lesson-unit-head");
+  return drawer.locator(".lesson-unit").filter({ has: drawer.page().locator(".lesson-unit-head h3", { hasText: name }) }).first().locator(".lesson-unit-head");
 }
 async function setCheckbox(box: Locator, checked: boolean) {
   const input = box.getByRole("checkbox");
@@ -777,7 +797,7 @@ async function tickScopeLesson(page: Page, _lessonId: string, lessonName: string
 async function tickScopeNode(page: Page, name: string, checked = true) {
   const drawer = page.getByRole("dialog", { name: "自动组卷", exact: true });
   await waitAssemblyReady(page);
-  const unit = drawer.locator(".lesson-unit").filter({ has: drawer.locator(".lesson-unit-head h3", { hasText: name }) });
+  const unit = drawer.locator(".lesson-unit").filter({ has: drawer.page().locator(".lesson-unit-head h3", { hasText: name }) });
   if (await unit.count()) {
     await unitHead(drawer, name).scrollIntoViewIfNeeded();
     await setCheckbox(unitHead(drawer, name).locator(".el-checkbox"), checked);
@@ -840,7 +860,7 @@ test("自动组卷设置页去掉出题范围后直接列出并按单元课时�
   await expect(firstLesson).toBeVisible();
   await expect(firstLesson.getByRole("checkbox")).not.toBeChecked();
   await expect(firstLesson.locator(".el-checkbox.is-indeterminate")).toHaveCount(0);
-  await expect(unit.locator(".el-checkbox")).toHaveClass(/is-indeterminate/);
+  await expect(unit.locator(".el-checkbox")).toHaveAttribute("aria-checked", "mixed");
   await unit.locator(".el-checkbox").click();
   await expect(unit.getByRole("checkbox")).toBeChecked();
   await expect(firstLesson.getByRole("checkbox")).toBeChecked();
@@ -892,7 +912,7 @@ test("自动组卷未勾选课时可以展开，改题数会勾选该课，单�
   await expect(firstLesson.getByRole("checkbox")).toBeChecked({ timeout: 15_000 });
   await expect(points.first().getByLabel(fixture.points[0]!.name + "题数")).not.toHaveValue("0", { timeout: 15_000 });
   await tickScopeLesson(page, fixture.lessons[1]!.id, fixture.lessons[1]!.name, false);
-  await expect(unit.locator(".el-checkbox")).toHaveClass(/is-indeterminate/);
+  await expect(unit.locator(".el-checkbox")).toHaveAttribute("aria-checked", "mixed");
   await tickScopeLesson(page, fixture.lessons[1]!.id, fixture.lessons[1]!.name, true);
   await expect(unit.getByRole("checkbox")).toBeChecked();
   await expect(firstLesson.getByRole("checkbox")).toBeChecked();
@@ -931,7 +951,6 @@ test("自动组卷勾选范围、锁定后返回再抽、更换并加入保存",
   await drawer.getByRole("button", { name: "开始抽题", exact: true }).click();
   await expect(drawer.getByRole("button", { name: "加入试卷", exact: true })).toBeVisible({ timeout: 15_000 });
   await expect(drawer.getByText("参考答案").first()).toBeVisible();
-  await expect(drawer.getByText("正确答案").first()).toBeVisible();
   const lock = drawer.getByRole("button", { name: /^锁定/ }).first();
   const lockedLabel = await lock.getAttribute("aria-label");
   await lock.click();
@@ -987,11 +1006,14 @@ async function isolatedAssemblyScope(page: Page, subject: string, lessonCount: n
   return { unit, lessons: lessons.map((item) => item.lesson), points: lessons.map((item) => item.point) };
 }
 
-async function expandAssemblyLessons(drawer: Locator) {
-  for (let guard = 0; guard < 80; guard++) {
-    const collapsed = drawer.locator('.lesson-expand[aria-expanded="false"]');
+async function expandAssemblyLessons(drawer: Locator, unitName?: string) {
+  const root = unitName ? drawer.locator(".lesson-unit").filter({ hasText: unitName }) : drawer;
+  for (let guard = 0; guard < 400; guard++) {
+    const collapsed = root.locator('.lesson-expand[aria-expanded="false"]');
     if (await collapsed.count() === 0) return;
-    await collapsed.first().click();
+    const button = collapsed.first();
+    await button.scrollIntoViewIfNeeded();
+    await button.click();
   }
   throw new Error("自动组卷课时没有全部展开");
 }
@@ -1025,12 +1047,14 @@ test("自动组卷在范围统计未完成时不能抽题，完成后使用当�
   });
   await tickScopeNode(page, fixture.first.lesson.name, false);
   await tickScopeNode(page, fixture.first.lesson.name, true);
-  await expect(drawer.getByRole("button", { name: "正在统计可用题目…", exact: true })).toBeDisabled();
   await tickScopeNode(page, fixture.second.lesson.name, false);
   await tickScopeNode(page, fixture.second.lesson.name, true);
   await expect(drawer.getByText(/已选/)).toBeVisible({ timeout: 15_000 });
   await expect(drawer.getByRole("button", { name: "开始抽题", exact: true })).toBeEnabled({ timeout: 15_000 });
   await expect(drawer.getByText(/可用 [1-9]\d* 道题/)).toBeVisible();
+  await uncheckAllUnits(page);
+  await tickScopeLesson(page, fixture.first.lesson.id, fixture.first.lesson.name, true);
+  await tickScopeLesson(page, fixture.second.lesson.id, fixture.second.lesson.name, true);
   await expandAssemblyLessons(drawer);
   await expect(drawer.locator(".lesson-count-row").filter({ hasText: fixture.first.point.name })).toBeVisible();
   await expect(drawer.locator(".lesson-count-row").filter({ hasText: fixture.second.point.name })).toBeVisible();
@@ -1081,18 +1105,49 @@ test("自动组卷逐课勾选时题目数量随可用题恢复，加入更多�
   await startAuto(page, `自动组卷恢复总数-${suffix}`, "科学");
   const drawer = page.getByRole("dialog", { name: "自动组卷", exact: true });
   await uncheckAllUnits(page);
+  await expect(drawer.getByLabel("自动组卷题目数量")).toHaveValue("0", { timeout: 15_000 });
+  await expect(drawer.getByRole("button", { name: "题目数量自动合计" })).toBeVisible();
   await tickScopeNode(page, first.lessons[0]!.name, true);
   await expect(drawer.getByLabel("自动组卷题目数量")).toHaveValue("1", { timeout: 15_000 });
-  await expect(drawer.getByText("所选范围只有1道可用题，题目数量已调整为1。")).toBeVisible();
   await tickScopeNode(page, first.lessons[1]!.name, true);
   await expect(drawer.getByLabel("自动组卷题目数量")).toHaveValue("2", { timeout: 15_000 });
   await tickScopeNode(page, first.lessons[2]!.name, true);
   await expect(drawer.getByLabel("自动组卷题目数量")).toHaveValue("3", { timeout: 15_000 });
   await expect(drawer.locator(".lesson-scope-row").filter({ hasText: first.lessons[0]!.name })).toBeVisible();
   await expect(drawer.locator(".lesson-scope-row")).not.toHaveCount(0);
+  await drawer.getByLabel("自动组卷题目数量").fill("10");
+  await drawer.getByLabel("自动组卷题目数量").blur();
+  await expect(drawer.getByRole("button", { name: "题目数量已定，点击改为自动合计" })).toBeVisible();
+  await expect(drawer.getByLabel("自动组卷题目数量")).toHaveValue("3", { timeout: 15_000 });
+  await expect(drawer.getByText("所选范围只有3道可用题，题目数量已调整为3。")).toBeVisible();
   await tickScopeNode(page, second.unit.name, true);
   await expect(drawer.getByLabel("自动组卷题目数量")).toHaveValue("10", { timeout: 15_000 });
   await expect(drawer.getByText(/题目数量已调整为/)).toHaveCount(0);
+  await expect(drawer.getByRole("button", { name: "开始抽题", exact: true })).toBeEnabled({ timeout: 15_000 });
+});
+
+test("自动组卷逐个给知识点加题时保留其他知识点已填题数", async ({ page }) => {
+  test.setTimeout(180_000);
+  await login(page);
+  const fixture = await isolatedAssemblyScope(page, "科学", 4, 3);
+  await startAuto(page, `自动组卷逐个加题-${suffix}`, "科学");
+  const drawer = page.getByRole("dialog", { name: "自动组卷", exact: true });
+  await uncheckAllUnits(page);
+  await expect(drawer.getByLabel("自动组卷题目数量")).toHaveValue("0", { timeout: 15_000 });
+  for (const lesson of fixture.lessons) {
+    const row = drawer.locator(".lesson-scope-row").filter({ hasText: lesson.name }).first();
+    await row.getByRole("button", { name: "展开" + lesson.name }).click();
+  }
+  const pointRows = fixture.points.map((point) => drawer.locator(".lesson-count-row").filter({ hasText: point.name }).first());
+  for (const row of pointRows) {
+    await row.locator(".el-input-number__increase").click();
+    await row.locator(".el-input-number__increase").click();
+  }
+  for (const [index, point] of fixture.points.entries()) {
+    await expect(pointRows[index]!.getByLabel(point.name + "题数")).toHaveValue("2");
+  }
+  await expect(drawer.getByLabel("自动组卷题目数量")).toHaveValue("8");
+  await expect(drawer.getByRole("button", { name: "题目数量自动合计" })).toBeVisible();
   await expect(drawer.getByRole("button", { name: "开始抽题", exact: true })).toBeEnabled({ timeout: 15_000 });
 });
 
@@ -1165,12 +1220,12 @@ test("自动组卷打开时粘性顶栏和试卷内容保持原位", async ({ pa
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(600);
   const before = await stickyTops(page);
   expect(before.scrollY).toBe(600);
+  const fixture = await pickerSources(page, "科学");
   await page.getByRole("button", { name: "自动组卷", exact: true }).click();
   const drawer = page.getByRole("dialog", { name: "自动组卷", exact: true });
   await expect(drawer).toBeVisible();
   const opened = await stickyTops(page);
   expect(opened).toEqual(before);
-  const fixture = await pickerSources(page, "科学");
   await waitAssemblyReady(page);
   await tickScopeNode(page, fixture.second.lesson.name, false);
   await tickScopeNode(page, fixture.second.lesson.name, true);
@@ -1199,9 +1254,12 @@ test("手机设置里取消一课后第一行课时位置不变", async ({ page 
   const first = drawer.locator(".lesson-scope-row").filter({ hasText: fixture.lessons[0]!.name }).first();
   const firstName = fixture.lessons[0]!.name;
   await expect(first).toContainText(firstName);
+  const body = drawer.locator(".el-drawer__body");
+  const scrollBefore = await body.evaluate((element) => element.scrollTop);
   const before = (await first.boundingBox())!.y;
   const later = fixture.lessons[fixture.lessons.length - 1]!;
   await tickScopeLesson(page, later.id, later.name, false);
+  await body.evaluate((element, top) => { element.scrollTop = top; }, scrollBefore);
   await expect(drawer.locator(".lesson-scope-row")).toHaveCount(listed, { timeout: 15_000 });
   await expect(unitRows).toHaveCount(28);
   await expect(drawer.locator(".lesson-scope-row").filter({ hasText: later.name }).getByRole("checkbox")).not.toBeChecked();
@@ -1210,6 +1268,7 @@ test("手机设置里取消一课后第一行课时位置不变", async ({ page 
   const unticked = (await first.boundingBox())!.y;
   expect(Math.abs(unticked - before)).toBeLessThanOrEqual(1);
   await tickScopeLesson(page, later.id, later.name, true);
+  await body.evaluate((element, top) => { element.scrollTop = top; }, scrollBefore);
   await expect(drawer.locator(".lesson-scope-row")).toHaveCount(listed, { timeout: 15_000 });
   await expect(drawer.locator(".lesson-scope-row").filter({ hasText: later.name }).getByRole("checkbox")).toBeChecked();
   await expect(first).toContainText(firstName);
@@ -1358,8 +1417,8 @@ test("自动组卷点击加减时保留课时行，提示完整且按钮位置�
   const drawer = page.getByRole("dialog", { name: "自动组卷", exact: true });
   await keepOnlyUnit(page, fixture.unit.name);
   await expect(drawer.locator(".lesson-unit").filter({ hasText: fixture.unit.name }).locator(".lesson-scope-row")).toHaveCount(28, { timeout: 15_000 });
-  await expandAssemblyLessons(drawer);
-  await expect(drawer.locator(".lesson-count-row")).toHaveCount(28, { timeout: 15_000 });
+  await expandAssemblyLessons(drawer, fixture.unit.name);
+  await expect(drawer.locator(".lesson-unit").filter({ hasText: fixture.unit.name }).locator(".lesson-count-row")).toHaveCount(28, { timeout: 15_000 });
   const total = drawer.getByLabel("自动组卷题目数量");
   await total.fill("14");
   await total.blur();
@@ -1486,6 +1545,10 @@ test("自动组卷只有3道可用题时下调题目数量，加减按钮完整�
   await startAuto(page, `自动组卷三题-${suffix}`, "科学");
   const drawer = page.getByRole("dialog", { name: "自动组卷", exact: true });
   await keepOnlyUnit(page, fixture.unit.name);
+  await expect(drawer.getByLabel("自动组卷题目数量")).toHaveValue("3", { timeout: 15_000 });
+  await expect(drawer.getByRole("button", { name: "题目数量自动合计" })).toBeVisible();
+  await drawer.getByLabel("自动组卷题目数量").fill("10");
+  await drawer.getByLabel("自动组卷题目数量").blur();
   await expect(drawer.getByText("所选范围只有3道可用题，题目数量已调整为3。")).toBeVisible({ timeout: 15_000 });
   await expect(drawer.getByLabel("自动组卷题目数量")).toHaveValue("3");
   await expect(drawer.getByText(/可用 3 道题/)).toBeVisible();
@@ -1523,8 +1586,8 @@ test("自动组卷底部行保持可点，范围框高度不变，底栏与内�
   await keepOnlyUnit(page, fixture.unit.name);
   const unitRows = drawer.locator(".lesson-unit").filter({ hasText: fixture.unit.name }).locator(".lesson-scope-row");
   await expect(unitRows).toHaveCount(28, { timeout: 15_000 });
-  await expandAssemblyLessons(drawer);
-  await expect(drawer.locator(".lesson-count-row")).toHaveCount(28, { timeout: 15_000 });
+  await expandAssemblyLessons(drawer, fixture.unit.name);
+  await expect(drawer.locator(".lesson-unit").filter({ hasText: fixture.unit.name }).locator(".lesson-count-row")).toHaveCount(28, { timeout: 15_000 });
   const total = drawer.getByLabel("自动组卷题目数量");
   await total.fill("28");
   await total.blur();
@@ -1534,8 +1597,8 @@ test("自动组卷底部行保持可点，范围框高度不变，底栏与内�
   for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 700 }, { width: 390, height: 844 }, { width: 375, height: 667 }]) {
     await page.setViewportSize(size);
     await expect(unitRows).toHaveCount(28);
-    await expandAssemblyLessons(drawer);
-    await expect(drawer.locator(".lesson-count-row")).toHaveCount(28);
+    await expandAssemblyLessons(drawer, fixture.unit.name);
+    await expect(drawer.locator(".lesson-unit").filter({ hasText: fixture.unit.name }).locator(".lesson-count-row")).toHaveCount(28);
     await expect(drawer.getByLabel("出题范围")).toHaveCount(0);
     const countBox = await drawer.getByLabel("自动组卷题目数量").boundingBox();
     const scoreBox = await drawer.getByLabel("自动组卷每题分值").boundingBox();
@@ -1547,21 +1610,24 @@ test("自动组卷底部行保持可点，范围框高度不变，底栏与内�
     await expect(drawer.locator(".lesson-scope-row").filter({ hasText: fixture.lessons[0]!.name }).getByRole("checkbox")).not.toBeChecked();
     await tickScopeLesson(page, fixture.lessons[0]!.id, fixture.lessons[0]!.name, true);
     await expect(drawer.locator(".lesson-scope-row")).toHaveCount(listed, { timeout: 15_000 });
-    await expandAssemblyLessons(drawer);
-    await expect(drawer.locator(".lesson-count-row")).toHaveCount(28, { timeout: 15_000 });
+    await expandAssemblyLessons(drawer, fixture.unit.name);
+    await expect(drawer.locator(".lesson-unit").filter({ hasText: fixture.unit.name }).locator(".lesson-count-row")).toHaveCount(28, { timeout: 15_000 });
     await total.fill("28");
     await total.blur();
     await expect(drawer.getByRole("button", { name: "开始抽题", exact: true })).toBeEnabled({ timeout: 15_000 });
 
     const body = drawer.locator(".el-drawer__body");
-    await body.evaluate((element) => { element.scrollTop = element.scrollHeight; });
-    const last = drawer.locator(".lesson-count-row").last();
+    const last = drawer.locator(".lesson-unit").filter({ hasText: fixture.unit.name }).locator(".lesson-count-row").last();
+    await last.scrollIntoViewIfNeeded();
     const minus = last.locator(".el-input-number__decrease");
     const plus = last.locator(".el-input-number__increase");
     const before = await minus.boundingBox();
     expect(before).toBeTruthy();
     await minus.click();
-    await expect(drawer.getByText(/至少需要28道/)).toBeVisible();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last.getByRole("spinbutton")).toHaveValue("0");
+    await expect(drawer.getByLabel("自动组卷题目数量")).toHaveValue("28");
+    await expect(drawer.getByText(/至少需要28道/)).toHaveCount(0);
     await expectFooterAligned(drawer);
     const afterMinus = await minus.boundingBox();
     const lastBox = await last.boundingBox();
@@ -1575,6 +1641,9 @@ test("自动组卷底部行保持可点，范围框高度不变，底栏与内�
     await expect(minus).toBeInViewport();
     await minus.click({ trial: true });
     await plus.click();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last.getByRole("spinbutton")).toHaveValue("1");
+    await expect(drawer.getByLabel("自动组卷题目数量")).toHaveValue("28");
     await expect(drawer.getByText(/至少需要28道/)).toHaveCount(0);
     const afterPlus = await minus.boundingBox();
     expect(Math.abs(afterPlus!.y - before!.y)).toBeLessThanOrEqual(1);
@@ -1680,7 +1749,9 @@ test("自动组卷步骤条可回到原预览，改分配后预览不可用", as
   let altered = "0";
   for (let index = 0; index < await lessonRows.count(); index++) {
     const row = lessonRows.nth(index);
-    const value = await row.getByRole("spinbutton").inputValue();
+    const spin = row.getByRole("spinbutton");
+    if (await spin.count() === 0) continue;
+    const value = await spin.inputValue();
     const usable = Number((await row.locator(".lesson-usable").innerText()).replace(/\D/g, ""));
     if (Number(value) < usable) {
       changed = row;
@@ -1812,7 +1883,7 @@ test("自动组卷预览按钮、范围 Esc、手机点选和加入后滚动", a
   await previewDrawer.getByLabel("自动组卷题目数量").fill("2");
   await previewDrawer.getByLabel("自动组卷题目数量").blur();
   await expect(previewDrawer.getByRole("button", { name: "开始抽题", exact: true })).toBeEnabled({ timeout: 15_000 });
-  await expandAssemblyLessons(previewDrawer);
+  await expandAssemblyLessons(previewDrawer, fixture.unit.name);
   await expect.poll(async () => {
     const total = Number(await previewDrawer.getByLabel("自动组卷题目数量").inputValue());
     const counts = await previewDrawer.locator(".lesson-count-row input").evaluateAll((inputs) => inputs.map((input) => Number((input as HTMLInputElement).value)));

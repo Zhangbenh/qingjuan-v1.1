@@ -38,4 +38,12 @@ describe("自动组卷设置页布局", () => {
     expect(drawer).toContain("changePointCount(point.pointId, value)");
     expect(drawer).toContain("unitCheckState(groupedLessons.value.filter((lesson) => lesson.unitId === unitId).map((lesson) => lessonCheck(lesson.lessonId)))");
   });
+
+  it("随机组卷显示自动合计和已定标记，并可全部重新分配", () => {
+    expect(drawer).toContain("flow.totalModeLabel.value");
+    expect(drawer).toContain("全部重新分配");
+    expect(drawer).toContain("flow.releaseTotalFixed()");
+    expect(drawer).toContain("flow.releasePointFixed(point.pointId)");
+    expect(drawer).toContain("flow.redistributeAll()");
+  });
 });
