@@ -20,6 +20,7 @@ from ..questions.content import media_ids, to_database, to_public, validate_cont
 from ..questions.schemas import QuestionCreateRequest
 from ..questions.service import authorize_references, check_updated, create_draft_record
 from .duplicates import DuplicateIndex
+from .hooks import public_batch_status
 from .keys import hash_key
 
 WRITE_LOCK = (175036, 1)
@@ -388,7 +389,7 @@ class AiImportService:
         return {
             "clientBatchId": row["client_batch_id"],
             "bookId": str(row["book_id"]),
-            "status": row["status"],
+            "status": public_batch_status(row),
             "itemCount": row["item_count"],
             "duplicateCount": row["duplicate_count"],
             "withdrawnCount": row["withdrawn_count"],

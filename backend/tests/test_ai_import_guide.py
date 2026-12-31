@@ -60,3 +60,6 @@ def test_guide_examples_pass_real_validators():
     assert CONFIRM_RULE in INSTRUCTIONS
     assert GUIDE_URI in INSTRUCTIONS
     assert CONFIRM_RULE in GUIDE
+    assert "待重新封批" in INSTRUCTIONS
+    assert "needs_reseal" in GUIDE
+    assert "重新 `seal_batch`" in GUIDE

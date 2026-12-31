@@ -70,7 +70,10 @@ MESSAGES = {
     "BATCH_SEALED": (409, "本批已封存，不能再加入新题"),
     "BATCH_ITEMS_MISMATCH": (409, "封批清单与已处理题目不一致"),
     "NOTHING_TO_CONFIRM": (409, "本批没有待确认的草稿"),
-    "REVIEW_CHANGED": (409, "核对清单已变化，请重新封批"),
+    "REVIEW_CHANGED": (
+        409,
+        "本批待重新封批，原清单已失效。请先调用 seal_batch 重新封批，把新清单展示给用户，得到用户明确同意后再确认。",
+    ),
     "DUPLICATE_QUESTION": (409, "修改后与已有题目完全重复"),
     "BATCH_CLOSED": (409, "本批已结束，不能再修改"),
     "INTERNAL_ERROR": (500, "服务处理失败"),

@@ -9,6 +9,7 @@ from pydantic import Field
 from ...errors import ApiError
 from ..auth.service import timestamp
 from ..questions.schemas import StrictModel
+from .hooks import public_batch_status
 from .keys import create_key, revoke_key
 
 
@@ -19,7 +20,9 @@ class KeyCreateRequest(StrictModel):
 class AdminBatchFilters(StrictModel):
     page: int = Field(default=1, ge=1)
     pageSize: int = Field(default=20, ge=1, le=100)
-    status: str | None = Field(default=None, pattern=r"^(draft|sealed|confirmed|withdrawn)$")
+    status: str | None = Field(
+        default=None, pattern=r"^(draft|sealed|needs_reseal|confirmed|withdrawn)$"
+    )
 
     @classmethod
     def integer_query(cls, value):
@@ -36,7 +39,11 @@ class AiImportAdminService:
         with self.auth.authorized(raw, teacher=True, admin=True) as (conn, _user, _session):
             where = ""
             params = []
-            if filters.status:
+            if filters.status == "needs_reseal":
+                where = "WHERE batch.status='sealed' AND batch.review_invalidated"
+            elif filters.status == "sealed":
+                where = "WHERE batch.status='sealed' AND NOT batch.review_invalidated"
+            elif filters.status:
                 where = "WHERE batch.status=%s"
                 params.append(filters.status)
             total = conn.execute(
@@ -150,7 +157,7 @@ class AiImportAdminService:
             "clientBatchId": row["client_batch_id"],
             "bookId": str(row["book_id"]),
             "bookName": row["book_name"],
-            "status": row["status"],
+            "status": public_batch_status(row),
             "keyId": str(row["key_id"]),
             "keyName": row["key_name"],
             "ownerAdminId": str(row["owner_admin_id"]),

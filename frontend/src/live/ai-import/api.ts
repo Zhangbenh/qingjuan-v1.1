@@ -1,6 +1,6 @@
 import { useLiveSession } from "../session";
 
-export type BatchStatus = "draft" | "sealed" | "confirmed" | "withdrawn";
+export type BatchStatus = "draft" | "sealed" | "needs_reseal" | "confirmed" | "withdrawn";
 
 export interface AiBatchSummary {
   id: string;

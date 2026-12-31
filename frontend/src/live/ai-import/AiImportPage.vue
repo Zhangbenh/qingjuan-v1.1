@@ -35,6 +35,7 @@ function syncViewport() {
 const statusLabel: Record<string, string> = {
   draft: "草稿",
   sealed: "已封批",
+  needs_reseal: "待重新封批",
   confirmed: "已确认",
   withdrawn: "已撤回",
   skipped_duplicate: "跳过重复",
@@ -46,7 +47,7 @@ function when(value: string | null) {
 
 function statusType(status: string) {
   if (status === "confirmed") return "success";
-  if (status === "draft") return "warning";
+  if (status === "draft" || status === "needs_reseal") return "warning";
   if (status === "sealed") return "primary";
   return "info";
 }
@@ -220,7 +221,7 @@ async function revoke(row: AiKey) {
           </template>
         </el-table-column>
         <el-table-column prop="bookName" label="册书" min-width="140" />
-        <el-table-column label="状态" width="110" align="center">
+        <el-table-column label="状态" width="128" align="center">
           <template #default="{ row }">
             <el-tag class="ai-status-tag" :type="statusType(row.status)">{{ statusLabel[row.status] || row.status }}</el-tag>
           </template>
@@ -246,6 +247,7 @@ async function revoke(row: AiKey) {
     <el-drawer :model-value="detail !== null" title="批次题目" :size="BATCH_DRAWER_SIZE" class="ai-batch-drawer" @close="detail = null">
       <div v-loading="detailLoading" class="ai-drawer-body">
         <template v-if="detail">
+          <el-alert v-if="detail.status === 'needs_reseal'" title="清单已失效，请让 AI 重新封批。" type="warning" :closable="false" class="ai-alert" />
           <el-descriptions :column="summaryColumns" border class="ai-detail-summary">
             <el-descriptions-item label="批次">{{ detail.clientBatchId }}</el-descriptions-item>
             <el-descriptions-item label="册书">{{ detail.bookName }}</el-descriptions-item>
