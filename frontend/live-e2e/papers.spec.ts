@@ -1207,6 +1207,22 @@ test("自动组卷知识点已定标记在宽窄抽屉里都单行显示", async
     await expect(row.getByRole("button", { name: "取消" + name + "的已定", exact: true })).toBeVisible();
   }
   await expect(drawer.getByRole("button", { name: "题目数量自动合计" })).toBeVisible();
+  const pointTag = drawer.getByRole("button", { name: "取消" + longName + "的已定", exact: true });
+  await pointTag.hover();
+  await expect(page.getByRole("tooltip", { name: "点击取消已定，改回自动分配" })).toBeVisible();
+  expect(await pointTag.evaluate((element) => getComputedStyle(element).cursor)).toBe("pointer");
+  await drawer.getByRole("button", { name: "题目数量自动合计" }).hover();
+  await expect(page.getByRole("tooltip", { name: "题数等于各知识点之和，修改题目数量后变为已定" })).toBeVisible();
+  await drawer.getByRole("button", { name: "全部重新分配", exact: true }).hover();
+  await expect(page.getByRole("tooltip", { name: "清除所有知识点的已定，按当前题目数量重新分配" })).toBeVisible();
+  const total = drawer.getByLabel("自动组卷题目数量");
+  await total.fill("2");
+  await total.blur();
+  await expect(drawer.getByRole("button", { name: "题目数量已定，点击改为自动合计" })).toBeVisible();
+  await drawer.getByRole("button", { name: "题目数量已定，点击改为自动合计" }).hover();
+  await expect(page.getByRole("tooltip", { name: "点击改回自动合计" })).toBeVisible();
+  await drawer.getByRole("button", { name: "题目数量已定，点击改为自动合计" }).click();
+  await expect(drawer.getByRole("button", { name: "题目数量自动合计" })).toBeVisible();
   for (const size of [{ width: 1280, height: 800 }, { width: 1024, height: 768 }]) {
     await page.setViewportSize(size);
     await expect(drawer.locator(".lesson-count-row").filter({ hasText: longName })).toBeVisible();

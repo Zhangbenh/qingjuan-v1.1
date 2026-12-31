@@ -498,15 +498,22 @@ watch(
                   :disabled="disabled"
                   @change="(value: number | undefined) => { totalEdited = false; flow.setTotalCount(value ?? 0); }"
                 />
-                <button
+                <el-tooltip
                   v-if="flow.mode.value !== 'mastery'"
-                  type="button"
-                  class="count-mode-tag"
-                  :class="{ fixed: flow.totalFixed.value }"
-                  :aria-label="flow.totalFixed.value ? '题目数量已定，点击改为自动合计' : '题目数量自动合计'"
-                  :disabled="disabled || !flow.totalFixed.value"
-                  @click="flow.releaseTotalFixed()"
-                >{{ flow.totalModeLabel.value }}</button>
+                  :content="flow.totalFixed.value ? '点击改回自动合计' : '题数等于各知识点之和，修改题目数量后变为已定'"
+                  placement="top"
+                >
+                  <span class="count-mode-tip">
+                    <button
+                      type="button"
+                      class="count-mode-tag"
+                      :class="{ fixed: flow.totalFixed.value }"
+                      :aria-label="flow.totalFixed.value ? '题目数量已定，点击改为自动合计' : '题目数量自动合计'"
+                      :disabled="disabled || !flow.totalFixed.value"
+                      @click="flow.releaseTotalFixed()"
+                    >{{ flow.totalModeLabel.value }}</button>
+                  </span>
+                </el-tooltip>
               </div>
             </el-form-item>
             <el-form-item label="每题分值">
@@ -557,7 +564,11 @@ watch(
         <p v-else-if="flow.hasDisplayedScope.value" class="assembly-summary" role="status">{{ flow.summaryLine.value }}</p>
         <p v-else-if="!flow.selectedPointIds.value.length && groupedLessons.length" class="muted">请先勾选出题范围。</p>
         <div v-if="groupedLessons.length && flow.mode.value !== 'mastery'" class="assembly-count-toolbar">
-          <el-button link type="primary" :disabled="disabled || !flow.selectedPointIds.value.length" @click="flow.redistributeAll()">全部重新分配</el-button>
+          <el-tooltip content="清除所有知识点的已定，按当前题目数量重新分配" placement="top">
+            <span class="count-mode-tip">
+              <el-button link type="primary" :disabled="disabled || !flow.selectedPointIds.value.length" @click="flow.redistributeAll()">全部重新分配</el-button>
+            </span>
+          </el-tooltip>
         </div>
         <div v-if="groupedLessons.length" class="lesson-counts">
           <section v-for="unit in unitColumns" :key="unit.key" class="lesson-unit">
@@ -608,14 +619,17 @@ watch(
                         <span class="point-usable lesson-usable">可用 {{ pointCounted(point.pointId) ? point.usableCount : "…" }} 道</span>
                         <div class="point-count-controls">
                           <span v-if="flow.mode.value !== 'mastery'" class="count-mode-slot">
-                            <button
-                              v-if="flow.isPointFixed(point.pointId)"
-                              type="button"
-                              class="count-mode-tag fixed"
-                              :aria-label="'取消' + point.pointName + '的已定'"
-                              :disabled="disabled"
-                              @click="flow.releasePointFixed(point.pointId)"
-                            >已定</button>
+                            <el-tooltip v-if="flow.isPointFixed(point.pointId)" content="点击取消已定，改回自动分配" placement="top">
+                              <span class="count-mode-tip">
+                                <button
+                                  type="button"
+                                  class="count-mode-tag fixed"
+                                  :aria-label="'取消' + point.pointName + '的已定'"
+                                  :disabled="disabled"
+                                  @click="flow.releasePointFixed(point.pointId)"
+                                >已定</button>
+                              </span>
+                            </el-tooltip>
                           </span>
                           <el-input-number
                             :model-value="pointCountValue(point.pointId)"
@@ -739,6 +753,8 @@ watch(
 .count-mode-tag { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-height: 22px; margin: 0; padding: 0 8px; border: 1px solid #b7cdc8; border-radius: 999px; background: #f3f8f6; color: #0f766e; font: inherit; font-size: 12px; line-height: 1; white-space: nowrap; cursor: default; }
 .count-mode-tag.fixed { border-color: #0f766e; background: #e7f4ef; cursor: pointer; }
 .count-mode-tag:disabled { cursor: default; }
+.count-mode-tip { display: inline-flex; align-items: center; justify-content: center; max-width: 100%; }
+.count-mode-tip:has(.count-mode-tag.fixed:not(:disabled)) { cursor: pointer; }
 .count-mode-tag:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
 .assembly-count-toolbar { display: flex; justify-content: flex-end; margin: 0 0 4px; }
 .assembly-count-toolbar :deep(.el-button) { padding: 0; height: auto; font-size: 13px; }

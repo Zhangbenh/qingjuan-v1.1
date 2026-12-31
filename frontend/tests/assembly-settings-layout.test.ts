@@ -45,6 +45,12 @@ describe("自动组卷设置页布局", () => {
     expect(drawer).toContain("flow.releaseTotalFixed()");
     expect(drawer).toContain("flow.releasePointFixed(point.pointId)");
     expect(drawer).toContain("flow.redistributeAll()");
+    expect(drawer).toContain('content="点击取消已定，改回自动分配"');
+    expect(drawer).toContain("点击改回自动合计");
+    expect(drawer).toContain("题数等于各知识点之和，修改题目数量后变为已定");
+    expect(drawer).toContain('content="清除所有知识点的已定，按当前题目数量重新分配"');
+    expect(drawer).toContain("<el-tooltip");
+    expect(drawer).toContain(".count-mode-tag.fixed { border-color: #0f766e; background: #e7f4ef; cursor: pointer; }");
   });
 
   it("知识点已定标记单行显示，并给步进器留出固定宽度", () => {
