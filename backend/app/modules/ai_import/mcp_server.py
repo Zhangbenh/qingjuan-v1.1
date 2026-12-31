@@ -14,6 +14,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 
 from ...errors import ApiError
+from .guide import CONFIRM_RULE, GUIDE, GUIDE_URI, INSTRUCTIONS
 from .remote_image import fetch_https_image
 from .schemas import (
     BatchListFilters,
@@ -43,7 +44,25 @@ def _fail(error):
 
 
 def build_mcp(service):
-    server = MCPServer("青卷 AI 导题")
+    server = MCPServer("青卷 AI 导题", instructions=INSTRUCTIONS)
+
+    @server.resource(
+        GUIDE_URI,
+        name="ai-import-guide",
+        title="青卷 AI 导题说明",
+        description="导题流程、题型格式、限额和确认规则。",
+        mime_type="text/markdown",
+    )
+    async def ai_import_guide() -> str:
+        return GUIDE
+
+    @server.prompt(
+        name="import_questions",
+        title="导入题目",
+        description="返回与导题说明资源相同的流程和规则。",
+    )
+    async def import_questions() -> str:
+        return GUIDE
 
     @server.tool(name="whoami", description="查看当前导题密钥的名称、绑定管理员和权限。")
     async def whoami() -> dict:
@@ -236,7 +255,10 @@ def build_mcp(service):
 
     @server.tool(
         name="seal_batch",
-        description="封存批次并生成校对清单。expectedImportKeys 必须覆盖本批已经处理过的全部题目编号，包括跳过的重复题。",
+        description=(
+            "封存批次并生成校对清单。expectedImportKeys 必须覆盖本批已经处理过的全部题目编号，包括跳过的重复题。"
+            "下一步是把这份清单展示给用户核对，不要直接确认入库。"
+        ),
     )
     async def seal_batch(
         clientBatchId: str, expectedImportKeys: list[str], refreshReviewToken: bool = False
@@ -254,7 +276,9 @@ def build_mcp(service):
 
     @server.tool(
         name="confirm_batch",
-        description="使用封批返回的 reviewToken 确认入库。确认后草稿变为可用题目。",
+        description=(
+            "使用封批返回的 reviewToken 确认入库。确认后草稿变为可用题目。" + CONFIRM_RULE + "。"
+        ),
     )
     async def confirm_batch(clientBatchId: str, reviewToken: str) -> dict:
         try:

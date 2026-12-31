@@ -15,6 +15,7 @@ from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
 from app.modules.ai_import.admin import stem_summary
+from app.modules.ai_import.guide import CONFIRM_RULE, GUIDE, GUIDE_URI
 
 from .question_support import image_bytes, question_payload
 from .support import ORIGIN
@@ -209,6 +210,40 @@ def test_mcp_lists_tools_and_rejects_missing_key(live_server):
     )
     assert denied.status_code == 401
     assert denied.json()["error"]["code"] == "KEY_REQUIRED"
+
+
+def test_mcp_initialize_returns_guide_and_confirm_rule(live_server, database, records):
+    _key_id, raw = issue_key(database, records, "说明密钥")
+
+    async def run():
+        async with (
+            httpx2.AsyncClient(headers={"Authorization": "Bearer " + raw}, timeout=30) as http,
+            streamable_http_client(
+                live_server + API + "/ai-import/mcp", http_client=http
+            ) as streams,
+        ):
+            read, write = streams[0], streams[1]
+            async with ClientSession(read, write) as session:
+                initialized = await session.initialize()
+                assert initialized.instructions
+                assert CONFIRM_RULE in initialized.instructions
+                assert GUIDE_URI in initialized.instructions
+                resources = await session.list_resources()
+                uris = {str(item.uri) for item in resources.resources}
+                assert GUIDE_URI in uris
+                body = await session.read_resource(GUIDE_URI)
+                text = body.contents[0].text
+                assert text == GUIDE
+                assert "whoami" in text and "confirm_batch" in text
+                tools = {tool.name: tool for tool in (await session.list_tools()).tools}
+                assert CONFIRM_RULE in (tools["confirm_batch"].description or "")
+                assert "展示给用户" in (tools["seal_batch"].description or "")
+                prompts = await session.list_prompts()
+                assert "import_questions" in {item.name for item in prompts.prompts}
+                prompt = await session.get_prompt("import_questions")
+                assert prompt.messages[0].content.text == GUIDE
+
+    asyncio.run(run())
 
 
 def test_mcp_submit_seal_and_confirm(live_server, database, records, app):

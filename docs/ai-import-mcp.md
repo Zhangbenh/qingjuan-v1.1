@@ -35,3 +35,5 @@ MCP 与导题接口使用同一把 Bearer 密钥、同一套权限、限流和�
 `httpsUrl` 只接受 https。服务器会拒绝内网、回环和链路本地地址，超时 10 秒，并且最多读取 5 MiB。
 
 网页上的批次列表是只读的。确认草稿仍在题库「待校对草稿」中完成；MCP 客户端也可以在核对后调用 `seal_batch` 和 `confirm_batch`。
+
+连接成功后，初始化结果里的 `instructions` 会给出简要规则。完整说明在资源 `qingjuan://guide/ai-import`，提示 `import_questions` 返回同一份内容。确认入库前，必须先把封批清单展示给用户，并得到用户在对话中明确同意。
