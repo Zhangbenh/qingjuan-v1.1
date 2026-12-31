@@ -26,9 +26,16 @@ describe("AI 导题批次详情抽屉布局", () => {
 
   it("状态标签沿用草稿、已确认和跳过重复的类型，并提高文字对比", () => {
     expect(page).toContain('if (status === "confirmed") return "success"');
-    expect(page).toContain('if (status === "draft") return "warning"');
+    expect(page).toContain('if (status === "draft" || status === "needs_reseal") return "warning"');
     expect(page).toContain('if (status === "sealed") return "primary"');
     expect(page).toContain('class="ai-status-tag"');
     expect(page).toContain("--el-tag-text-color: #8a4b08");
+  });
+
+  it("待重新封批使用橙色提醒标签，并在详情抽屉提示清单失效", () => {
+    expect(page).toContain('needs_reseal: "待重新封批"');
+    expect(page).toContain('label="状态" width="128"');
+    expect(page).toContain("detail.status === 'needs_reseal'");
+    expect(page).toContain("清单已失效，请让 AI 重新封批。");
   });
 });

@@ -315,3 +315,107 @@ def test_mcp_submit_seal_and_confirm(live_server, database, records, app):
             "SELECT status FROM public.ai_import_batches WHERE client_batch_id='mcp-batch'"
         ).fetchone()["status"]
     assert status == "confirmed"
+
+
+def test_mcp_update_marks_needs_reseal_and_blocks_confirm(live_server, database, records):
+    _key_id, raw = issue_key(database, records, "MCP重封密钥")
+
+    async def run():
+        async with httpx2.AsyncClient(
+            headers={"Authorization": "Bearer " + raw}, timeout=30
+        ) as http:
+            async with streamable_http_client(
+                live_server + API + "/ai-import/mcp", http_client=http
+            ) as streams:
+                read, write = streams[0], streams[1]
+                async with ClientSession(read, write) as session:
+                    await session.initialize()
+                    payload = question_payload()
+                    payload["content"]["stem"] = [{"type": "text", "text": "MCP待重新封批题"}]
+                    submitted = await session.call_tool(
+                        "submit_question",
+                        {
+                            "clientBatchId": "mcp-reseal",
+                            "bookId": str(BOOK),
+                            "importKey": "mcp-q1",
+                            "defaultScore": payload["defaultScore"],
+                            "content": payload["content"],
+                        },
+                    )
+                    assert submitted.is_error is False, submitted
+                    sealed = await session.call_tool(
+                        "seal_batch",
+                        {"clientBatchId": "mcp-reseal", "expectedImportKeys": ["mcp-q1"]},
+                    )
+                    assert sealed.is_error is False, sealed
+                    token = sealed.structured_content or {}
+                    if not token and sealed.content:
+                        import json
+
+                        token = json.loads(sealed.content[0].text)
+                    current = await session.call_tool(
+                        "get_question",
+                        {"clientBatchId": "mcp-reseal", "importKey": "mcp-q1"},
+                    )
+                    question = current.structured_content or {}
+                    if not question and current.content:
+                        import json
+
+                        question = json.loads(current.content[0].text)
+                    edited = dict(question["content"])
+                    edited["stem"] = [{"type": "text", "text": "MCP待重新封批题已改"}]
+                    updated = await session.call_tool(
+                        "update_question",
+                        {
+                            "clientBatchId": "mcp-reseal",
+                            "importKey": "mcp-q1",
+                            "expectedUpdatedAt": question["updatedAt"],
+                            "defaultScore": question["defaultScore"],
+                            "content": edited,
+                        },
+                    )
+                    assert updated.is_error is False, updated
+                    listed = await session.call_tool("get_batch", {"clientBatchId": "mcp-reseal"})
+                    batch = listed.structured_content or {}
+                    if not batch and listed.content:
+                        import json
+
+                        batch = json.loads(listed.content[0].text)
+                    assert batch["status"] == "needs_reseal"
+                    refused = await session.call_tool(
+                        "confirm_batch",
+                        {
+                            "clientBatchId": "mcp-reseal",
+                            "reviewToken": token["reviewToken"],
+                        },
+                    )
+                    assert refused.is_error is True
+                    resealed = await session.call_tool(
+                        "seal_batch",
+                        {"clientBatchId": "mcp-reseal", "expectedImportKeys": ["mcp-q1"]},
+                    )
+                    assert resealed.is_error is False, resealed
+                    fresh = resealed.structured_content or {}
+                    if not fresh and resealed.content:
+                        import json
+
+                        fresh = json.loads(resealed.content[0].text)
+                    assert fresh["status"] == "sealed"
+                    old = await session.call_tool(
+                        "confirm_batch",
+                        {
+                            "clientBatchId": "mcp-reseal",
+                            "reviewToken": token["reviewToken"],
+                        },
+                    )
+                    assert old.is_error is True
+                    confirmed = await session.call_tool(
+                        "confirm_batch",
+                        {
+                            "clientBatchId": "mcp-reseal",
+                            "reviewToken": fresh["reviewToken"],
+                        },
+                    )
+                    assert confirmed.is_error is False, confirmed
+
+    asyncio.run(run())

@@ -219,7 +219,10 @@ def build_mcp(service):
 
     @server.tool(
         name="update_question",
-        description="修改批次中仍为草稿的题目。expectedUpdatedAt 必须与当前题目更新时间一致。",
+        description=(
+            "修改批次中仍为草稿的题目。expectedUpdatedAt 必须与当前题目更新时间一致。"
+            "封批后修改会使批次变为待重新封批，原清单失效，须重新 seal_batch 并把新清单展示给用户。"
+        ),
     )
     async def update_question(
         clientBatchId: str,
@@ -244,7 +247,13 @@ def build_mcp(service):
         except Exception as error:
             _fail(error)
 
-    @server.tool(name="withdraw_question", description="撤回批次中一道尚未确认的草稿题。")
+    @server.tool(
+        name="withdraw_question",
+        description=(
+            "撤回批次中一道尚未确认的草稿题。"
+            "封批后撤回会使批次变为待重新封批，原清单失效，须重新 seal_batch 并把新清单展示给用户。"
+        ),
+    )
     async def withdraw_question(clientBatchId: str, importKey: str) -> dict:
         try:
             return await run_in_threadpool(
@@ -257,6 +266,7 @@ def build_mcp(service):
         name="seal_batch",
         description=(
             "封存批次并生成校对清单。expectedImportKeys 必须覆盖本批已经处理过的全部题目编号，包括跳过的重复题。"
+            "待重新封批的批次也用本工具重新封批；成功后回到已封批并生成新清单。"
             "下一步是把这份清单展示给用户核对，不要直接确认入库。"
         ),
     )
@@ -277,7 +287,10 @@ def build_mcp(service):
     @server.tool(
         name="confirm_batch",
         description=(
-            "使用封批返回的 reviewToken 确认入库。确认后草稿变为可用题目。" + CONFIRM_RULE + "。"
+            "使用封批返回的 reviewToken 确认入库。确认后草稿变为可用题目。"
+            "待重新封批的批次会拒绝确认，须先重新 seal_batch，把新清单展示给用户并得到明确同意。"
+            + CONFIRM_RULE
+            + "。"
         ),
     )
     async def confirm_batch(clientBatchId: str, reviewToken: str) -> dict:

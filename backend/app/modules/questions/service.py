@@ -445,6 +445,10 @@ class QuestionService:
                 from ..ai_import.hooks import on_web_update
 
                 on_web_update(conn, saved, content)
+            else:
+                from ..ai_import.hooks import invalidate_linked_question
+
+                invalidate_linked_question(conn, saved["id"])
             write_audit(
                 conn,
                 user["id"],
@@ -534,6 +538,10 @@ class QuestionService:
                     from ..ai_import.hooks import on_web_activate
 
                     on_web_activate(conn, record, user["id"])
+                elif previous_status == "active" and model.status == "archived":
+                    from ..ai_import.hooks import invalidate_linked_question
+
+                    invalidate_linked_question(conn, question_id)
                 write_audit(
                     conn,
                     user["id"],

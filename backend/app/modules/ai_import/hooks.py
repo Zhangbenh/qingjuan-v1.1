@@ -23,12 +23,24 @@ def check_web_scope(conn, record, content):
     return item
 
 
+def public_batch_status(row):
+    if row["status"] == "sealed" and row["review_invalidated"]:
+        return "needs_reseal"
+    return row["status"]
+
+
 def invalidate_batch(conn, batch_id):
     conn.execute(
         """UPDATE public.ai_import_batches
            SET review_invalidated=true WHERE id=%s AND status='sealed'""",
         (batch_id,),
     )
+
+
+def invalidate_linked_question(conn, question_id):
+    item = linked_item(conn, question_id)
+    if item is not None:
+        invalidate_batch(conn, item["batch_id"])
 
 
 def on_web_update(conn, record, content):

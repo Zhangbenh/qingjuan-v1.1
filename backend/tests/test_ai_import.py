@@ -167,12 +167,16 @@ def test_seal_token_invalidation_confirm_and_withdraw(client, database, records)
         },
     )
     assert updated.status_code == 200, updated.text
+    listed = client.get(API + "/ai-import/batches/seal-batch", headers=auth_header(raw))
+    assert listed.json()["status"] == "needs_reseal"
     stale = client.post(
         API + "/ai-import/batches/seal-batch/confirm",
         headers=auth_header(raw),
         json={"reviewToken": token},
     )
-    assert_error(stale, 409, "REVIEW_CHANGED")
+    body = assert_error(stale, 409, "REVIEW_CHANGED")
+    assert "本批待重新封批" in body["error"]["message"]
+    assert "seal_batch" in body["error"]["message"]
     resealed = client.post(
         API + "/ai-import/batches/seal-batch/seal",
         headers=auth_header(raw),
